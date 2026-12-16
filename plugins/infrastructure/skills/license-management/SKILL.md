@@ -9,7 +9,8 @@ Vendor programmes, licence models and reporting tools change often: **check the 
 
 ## 1. Inventory
 
-One register (spreadsheet or SAM tool), one row per contract line:
+One register (spreadsheet or SAM tool), one row per contract line. Copy
+[templates/licence-register.csv](templates/licence-register.csv):
 
 | Field | Example content |
 |---|---|
@@ -36,7 +37,8 @@ Compare monthly: **assigned vs entitled**, **used vs assigned**, **installed but
 
 * Assign through directory groups (SSO / SCIM where the vendor supports it), not by hand.
 * Assignment request needs manager approval and a project or role reason.
-* Leaver process removes assignments on the last day; movers are reviewed.
+* Joiners, movers and leavers follow the one IT access checklist in `help-desk`; seats are
+  reclaimed on the leaver's last day.
 
 ## 4. Reclaim idle seats
 
@@ -48,7 +50,9 @@ For network licences, set sensible borrow and timeout options so idle sessions r
 
 ## 5. Renewal calendar
 
-* List every end date; set reminders at 120, 90, 60 and 30 days.
+* List every end date; set reminders at 120, 90, 60 and 30 days (columns in the register).
+* Include code-signing certificates: since 2026-03-01 public code-signing certificates
+  last at most 460 days, so they renew every year (`devops-ci-cd`).
 * At 90 days: usage review, headcount forecast, product mix changes, quotes from the reseller.
 * Note auto-renewal clauses, notice periods and true-up dates.
 
@@ -59,7 +63,21 @@ For network licences, set sensible borrow and timeout options so idle sessions r
 * If a vendor or auditor asks for an audit: involve management and legal, agree scope and timing in writing, provide data through agreed channels, and keep copies.
 * Watch common gaps: old versions still installed, shared accounts, use outside the licensed territory, virtualisation or home use outside the terms, students' or trial licences used for commercial work.
 
-## 7. Cost optimisation
+## 7. Vendor pitfalls
+
+Each row is a pattern to check against the vendor's current terms (unverified as
+written; programmes change).
+
+| Vendor | Pitfall | Check |
+|---|---|---|
+| Bentley | Usage-based licensing: every launch is logged, and use above the entitled quantity can be billed afterwards (reported as quarterly term licences at a premium) | Monthly usage report in the Bentley admin portal; usage alerts and access control so only assigned users can launch; review before each quarter end |
+| Autodesk | Named-user only for new sales; detail of usage reports and SSO depend on the plan (Standard or Premium) | Which plan each contract is on; whether you need per-user usage history before an audit |
+| Autodesk | Flex tokens are consumed per product per day of use | Token burn report; move daily users to a subscription |
+| Graphisoft | Licence keys (hardware or cloud) move between machines through the vendor's licence manager tool | Release before replacing a machine; keep key serials in the register |
+| McNeel (Rhino) | Perpetual licence; one computer at a time through Cloud Zoo or a Zoo server | Licence ownership by the firm's account, not personal accounts; remove leavers from the team |
+| Adobe | Named users; licences on personal Adobe IDs leave with the person | Use business accounts under the firm's admin console |
+
+## 8. Cost optimisation
 
 | Lever | Check |
 |---|---|

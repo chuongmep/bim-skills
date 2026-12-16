@@ -1,6 +1,6 @@
 ---
 name: cde-administration
-description: Administers common data environment and collaboration platforms - Autodesk Construction Cloud / BIM 360, Trimble Connect, Bentley ProjectWise and iTwin, SharePoint for documents - project templates, folder structure aligned with ISO 19650 states (WIP, shared, published, archived), roles and permissions, onboarding and offboarding of external users, naming enforcement, audit logs, and archiving and export at project close. Use when the user sets up a project on a CDE, designs permissions, adds or removes partners, audits access, or closes and archives a project. Not for the ISO 19650 process itself (iso-19650) or defining the naming scheme (naming-convention).
+description: Administers common data environment and collaboration platforms - Autodesk Construction Cloud (and legacy BIM 360), Trimble Connect, Bentley ProjectWise and iTwin, SharePoint for documents - project templates, folder structure aligned with ISO 19650 states (WIP, shared, published, archived), roles and permissions, onboarding and offboarding of external users, naming enforcement, audit logs, and archiving and export at project close. Use when the user sets up a project on a CDE, designs permissions, adds or removes partners, audits access, or closes and archives a project. Not for the ISO 19650 process itself (iso-19650) or defining the naming scheme (naming-convention).
 ---
 
 # CDE administration
@@ -22,7 +22,14 @@ The information process (states, suitability codes, approvals) comes from `iso-1
 | Published | `03_PUBLISHED` | Information manager / workflow | Project members and client |
 | Archived | `04_ARCHIVE` | Information manager | Read-only |
 
-Plus `00_ADMIN` (BEP, registers) and incoming/outgoing transmittal folders if needed. Platforms differ (ACC folder permissions, ProjectWise work areas and states, SharePoint libraries with metadata): map the states to native features rather than folders alone where the platform supports it.
+Plus `00_ADMIN` (BEP, registers) and incoming/outgoing transmittal folders if needed. Platforms differ (ACC folder permissions, ProjectWise work areas and states, SharePoint libraries with metadata): map the states to native features rather than folders alone where the platform supports it:
+
+| Platform | Native features to use (verify names in your version) |
+|---|---|
+| Autodesk Construction Cloud (Docs) | Folder permission levels from view-only up to Manage, granted by role and company; Naming standards on folders; Reviews with approval workflows to move files to Shared or Published; Transmittals; file attributes for status and revision. BIM 360 is the legacy platform: new projects go on ACC |
+| Bentley ProjectWise | Work areas per project; states and workflows on folders or documents to model WIP → Shared → Published; deliverables management for transmittals; attributes for suitability and revision |
+| SharePoint / Microsoft 365 | One library per state or a status metadata column with views; content approval or a Power Automate approval flow; retention labels for archive; sensitivity labels for confidential projects |
+| Trimble Connect | Folder permissions by group; ToDos and release workflows (check current features) |
 
 ## 3. Roles and permissions
 
@@ -40,7 +47,7 @@ Grant by **role and company**, not individual. Least privilege; no shared logins
 
 * Onboarding request: name, company, role, end date, NDA/appointment confirmed. Send a one-page "how we use the CDE" guide.
 * External users get project access only, with an end date where supported.
-* Offboarding: remove at contract end or when a person leaves a partner company (ask partners to notify); remove desktop sync; check for files they own in WIP.
+* Offboarding: remove at contract end or when a person leaves a partner company (ask partners to notify); remove desktop sync; check for files they own in WIP. Internal staff leaving the firm follow the one IT access checklist in `help-desk`.
 * Quarterly access review per project: compare members with the project directory.
 
 ## 5. Naming and metadata enforcement

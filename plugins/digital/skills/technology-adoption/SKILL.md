@@ -14,43 +14,44 @@ description: Rolls out a chosen tool, platform or standard across a firm so peop
 | IT | Packaged and deployable, licences assigned (`software-deployment`, `license-management`) |
 | Training | Role-based modules ready (`training-program`) |
 | Support | Who answers questions, help desk categories and FAQ (`help-desk`) |
-| Data and security | Approved for the data it will hold (`backup-security`, `ai-in-aec` for AI tools) |
+| Data and security | Approved for the data classes it will hold (`ai-security` table; `backup-security` for backups) |
 
-## 2. Stages
+## 2. Stages and gates
 
-1. **Pilot** (done): one or two teams, success criteria met.
-2. **Early adopters:** willing project teams with a champion each; fix friction fast.
-3. **Rollout by wave:** by office, discipline or new projects first. Avoid switching
-   tools mid-stage on live projects unless the benefit is clear and agreed.
-4. **Standard practice:** the new way is the default in templates and project start-up
-   checklists.
-5. **Retire the old way:** remove old templates and licences on a published date.
+Set the thresholds with the sponsor before go-live; the defaults below are a starting point.
+
+| Stage | Who | Move on when |
+|---|---|---|
+| Pilot (done) | One or two teams | Pilot report approved |
+| Early adopters | Willing teams, one champion each | ≥ 70% of licensed users active weekly for 4 weeks; no open P1/P2 tickets for 2 weeks; champion sign-off |
+| Rollout by wave | By office, discipline, or new projects first | Same gate per wave; a wave below 50% weekly active after 4 weeks gets extra support before the next wave starts |
+| Standard practice | Everyone | New way is the default in templates and project start-up checklists |
+| Retire the old way | IT | Old tool read-only from go-live + 90 days (D+90); licences removed at the next renewal; old templates archived |
+
+Do not switch tools mid-stage on live projects unless the benefit is clear and agreed;
+those projects finish on the old tool, read-only access stays as long as they need it.
 
 ## 3. Champions
 
-One champion per team or office: trained early, time allowed in their week, first line
-of help, feeds problems back to the digital team. Meet them every two weeks during
-rollout.
+One per team or office, trained first, with time allowed in their week (for example
+2 hours), meeting the digital team every two weeks during rollout.
 
-## 4. Communication
+## 4. Communication plan
 
-| When | Message |
-|---|---|
-| Before | Why (business reason), what changes for whom, when, where to get help |
-| Go-live | How to start, the first tasks, support channels |
-| After | Results from early teams, tips, what changed after feedback |
-
-Use the channels people read; repeat the key dates.
+| Day | Channel | Message |
+|---|---|---|
+| D−30 | All-staff email, team meetings | Why (business reason), what changes for whom, dates |
+| D−14 | Intranet page | How-to, training dates, FAQ, support channel |
+| D−7 | Email to the wave | Training booked, what to prepare, champion's name |
+| D0 | Chat channel, champions on the floor | How to start, first tasks, where to get help |
+| D+14 | Email | Early results, tips, fixes made after feedback |
+| D+60 | Email | Reminder: old tool read-only from D+90 |
+| D+90 | Email, IT change | Old tool read-only; where old files are |
 
 ## 5. Measure adoption
 
-* Leading: licences activated, active users per week, projects set up on the new
-  standard, help-desk tickets by topic.
-* Outcome: the metric that justified the tool (time saved, errors avoided, cost).
-* Compare waves; slow waves need support, not reminders.
-
-## 6. Resistance
-
-Listen for the reason: missing training, a real workflow gap, too much at once, or no
-visible benefit. Fix the first three; for the last, show results from peers. Keep the
-old tool available read-only for a defined period when projects need old files.
+* Leading: licences activated, weekly active users, projects set up on the new
+  standard, help-desk tickets by topic (`help-desk`).
+* Outcome: the metric that justified the tool (`innovation-proposal`).
+* Slow waves need support, not reminders; ask why (missing training, a real workflow
+  gap, too much at once, no visible benefit) and fix the cause.

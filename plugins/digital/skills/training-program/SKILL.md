@@ -1,6 +1,6 @@
 ---
 name: training-program
-description: Builds BIM and digital training programmes that change how people work - a competency framework by role and level, skills assessment and gap analysis, role-based learning paths, onboarding for new staff, formats (courses, workshops, on-the-job coaching, self-paced, lunch-and-learn), writing exercises on real project data, assessing competence by observed work, training records and certification, and measuring impact on projects. Use when the user plans a training programme, writes a curriculum or competency matrix, onboards staff to BIM tools and standards, or prepares a training session or exercise. Not for the overall digital strategy (digital-strategy) or rolling out one new tool (technology-adoption).
+description: Builds BIM and digital training programmes that change how people work - a competency framework by role and level, skills assessment and gap analysis, role-based learning paths, a BIM onboarding module for new staff, formats (courses, workshops, on-the-job coaching, self-paced, lunch-and-learn), writing exercises on real project data, assessing competence by observed work, training records and certification, and measuring impact on projects. Use when the user plans a training programme, writes a curriculum or competency matrix, onboards staff to BIM tools and standards, or prepares a training session or exercise. Not for the overall digital strategy (digital-strategy), rolling out one new tool (technology-adoption) or general new-starter administration and first week (onboarding-offboarding).
 ---
 
 # Training programme
@@ -19,7 +19,8 @@ Define what each role must be able to do, at levels everyone understands:
 Matrix: roles (modeller, BIM coordinator, BIM/information manager, designer, project
 manager, site engineer, executive) × competencies (tool skills, firm standards,
 ISO 19650 process, coordination, data and IFC, automation) with the target level per
-cell. Keep competencies few and specific ("produces a federated clash report to the
+cell. Copy [templates/competency-matrix.csv](templates/competency-matrix.csv) (7 roles ×
+6 competency groups with sample target levels). Keep competencies few and specific ("produces a federated clash report to the
 firm template"), not vague ("knows Navisworks").
 
 ## 2. Assess and find the gaps
@@ -42,12 +43,14 @@ firm template"), not vague ("knows Navisworks").
 Each path: role, sequence of modules, prerequisites, duration, and the practical task
 that proves the level.
 
-## 4. Onboarding
+## 4. BIM onboarding module
 
-First week: accounts, hardware and software ready (`it-support` in infrastructure),
-the firm's standards and where they live (`knowledge-management`), the CDE and naming
-(`iso-19650`, `naming-convention`), one small supervised task on a live project, and a
-named buddy.
+The general first week (accounts, equipment, buddy, policies) is in
+`onboarding-offboarding`; IT access is the `help-desk` joiner checklist. This module
+adds, in the first two weeks: the firm's BIM standards and where they live
+(`knowledge-management`), the CDE and naming (`iso-19650`, `naming-convention`), the
+templates and content library, and one small supervised task on a live project checked
+against the standard. Record the level reached in the training record.
 
 ## 5. Write good sessions and exercises
 

@@ -10,7 +10,7 @@ description: Automates office and project workflows without full software develo
 | Tool | Good for | Watch out for |
 |---|---|---|
 | Power Automate | Microsoft 365 flows: SharePoint, Teams, Outlook, approvals, forms | Premium connector licensing; check current terms |
-| n8n | Self-hosted or cloud flows, APIs, data stays in your infrastructure | You run and patch it if self-hosted |
+| n8n | Self-hosted or cloud flows, APIs, data stays in your infrastructure | You run and patch it if self-hosted; fair-code Sustainable Use License: internal use is fine, check the terms before embedding it in a service you sell to clients |
 | Zapier / Make | Quick SaaS-to-SaaS links, simple triggers | Per-task pricing, data leaves your tenant |
 | Excel + Office Scripts / Power Query | Data cleaning, reports, transforms on spreadsheets | Not for multi-user processes |
 | Dynamo | Revit model tasks: parameter filling, placement, checks | Version-bound packages; test per Revit version |
@@ -23,7 +23,19 @@ supports.
 
 * New file in a CDE or SharePoint folder → check name (see `naming-convention`) → notify.
 * Transmittal or RFI form → approval → log in a register → reply.
-* Nightly model export (IFC, NWC, PDF) via a scheduled Revit tool → upload → report.
+* Nightly model export (IFC, NWC, PDF) → upload → report. Revit has no supported headless
+  mode on a desktop, so pick one of three routes (check current names and terms):
+  1. **Cloud models:** Autodesk Automation API (called Design Automation API until 2025)
+     runs Revit in the cloud on files in ACC or uploaded files; a developer writes the
+     add-in once (`aps-api`); billed per use.
+  2. **On-premises models:** a dedicated VM or workstation with Revit installed and
+     licensed for this use, an interactive session for a service account, Windows Task
+     Scheduler starting a batch tool (pyRevit CLI `pyrevit run`, RevitBatchProcessor or
+     a custom add-in) that opens detached copies, exports and closes. Check that the
+     licence terms allow unattended use; log each file's result.
+  3. **CDE features:** scheduled publishing or export built into the CDE where it exists
+     (for example publishing of cloud-workshared models in ACC); no code, least control.
+  The flow tool only triggers, moves the outputs and sends the report.
 * Clash or QA results → summary table → Teams or email message.
 * Timesheet or cost data → cleaned table → dashboard (`powerbi-bim`).
 
@@ -50,8 +62,8 @@ yearly; retire flows nobody owns.
 | Topic | Rule |
 |---|---|
 | Who may build | Trained makers; production flows approved by IT or the digital lead |
-| Environments | Personal sandbox → shared test → production |
-| Data access | Connector policies: which services may exchange which data classes |
+| Environments | Personal sandbox → shared test → production (Power Platform environments) |
+| Data access | Power Platform data loss prevention (DLP) policies per environment (or the equivalent in other tools): which connectors may be combined, by data class from `ai-security` |
 | Client data | Check contract limits before sending data to external services (`ai-in-aec`) |
 | Inventory | Register of all production flows with owner and data accessed |
 

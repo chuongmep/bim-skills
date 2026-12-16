@@ -1,6 +1,6 @@
 ---
 name: content-marketing
-description: Writes marketing content that is clear, credible and reusable - case studies (challenge, approach, result with numbers and client approval), blog posts and articles, social posts (hook, one idea, call to action), newsletters, website copy, SEO basics (search intent, titles, headings, meta descriptions, internal links), repurposing one piece across channels, and approvals for claims, client names and image rights. Use when the user drafts or edits a case study, article, post, newsletter or web page, optimises content for search, or plans how to reuse content. Not for the overall plan (marketing-plan), videos (video-production), general emails (email-writer), reports (document-writer) or slides (presentation-deck).
+description: Writes marketing content that is clear, credible and reusable - case studies (challenge, approach, result with numbers and client approval), blog posts and articles, social posts (hook, one idea, call to action), newsletters with the 2024+ bulk-sender rules (SPF, DKIM, DMARC, one-click unsubscribe, spam rate), website copy, SEO basics (search intent, titles, headings, meta descriptions, internal links) and AI search answers, repurposing one piece across channels, and approvals for claims, client names and image rights. Use when the user drafts or edits a case study, article, post, newsletter or web page, optimises content for search, or plans how to reuse content. Not for the overall plan (marketing-plan), videos (video-production), general emails (email-writer), reports (document-writer) or slides (presentation-deck).
 ---
 
 # Content marketing
@@ -48,6 +48,18 @@ Consistent schedule and template; one lead story plus 2-4 short items; clear sub
 and preview text; one main call to action. Consent, sender identity and unsubscribe link
 are required. Email wording rules live in `email-writer`.
 
+Technical checklist (Gmail and Yahoo rules since 2024 for senders of about 5,000+
+messages a day; worth meeting at any volume):
+
+* [ ] SPF and DKIM on the sending domain, aligned with the From domain; DMARC record (at
+  least `p=none`).
+* [ ] One-click unsubscribe headers (`List-Unsubscribe` and `List-Unsubscribe-Post`,
+  RFC 8058) on marketing mail, honoured within 2 days.
+* [ ] Spam complaint rate in Google Postmaster Tools kept below 0.3% (aim for under 0.1%).
+* [ ] Vietnam: Decree 91/2020/ND-CP on spam requires prior consent and an advertising
+  label at the start of the subject line (`[QC]`; check the allowed English form and
+  whether a replacement decree is in force).
+
 ## 5. Website copy
 
 | Page | Must answer |
@@ -72,6 +84,7 @@ Benefits before features; the reader's words, not internal jargon. UI and layout
 | Internal links | Link related pages with descriptive anchor text |
 | Images | Descriptive file names, alt text, compressed size |
 | URL | Short, readable, lower case, hyphens |
+| AI search (AI Overviews, chat assistants) | Answer the question directly in the first paragraph; schema.org structured data (`Article`, `Organization`, `FAQPage` where it fits); named author, date and cited sources so the page can be quoted |
 
 ## 7. Repurposing
 

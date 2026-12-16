@@ -1,6 +1,6 @@
 ---
 name: workstation-standards
-description: Defines hardware and OS baselines for BIM, CAD, rendering and visualisation workstations - CPU single-thread vs multi-core needs, RAM, GPU (certified drivers, VRAM for rendering), storage, monitors, standard Windows image and configuration, VDI and cloud workstations (when they fit, latency, GPU-backed VMs), peripherals, and the refresh cycle. Gives selection criteria, not product picks or prices. Use when the user specifies new workstations, sets user tiers, builds a standard image, evaluates VDI or cloud workstations, or plans hardware refresh. Not for troubleshooting a single machine (it-support) or deploying software (software-deployment).
+description: Defines hardware and OS baselines for BIM, CAD, rendering and visualisation workstations - CPU single-thread vs multi-core needs, RAM, GPU (certified drivers, VRAM for rendering), storage, monitors, standard Windows 11 image and configuration (Windows 10 end of support and ESU), VDI and cloud workstations (when they fit, latency, GPU-backed VMs), peripherals, and the refresh cycle. Gives selection criteria, not product picks or prices. Use when the user specifies new workstations, sets user tiers, builds a standard image, evaluates VDI or cloud workstations, or plans hardware refresh. Not for troubleshooting a single machine (it-support) or deploying software (software-deployment).
 ---
 
 # Workstation standards
@@ -39,6 +39,11 @@ Size RAM from measurement: peak memory on your largest projects with typical app
 
 ## 4. Standard image and configuration
 
+* Windows 11 only, on a release the software vendors support (check each vendor's system
+  requirements; current BIM releases may not support Windows 10 at all). Windows 10
+  reached end of support on 2025-10-14; keep a Windows 10 machine only under paid
+  Extended Security Updates (commercial ESU runs at most three years, to October 2028,
+  and each year costs more) with a written retirement date in the asset register.
 * One Windows image per hardware family: OS edition and build approved by the software vendors, drivers from the OEM/certified list, power plan for performance, BIOS settings documented.
 * Managed by Intune/SCCM (`software-deployment`); local admin removed; BitLocker on; EDR installed (`backup-security`).
 * Antivirus exclusions only as the software vendor documents and security approves.
@@ -53,6 +58,8 @@ Size RAM from measurement: peak memory on your largest projects with typical app
 | Short-term staff and partners | Weak or unstable home internet |
 | Fast onboarding and offboarding | Peripherals (3D mice, pen tablets) poorly supported by the protocol |
 
+* Platform examples, not recommendations: Azure Virtual Desktop or Windows 365, Citrix,
+  Omnissa Horizon (formerly VMware Horizon), Amazon WorkSpaces or AWS GPU instances.
 * Use **GPU-backed VMs** for BIM and CAD, sized like a physical tier; check the software vendor's support statement for virtualised use and the licence terms for virtual machines.
 * Put the VMs next to the data (same region as file servers or CDE cache).
 * Pilot with real projects: measure latency, frame rate, model open and sync times; set a latency target with users.

@@ -1,6 +1,6 @@
 ---
 name: help-desk
-description: Runs a service desk process - intake channels and required ticket fields, categories, a priority matrix (impact x urgency), SLAs, response templates (acknowledge, need info, resolved), knowledge base articles, escalation tiers, incident vs problem vs request, metrics (first response time, resolution time, reopen rate, CSAT) and a weekly review. Use when the user sets up or improves a help desk, writes ticket templates or SLAs, defines priorities and escalation, or reviews support metrics. Not for fixing a specific workstation fault (it-support).
+description: Runs a service desk process - intake channels and required ticket fields, categories, a priority matrix (impact x urgency), SLAs, response templates (acknowledge, need info, resolved), knowledge base articles, escalation tiers, incident vs problem vs request, the firm's one IT joiner, mover and leaver checklist (accounts, licences, CDE, VPN, devices), AEC categories (design software licences, CDE access, model performance), metrics (first response time, resolution time, reopen rate, CSAT) and a weekly review. Use when the user sets up or improves a help desk, writes ticket templates or SLAs, defines priorities and escalation, provisions or removes IT access for a starter or leaver, or reviews support metrics. Not for fixing a specific workstation fault (it-support) or the HR side of joining and leaving (onboarding-offboarding).
 ---
 
 # Help desk process
@@ -19,7 +19,18 @@ One front door (portal or shared mailbox that creates tickets); chat and phone a
 ## 2. Types and categories
 
 * **Incident**: something broken. **Service request**: something new (access, install, equipment). **Problem**: the unknown cause behind repeated incidents.
-* Keep categories short (8-15) and two levels at most, e.g. Hardware, Software, Account and access, Network, Printing, Collaboration platform, Request. Review unused and "Other" monthly.
+* Keep categories short (8-15) and two levels at most. Review unused and "Other" monthly.
+
+| Category | Sub-categories (AEC examples) | Route to |
+|---|---|---|
+| Hardware | Workstation, laptop, monitor, 3D mouse | Service desk |
+| Design software | Licence error, crash, install, add-in | Service desk, then `it-support` |
+| Model performance | Slow open or sync, file size, warnings | BIM manager (`revit-model-health`); `it-support` if one machine only |
+| CDE access | Internal or partner access, sync client, permissions | CDE admin (`cde-administration`) |
+| Account and access | Joiner, mover, leaver, password, MFA | Service desk (section 10) |
+| Network and VPN | Office, remote, file shares | Systems |
+| Printing and plotting | Large-format plotters, PDF printers | Service desk |
+| Request | Equipment, new software (`license-management`) | Service desk |
 
 ## 3. Priority matrix
 
@@ -28,6 +39,9 @@ One front door (portal or shared mailbox that creates tickets); chat and phone a
 | **Many users / whole site** | P1 | P2 | P3 |
 | **Team or key deliverable** | P2 | P3 | P4 |
 | **One user** | P3 | P4 | P4 |
+
+A submission or tender deadline within 48 h raises urgency one level (for example a
+licence error for one user becomes P2). Record the deadline in the ticket.
 
 ## 4. SLAs (set your own targets)
 
@@ -59,7 +73,7 @@ Escalate with notes, steps tried and logs; the ticket owner stays the single con
 
 ## 7. Knowledge base
 
-One article per issue: symptom (in the user's words), cause, fix steps, who may do it, last reviewed date. Write an article when a fix is used a second time; link articles from resolved tickets; review stale articles quarterly.
+One article per issue, from [templates/kb-article.md](templates/kb-article.md): symptom (in the user's words), cause, fix steps, who may do it, last reviewed date. Write an article when a fix is used a second time; link articles from resolved tickets; review stale articles quarterly.
 
 ## 8. Incident vs problem
 
@@ -77,6 +91,29 @@ Recurring incidents (e.g. 3+ with the same symptom in a month) open a **problem*
 | Top categories and repeat requesters | Problems, training, KB gaps |
 
 Weekly 30-minute review: SLA breaches, oldest tickets, top 5 categories, new problems, KB articles to write, one improvement action with an owner.
+
+## 10. Joiners, movers and leavers (IT access)
+
+The firm's one checklist for IT access. HR triggers it (`onboarding-offboarding`); the
+service desk runs it as a standard service request, one ticket per person, with the date
+and person for each line.
+
+| Order | Item | Joiner (ready before day 1) | Leaver (last day; same hour if dismissed) |
+|---|---|---|---|
+| 1 | Directory account and SSO groups by role | Create; add role groups | Disable sign-in, revoke sessions and tokens, reset MFA |
+| 2 | Email and calendars | Mailbox, distribution lists | Convert to shared mailbox or forward to the manager for an agreed period; out-of-office |
+| 3 | Design software licences | Assign via group (`license-management`) | Remove from groups; reclaim seats the same day |
+| 4 | CDE and project platforms | Add to projects by role (`cde-administration`) | Remove from every project; check files owned in WIP; stop desktop sync |
+| 5 | VPN, remote access, Wi-Fi certificates | Enrol | Revoke |
+| 6 | Shared vaults, admin and service accounts | Grant only what the role needs | Rotate any shared secret the person knew |
+| 7 | Vendor portals, cloud and AI tools outside SSO | Add from the AI and SaaS registers | Remove; transfer ownership of flows and files (`low-code-automation`) |
+| 8 | Devices and phone | Issue from the asset register, enrolled in Intune/SCCM | Collect; wipe; update the asset register |
+| 9 | Building access | Badge | Disable badge |
+
+**Movers:** apply the joiner rows for the new role and the leaver rows for access the old
+role needed; review licence and CDE access with the new manager within one week.
+**Check:** a monthly report of enabled accounts with no HR record, and of licences or CDE
+members belonging to disabled accounts.
 
 ## Resources
 

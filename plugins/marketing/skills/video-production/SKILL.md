@@ -46,8 +46,11 @@ Editors: DaVinci Resolve, Premiere Pro, CapCut, Camtasia; check current licences
 * **Structure**: hook (first seconds) → value (problem, solution, proof) → call to action.
 * **Pacing**: cut dead air and repeats, change shot every few seconds in short-form, keep
   demos at viewer speed with zooms on the part that matters.
-* **Captions**: burnt-in (always visible, for feeds) or SRT/VTT sidecar (searchable,
-  toggleable, for YouTube and websites). Proofread names and terms.
+* **Captions** (the one home for subtitle rules): at most 2 lines, about 42 characters
+  per line, each on screen about 1-7 s, split at phrase boundaries; burnt-in (always
+  visible, for feeds) or SRT/VTT sidecar (searchable, toggleable, for YouTube and
+  websites). Proofread names and terms against the glossary (`translation-glossary`).
+  Generate them with `ai-voice-audio`.
 * **Music**: licensed for the use (commercial, platform, duration) or royalty-free with
   terms kept on file; duck under speech.
 * **Brand**: short intro or logo sting, lower thirds, consistent fonts and colours, end
@@ -82,8 +85,11 @@ no rapid flashing; sufficient text contrast and on-screen time; transcript on th
 ## 8. AI tools and rights
 
 * AI voice-over, transcription, subtitles and voice cloning: see `ai-voice-audio`.
-* AI B-roll or images (`ai-render`): check the tool's commercial-use terms, avoid real
-  people and brands, disclose where the platform or law requires it.
+* Generative video (for example OpenAI Sora, Google Veo, Runway; check current versions):
+  read the plan's commercial-use and ownership terms, avoid real people and brands,
+  keep the prompt and output record, and disclose where the platform or law requires it
+  (EU AI Act Art. 50 for deepfakes; see `ai-voice-audio`). AI stills of buildings:
+  `ai-render`.
 * Releases signed by everyone recognisable on camera; permission to film on site; client
   approval for their projects, logos and staff.
 * AEC/BIM: model flythroughs and walkthroughs come from `render-engines`; edit them here.

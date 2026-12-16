@@ -1,6 +1,6 @@
 ---
 name: digital-strategy
-description: Writes a digital and BIM strategy for an AEC firm - current-state maturity assessment, vision and goals tied to business outcomes, a capability roadmap across people, process, technology and data, governance and decision rights, standards, training, budget and KPIs, and change management. Use when the user prepares or reviews a firm-wide digital or BIM strategy, assesses digital maturity, plans a multi-year roadmap or sets digital KPIs. Not for a single project's BIM execution plan (bep-builder), ISO 19650 process detail (iso-19650) or the case for one pilot (innovation-proposal).
+description: Writes a digital and BIM strategy for an AEC firm - current-state maturity assessment with defined levels 1-5 per area, vision and goals tied to business outcomes, a capability roadmap across people, process, technology and data, governance and decision rights, standards, training, budget and KPIs, and change management, including tying goals to Vietnam's mandatory BIM roadmap. Use when the user prepares or reviews a firm-wide digital or BIM strategy, assesses digital maturity, plans a multi-year roadmap or sets digital KPIs. Not for a single project's BIM execution plan (bep-builder), ISO 19650 process detail (iso-19650) or the case for one pilot (innovation-proposal).
 ---
 
 # Digital strategy
@@ -8,7 +8,9 @@ description: Writes a digital and BIM strategy for an AEC firm - current-state m
 ## 1. Current state
 
 Assess each area 1-5 with evidence (interviews, project samples, tool and licence data),
-not opinion alone.
+not opinion alone. Score against the level descriptions in
+[references/maturity-levels.md](references/maturity-levels.md) so two assessors give the
+same score.
 
 | Area | Look at |
 |---|---|
@@ -22,6 +24,10 @@ not opinion alone.
 Output: a heat map per area and office or discipline, with the 5-10 biggest gaps.
 
 ## 2. Vision and goals
+
+Vietnamese firms: tie goals and roadmap dates to the mandatory BIM roadmap (Decision
+258/QD-TTg, Decree 175/2024/ND-CP Article 8 and its successors); the legal detail and
+dates are kept in `vietnam-bim` (management plugin).
 
 Link every goal to a business outcome the board already tracks: margin, win rate,
 rework, programme certainty, client retention, staff retention, carbon. Example form:
@@ -45,7 +51,8 @@ the gaps, not from a vendor list; new technology enters through `tech-radar-aec`
 * Decision rights: who approves new tools, standards changes and spend.
 * One firm standard (templates, naming, BEP template) with versioning; projects may
   deviate only with recorded approval. See `iso-19650`, `bep-builder`, `naming-convention`.
-* Data and AI policy: classes of data and permitted tools (see `ai-in-aec`).
+* Data and AI policy: data classes and permitted tools (`ai-security`); which AI use
+  cases to pursue (`ai-in-aec`).
 
 ## 5. Training
 

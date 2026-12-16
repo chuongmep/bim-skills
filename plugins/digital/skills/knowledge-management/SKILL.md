@@ -50,8 +50,16 @@ notes and decisions on the wiki.
 
 ## 6. Keep it alive
 
-* Review date on every page and library item; the owner gets a reminder.
-* Report: pages past review, most searched terms with no result, most viewed pages.
+* Metadata on every page and library item: `owner`, `last_reviewed`, `review_by`
+  (default 12 months; 6 for fast-changing tool guides). The owner gets a reminder.
+* Monthly report, and where the data comes from:
+  * Pages past review: filter or query on `review_by` (SharePoint list view or Power
+    Automate, Confluence page properties report, Wiki.js metadata or API).
+  * Searches with no result and top queries: the platform's search analytics
+    (SharePoint/Microsoft Search usage reports, Confluence analytics on paid plans,
+    Wiki.js search logs if enabled; check what your plan includes).
+  * Most and least viewed pages: page analytics; pages unviewed for 12 months are
+    candidates to retire.
 * Retire or redirect outdated pages; staff stop trusting a wiki that holds old answers.
 * Write pages in plain language; long guides can be drafted with `document-writer`.
 

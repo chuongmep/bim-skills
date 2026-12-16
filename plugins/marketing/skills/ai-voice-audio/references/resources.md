@@ -9,7 +9,7 @@ maintained and matches your software version and license needs before depending 
 |---|---|
 | [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp) | Fast local Whisper speech-to-text in C/C++ |
 | [alphacep/vosk-api](https://github.com/alphacep/vosk-api) | Offline open-source speech recognition API |
-| [pnnbao97/VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) | Vietnamese TTS with voice cloning, on-device |
+| [pnnbao97/VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) | Vietnamese TTS with voice cloning, on-device; weights licence differs by model version (some non-commercial): see the tool map |
 
 ## Also useful
 

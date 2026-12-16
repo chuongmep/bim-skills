@@ -1,6 +1,6 @@
 ---
 name: onboarding-offboarding
-description: Manages the employee lifecycle administration - pre-boarding checklist, first day and first week, a 30-60-90 day plan, buddy, account and equipment requests, policy acknowledgements, probation review, and on leaving a knowledge handover, access removal, equipment return, exit interview and final pay items. Use when the user prepares for a new starter, writes an onboarding plan or checklist, runs a probation review, or handles a resignation or leaver. Not for role-specific tool or BIM training (training-program), hiring (recruitment) or IT account setup steps (it-support).
+description: Manages the employee lifecycle administration - pre-boarding checklist, first day and first week, a 30-60-90 day plan, buddy, account and equipment requests, policy acknowledgements, probation review, and on leaving a knowledge handover, access removal, equipment return, exit interview and final pay items. Use when the user prepares for a new starter, writes an onboarding plan or checklist, runs a probation review, or handles a resignation or leaver. Not for role-specific tool or BIM training (training-program), hiring (recruitment) or the IT steps to create and remove accounts, licences and CDE access (help-desk).
 ---
 
 # Onboarding and offboarding
@@ -12,7 +12,7 @@ contract and local law: check local labour law and HR policy.
 
 * [ ] Contract signed; right-to-work and personal details collected (minimum data, `hr-policy`)
 * [ ] Payroll, tax and benefits set up
-* [ ] Accounts, email, licences and equipment requested with a start date (`it-support`)
+* [ ] IT joiner request raised with start date and role; IT runs the joiner checklist in `help-desk` (accounts, email, licences, CDE, VPN, devices)
 * [ ] Desk, access badge, parking or remote kit arranged
 * [ ] Manager has a first-week schedule and a 30-60-90 plan draft
 * [ ] Buddy named and briefed
@@ -50,7 +50,8 @@ the first month, and flags problems early. Give the buddy time for it.
 ## Probation review
 
 * Agree criteria at the start; check in monthly.
-* Formal review before the probation end date (check the contract for the period).
+* Formal review before the probation end date (check the contract for the period; some
+  laws, such as Vietnam's, cap the length and require the result to be notified at the end).
 * Outcome in writing: confirm, extend with clear goals and support, or end per policy.
 * Use the confirmation letter template in `hr-policy`.
 
@@ -61,10 +62,10 @@ the first month, and flags problems early. Give the buddy time for it.
 | Resignation or termination recorded | HR | Date, notice period, last working day, written acknowledgement |
 | Handover plan | Manager | Open work, contacts, files, passwords to shared vaults, recorded in `knowledge-management` |
 | Client and team communication | Manager | Who takes over what, agreed wording |
-| Access removal | IT | All accounts, VPN, cloud, shared drives, building access on the last day (`backup-security`) |
+| Access removal | IT | HR raises the leaver request; IT runs the leaver checklist in `help-desk` (accounts, licences, CDE, VPN, devices, building access) on the last day |
 | Equipment return | IT, facilities | Laptop, phone, badge, keys; checked against the asset register |
 | Exit interview | HR | Reasons for leaving, what to keep and change; confidential, summarised for trends |
-| Final pay | HR, payroll | Salary to last day, unused leave, deductions, documents due (check local law) |
+| Final pay | HR, payroll | Salary to last day, unused leave, deductions, severance where due, documents to return (check local law; Vietnam: settle within 14 working days, social insurance book returned, see `hr-policy` references/vietnam.md) |
 | Records | HR | Archive file, apply retention rules (`hr-policy`) |
 
 Remove access the same day for involuntary leavers. Keep the offboarding checklist with

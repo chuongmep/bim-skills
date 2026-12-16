@@ -1,6 +1,6 @@
 ---
 name: it-support
-description: Troubleshoots workstations running BIM and CAD software (Revit, AutoCAD, Civil 3D, Navisworks, MicroStation, Archicad, Tekla, SketchUp) - structured triage (reproduce, scope, recent changes), installs and repairs with vendor installers and deployment packages, licence errors for named-user and network (FlexNet) licences, certified GPU drivers, add-in conflicts, profile and cache resets, network drives and VPN performance with large models, collecting logs such as Revit journal files, and when to escalate to vendor support. Use when a user reports a crash, slow model, failed install, licence error or graphics problem on a design workstation. Not for the ticket process itself (help-desk) or for model content problems like warnings and file size (revit-model-health).
+description: Troubleshoots workstations running BIM and CAD software (Revit, AutoCAD, Civil 3D, Navisworks, MicroStation, Archicad, Tekla, SketchUp) - structured triage (reproduce, scope, recent changes), installs and repairs with vendor installers and deployment packages, licence errors for named-user and network (FlexNet) licences, certified GPU drivers, add-in conflicts, profile and cache resets, network drives and VPN performance with large models, collecting logs such as Revit journal files, and when to escalate to vendor support. Use when a user reports a crash, slow model, failed install, licence error or graphics problem on a design workstation. Not for the ticket process or setting up and removing accounts for starters and leavers (help-desk) or for model content problems like warnings and file size (revit-model-health).
 ---
 
 # IT support for BIM and CAD workstations
@@ -31,8 +31,18 @@ description: Troubleshoots workstations running BIM and CAD software (Revit, Aut
 | Model | Typical cause | Check |
 |---|---|---|
 | Named user (cloud sign-in) | Not assigned, wrong account, offline too long, SSO issue | Vendor admin portal assignment; sign out and in; time and proxy settings |
-| Network licence (FlexNet or similar) | Server down, all seats used, firewall, wrong server variable | Licence server status and logs, port reachability, `LICPATH`/ADSKFLEX settings per vendor docs |
+| Network licence (FlexNet or similar) | Server down, all seats used, firewall, wrong server setting | Licence server status and logs, port reachability; for Autodesk the `ADSKFLEX_LICENSE_FILE` environment variable or the `LICPATH.lic` file (both name `port@server`) |
 | Standalone / node-locked | Hardware change, expired | Vendor licence manager tool |
+
+Check the entitlement type first: vendors have moved new sales to named-user licensing
+(Autodesk stopped selling new multi-user subscriptions in 2020; whether remaining
+multi-user renewals are still offered is unverified), so a "network licence" error may
+be a user on the wrong licence type. Entitlement questions go to `license-management`.
+
+Autodesk desktop licensing (verify for your version): Windows service *Autodesk Desktop
+Licensing Service* (`AdskLicensingService`) must be running; sign-in problems involve the
+*Autodesk Identity Manager* component; the licence type can be changed per product with
+the vendor's licensing helper or by resetting it from the product's sign-in screen.
 
 Fix via the vendor's documented tools and portals only. Never edit licence files or use unofficial tools; seat shortages go to `license-management`.
 
@@ -44,13 +54,13 @@ Fix via the vendor's documented tools and portals only. Never edit licence files
 
 ## 5. Add-in conflicts
 
-1. Start the app with no add-ins (move manifests aside or use the vendor's safe mode where available).
+1. Start the app with no add-ins (move manifests aside or use the vendor's safe mode where available). Revit manifests (`.addin`): `%ProgramData%\Autodesk\Revit\Addins\<year>` (all users) and `%AppData%\Autodesk\Revit\Addins\<year>` (this user); bundles in `%ProgramData%\Autodesk\ApplicationPlugins` and `%AppData%\Autodesk\ApplicationPlugins` also load.
 2. Re-enable in halves until the culprit is found.
 3. Check the add-in version matches the host version; update or remove it; report to the add-in owner.
 
 ## 6. Profile and cache resets
 
-Back up first, then rename (do not delete) the user's product settings folder, local cache and temp folders per the vendor's knowledge base. For worksharing products, a stale local copy is a common cause: save a new local from central. Clear the CDE desktop connector cache only with all work synced.
+Back up first, then rename (do not delete) the user's product settings folder, local cache and temp folders per the vendor's knowledge base. Revit (verify for your version): settings `%AppData%\Autodesk\Revit\Autodesk Revit <year>\Revit.ini`; cloud worksharing cache `%LocalAppData%\Autodesk\Revit\Autodesk Revit <year>\CollaborationCache` (clear only with all work synced). For worksharing products, a stale local copy is a common cause: save a new local from central. Clear the CDE desktop connector cache only with all work synced.
 
 ## 7. Network and VPN
 
@@ -61,10 +71,19 @@ Back up first, then rename (do not delete) the user's product settings folder, l
 
 | Item | Where |
 |---|---|
-| Journal / log files | e.g. Revit journals in the user's local app data folder; vendor docs give the path per product |
+| Journal / log files | Revit: `%LocalAppData%\Autodesk\Revit\Autodesk Revit <year>\Journals` (newest `journal.*.txt`); other products: vendor docs |
 | Crash reports (CER) | Vendor crash reporter, Windows Event Viewer (Application) |
 | System info | `msinfo32`, `dxdiag`, driver version, installed updates |
 | Licence logs | Licensing service and licence server debug logs |
+
+Read-only PowerShell to attach to the ticket:
+
+```powershell
+Get-ComputerInfo -Property OsName, OsVersion, OsBuildNumber, CsModel, CsTotalPhysicalMemory
+Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, DriverDate
+Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 10
+Get-Service AdskLicensingService | Select-Object Status, StartType
+```
 
 ## 9. Escalate to vendor support when
 

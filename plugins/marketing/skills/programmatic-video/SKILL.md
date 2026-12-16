@@ -12,7 +12,7 @@ Use code when videos repeat (same template, new data) or must be reproducible. F
 
 | Tool | Language | Best for | Output | Notes |
 |---|---|---|---|---|
-| [Remotion](https://github.com/remotion-dev/remotion) | React / TypeScript | Branded templates, data-driven social clips, product updates | MP4, WebM, GIF, stills | Agent skills: [remotion-dev/skills](https://github.com/remotion-dev/skills). Some organisations need a company licence: **check the current Remotion licence** |
+| [Remotion](https://github.com/remotion-dev/remotion) | React / TypeScript | Branded templates, data-driven social clips, product updates | MP4, WebM, GIF, stills | Agent skills: [remotion-dev/skills](https://github.com/remotion-dev/skills). Free for individuals and for companies with up to 3 people; companies with 4 or more need a paid Company License (Remotion 5 counts founders and contractors in headcount): **check the current Remotion licence** |
 | [Motion Canvas](https://github.com/motion-canvas/motion-canvas) | TypeScript | Animated explanations, diagrams synced to voice-over | Image sequence, video via exporter | Generator-based timeline, live editor |
 | [Manim Community](https://github.com/ManimCommunity/manim) | Python | Maths and technical animations, equations, graphs | MP4, GIF, PNG | Needs ffmpeg; LaTeX for equations |
 | [gifenc](https://github.com/mattdesl/gifenc) | JavaScript | Fast GIF encoding in browser or Node | GIF | Encoder only: you supply RGBA frames |
@@ -98,6 +98,15 @@ ffmpeg -i in.mp4 -vf "fps=12,scale=640:-1:flags=lanczos,split[a][b];[a]palettege
 1. One template with typed props (title, numbers, image URL, colours, language).
 2. Sheet or CSV → one JSON per row; validate types, text lengths and missing images.
 3. Loop: render each row to `out/<id>.mp4`; log id, status, duration, errors; retry failures.
+   [scripts/render_batch.py](scripts/render_batch.py) does steps 2-3 for Remotion (exit 1
+   if any row fails; re-run with only the failed rows):
+
+   ```bash
+   uv run scripts/render_batch.py rows.csv --composition Update --required title \
+     --max-length title=40 --numeric value --dry-run     # validate, write data/<id>.json
+   uv run scripts/render_batch.py rows.csv --composition Update --required title \
+     --max-length title=40 --numeric value               # render; log in render-log.csv
+   ```
 4. Test the longest and shortest rows first; set max lengths or auto-fit text.
 5. Render samples, review, then the batch. Parallelise per video across cores or machines;
    Remotion also has a Node API and cloud rendering (check current docs and costs).

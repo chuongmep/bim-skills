@@ -1,6 +1,6 @@
 ---
 name: recruitment
-description: Runs hiring end to end - role definition and job description (outcomes, must-have versus nice-to-have, inclusive language, salary range where required), sourcing channels, screening criteria, structured interviews with competency questions, scoring rubrics and panels, fair practical tasks, reference checks, offer letter content, candidate communication and rejection messages, and hiring metrics. Use when the user opens a role, writes a job ad, plans or scores interviews, designs a work sample, prepares an offer or rejection, or reviews hiring performance. Not for the new hire's first weeks (onboarding-offboarding) or employment policies (hr-policy).
+description: Runs hiring end to end - role definition and job description (outcomes, must-have versus nice-to-have, inclusive language, salary range and pay transparency rules such as the EU Pay Transparency Directive), sourcing channels, screening criteria, structured interviews with competency questions, scoring rubrics and panels, fair practical tasks, reference checks, offer letter content, candidate communication and rejection messages, and hiring metrics. Use when the user opens a role, writes a job ad, plans or scores interviews, designs a work sample, prepares an offer or rejection, or reviews hiring performance. Not for the new hire's first weeks (onboarding-offboarding) or employment policies (hr-policy).
 ---
 
 # Recruitment
@@ -28,6 +28,11 @@ Agree with the hiring manager before writing anything:
 * Separate must-have and nice-to-have lists; keep must-haves short so capable people apply.
 * Inclusive language: neutral wording, no age or gender coded terms, no "native speaker"
   unless essential, no degree requirement the work does not need.
+* Pay transparency: the EU Pay Transparency Directive (EU) 2023/970 requires the starting
+  pay or its range to be given before the interview (in the ad or earlier) and bans
+  asking about pay history. Its transposition deadline was 2026-06-07, but many member
+  states were late, so check the national law; several US states and cities have similar
+  rules. Never ask salary history where it is banned.
 * State the salary range where law or policy requires it (check local law), plus benefits,
   flexibility, accessibility adjustments on request, and how to apply.
 * Technical or AEC roles: name the tools and standards actually used.
@@ -76,7 +81,9 @@ questions on family, religion, health or other protected matters (check local la
   benefits, hours, location, probation, conditions, acceptance deadline.
 * Tell every candidate the timeline and keep it. Rejections: prompt, kind, short, with
   feedback for interviewees if policy allows (`email-writer`).
-* Keep candidate data only as long as policy allows (`hr-policy`).
+* Keep candidate data only as long as policy allows (`hr-policy`). Keeping a CV for future
+  roles needs the candidate's consent (GDPR; Vietnam's Personal Data Protection Law
+  2025); ask at rejection and record the answer.
 
 ## 7. Metrics
 
