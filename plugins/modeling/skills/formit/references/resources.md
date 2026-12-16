@@ -7,4 +7,4 @@ maintained and matches your software version and license needs before depending 
 
 | Repository | Use |
 |---|---|
-| [FormIt3D/FormItExamplePlugins](https://github.com/FormIt3D/FormItExamplePlugins) | Official FormIt plugin examples and utilities |
+| [FormIt3D/FormItExamplePlugins](https://github.com/FormIt3D/FormItExamplePlugins) | Official FormIt plugin examples; no longer developed (last change 2022, FormIt in maintenance mode) |

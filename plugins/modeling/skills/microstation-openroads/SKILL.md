@@ -1,6 +1,6 @@
 ---
 name: microstation-openroads
-description: Works in the Bentley design stack - MicroStation fundamentals (DGN, WorkSpaces and WorkSets, DGNLib standards, levels, references, design and sheet models, item types, geographic coordinate systems), OpenBuildings Designer for building models, OpenRoads Designer for terrain, horizontal and vertical geometry, templates and corridors (high level), sharing through iTwin, iModels and iModelHub, and IFC exchange. Use when the user models, references or publishes in MicroStation, OpenBuildings or OpenRoads, sets up Bentley standards, or exchanges Bentley models through IFC or iModels. Not for road design rules (alignment-corridor, earthworks), IFC for infrastructure schemas (ifc-infrastructure) or AutoCAD/Civil 3D (autocad, civil3d).
+description: Works in the Bentley design stack - MicroStation fundamentals (DGN, WorkSpaces and WorkSets, DGNLib standards, levels, references, design and sheet models, item types, geographic coordinate systems), OpenBuildings Designer for building models, OpenRoads Designer for terrain, horizontal and vertical geometry, templates and corridors (high level), sharing through the iTwin Platform and iModels (formerly iModelHub) with iTwin Synchronizer connectors, and IFC exchange. Use when the user models, references or publishes in MicroStation, OpenBuildings or OpenRoads, sets up Bentley standards, or exchanges Bentley models through IFC or iModels. Not for road design rules (alignment-corridor, earthworks), IFC for infrastructure schemas (ifc-infrastructure) or AutoCAD/Civil 3D (autocad, civil3d).
 ---
 
 # MicroStation, OpenBuildings and OpenRoads
@@ -49,9 +49,10 @@ current version and the organisation's WorkSpace before applying the details bel
 
 ## Sharing: iTwin and iModels
 
-* An **iModel** is a read-mostly, versioned database of the project, kept on
-  **iModelHub** (the iTwin platform). Connectors (synchronizers) bring DGN, DWG, RVT and
-  IFC in and update the iModel on each change.
+* An **iModel** is a read-mostly, versioned database of the project, hosted on the
+  **iTwin Platform** (iModels API; the older iModelHub API is retired). Connectors, run
+  through **iTwin Synchronizer** (desktop client or portal) or the Synchronization API,
+  bring DGN, DWG, RVT and IFC in and update the iModel on each change.
 * Use iModels for review, clash and digital-twin use; keep authoring in the DGNs.
 * Map the connector jobs to the WorkSet folders and run them on a schedule.
 * ProjectWise (if used) manages the files; keep references relative to it.
@@ -69,5 +70,8 @@ current version and the organisation's WorkSpace before applying the details bel
 
 * Check working units (master unit, sub unit, resolution) in the seed file; a reference
   attached with a different unit setting shows at the wrong size. US projects: survey vs
-  international foot.
-* General unit checks: `cad-interop`.
+  international foot (`cad-interop`).
+
+## Resources
+
+iTwin.js and iModel tools: [references/resources.md](references/resources.md).

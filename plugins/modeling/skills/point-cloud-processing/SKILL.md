@@ -1,6 +1,6 @@
 ---
 name: point-cloud-processing
-description: Registers and prepares laser scan and photogrammetry point clouds for design use - scanner types (terrestrial, mobile/SLAM, photogrammetry, drone LiDAR), registration with targets, cloud-to-cloud and control points, error reports and acceptance, georeferencing to survey control, cleaning, segmentation and classification, decimation, formats (E57, LAS/LAZ, RCP/RCS, PTS/XYZ), tools, file sizes and indexing, accuracy versus precision, and a deliverable spec with USIBD LOA levels. Use when the user plans a scan survey, registers or cleans scans, checks a registration report, picks a point cloud format, or writes a scan deliverable spec. Not for modelling from the cloud (scan-to-bim).
+description: Registers and prepares laser scan and photogrammetry point clouds for design use - scanner types (terrestrial, mobile/SLAM, photogrammetry, drone LiDAR), registration with targets, cloud-to-cloud and control points, error reports and acceptance, georeferencing to survey control, cleaning, segmentation and classification, decimation, formats (E57, LAS/LAZ, RCP/RCS, PTS/XYZ), PDAL and CloudCompare commands, a LAS/LAZ header check script, tools, file sizes and indexing, accuracy versus precision, and a deliverable spec with USIBD LOA levels. Use when the user plans a scan survey, registers or cleans scans, checks a registration report, picks a point cloud format, or writes a scan deliverable spec. Not for modelling from the cloud (scan-to-bim).
 ---
 
 # Point cloud processing
@@ -52,6 +52,22 @@ Combine methods (TLS for the building, drone for the site) and register them to 
 
 Tools (check current offerings and format support): Autodesk ReCap, Leica Cyclone, Trimble RealWorks, FARO Scene, CloudCompare (open source), PDAL (open-source pipelines).
 
+Check and convert from the command line:
+
+```bash
+uv run scripts/pointcloud_summary.py scan.laz         # CRS, unit, bbox, count, classes; exit 1 = findings
+pdal info --summary scan.laz                           # bbox, point count, CRS
+pdal info --metadata scan.laz                          # full header, scale, offset, VLRs
+pdal translate scan.las scan.laz                       # compress LAS to LAZ
+pdal translate scan.laz thin.laz filters.voxelcenternearestneighbor \
+  --filters.voxelcenternearestneighbor.cell=0.01       # one point per 10 mm voxel (in the CRS unit)
+CloudCompare -SILENT -O scan.e57 -SS SPATIAL 0.005 -C_EXPORT_FMT LAS -SAVE_CLOUDS   # 5 mm spacing
+```
+
+`pointcloud_summary.py` flags a missing CRS, a non-metre CRS unit, coordinates more than
+10 000 units from the origin and an empty file. It reads LAS and LAZ headers with the
+standard library; per-class counts need uncompressed LAS. For E57 use `pdal info`.
+
 * Size: a building can be tens to hundreds of GB raw. Index (RCP/RCS) on local SSD; do not open from a network share.
 * Deliver per-level or per-zone files plus one overview file.
 
@@ -72,7 +88,8 @@ Deliverable spec checklist:
 
 ## Units
 
-* E57 and LAS store coordinates in metres; Revit internal units are feet, so check the insertion and scale on link.
+* E57 is in metres by specification. LAS/LAZ store scaled integers in the unit of the CRS in the header (US State Plane clouds are often in US survey feet), with a scale and offset; read them with `pointcloud_summary.py` or `pdal info --metadata` before linking.
+* Revit internal units are feet; check the insertion and scale on link.
 * Scanner software may export in the session's display units (mm, ft) for PTS/XYZ; the file does not say, so record it.
 * General unit checks: `cad-interop`.
 
