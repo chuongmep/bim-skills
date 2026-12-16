@@ -107,11 +107,17 @@ Use one route or the other, not both, so a skill is not loaded twice.
 ### Claude.ai and Claude Desktop
 
 1. Download the `<skill>.zip` files you want from the repository's
-   [Releases](../../../releases) page (or build them with `uv run scripts/package_skills.py`,
+   [Releases](https://github.com/chuongmep/bim-skills/releases/latest) page (or build them with `uv run scripts/package_skills.py`,
    output in `dist/skills/`).
-2. *Settings > Capabilities*: turn on code execution, then *Skills > Upload skill*, one zip
-   per skill.
-3. In the hosted sandbox network access may be limited: if `ifcopenshell` is not
+2. *Settings > Capabilities*: turn on **Code execution and file creation** (called
+   *Create and edit files* in the newer Settings layout). On Team/Enterprise an owner must
+   enable skills under *Organization settings > Plugins & skills*.
+3. Upload one zip per skill:
+   - *Customize > Skills* (claude.ai/customize/skills): **+** > **Create skill** > **Upload a skill**, or
+   - in the newer sidebar, *Plugins* > **Add** > **Upload plugin**.
+
+   Then switch the skill on in your skills list.
+4. In the hosted sandbox network access may be limited: if `ifcopenshell` is not
    available there, use the skills for guidance and run the scripts locally.
 
 ### OpenAI Codex (CLI, IDE extension, app)

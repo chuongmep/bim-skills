@@ -59,7 +59,7 @@ skills folder. Run it again to update. Pick agents or plugins with `--agent` and
 | Agent | How |
 |---|---|
 | **Claude Code** | `/plugin marketplace add chuongmep/bim-skills` then `/plugin install coordination@bim-skills` (adds commands and agents) |
-| **Claude.ai / Desktop** | Upload a `<skill>.zip` from [Releases](../../releases/latest) in *Settings > Capabilities > Skills* |
+| **Claude.ai / Desktop** | Turn on code execution, then upload a `<skill>.zip` from [Releases](https://github.com/chuongmep/bim-skills/releases/latest) in *Customize > Skills* (or *Plugins > Add > Upload plugin*) — [details](docs/installation.md#claudeai-and-claude-desktop) |
 | **Codex · Gemini CLI · Copilot · Cursor · OpenCode** | `npx skills add chuongmep/bim-skills -a codex`, or the installer, e.g. `… \| bash -s -- --agent codex --agent gemini` |
 
 Per-tool folders, options, offline install and uninstall: **[docs/installation.md](docs/installation.md)**.
