@@ -75,3 +75,9 @@ Keep the stack non-destructive until the end.
 * Exports to glTF are in metres; FBX export has its own scale option. Check the receiving
   tool with a known dimension.
 * General unit checks: `cad-interop`.
+
+## References
+
+* [awesome-blender](https://github.com/agmmnn/awesome-blender): curated list of Blender
+  add-ons, tools, tutorials, asset libraries and community resources. Check an add-on's
+  supported Blender version and licence before using it on a project.
