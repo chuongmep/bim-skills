@@ -5,7 +5,31 @@ Every skill is a self-contained folder (`SKILL.md` plus optional `scripts/`,
 so the same folders work in Claude, Codex, Gemini CLI, GitHub Copilot, Cursor and
 OpenCode. Only the folder each tool reads differs.
 
-## 1. One-line installer (any tool)
+## 1. `npx skills add` (any tool, needs Node.js)
+
+The [`skills` CLI](https://github.com/vercel-labs/skills) reads the skills straight from
+GitHub (it finds them through `.claude-plugin/marketplace.json`) and copies them into each
+agent's folder. Nothing to download by hand.
+
+```bash
+npx skills add chuongmep/bim-skills                       # choose skills and agents from a list
+npx skills add chuongmep/bim-skills --list                # list the skills, install nothing
+npx skills add chuongmep/bim-skills --skill ifc --skill clash-detection -a claude-code -g
+npx skills add chuongmep/bim-skills#v0.2.0 --skill ifc    # a specific release
+```
+
+| Option | Meaning |
+|---|---|
+| `--skill NAME` (repeat) | Only these skills (`'*'` for all) |
+| `-a NAME` (repeat) | Only these agents, e.g. `claude-code`, `codex`, `cursor`, `gemini-cli`, `github-copilot`, `opencode` |
+| `-g` | Install for your user (home folder) instead of the current project |
+| `-y` | No prompts (scripts and CI) |
+| `--copy` | Copy files instead of linking them from `.agents/skills` |
+
+Update with `npx skills update`, remove with `npx skills remove NAME`. The CLI installs
+skills only: for the Claude Code commands and agents use the plugin marketplace (below).
+
+## 2. One-line installer (any tool, no Node.js)
 
 ```bash
 # macOS / Linux
@@ -45,7 +69,7 @@ curl -fsSL https://github.com/chuongmep/bim-skills/releases/latest/download/inst
 From a clone, run `./install.sh` or `.\install.ps1` directly: it installs the skills of
 that checkout, which is handy while editing them.
 
-## 2. Per tool
+## 3. Per tool
 
 ### Claude Code
 
@@ -150,7 +174,7 @@ Any tool that reads the Agent Skills format: use `--agent agents` (writes
 Tools change these folders from time to time; if a skill does not appear, check the
 tool's own documentation and use `--source` with a manual copy.
 
-## 3. How releases are built
+## 4. How releases are built
 
 Pushing a tag `vX.Y.Z` that matches `metadata.version` in
 `.claude-plugin/marketplace.json` (or running the *Release* workflow by hand) validates

@@ -60,13 +60,25 @@ def frontmatter(path: Path, report: Report) -> tuple[dict, str] | None:
     return meta, text[end + 4 :]
 
 
-def check_links(path: Path, text: str, report: Report) -> None:
+def check_links(path: Path, text: str, report: Report, inside: Path | None = None) -> None:
+    """Report broken relative links; with ``inside``, also links that leave that folder.
+
+    Skills are installed one by one (installers, ``npx skills add``), so a link out of the
+    skill folder breaks once the skill is copied on its own.
+    """
     for target in LINK.findall(text):
         if target.startswith(("http://", "https://", "mailto:", "#")):
             continue
         clean = target.split("#", 1)[0]
-        if clean and not (path.parent / clean).exists():
+        if not clean:
+            continue
+        resolved = (path.parent / clean).resolve()
+        if not resolved.exists():
             report.error(path, f"broken relative link: {target}")
+        elif inside is not None and not resolved.is_relative_to(inside.resolve()):
+            report.error(
+                path, f"link leaves the skill folder: {target} (name the other skill in text instead)"
+            )
 
 
 def check_skill(skill_dir: Path, report: Report) -> str | None:
@@ -100,7 +112,10 @@ def check_skill(skill_dir: Path, report: Report) -> str | None:
     lines = body.count("\n")
     if lines > MAX_SKILL_LINES:
         report.warn(skill_md, f"{lines} lines; move detail to references/ (target < {MAX_SKILL_LINES})")
-    check_links(skill_md, body, report)
+    check_links(skill_md, body, report, inside=skill_dir)
+    for md in sorted(skill_dir.rglob("*.md")):
+        if md != skill_md:
+            check_links(md, md.read_text(encoding="utf-8"), report, inside=skill_dir)
 
     for script in sorted((skill_dir / "scripts").glob("*.py")) if (skill_dir / "scripts").is_dir() else []:
         source = script.read_text(encoding="utf-8")

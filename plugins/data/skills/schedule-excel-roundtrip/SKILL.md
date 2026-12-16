@@ -41,8 +41,8 @@ change: key, validate, diff, write, verify.
 | Empty cell | Decide: "leave unchanged" (default) or "clear value"; never both silently |
 | Element (ElementId) values (Level, Material) | Export the name, import by looking the name up; reject unknown names |
 
-Instance vs type, StorageType and the return value of `Set`: `revit-api`
-[parameters reference](../../../programming/skills/revit-api/references/parameters.md).
+Instance vs type, StorageType and the return value of `Set`:
+`references/parameters.md` in the `revit-api` skill.
 
 ## Import procedure
 

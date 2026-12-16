@@ -5,6 +5,15 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+### Added
+
+* Install with `npx skills add chuongmep/bim-skills` (the open `skills` CLI) for any agent.
+  CI checks that the CLI finds every skill and installs them on Linux and Windows; the
+  release checks an install from the new tag.
+
+* `validate_repo.py` rejects links in a skill's Markdown that point outside the skill
+  folder, since skills are installed one by one.
+
 ### Changed
 
 * The former `planning` plugin (ISO 19650, BEP, EIR, MIDP, naming, classification) is now

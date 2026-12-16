@@ -18,6 +18,22 @@ def test_repository_is_valid(capsys) -> None:
     assert code == 0, output
 
 
+def test_links_must_stay_inside_the_skill(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(validate, "ROOT", tmp_path)
+    skill = tmp_path / "plugins" / "p" / "skills" / "a"
+    (skill / "references").mkdir(parents=True)
+    (skill / "references" / "ok.md").write_text("x", encoding="utf-8")
+    other = tmp_path / "plugins" / "p" / "skills" / "b" / "SKILL.md"
+    other.parent.mkdir(parents=True)
+    other.write_text("x", encoding="utf-8")
+    report = validate.Report()
+    text = "[ok](references/ok.md) [out](../b/SKILL.md) [gone](missing.md)"
+    validate.check_links(skill / "SKILL.md", text, report, inside=skill)
+    assert len(report.errors) == 2
+    assert "leaves the skill folder: ../b/SKILL.md" in report.errors[0]
+    assert "broken relative link: missing.md" in report.errors[1]
+
+
 def test_every_skill_packages_with_skill_md_at_top(tmp_path: Path) -> None:
     assert package.main(["--out", str(tmp_path)]) == 0
     archives = sorted(tmp_path.glob("*.zip"))

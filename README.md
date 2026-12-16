@@ -31,6 +31,18 @@ from modelling to facility management, in any agent that reads [Agent Skills](ht
 ## Install
 
 ```bash
+# Any agent, with Node.js: pick skills and agents from a list
+npx skills add chuongmep/bim-skills
+```
+
+The [`skills` CLI](https://github.com/vercel-labs/skills) works with Claude Code, Codex,
+Cursor, Gemini CLI, Copilot, OpenCode and many more. Add `--skill ifc` for one skill,
+`-a claude-code` for one agent, `-g` to install for your user instead of the project,
+`--list` to see the skills first.
+
+Without Node.js, use the installer:
+
+```bash
 # macOS / Linux
 curl -fsSL https://github.com/chuongmep/bim-skills/releases/latest/download/install.sh | bash
 ```
@@ -48,7 +60,7 @@ skills folder. Run it again to update. Pick agents or plugins with `--agent` and
 |---|---|
 | **Claude Code** | `/plugin marketplace add chuongmep/bim-skills` then `/plugin install coordination@bim-skills` (adds commands and agents) |
 | **Claude.ai / Desktop** | Upload a `<skill>.zip` from [Releases](../../releases/latest) in *Settings > Capabilities > Skills* |
-| **Codex · Gemini CLI · Copilot · Cursor · OpenCode** | Installer, e.g. `… \| bash -s -- --agent codex --agent gemini` |
+| **Codex · Gemini CLI · Copilot · Cursor · OpenCode** | `npx skills add chuongmep/bim-skills -a codex`, or the installer, e.g. `… \| bash -s -- --agent codex --agent gemini` |
 
 Per-tool folders, options, offline install and uninstall: **[docs/installation.md](docs/installation.md)**.
 

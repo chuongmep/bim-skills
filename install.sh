@@ -80,7 +80,7 @@ fi
 
 # Locate the skills: --source, the clone this script sits in, or a downloaded bundle.
 TMP=""
-cleanup() { [ -n "$TMP" ] && rm -rf "$TMP"; }
+cleanup() { if [ -n "$TMP" ]; then rm -rf "$TMP"; fi; }
 trap cleanup EXIT
 SCRIPT_DIR=""
 if [ -f "${BASH_SOURCE[0]:-}" ]; then   # empty when piped from curl

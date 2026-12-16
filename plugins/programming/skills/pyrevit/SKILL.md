@@ -93,5 +93,5 @@ signed installer point to a C# add-in (`revit-api`). Graph-based one-off work: `
 
 * `AsDouble()` returns internal units (feet, square feet, radians). Convert with
   `DB.UnitUtils.ConvertFromInternalUnits(v, DB.UnitTypeId.Millimeters)`; details in the
-  `revit-api` [units reference](../revit-api/references/units.md).
+  `references/units.md` in the `revit-api` skill.
 * General unit checks: `cad-interop`.

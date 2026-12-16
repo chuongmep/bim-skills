@@ -71,6 +71,8 @@ jobs:
 
           ## Install
 
+          Any agent (Node.js): \`npx skills add ${GITHUB_REPOSITORY}\`
+
           macOS / Linux: \`curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install.sh | bash\`
 
           Windows: \`irm https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install.ps1 | iex\`
@@ -112,3 +114,12 @@ jobs:
           foreach ($p in ".claude\skills", ".agents\skills", ".gemini\skills", ".github\skills") {
             if (-not (Test-Path (Join-Path $dir "$p\ifc\SKILL.md"))) { throw "missing $p" }
           }
+      - name: npx skills add from the tag on GitHub
+        shell: bash
+        env:
+          DISABLE_TELEMETRY: "1"
+        run: |
+          home="$RUNNER_TEMP/npx-home"; mkdir -p "$home"
+          export HOME="$home" USERPROFILE="$home"
+          npx -y skills@1.11.0 add "${GITHUB_REPOSITORY}#${TAG}" --skill ifc -a claude-code -g -y
+          test -f "$home/.claude/skills/ifc/SKILL.md"

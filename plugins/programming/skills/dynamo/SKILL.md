@@ -96,5 +96,5 @@ OUT = walls
 
 * Revit API values in Python nodes are in internal units (feet, radians); Dynamo nodes
   show values in the project's display units. Convert in Python with `UnitUtils`; see
-  `revit-api` [units reference](../revit-api/references/units.md).
+  `references/units.md` in the `revit-api` skill.
 * General unit checks: `cad-interop`.

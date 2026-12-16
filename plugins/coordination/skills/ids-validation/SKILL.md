@@ -34,7 +34,8 @@ uv run scripts/ids_validate.py requirements.ids model.ifc \
 | `--bcf` | IfcTester BCF, open it in any BCF-capable viewer (Solibri, BIMcollab, Bonsai) |
 | `--filter-version` | skip specifications whose `ifcVersion` does not match the model |
 
-Try it on the sample: `uv run scripts/ids_validate.py templates/sample-requirements.ids ../../../../examples/sample-model.ifc`
+Try it on the sample model in the bim-skills repository (`examples/sample-model.ifc`):
+`uv run scripts/ids_validate.py templates/sample-requirements.ids <path>/sample-model.ifc`
 finds the wall without `Pset_WallCommon.FireRating`.
 
 ## Reading results

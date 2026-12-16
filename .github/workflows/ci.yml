@@ -63,6 +63,46 @@ jobs:
           uv run --no-project plugins/data/skills/ifc/scripts/ifc_summary.py examples/sample-model.ifc
           uv run --no-project plugins/coordination/skills/clash-detection/scripts/ifc_clash.py examples/sample-model.ifc --help
 
+  npx-skills:
+    name: npx skills add (${{ matrix.os }})
+    needs: validate
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      # Pinned so a new CLI release cannot break CI by surprise; bump it on purpose.
+      SKILLS_CLI: skills@1.11.0
+      DISABLE_TELEMETRY: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: The CLI finds every skill and nothing else
+        run: |
+          npx -y "$SKILLS_CLI" add . --list 2>&1 | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' > list.txt
+          found=$(grep -oE 'Found [0-9]+ skills' list.txt | grep -oE '[0-9]+')
+          expected=$(ls -d plugins/*/skills/*/ | wc -l | tr -d ' ')
+          echo "CLI found ${found:-0} skills, repository has $expected"
+          if [ "${found:-0}" != "$expected" ]; then cat list.txt; exit 1; fi
+          if grep -q 'my-skill-name' list.txt; then echo "::error::templates/skill-template is listed as a skill"; exit 1; fi
+      - name: Install two skills for Claude Code and Codex, globally
+        run: |
+          home="$RUNNER_TEMP/home"; mkdir -p "$home"
+          export HOME="$home" USERPROFILE="$home"
+          npx -y "$SKILLS_CLI" add . --skill ifc --skill clash-detection -a claude-code -a codex -g -y
+          for agent_dir in .agents .claude; do
+            for skill in ifc clash-detection; do
+              test -f "$home/$agent_dir/skills/$skill/SKILL.md" || { echo "::error::missing $agent_dir/skills/$skill"; exit 1; }
+            done
+          done
+          test ! -e "$home/.claude/skills/model-diff"
+
   package:
     name: Package skills
     needs: [test, standalone-scripts]
