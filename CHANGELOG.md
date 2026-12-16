@@ -5,6 +5,19 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+### Added
+
+* data: new `bim-data-analysis` skill. It analyses the `sqlite-bim` export with Polars and
+  charts it with Matplotlib and Seaborn. `bim_charts.py` draws element counts, a property
+  completeness heatmap and a GlobalId diff between two exports, and prints the numbers
+  behind each chart. References cover Polars patterns and chart rules.
+### Changed
+
+* data: `databricks-bim` reorganised around the CLI (profiles, Unity Catalog commands,
+  `databricks fs cp` to volumes), the data layer (raw/bronze/silver/gold) and ETL (parse
+  task, Auto Loader `read_files`, Lakeflow Spark Declarative Pipelines with expectations).
+  New `references/bundle-example.md` deploys the nightly job and pipeline as a bundle.
+
 ## [0.5.0] - 2026-12-17
 
 ### Changed

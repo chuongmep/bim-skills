@@ -1,94 +1,159 @@
 ---
 name: databricks-bim
-description: Runs BIM data pipelines on Databricks - landing IFC files and exports in Unity Catalog volumes, parsing IFC with IfcOpenShell on a cluster, bronze/silver/gold Delta tables for elements, properties, quantities, issues and clashes across many projects, scheduled jobs, and serving the gold tables to Databricks SQL dashboards and Power BI. Use when the user wants to analyse BIM data across many models or projects, automate model data extraction on a schedule, or build a company-wide BIM data platform on Databricks. Not for one model on a laptop (sqlite-bim) or report design (powerbi-bim).
+description: Builds BIM data platforms on Databricks with the Databricks CLI, Unity Catalog and Lakeflow - CLI profiles, catalogs, schemas and volumes, uploading IFC files and exports with databricks fs cp, a raw/bronze/silver/gold data layer for elements, properties, quantities, issues and clashes across many projects, ETL with an IfcOpenShell parse task, Auto Loader (read_files) and Lakeflow Spark Declarative Pipelines with expectations, deployed and scheduled as a Declarative Automation Bundle (databricks.yml), and serving gold tables to Databricks SQL and Power BI. Use when the user wants to analyse BIM data across many models or projects, automate model data extraction on a schedule, set up the Databricks CLI or a bundle for BIM data, or build a company-wide BIM data platform on Databricks. Not for one model on a laptop (sqlite-bim), dataframe analysis and charts (bim-data-analysis) or report design (powerbi-bim).
 ---
 
 # Databricks for BIM
 
 Use Databricks when the data outgrows one SQLite file: many projects, many revisions, or
-a nightly pipeline. Workspace setup (CLI, authentication, bundles, jobs) is generic
-Databricks work, so follow the Databricks documentation or Databricks' own skills for it.
-This skill covers the BIM part.
+a nightly pipeline. The work has three parts: the **CLI** to set up and deploy, the
+**data layer** in Unity Catalog, and the **ETL** that moves IFC data through it.
 
-## 1. Layout (Unity Catalog)
+## 1. CLI
+
+Install the Databricks CLI (current releases, not the legacy `pip install databricks-cli`)
+and log in once per workspace with OAuth:
+
+```bash
+databricks auth login --host https://<workspace>.cloud.databricks.com --profile bim-dev
+databricks auth profiles                       # check which profiles are valid
+databricks current-user me --profile bim-dev
+```
+
+* Pass `--profile` on every command, or set `DATABRICKS_CONFIG_PROFILE` in the same shell
+  line. Keep one profile per workspace (dev, prod); never guess which one to use.
+* Unity Catalog commands take **positional** arguments:
+
+```bash
+databricks catalogs create bim --profile bim-dev
+databricks schemas create raw bim --profile bim-dev            # NAME then CATALOG
+databricks schemas create bronze bim --profile bim-dev         # also silver, gold
+databricks volumes create bim raw models MANAGED --profile bim-dev
+databricks volumes create bim raw exports MANAGED --profile bim-dev
+databricks tables list bim gold --profile bim-dev
+```
+
+* Upload models and exports into the volume. `dbfs:` is required for volume paths:
+
+```bash
+databricks fs cp -r ./P001/2026-12-16 dbfs:/Volumes/bim/raw/models/P001/2026-12-16 --profile bim-dev
+databricks fs ls dbfs:/Volumes/bim/raw/models/P001 --profile bim-dev
+```
+
+* Deploy and run everything else as a bundle (section 4). Do not create jobs and
+  pipelines by hand in the UI for anything that runs on a schedule.
+
+## 2. Data layer (Unity Catalog)
 
 ```text
 catalog  bim
 schema   bim.raw      volume /Volumes/bim/raw/models/<project>/<yyyy-mm-dd>/*.ifc
-schema   bim.bronze   one row per element, properties as a map (source of truth)
+                      volume /Volumes/bim/raw/exports/<table>/   parsed rows as Parquet
+schema   bim.bronze   streaming tables: rows as parsed, append only (source of truth)
 schema   bim.silver   elements, properties, quantities, materials (same columns as sqlite-bim)
 schema   bim.gold     completeness, counts, quantities, clash and issue trends per project and date
 ```
 
-Add `project`, `model`, `revision` and `export_date` columns to every table.
-Never overwrite history: append, and keep the latest view in gold.
+* Every table carries `project`, `model`, `revision` and `export_date`. The key of an element
+  is `(project, model, revision, guid)`.
+* Keep the columns of `sqlite-bim` in silver, so `powerbi-bim` and local analysis
+  (`bim-data-analysis`) read the same shape.
+* Never overwrite history. Bronze is append-only; gold keeps a `latest` view per project
+  next to the history.
+* Normalise length, area and volume to SI in silver, and keep the source unit and factor
+  as columns for audit.
+* Grant per project and per layer: engineers read `gold`, the pipeline owner writes
+  `bronze` and `silver`. Model files can be confidential, so keep `raw` restricted.
 
-## 2. Ingest IFC (notebook or job task)
+## 3. ETL
+
+Two steps: a Python task parses new IFC files into Parquet rows, then a Lakeflow Spark
+Declarative Pipeline ingests them with Auto Loader and builds silver and gold.
+
+**Parse (job task, Python with `ifcopenshell` in its environment):**
 
 ```python
-%pip install ifcopenshell
-```
-
-```python
+from pathlib import Path
 import ifcopenshell, ifcopenshell.util.element as eu
 from pyspark.sql import Row
 
-def parse(path):
-    f = ifcopenshell.open(path)
+def parse(path, project, revision, export_date):
+    f = ifcopenshell.open(str(path))
     for el in f.by_type("IfcElement"):
         st, ty = eu.get_container(el), eu.get_type(el)
         props = {f"{ps}.{k}": str(v) for ps, d in eu.get_psets(el, psets_only=True).items()
                  for k, v in d.items() if k != "id"}
-        yield Row(guid=el.GlobalId, ifc_class=el.is_a(), name=el.Name,
-                  type_name=ty.Name if ty else None, storey=st.Name if st else None, props=props)
+        yield Row(project=project, model=path.stem, revision=revision, export_date=export_date,
+                  guid=el.GlobalId,
+                  ifc_class=el.is_a(), name=el.Name, type_name=ty.Name if ty else None,
+                  storey=st.Name if st else None, props=props)
 
-files = [f.path for f in dbutils.fs.ls("/Volumes/bim/raw/models/P001/2026-12-16/")]
-rows = [r.asDict() | {"model": p.split("/")[-1]} for p in files for r in parse(p.replace("dbfs:", ""))]
-spark.createDataFrame(rows).write.mode("append").saveAsTable("bim.bronze.elements")
+day = Path("/Volumes/bim/raw/models/P001/2026-12-16")    # volumes are mounted as paths
+rows = [r for p in sorted(day.glob("*.ifc")) for r in parse(p, "P001", "C03", day.name)]
+spark.createDataFrame(rows).write.mode("append").parquet("/Volumes/bim/raw/exports/elements/")
 ```
 
-* Parsing runs on the driver, one file at a time. For many files, distribute the file
-  list (`sc.parallelize(files).flatMap(...)`) so the workers have ifcopenshell
-  installed. Very large models need a driver with enough memory: IfcOpenShell loads the
-  whole file.
-* Alternatively, run `ifc_to_sqlite.py --csv` outside Databricks, upload the CSVs to the
-  volume, and use `read_files` or Auto Loader. This is simpler, and the schema stays the
-  same as `sqlite-bim`.
+* IfcOpenShell loads the whole file in memory: size the task for the largest model, and
+  parse one file at a time. For many files, distribute the file list across workers.
+* Alternative without a parse task: run `ifc_to_sqlite.py --csv` from `sqlite-bim` where
+  the models are, and upload the CSVs to `/Volumes/bim/raw/exports/`.
 
-## 3. Silver and gold
+**Pipeline (SQL files in the bundle):**
 
 ```sql
-CREATE OR REPLACE TABLE bim.silver.properties AS
+CREATE OR REFRESH STREAMING TABLE bim.bronze.elements (
+  CONSTRAINT has_guid EXPECT (guid IS NOT NULL) ON VIOLATION DROP ROW
+) AS SELECT * FROM STREAM read_files('/Volumes/bim/raw/exports/elements/', format => 'parquet');
+
+CREATE OR REFRESH MATERIALIZED VIEW bim.silver.properties AS
 SELECT project, model, export_date, guid, ifc_class,
        split_part(kv.key, '.', 1) AS pset, split_part(kv.key, '.', 2) AS name, kv.value
 FROM bim.bronze.elements LATERAL VIEW explode(props) kv AS key, value;
 
-CREATE OR REPLACE TABLE bim.gold.completeness AS
-SELECT project, export_date, ifc_class, name AS property,
-       count(*) AS filled
+CREATE OR REFRESH MATERIALIZED VIEW bim.gold.completeness AS
+SELECT project, export_date, ifc_class, name AS property, count(*) AS filled
 FROM bim.silver.properties WHERE value IS NOT NULL AND value <> ''
 GROUP BY ALL;
 ```
 
-Join clash and issue exports (BCF and `bim-skills/issues@1` JSON from the clash and
-QA skills, or ACC Data Connector CSVs) into `silver.issues` with the same `project`
-and `guid` keys.
+* Use `CREATE OR REFRESH`, not `CREATE OR REPLACE`, and `FROM STREAM read_files(...)` for
+  incremental ingestion. Without `STREAM` it is a one-off batch read.
+* Expectations are the data checks: `guid` not null, one row per `(project, model,
+  revision, guid)`, units recorded. Warn by default, `DROP ROW` for bad rows,
+  `FAIL UPDATE` when a whole export is unusable.
+* Clash and issue exports (BCF and `bim-skills/issues@1` JSON from the clash and QA/QC
+  skills, or ACC Data Connector CSVs) land in their own `raw/exports/<table>/` folder and
+  become `silver.issues` with the same `project` and `guid` keys.
 
-## 4. Operate
+## 4. Deploy and schedule (bundle)
 
-* Schedule one job: ingest, then silver, then gold. Trigger it on new files in the volume
-  or run it nightly.
-* Add data quality checks (expectations or simple `assert` queries): the element count
-  is not zero, GUIDs are unique per model and revision, and the units are recorded.
-* Serve gold tables to Databricks SQL dashboards or Power BI (`powerbi-bim`) through a
-  SQL warehouse. Grant access per project with Unity Catalog permissions.
-* Model files can be confidential: keep them in a volume with restricted grants, and
-  do not copy them to notebooks' local storage longer than needed.
+```bash
+databricks bundle init default-python --profile bim-dev   # or start from the layout below
+databricks bundle validate --profile bim-dev
+databricks bundle deploy -t dev --profile bim-dev
+databricks bundle run bim_nightly -t dev --profile bim-dev
+```
+
+One job runs the parse task, then refreshes the pipeline, nightly or on new files in the
+volume. A complete `databricks.yml` with the job, the pipeline, the environment for
+`ifcopenshell` and the dev and prod targets:
+[references/bundle-example.md](references/bundle-example.md).
+
+* Develop in the `dev` target (resources are prefixed per user); only `prod` has active
+  schedules.
+* Pin the `ifcopenshell` version in the job environment, the same version the team uses
+  locally.
+
+## 5. Serve
+
+* Point Databricks SQL dashboards or Power BI (`powerbi-bim`) at the `gold` tables through
+  a SQL warehouse.
+* Check a table from the CLI:
+  `databricks experimental aitools tools query "SELECT * FROM bim.gold.completeness LIMIT 10" --profile bim-dev`.
+* Cross-check one gold number per release against the same model in `sqlite-bim`.
 
 ## Units
 
-* Normalise all length, area and volume columns to SI in the silver layer and keep the
-  source unit and factor as columns for audit.
 * General unit checks: `cad-interop`.
 
 ## Resources

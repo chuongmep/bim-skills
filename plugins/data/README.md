@@ -1,6 +1,6 @@
 # data
 
-BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS authoring, BCF, IFC export mapping, and analytics with SQLite, Power BI and Databricks.
+BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS authoring, BCF, IFC export mapping, and analytics with SQLite, Polars, Matplotlib/Seaborn charts, Power BI and Databricks.
 
 | Skill | What it does |
 |---|---|
@@ -8,6 +8,7 @@ BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS author
 | [ids-authoring](skills/ids-authoring/SKILL.md) | Write XSD-valid IDS files |
 | [bcf-workflow](skills/bcf-workflow/SKILL.md) | Issues to and from BCF 2.1 |
 | [sqlite-bim](skills/sqlite-bim/SKILL.md) | IFC to SQLite/CSV with SQL recipes |
+| [bim-data-analysis](skills/bim-data-analysis/SKILL.md) | Polars analysis and Matplotlib/Seaborn charts: counts, completeness heatmap, model diff |
 | [powerbi-bim](skills/powerbi-bim/SKILL.md) | Power BI model, DAX measures and pages for BIM KPIs |
 | [databricks-bim](skills/databricks-bim/SKILL.md) | Bronze/silver/gold Delta pipelines for many projects |
 | [speckle](skills/speckle/SKILL.md) | Speckle projects, connectors, SpecklePy and Power BI |

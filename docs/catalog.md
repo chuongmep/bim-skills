@@ -9,7 +9,7 @@ There is one plugin per work area.
 | **planning** | delay-analysis, ms-project, primavera-p6, schedule-quality-check, schedule-updating, scheduling-fundamentals, scheduling-tools | asta-powerproject, synchro-4d, linear-scheduling, resource-loading, schedule-risk-analysis |
 | **management** | iso-19650, bep-builder, eir-air-oir, midp-tidp, naming-convention, uniclass-omniclass, vietnam-bim | cde-platforms, bim-scope-fee, bim-manual |
 | **coordination** | model-health-check, ids-validation, naming-convention-check, parameter-completeness, qaqc-report, clash-detection, clash-matrix, clash-triage, navisworks-clash, coordination-meeting, model-diff, rfi-writer, transmittal | solibri-checking, issue-platforms |
-| **data** | ifc, ids-authoring, bcf-workflow, sqlite-bim, powerbi-bim, databricks-bim, speckle, schedule-excel-roundtrip | – |
+| **data** | ifc, ids-authoring, bcf-workflow, sqlite-bim, bim-data-analysis, powerbi-bim, databricks-bim, speckle, schedule-excel-roundtrip | – |
 | **analysis** | embodied-carbon, energy-modeling, daylight-solar, green-certification, structural-analysis-exchange, mep-calculations | cfd-airflow, acoustics, fire-egress, wind-comfort |
 | **construction** | quantity-takeoff, cost-estimation, 4d-scheduling, site-logistics, field-bim, progress-tracking, as-built-verification | safety-planning, prefabrication-dfma, handover-commissioning |
 | **operations** | cobie-handover, fm-asset-data, maintenance-planning, digital-twin-architecture, iot-integration, brick-haystack, space-management | energy-management, aim-maintenance, smart-building-analytics |

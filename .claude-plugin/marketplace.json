@@ -106,8 +106,8 @@
     {
       "name": "data",
       "source": "./plugins/data",
-      "description": "BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS authoring, BCF, IFC export mapping, and analytics with SQLite, Power BI and Databricks.",
-      "version": "0.5.0",
+      "description": "BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS authoring, BCF, IFC export mapping, and analytics with SQLite, Polars, Matplotlib/Seaborn charts, Power BI and Databricks.",
+      "version": "0.6.0",
       "category": "data",
       "keywords": [
         "ifc",
