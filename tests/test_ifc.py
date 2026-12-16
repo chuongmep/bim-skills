@@ -306,13 +306,24 @@ def test_cobie_extract_xlsx(sample_ifc: Path, tmp_path: Path) -> None:
     from openpyxl import load_workbook
 
     out = tmp_path / "cobie.xlsx"
-    assert cobie.main([str(sample_ifc), "-o", str(out), "--created-by", "fm@example.com"]) == 0
+    # 1: the sample model has gaps (missing serial numbers, chair without a space).
+    assert cobie.main([str(sample_ifc), "-o", str(out), "--created-by", "fm@example.com"]) == 1
     workbook = load_workbook(out)
-    assert workbook.sheetnames == ["Facility", "Floor", "Space", "Type", "Component", "Gaps"]
+    assert workbook.sheetnames == [
+        "Contact",
+        "Facility",
+        "Floor",
+        "Space",
+        "Zone",
+        "Type",
+        "Component",
+        "System",
+        "Gaps",
+    ]
     floors = [row[0] for row in workbook["Floor"].iter_rows(min_row=2, values_only=True)]
     assert floors == ["Level 1", "Level 2"]
     components = {row[0] for row in workbook["Component"].iter_rows(min_row=2, values_only=True)}
-    assert components == {"DUC-400x300-01", "Chair"}
+    assert components == {"Chair"}  # duct segments are System members, not Components
     assert workbook["Space"]["E2"].value == "Level 1"  # FloorName
     assert workbook["Gaps"].max_row > 1
 
@@ -323,7 +334,7 @@ def test_cobie_extract_csv(sample_ifc: Path, tmp_path: Path) -> None:
         cobie.main(
             [str(sample_ifc), "-o", str(out), "--format", "csv", "--component-classes", "IfcFurniture"]
         )
-        == 0
+        == 1
     )
     rows = list(csv.DictReader((out / "Component.csv").open(encoding="utf-8")))
     assert [r["Name"] for r in rows] == ["Chair"]

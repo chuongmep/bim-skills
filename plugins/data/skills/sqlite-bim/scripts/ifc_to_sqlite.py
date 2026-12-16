@@ -69,7 +69,10 @@ QUANTITY_KINDS = {
 
 
 def unit_factor(unit) -> float:
-    """SI factor of one IfcNamedUnit (prefix and conversion factors applied)."""
+    """SI factor of one IfcNamedUnit (prefix and conversion factors applied).
+
+    The SI prefix applies to the metre before the exponent: MILLI SQUARE_METRE is mm2 (1e-6 m2).
+    """
     import ifcopenshell.util.unit as uu
 
     factor = 1.0
@@ -78,7 +81,8 @@ def unit_factor(unit) -> float:
         factor *= component.ValueComponent.wrappedValue
         unit = component.UnitComponent
     if unit is not None and unit.is_a("IfcSIUnit"):
-        factor *= uu.get_prefix_multiplier(unit.Prefix)
+        power = {"SQUARE_METRE": 2, "CUBIC_METRE": 3}.get(unit.Name, 1)
+        factor *= uu.get_prefix_multiplier(unit.Prefix) ** power
         if unit.Name == "GRAM":  # SI base for mass is the kilogram
             factor /= 1000.0
     return factor

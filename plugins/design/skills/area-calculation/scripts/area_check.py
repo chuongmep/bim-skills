@@ -65,14 +65,43 @@ def _space_type(space, type_from: str) -> str:
     return str(value) if value not in (None, "") else "(none)"
 
 
+def unit_to_si(unit) -> float:
+    """SI factor (m, m2, m3, kg) of one IFC named unit.
+
+    ifcopenshell.util.unit.calculate_unit_scale applies an SI prefix once and measures mass
+    from grams. Here the prefix applies to the metre before the exponent (MILLI SQUARE_METRE
+    is mm2, 1e-6 m2) and mass is in kilograms.
+    """
+    import ifcopenshell.util.unit as uu
+
+    scale = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        factor = unit.ConversionFactor
+        scale *= factor.ValueComponent.wrappedValue
+        unit = factor.UnitComponent
+    if unit is not None and unit.is_a("IfcSIUnit"):
+        power = {"SQUARE_METRE": 2, "CUBIC_METRE": 3}.get(unit.Name, 1)
+        scale *= uu.get_prefix_multiplier(unit.Prefix) ** power
+        if unit.Name == "GRAM":
+            scale /= 1000.0
+    return scale
+
+
+def project_unit_scale(model, unit_type: str) -> float:
+    """SI factor of the project's unit of one type (1.0 when the type is not assigned)."""
+    import ifcopenshell.util.unit as uu
+
+    unit = uu.get_project_unit(model, unit_type)
+    return unit_to_si(unit) if unit is not None else 1.0
+
+
 def check(
     path: Path, quantity: str, group_by: str, type_from: str, expect_total: float | None, tolerance: float
 ) -> dict:
     import ifcopenshell
-    import ifcopenshell.util.unit as uu
 
     model = ifcopenshell.open(str(path))
-    area_scale = uu.calculate_unit_scale(model, "AREAUNIT")
+    area_scale = project_unit_scale(model, "AREAUNIT")
     spaces = model.by_type("IfcSpace")
     groups: dict[tuple[str, ...], dict] = defaultdict(lambda: {"spaces": 0, "area_m2": 0.0})
     findings: list[dict] = []

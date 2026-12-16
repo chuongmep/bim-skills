@@ -90,9 +90,15 @@ scales) live once, in `ifc`.
 * Exit codes: `0` success / no findings, `1` check ran and found issues, `2` usage or
   input error.
 * Lengths, areas, volumes, masses and angles are reported in SI (m, m², m³, kg, rad). Use the
-  file's own scale for each kind, `ifcopenshell.util.unit.calculate_unit_scale(model, unit_type=
-  "AREAUNIT")` and so on. Never square or cube the length scale: a Revit export in mm has
-  m² and m³ quantities.
+  file's own unit for each kind (`LENGTHUNIT`, `AREAUNIT`, `VOLUMEUNIT`, `MASSUNIT`,
+  `PLANEANGLEUNIT`). Never square or cube the length scale: a Revit export in mm has m² and
+  m³ quantities. `calculate_unit_scale(model, unit_type)` is right for length and angle but
+  not for prefixed areas, volumes or masses (IfcOpenShell 0.8): it gives 0.001 for MILLI
+  SQUARE_METRE, which is mm² (1e-6), and 1000 for KILO GRAM. Copy `unit_to_si` from
+  `quantity-takeoff/scripts/qto_from_ifc.py`, which raises the prefix to the unit's power
+  and returns mass in kg. `tests/test_units.py` checks every script that reports quantities.
+* Custom property sets use a project prefix or `CPset_`, never `Pset_` or `Qto_`, which
+  buildingSMART reserves.
 * Bad input (missing file, unreadable model, invalid rules) prints `error: ...` and returns 2,
   never a traceback. A check whose rules match nothing warns on stderr instead of passing.
 * Expose a `main(argv: list[str] | None = None) -> int` function so tests can call it.

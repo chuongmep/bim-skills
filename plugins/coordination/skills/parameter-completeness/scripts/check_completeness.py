@@ -84,11 +84,36 @@ def known_in(cls: str) -> list[str]:
     return found
 
 
+def unit_to_si(unit) -> float:
+    """SI factor (m, m2, m3, kg) of one IFC named unit.
+
+    ifcopenshell.util.unit.calculate_unit_scale applies an SI prefix once and measures mass
+    from grams. Here the prefix applies to the metre before the exponent (MILLI SQUARE_METRE
+    is mm2, 1e-6 m2) and mass is in kilograms.
+    """
+
+    scale = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        factor = unit.ConversionFactor
+        scale *= factor.ValueComponent.wrappedValue
+        unit = factor.UnitComponent
+    if unit is not None and unit.is_a("IfcSIUnit"):
+        power = {"SQUARE_METRE": 2, "CUBIC_METRE": 3}.get(unit.Name, 1)
+        scale *= uu.get_prefix_multiplier(unit.Prefix) ** power
+        if unit.Name == "GRAM":
+            scale /= 1000.0
+    return scale
+
+
+def project_unit_scale(model, unit_type: str) -> float:
+    """SI factor of the project's unit of one type (1.0 when the type is not assigned)."""
+
+    unit = uu.get_project_unit(model, unit_type)
+    return unit_to_si(unit) if unit is not None else 1.0
+
+
 def si_factors(model) -> dict[str, float]:
-    factors = {u: uu.calculate_unit_scale(model, u) for u in QUANTITY_UNITS.values()}
-    if uu.get_project_unit(model, "MASSUNIT") is not None:
-        factors["MASSUNIT"] /= 1000.0  # IFC mass units are gram-based; compare in kg
-    return factors
+    return {u: project_unit_scale(model, u) for u in QUANTITY_UNITS.values()}
 
 
 def quantity_factor(element, qset: str, name: str, factors: dict[str, float]) -> float:
