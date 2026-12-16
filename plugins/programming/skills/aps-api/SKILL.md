@@ -1,0 +1,98 @@
+---
+name: aps-api
+description: Autodesk Platform Services (APS, formerly Forge) programming - OAuth v2 tokens (2-legged, 3-legged with PKCE, Secure Service Accounts), scopes and provisioning in Autodesk Forma / ACC and BIM 360 hubs, Data Management (hubs, projects, folders, items, versions, uploads), OSS buckets with signed S3 upload, Model Derivative (SVF2 translation, manifest, metadata and properties), the Viewer, Forma/ACC APIs (issues, admin, model coordination), the AEC Data Model GraphQL API, Design Automation for Revit and AutoCAD, webhooks and rate limits. Includes aps.py, a dependency-free CLI to get tokens, browse hubs, upload, translate and read properties. Use when the user mentions APS, Forge, developer.api.autodesk.com, ACC or Forma API, BIM 360 API, URN, derivative, SVF2, viewer, Design Automation, or gets 401, 403 or 429 from Autodesk cloud APIs. Not for desktop Revit add-ins (see revit-api) or Navisworks plug-ins (see navisworks-api).
+---
+
+# APS API
+
+Autodesk Platform Services (APS) is the REST/GraphQL layer over Autodesk's cloud:
+Autodesk Forma (Autodesk Construction Cloud until March 2026), BIM 360, Fusion and the
+model translation service. This skill is the one home for APS rules. Open the reference
+for the task:
+
+| Task | Read |
+|---|---|
+| Tokens, scopes, 2LO vs 3LO vs SSA, hub provisioning, 401/403 | [references/auth.md](references/auth.md) |
+| Hubs, projects, folders, items, versions, upload a file into a project | [references/data-management.md](references/data-management.md) |
+| Buckets, upload, translate to SVF2, manifest, properties, regions | [references/model-derivative.md](references/model-derivative.md) |
+| Show a model in a web page | [references/viewer.md](references/viewer.md) |
+| Issues, RFIs, admin, model coordination, webhooks | [references/forma-acc.md](references/forma-acc.md) |
+| Elements and parameters of Revit models as data (GraphQL) | [references/aec-data-model.md](references/aec-data-model.md) |
+| Run Revit, AutoCAD, Inventor, 3ds Max in the cloud | [references/design-automation.md](references/design-automation.md) |
+
+## Quick start with aps.py
+
+Create a Server-to-Server app at aps.autodesk.com (*My Apps*), then:
+
+```bash
+export APS_CLIENT_ID=... APS_CLIENT_SECRET=...      # PowerShell: $env:APS_CLIENT_ID="..."
+uv run scripts/aps.py hubs                            # hubs the app is provisioned in
+uv run scripts/aps.py projects b.<account-id>
+uv run scripts/aps.py contents b.<project-id>         # top folders, then: contents b.<project-id> <folder-urn>
+uv run scripts/aps.py upload model.rvt --bucket my-app-models   # prints the object id and its URN
+uv run scripts/aps.py translate <urn> --wait          # SVF2, 2D and 3D views
+uv run scripts/aps.py properties <urn> --format csv --output props.csv
+uv run scripts/aps.py issues <project-id>             # Forma/ACC issues (no "b." prefix)
+uv run scripts/aps.py graphql query.graphql --token "$APS_TOKEN"   # AEC Data Model, 3-legged
+```
+
+`--token` (or `APS_TOKEN`) uses a token you already have, for example a 3-legged one from
+your web app; otherwise the script gets a 2-legged token with the scopes the command
+needs. Add `--region EMEA` for European data. `--help` on any command lists its options.
+Output is a table by default, `--format json` for the raw API response.
+
+## Rules
+
+* **Pick the token by whose data it is.** App-owned buckets: 2-legged. Files in Forma,
+  ACC, BIM 360 or Fusion: 3-legged (user's permissions) or 2-legged after a hub admin
+  adds the client id under *Custom Integrations*; Secure Service Accounts (SSA) when a
+  server needs user context without a person signing in. AEC Data Model: 3-legged or
+  SSA only.
+* **Least scopes.** `data:read` to browse and read properties, `data:write`/`data:create`
+  to upload, `bucket:create`/`bucket:read` for OSS, `viewables:read` for a viewer token,
+  `code:all` for Design Automation. Never send a token with write scopes to a browser.
+* **Secrets stay on the server.** The client secret never goes into front-end code,
+  notebooks you share, logs or git. Viewer pages get a short-lived `viewables:read` token
+  from your own endpoint.
+* **Ids differ per API.** Data Management uses `b.<guid>` for hub and project ids; the
+  Forma/ACC APIs (issues, admin, cost) use the bare `<guid>`. Strip or add `b.` at the
+  boundary.
+* **URNs are base64url without padding** of the object id or version id
+  (`urn:adsk.objects:os.object:bucket/key`, `urn:adsk.wipprod:fs.file:vf...?version=3`).
+  `aps.py urn <id>` converts.
+* **Everything long-running is asynchronous.** Translation, Design Automation work items
+  and large uploads: start, then poll (`manifest`, work item status) with backoff, or use
+  webhooks. Never assume success from the 200/201 of the start call.
+* **Handle 429.** Wait the `Retry-After` seconds, then retry with exponential backoff;
+  cache data that rarely changes (hubs, projects, folder trees); use the largest page
+  size and follow `links.next`.
+* **Region is part of the address.** Data in EMEA or Australia stays there: send the
+  region header or use the regional route the API documents, and keep storage and
+  translation in the same region.
+* **Prefer the official SDKs in apps** (`@aps_sdk/*` for Node.js, `Autodesk.*` NuGet
+  packages for .NET; Python has no official SDK, use `requests`/`httpx` or `aps.py` as a
+  pattern). They handle paging, retries and token refresh.
+
+## Pitfalls
+
+| Symptom | Cause |
+|---|---|
+| 401 | Expired token (1 hour), wrong `Basic` header, or a v1 endpoint (`/authentication/v1` is gone) |
+| 403 on Forma/ACC/BIM 360 data | Client id not added under *Custom Integrations*, user not on the project, or missing scope |
+| 403 on ACC admin endpoints with 3LO | Some `/hq/v1` endpoints are 2-legged only unless Autodesk enables 3LO for your client id |
+| 404 project | `b.` prefix missing (Data Management) or present (Forma/ACC APIs) |
+| Translation `failed` on Revit | Unsupported or cloud-workshared source, linked files not uploaded as references, or a corrupt upload (complete the signed S3 upload) |
+| Viewer shows nothing | Token lacks `viewables:read`, wrong region, or manifest not `success` yet |
+| Upload stuck at 0 bytes | Uploaded to the signed URL but never called *complete upload* |
+
+## Verify
+
+1. `aps.py hubs` lists the expected hub: auth and provisioning work.
+2. After an upload, `aps.py manifest <urn> --wait` reaches `success`, and `properties`
+   returns objects with the parameters you expect.
+3. Write calls (issues, uploads, Design Automation) are tried in a test project first.
+
+Sources: aps.autodesk.com documentation (OAuth v2, Data Management, Model Derivative,
+Viewer, ACC, AEC Data Model, Design Automation, SSA). APS changes often and the ACC to
+Forma rename (March 2026) is still reaching the docs: check the reference page of each
+endpoint before relying on details here.

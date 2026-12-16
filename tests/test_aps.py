@@ -1,0 +1,240 @@
+"""Tests for the programming plugin's APS CLI (aps.py), against a fake APS server."""
+
+from __future__ import annotations
+
+import base64
+import csv
+import io
+import json
+import urllib.parse
+from pathlib import Path
+
+import pytest
+from conftest import load_script
+
+aps = load_script("plugins/programming/skills/aps-api/scripts/aps.py")
+BASE = "https://developer.api.autodesk.com"
+
+
+class FakeAps:
+    """Routes (method, path) to queued responses and records every request."""
+
+    def __init__(self) -> None:
+        self.routes: dict[tuple[str, str], list[tuple[int, dict, object]]] = {}
+        self.requests: list = []
+
+    def on(self, method: str, path: str, *responses: tuple[int, object] | tuple[int, object, dict]) -> None:
+        queue = self.routes.setdefault((method, path), [])
+        for resp in responses:
+            status, body, *headers = resp
+            queue.append((status, headers[0] if headers else {}, body))
+
+    def __call__(self, request, timeout: float = 120):
+        self.requests.append(request)
+        url = request.full_url
+        path = url[len(BASE) :] if url.startswith(BASE) else url
+        path = path.split("?")[0]
+        queue = self.routes.get((request.get_method(), path))
+        assert queue, f"unexpected {request.get_method()} {path}"
+        status, headers, body = queue.pop(0) if len(queue) > 1 else queue[0]
+        raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+        return status, headers, raw
+
+    def sent(self, method: str, path: str) -> list:
+        return [r for r in self.requests if r.get_method() == method and path in r.full_url]
+
+
+@pytest.fixture()
+def server(monkeypatch: pytest.MonkeyPatch) -> FakeAps:
+    fake = FakeAps()
+    monkeypatch.setattr(aps, "_send", fake)
+    fake.on("POST", "/authentication/v2/token", (200, {"access_token": "T2", "expires_in": 3599}))
+    return fake
+
+
+def client(**kwargs) -> object:
+    kwargs.setdefault("client_id", "id")
+    kwargs.setdefault("client_secret", "secret")
+    return aps.Client(sleep=lambda s: None, **kwargs)
+
+
+def test_urn_round_trip(capsys: pytest.CaptureFixture[str]) -> None:
+    object_id = "urn:adsk.objects:os.object:my-bucket/model.rvt"
+    urn = aps.urn_of(object_id)
+    assert "=" not in urn and "+" not in urn and "/" not in urn
+    assert aps.id_of(urn) == object_id
+    assert aps.main(["urn", object_id, "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["urn"] == urn
+
+
+def test_two_legged_token_uses_basic_header_and_is_cached(server: FakeAps) -> None:
+    server.on("GET", "/project/v1/hubs", (200, {"data": [], "links": {}}))
+    c = client()
+    assert aps.main(["hubs"], client=c) == 0
+    assert aps.main(["hubs"], client=c) == 0
+    token_calls = server.sent("POST", "/authentication/v2/token")
+    assert len(token_calls) == 1
+    assert token_calls[0].headers["Authorization"] == "Basic " + base64.b64encode(b"id:secret").decode()
+    form = urllib.parse.parse_qs(token_calls[0].data.decode())
+    assert form == {"grant_type": ["client_credentials"], "scope": ["data:read"]}
+    assert server.sent("GET", "/project/v1/hubs")[0].headers["Authorization"] == "Bearer T2"
+
+
+def test_hubs_follow_pages_and_retry_429(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+    waits: list[float] = []
+    page2 = f"{BASE}/project/v1/hubs?page[number]=1"
+    server.on(
+        "GET",
+        "/project/v1/hubs",
+        (429, {"reason": "quota"}, {"Retry-After": "7"}),
+        (
+            200,
+            {
+                "data": [{"id": "b.1", "type": "hubs", "attributes": {"name": "One", "region": "US"}}],
+                "links": {"next": {"href": page2}},
+            },
+        ),
+        (
+            200,
+            {
+                "data": [{"id": "b.2", "type": "hubs", "attributes": {"name": "Two", "region": "EMEA"}}],
+                "links": {},
+            },
+        ),
+    )
+    c = aps.Client(token="USER", sleep=waits.append)
+    assert aps.main(["hubs", "--format", "json"], client=c) == 0
+    assert [h["name"] for h in json.loads(capsys.readouterr().out)] == ["One", "Two"]
+    assert waits == [7.0]
+    assert not server.sent("POST", "/authentication/v2/token")  # fixed token used as is
+
+
+def test_upload_signed_s3_flow(server: FakeAps, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    model = tmp_path / "model.rvt"
+    model.write_bytes(b"revit bytes")
+    s3 = "https://s3.example.com/part1?sig=abc"
+    server.on("POST", "/oss/v2/buckets", (409, {"reason": "exists"}))
+    key_path = "/oss/v2/buckets/my-bucket/objects/model.rvt/signeds3upload"
+    server.on("GET", key_path, (200, {"uploadKey": "UK", "urls": [s3]}))
+    server.on("PUT", s3.split("?")[0], (200, b""))
+    server.on("POST", key_path, (200, {"objectId": "urn:adsk.objects:os.object:my-bucket/model.rvt"}))
+
+    assert aps.main(["upload", str(model), "--bucket", "my-bucket", "--format", "json"], client=client()) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["urn"] == aps.urn_of("urn:adsk.objects:os.object:my-bucket/model.rvt")
+    put = server.sent("PUT", "s3.example.com")[0]
+    assert put.data == b"revit bytes" and "Authorization" not in put.headers
+    assert "parts=1" in server.sent("GET", key_path)[0].full_url
+    assert json.loads(server.sent("POST", key_path)[0].data) == {"uploadKey": "UK"}
+
+
+def test_upload_reports_other_bucket_errors(server: FakeAps, tmp_path: Path) -> None:
+    (tmp_path / "a.ifc").write_text("x")
+    server.on("POST", "/oss/v2/buckets", (400, {"reason": "invalid bucket key"}))
+    assert aps.main(["upload", str(tmp_path / "a.ifc"), "--bucket", "BAD"], client=client()) == 2
+
+
+def test_translate_emea_route_and_wait(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+    urn = aps.urn_of("urn:adsk.objects:os.object:b/k.rvt")
+    md = "/modelderivative/v2/regions/eu/designdata"
+    server.on("POST", f"{md}/job", (200, {"result": "created"}))
+    server.on(
+        "GET",
+        f"{md}/{urn}/manifest",
+        (200, {"status": "inprogress", "progress": "40%", "derivatives": []}),
+        (200, {"status": "success", "progress": "complete", "derivatives": []}),
+    )
+    c = client(region="EMEA")
+    assert aps.main(["translate", urn, "--wait", "--force"], client=c) == 0
+    job = server.sent("POST", f"{md}/job")[0]
+    assert json.loads(job.data)["output"]["formats"] == [{"type": "svf2", "views": ["2d", "3d"]}]
+    assert job.headers["X-ads-force"] == "true"
+    assert "success" in capsys.readouterr().out
+
+
+def test_manifest_failed_exits_1(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+    failed = {
+        "status": "failed",
+        "derivatives": [{"messages": [{"type": "error", "message": ["Missing linked file"]}]}],
+    }
+    server.on("GET", "/modelderivative/v2/designdata/URN/manifest", (200, failed))
+    assert aps.main(["manifest", "URN", "--wait"], client=client()) == 1
+    assert "Missing linked file" in capsys.readouterr().err
+
+
+def test_properties_waits_for_202_and_writes_csv(server: FakeAps, tmp_path: Path) -> None:
+    md = "/modelderivative/v2/designdata/URN"
+    server.on(
+        "GET",
+        f"{md}/metadata",
+        (200, {"data": {"metadata": [{"guid": "g2d", "role": "2d"}, {"guid": "g3d", "role": "3d"}]}}),
+    )
+    props = {
+        "data": {
+            "collection": [
+                {
+                    "objectid": 5,
+                    "name": "Basic Wall [101]",
+                    "externalId": "abc-101",
+                    "properties": {
+                        "Constraints": {"Base Constraint": "Level 1"},
+                        "Dimensions": {"Length": "5000 mm"},
+                    },
+                }
+            ]
+        }
+    }
+    server.on("GET", f"{md}/metadata/g3d/properties", (202, {"result": "processing"}), (200, props))
+    out = tmp_path / "props.csv"
+    assert aps.main(["properties", "URN", "--format", "csv", "--output", str(out)], client=client()) == 0
+    rows = list(csv.DictReader(io.StringIO(out.read_text(encoding="utf-8"))))
+    assert rows == [
+        {
+            "objectid": "5",
+            "name": "Basic Wall [101]",
+            "externalId": "abc-101",
+            "Constraints/Base Constraint": "Level 1",
+            "Dimensions/Length": "5000 mm",
+        }
+    ]
+
+
+def test_issues_strip_b_prefix_and_page(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+    path = "/construction/issues/v1/projects/p-1/issues"
+    first = [{"displayId": i, "title": f"Issue {i}", "status": "open"} for i in range(100)]
+    server.on(
+        "GET",
+        path,
+        (200, {"results": first, "pagination": {"totalResults": 101}}),
+        (
+            200,
+            {
+                "results": [{"displayId": 100, "title": "Last", "status": "open"}],
+                "pagination": {"totalResults": 101},
+            },
+        ),
+    )
+    assert aps.main(["issues", "b.p-1", "--status", "open", "--format", "json"], client=client()) == 0
+    assert len(json.loads(capsys.readouterr().out)) == 101
+    urls = [r.full_url for r in server.sent("GET", path)]
+    assert "offset=100" in urls[1] and "filter[status]=open" in urls[0]
+
+
+def test_graphql_region_header_and_errors(server: FakeAps, tmp_path: Path) -> None:
+    query = tmp_path / "q.graphql"
+    query.write_text("query($id: ID!) { elementGroupAtTip(elementGroupId: $id) { id } }")
+    server.on("POST", "/aec/graphql", (200, {"data": None, "errors": [{"message": "Unauthorized"}]}))
+    c = aps.Client(token="USER", region="AUS", sleep=lambda s: None)
+    assert aps.main(["graphql", str(query), "--var", "id=EG1"], client=c) == 1
+    sent = server.sent("POST", "/aec/graphql")[0]
+    assert sent.headers["Region"] == "AUS"
+    assert json.loads(sent.data)["variables"] == {"id": "EG1"}
+
+
+def test_missing_credentials_exit_2(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in ("APS_TOKEN", "APS_CLIENT_ID", "APS_CLIENT_SECRET"):
+        monkeypatch.delenv(name, raising=False)
+    assert aps.main(["hubs"]) == 2
+    assert "APS_CLIENT_ID" in capsys.readouterr().err

@@ -6,7 +6,7 @@
   <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/chuongmep/bim-skills/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&labelColor=151515&color=b8281e"></a>
   <a href="../../releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/chuongmep/bim-skills?logo=github&labelColor=151515&color=b8281e"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-b8281e?labelColor=151515"></a>
-  <img alt="128 skills in 16 plugins" src="https://img.shields.io/badge/skills-128_in_16_plugins-b8281e?labelColor=151515">
+  <img alt="129 skills in 16 plugins" src="https://img.shields.io/badge/skills-129_in_16_plugins-b8281e?labelColor=151515">
 </p>
 <p>
   <a href="https://agentskills.io"><img alt="Agent Skills format" src="https://img.shields.io/badge/Agent_Skills-open_format-b8281e?labelColor=151515"></a>
@@ -66,7 +66,7 @@ Per-tool folders, options, offline install and uninstall: **[docs/installation.m
 | [**construction**](plugins/construction/README.md) | 7 | Quantity takeoff, 5D cost, 4D links, site logistics, field BIM, progress, as-built |
 | [**operations**](plugins/operations/README.md) | 7 | COBie, FM asset registers, maintenance, digital twins, IoT/BMS, Brick and Haystack, space |
 | [**civil**](plugins/civil/README.md) | 5 | IFC 4.3 alignments, GIS and georeferencing, corridors, bridges, earthworks |
-| [**programming**](plugins/programming/README.md) | 5 | Revit, Rhino, AutoCAD, Civil 3D and Navisworks APIs |
+| [**programming**](plugins/programming/README.md) | 6 | Revit, Rhino, AutoCAD, Civil 3D and Navisworks APIs; Autodesk Platform Services (APS/Forge, Forma/ACC) |
 | [**digital**](plugins/digital/README.md) | 9 | Digital strategy, AI and LLM agents on BIM data, tech radar, adoption, training, low-code |
 | [**infrastructure**](plugins/infrastructure/README.md) | 10 | IT for AEC offices: DevOps, support, deployment, licences, CDE admin, backup and security, AI security, IT governance |
 | [**documents**](plugins/documents/README.md) | 9 | Word, PowerPoint, Excel, email, meeting notes, technical and test docs, diagrams, translation on your own templates |

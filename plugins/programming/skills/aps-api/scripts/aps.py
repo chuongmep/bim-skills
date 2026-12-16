@@ -1,0 +1,546 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
+"""Autodesk Platform Services (APS) from the command line, standard library only.
+
+Gets tokens, browses hubs and projects, uploads to OSS, translates to SVF2, reads
+properties, lists Forma/ACC issues and runs AEC Data Model GraphQL queries.
+
+    uv run aps.py hubs
+    uv run aps.py upload model.rvt --bucket my-app-models
+    uv run aps.py translate <urn> --wait
+    uv run aps.py properties <urn> --format csv --output props.csv
+
+Credentials: --token / APS_TOKEN (any token, e.g. 3-legged), otherwise a 2-legged token
+from APS_CLIENT_ID and APS_CLIENT_SECRET with the scopes each command needs.
+Exit codes: 0 success, 1 the job or query failed, 2 usage, credential or HTTP error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import csv
+import json
+import math
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+BASE = "https://developer.api.autodesk.com"
+PART_SIZE = 100 * 1024 * 1024  # bytes per signed S3 part (minimum 5 MB except the last)
+RETRIES = 5
+DONE = {"success", "failed", "timeout"}
+
+
+class ApsError(Exception):
+    """An HTTP or usage error; message is shown to the user, exit code 2."""
+
+
+# ---------------------------------------------------------------- HTTP
+
+
+def _send(request: urllib.request.Request, timeout: float = 120) -> tuple[int, dict[str, str], bytes]:
+    """Send one request. Tests replace this function."""
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
+            return resp.status, dict(resp.headers.items()), resp.read()
+    except urllib.error.HTTPError as err:
+        return err.code, dict(err.headers.items()) if err.headers else {}, err.read()
+
+
+def urn_of(object_id: str) -> str:
+    """Base64url without padding, as Model Derivative and the Viewer expect."""
+    return base64.urlsafe_b64encode(object_id.encode()).decode().rstrip("=")
+
+
+def id_of(urn: str) -> str:
+    return base64.urlsafe_b64decode(urn + "=" * (-len(urn) % 4)).decode()
+
+
+def quote(value: str) -> str:
+    return urllib.parse.quote(value, safe="")
+
+
+class Client:
+    def __init__(
+        self,
+        token: str | None = None,
+        client_id: str | None = None,
+        client_secret: str | None = None,
+        region: str = "US",
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self.fixed_token = token
+        self.client_id, self.client_secret = client_id, client_secret
+        self.region = region.upper()
+        self.sleep = sleep
+        self._tokens: dict[str, tuple[str, float]] = {}
+
+    # tokens ------------------------------------------------------------
+    def token(self, scopes: str) -> str:
+        if self.fixed_token:
+            return self.fixed_token
+        if not (self.client_id and self.client_secret):
+            raise ApsError("no credentials: set APS_CLIENT_ID and APS_CLIENT_SECRET, or pass --token")
+        cached = self._tokens.get(scopes)
+        if cached and cached[1] > time.time() + 60:
+            return cached[0]
+        basic = base64.b64encode(f"{self.client_id}:{self.client_secret}".encode()).decode()
+        body = urllib.parse.urlencode({"grant_type": "client_credentials", "scope": scopes}).encode()
+        data = self.call(
+            "POST",
+            "/authentication/v2/token",
+            data=body,
+            headers={"Authorization": f"Basic {basic}", "Content-Type": "application/x-www-form-urlencoded"},
+        )
+        self._tokens[scopes] = (data["access_token"], time.time() + float(data.get("expires_in", 3599)))
+        return data["access_token"]
+
+    # requests ----------------------------------------------------------
+    def raw(
+        self,
+        method: str,
+        url: str,
+        *,
+        scopes: str | None = None,
+        json_body: Any = None,
+        data: bytes | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> tuple[int, dict[str, str], bytes]:
+        if not url.startswith("http"):
+            url = BASE + url
+        headers = dict(headers or {})
+        if scopes is not None:
+            headers["Authorization"] = f"Bearer {self.token(scopes)}"
+        if json_body is not None:
+            data = json.dumps(json_body).encode()
+            headers.setdefault("Content-Type", "application/json")
+        delay = 2.0
+        for attempt in range(RETRIES + 1):
+            status, resp_headers, body = _send(
+                urllib.request.Request(url, data=data, headers=headers, method=method)
+            )
+            if (status != 429 and status < 500) or attempt == RETRIES:
+                break
+            retry_after = {k.lower(): v for k, v in resp_headers.items()}.get("retry-after")
+            wait = float(retry_after) if retry_after and retry_after.isdigit() else delay
+            print(f"HTTP {status}, retrying in {wait:.0f} s", file=sys.stderr)
+            self.sleep(wait)
+            delay = min(delay * 2, 60)
+        if status >= 400:
+            detail = body.decode(errors="replace")[:500]
+            raise ApsError(f"{method} {url.split('?')[0]} -> HTTP {status}: {detail}")
+        return status, resp_headers, body
+
+    def call(self, method: str, url: str, **kwargs: Any) -> Any:
+        status, _, body = self.raw(method, url, **kwargs)
+        return json.loads(body) if body else {"status": status}
+
+    def pages(self, url: str, scopes: str = "data:read") -> Iterator[dict]:
+        """Data Management paging: follow links.next.href."""
+        while url:
+            page = self.call("GET", url, scopes=scopes)
+            yield from page.get("data", [])
+            url = ((page.get("links") or {}).get("next") or {}).get("href")
+
+    # regional routes ---------------------------------------------------
+    def md(self, path: str) -> str:
+        prefix = (
+            "/modelderivative/v2/regions/eu/designdata"
+            if self.region == "EMEA"
+            else "/modelderivative/v2/designdata"
+        )
+        return prefix + path
+
+
+# ---------------------------------------------------------------- commands
+
+
+def cmd_token(client: Client, args: argparse.Namespace) -> Any:
+    return {"access_token": client.token(args.scopes), "scope": args.scopes}
+
+
+def cmd_urn(client: Client, args: argparse.Namespace) -> Any:
+    return {"urn": urn_of(args.id)} if not args.decode else {"id": id_of(args.id)}
+
+
+def _row(item: dict, *fields: str) -> dict:
+    attrs = item.get("attributes", {})
+    out = {"id": item.get("id"), "type": item.get("type")}
+    for field in fields:
+        out[field] = attrs.get(field)
+    return out
+
+
+def cmd_hubs(client: Client, args: argparse.Namespace) -> Any:
+    return [_row(h, "name", "region") for h in client.pages("/project/v1/hubs")]
+
+
+def cmd_projects(client: Client, args: argparse.Namespace) -> Any:
+    return [_row(p, "name") for p in client.pages(f"/project/v1/hubs/{quote(args.hub)}/projects")]
+
+
+def cmd_contents(client: Client, args: argparse.Namespace) -> Any:
+    if args.folder:
+        url = f"/data/v1/projects/{quote(args.project)}/folders/{quote(args.folder)}/contents"
+    else:
+        hub = args.hub or _hub_of_project(client, args.project)
+        if not hub:
+            raise ApsError("pass --hub, or a folder id, to list contents")
+        url = f"/project/v1/hubs/{quote(hub)}/projects/{quote(args.project)}/topFolders"
+    return [_row(i, "displayName", "lastModifiedTime") for i in client.pages(url)]
+
+
+def _hub_of_project(client: Client, project: str) -> str | None:
+    for hub in client.pages("/project/v1/hubs"):
+        for proj in client.pages(f"/project/v1/hubs/{quote(hub['id'])}/projects"):
+            if proj["id"] == project:
+                return hub["id"]
+    return None
+
+
+def cmd_versions(client: Client, args: argparse.Namespace) -> Any:
+    url = f"/data/v1/projects/{quote(args.project)}/items/{quote(args.item)}/versions"
+    rows = []
+    for v in client.pages(url):
+        row = _row(v, "versionNumber", "displayName", "lastModifiedTime")
+        deriv = ((v.get("relationships") or {}).get("derivatives") or {}).get("data") or {}
+        row["urn"] = deriv.get("id")
+        rows.append(row)
+    return rows
+
+
+def cmd_upload(client: Client, args: argparse.Namespace) -> Any:
+    path = Path(args.file)
+    if not path.is_file():
+        raise ApsError(f"file not found: {path}")
+    bucket, key = args.bucket, args.object or path.name
+    region = {"x-ads-region": client.region}
+    try:
+        client.raw(
+            "POST",
+            "/oss/v2/buckets",
+            scopes="bucket:create bucket:read",
+            json_body={"bucketKey": bucket, "policyKey": args.policy},
+            headers=region,
+        )
+        print(f"created bucket {bucket} ({args.policy}, {client.region})", file=sys.stderr)
+    except ApsError as err:
+        if "HTTP 409" not in str(err):  # 409: bucket exists (ours, or taken by another app)
+            raise
+    size = path.stat().st_size
+    parts = max(1, math.ceil(size / PART_SIZE))
+    signed = client.call(
+        "GET",
+        f"/oss/v2/buckets/{quote(bucket)}/objects/{quote(key)}/signeds3upload?parts={parts}&minutesExpiration=60",
+        scopes="data:write data:create",
+    )
+    with path.open("rb") as fh:
+        for n, url in enumerate(signed["urls"], 1):
+            chunk = fh.read(PART_SIZE)
+            client.raw("PUT", url, data=chunk, headers={"Content-Type": "application/octet-stream"})
+            print(f"uploaded part {n}/{parts}", file=sys.stderr)
+    done = client.call(
+        "POST",
+        f"/oss/v2/buckets/{quote(bucket)}/objects/{quote(key)}/signeds3upload",
+        scopes="data:write data:create",
+        json_body={"uploadKey": signed["uploadKey"]},
+    )
+    object_id = done.get("objectId") or f"urn:adsk.objects:os.object:{bucket}/{key}"
+    return {"objectId": object_id, "urn": urn_of(object_id), "size": size}
+
+
+def cmd_translate(client: Client, args: argparse.Namespace) -> Any:
+    job: dict[str, Any] = {
+        "input": {"urn": args.urn},
+        "output": {"formats": [{"type": args.output_format, "views": args.views}]},
+    }
+    if args.root:
+        job["input"].update(compressedUrn=True, rootFilename=args.root)
+    headers = {"x-ads-force": "true"} if args.force else {}
+    result = client.call(
+        "POST", client.md("/job"), scopes="data:read data:write data:create", json_body=job, headers=headers
+    )
+    if args.wait:
+        return _wait(client, args.urn, args.timeout)
+    return result
+
+
+def _wait(client: Client, urn: str, timeout: float) -> dict:
+    deadline, delay = time.monotonic() + timeout, 5.0
+    while True:
+        manifest = client.call("GET", client.md(f"/{urn}/manifest"), scopes="data:read")
+        status = manifest.get("status")
+        print(f"manifest: {status} {manifest.get('progress', '')}", file=sys.stderr)
+        if status in DONE or time.monotonic() > deadline:
+            return manifest
+        client.sleep(delay)
+        delay = min(delay * 1.5, 30)
+
+
+def cmd_manifest(client: Client, args: argparse.Namespace) -> Any:
+    if args.wait:
+        return _wait(client, args.urn, args.timeout)
+    return client.call("GET", client.md(f"/{args.urn}/manifest"), scopes="data:read")
+
+
+def _messages(manifest: dict) -> list[str]:
+    out = []
+    for deriv in manifest.get("derivatives", []):
+        for msg in deriv.get("messages", []) or []:
+            text = msg.get("message")
+            out.append(f"{msg.get('type')}: {' '.join(text) if isinstance(text, list) else text}")
+    return out
+
+
+def cmd_properties(client: Client, args: argparse.Namespace) -> Any:
+    guid = args.guid
+    if not guid:
+        views = client.call("GET", client.md(f"/{args.urn}/metadata"), scopes="data:read")["data"]["metadata"]
+        if not views:
+            raise ApsError("no viewables: translate the model first (aps.py translate URN --wait)")
+        guid = next((v["guid"] for v in views if v.get("role") == "3d"), views[0]["guid"])
+    url = client.md(f"/{args.urn}/metadata/{guid}/properties") + ("?forceget=true" if args.forceget else "")
+    for _ in range(30):
+        status, _, body = client.raw("GET", url, scopes="data:read")
+        if status != 202:
+            break
+        print("properties are being prepared, waiting...", file=sys.stderr)
+        client.sleep(10)
+    else:
+        raise ApsError("properties still not ready; try again later")
+    rows = []
+    for obj in json.loads(body)["data"]["collection"]:
+        row = {"objectid": obj.get("objectid"), "name": obj.get("name"), "externalId": obj.get("externalId")}
+        for group, props in (obj.get("properties") or {}).items():
+            if isinstance(props, dict):
+                for name, value in props.items():
+                    row[f"{group}/{name}"] = value
+        rows.append(row)
+    return rows
+
+
+def cmd_issues(client: Client, args: argparse.Namespace) -> Any:
+    project = args.project[2:] if args.project.startswith("b.") else args.project
+    rows, offset = [], 0
+    while True:
+        query = f"?limit=100&offset={offset}" + (
+            f"&filter[status]={quote(args.status)}" if args.status else ""
+        )
+        page = client.call(
+            "GET", f"/construction/issues/v1/projects/{project}/issues{query}", scopes="data:read"
+        )
+        for issue in page.get("results", []):
+            rows.append(
+                {
+                    "displayId": issue.get("displayId"),
+                    "title": issue.get("title"),
+                    "status": issue.get("status"),
+                    "assignedTo": issue.get("assignedTo"),
+                    "dueDate": issue.get("dueDate"),
+                    "id": issue.get("id"),
+                }
+            )
+        total = (page.get("pagination") or {}).get("totalResults", 0)
+        offset += 100
+        if offset >= total or not page.get("results"):
+            return rows
+
+
+def cmd_graphql(client: Client, args: argparse.Namespace) -> Any:
+    query = Path(args.query).read_text(encoding="utf-8") if Path(args.query).is_file() else args.query
+    variables: dict[str, Any] = {}
+    for pair in args.var or []:
+        name, _, value = pair.partition("=")
+        variables[name] = value
+    headers = {"Region": client.region} if client.region != "US" else {}
+    result = client.call(
+        "POST",
+        "/aec/graphql",
+        scopes="data:read",
+        json_body={"query": query, "variables": variables},
+        headers=headers,
+    )
+    return result
+
+
+# ---------------------------------------------------------------- output
+
+
+def emit(result: Any, fmt: str, output: str | None) -> None:
+    stream = open(output, "w", encoding="utf-8", newline="") if output else sys.stdout
+    try:
+        rows = result if isinstance(result, list) else None
+        if fmt == "json" or (rows is None and fmt == "table" and not _flat(result)):
+            json.dump(result, stream, indent=2, ensure_ascii=False)
+            stream.write("\n")
+            return
+        rows = rows if rows is not None else [result]
+        columns: list[str] = []
+        for row in rows:
+            columns += [c for c in row if c not in columns]
+        if fmt == "csv":
+            writer = csv.DictWriter(stream, fieldnames=columns)
+            writer.writeheader()
+            writer.writerows(rows)
+            return
+        widths = {c: min(60, max([len(c)] + [len(_cell(r.get(c))) for r in rows])) for c in columns}
+        stream.write("  ".join(c.ljust(widths[c]) for c in columns).rstrip() + "\n")
+        for row in rows:
+            stream.write("  ".join(_cell(row.get(c)).ljust(widths[c]) for c in columns).rstrip() + "\n")
+        if not rows:
+            stream.write("(none)\n")
+    finally:
+        if output:
+            stream.close()
+
+
+def _flat(value: Any) -> bool:
+    return isinstance(value, dict) and all(not isinstance(v, (dict, list)) for v in value.values())
+
+
+def _cell(value: Any) -> str:
+    return "" if value is None else str(value)
+
+
+# ---------------------------------------------------------------- CLI
+
+
+def _common(parser: argparse.ArgumentParser, top: bool) -> None:
+    """Shared options, accepted before or after the command name."""
+
+    def default(value: Any) -> Any:
+        return value if top else argparse.SUPPRESS
+
+    parser.add_argument(
+        "--token", default=default(None), help="access token (default: APS_TOKEN, else 2-legged)"
+    )
+    parser.add_argument(
+        "--region", default=default(os.environ.get("APS_REGION", "US")), help="US (default), EMEA, AUS, ..."
+    )
+    parser.add_argument("--format", choices=["table", "json", "csv"], default=default("table"))
+    parser.add_argument("--output", default=default(None), help="write the result to this file")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    _common(parser, top=True)
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    class Sub:
+        @staticmethod
+        def add_parser(name: str, **kwargs: Any) -> argparse.ArgumentParser:
+            command = subparsers.add_parser(name, **kwargs)
+            _common(command, top=False)
+            return command
+
+    sub = Sub()
+
+    p = sub.add_parser("token", help="get a 2-legged token")
+    p.add_argument("--scopes", default="data:read", help='space-separated, e.g. "data:read bucket:read"')
+    p.set_defaults(func=cmd_token)
+
+    p = sub.add_parser("urn", help="object or version id -> base64url URN (or back with --decode)")
+    p.add_argument("id")
+    p.add_argument("--decode", action="store_true")
+    p.set_defaults(func=cmd_urn)
+
+    sub.add_parser("hubs", help="hubs the token can see").set_defaults(func=cmd_hubs)
+
+    p = sub.add_parser("projects", help="projects in a hub")
+    p.add_argument("hub", help="hub id, e.g. b.<account-id>")
+    p.set_defaults(func=cmd_projects)
+
+    p = sub.add_parser("contents", help="top folders of a project, or the contents of a folder")
+    p.add_argument("project", help="project id, e.g. b.<project-id>")
+    p.add_argument("folder", nargs="?", help="folder urn (omit for top folders)")
+    p.add_argument("--hub", help="hub id (found automatically when omitted)")
+    p.set_defaults(func=cmd_contents)
+
+    p = sub.add_parser("versions", help="versions of an item, with their derivative URNs")
+    p.add_argument("project")
+    p.add_argument("item", help="item (lineage) urn")
+    p.set_defaults(func=cmd_versions)
+
+    p = sub.add_parser("upload", help="upload a file to an OSS bucket (signed S3)")
+    p.add_argument("file")
+    p.add_argument("--bucket", required=True, help="globally unique, lowercase a-z 0-9 _ - .")
+    p.add_argument("--object", help="object key (default: file name)")
+    p.add_argument("--policy", choices=["transient", "temporary", "persistent"], default="temporary")
+    p.set_defaults(func=cmd_upload)
+
+    for name, func, text in [
+        ("translate", cmd_translate, "start a translation job"),
+        ("manifest", cmd_manifest, "translation status and derivatives"),
+    ]:
+        p = sub.add_parser(name, help=text)
+        p.add_argument("urn")
+        p.add_argument("--wait", action="store_true", help="poll until success, failed or timeout")
+        p.add_argument("--timeout", type=float, default=1800, help="seconds to wait (default 1800)")
+        if name == "translate":
+            p.add_argument("--output-format", default="svf2", help="svf2 (default), svf, ifc, obj, stl, ...")
+            p.add_argument("--views", nargs="+", default=["2d", "3d"])
+            p.add_argument("--root", help="root file name inside an uploaded zip")
+            p.add_argument("--force", action="store_true", help="translate again even if derivatives exist")
+        p.set_defaults(func=func)
+
+    p = sub.add_parser("properties", help="properties of every object in a translated model")
+    p.add_argument("urn")
+    p.add_argument("--guid", help="viewable guid (default: the first 3D view)")
+    p.add_argument("--forceget", action="store_true", help="allow responses over 20 MB")
+    p.set_defaults(func=cmd_properties)
+
+    p = sub.add_parser("issues", help="Forma/ACC issues of a project")
+    p.add_argument("project", help="project id (with or without b.)")
+    p.add_argument("--status", help="open, pending, in_review, closed, ...")
+    p.set_defaults(func=cmd_issues)
+
+    p = sub.add_parser("graphql", help="AEC Data Model GraphQL query (3-legged token)")
+    p.add_argument("query", help="a .graphql file or the query text")
+    p.add_argument("--var", action="append", metavar="NAME=VALUE", help="query variable (repeatable)")
+    p.set_defaults(func=cmd_graphql)
+    return parser
+
+
+def main(argv: list[str] | None = None, client: Client | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    client = client or Client(
+        token=args.token or os.environ.get("APS_TOKEN"),
+        client_id=os.environ.get("APS_CLIENT_ID"),
+        client_secret=os.environ.get("APS_CLIENT_SECRET"),
+        region=args.region,
+    )
+    try:
+        result = args.func(client, args)
+    except ApsError as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+    except OSError as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+
+    failed = False
+    if args.command in {"translate", "manifest"} and isinstance(result, dict) and "derivatives" in result:
+        for line in _messages(result):
+            print(line, file=sys.stderr)
+        failed = args.wait and result.get("status") != "success"
+        if args.format == "table":
+            result = {"status": result.get("status"), "progress": result.get("progress"), "urn": args.urn}
+    if args.command == "graphql" and isinstance(result, dict) and result.get("errors"):
+        for err in result["errors"]:
+            print(f"graphql error: {err.get('message')}", file=sys.stderr)
+        failed = True
+    emit(result, args.format, args.output)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

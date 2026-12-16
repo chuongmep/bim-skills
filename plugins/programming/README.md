@@ -1,6 +1,6 @@
 # programming
 
-Programming against BIM and CAD tools, one skill per API: Revit (add-ins, API checklist, lookup, testing, deployment), Rhino (RhinoCommon, rhino3dm, MCP), AutoCAD (.NET, AutoLISP, ezdxf), Civil 3D (.NET, Dynamo) and Navisworks (.NET, Clash API, automation).
+Programming against BIM and CAD tools, one skill per API: Revit (add-ins, API checklist, lookup, testing, deployment), Rhino (RhinoCommon, rhino3dm, MCP), AutoCAD (.NET, AutoLISP, ezdxf), Civil 3D (.NET, Dynamo), Navisworks (.NET, Clash API, automation) and Autodesk Platform Services (APS: auth, Data Management, Model Derivative, Viewer, Forma/ACC, AEC Data Model, Design Automation).
 
 Each skill keeps a short `SKILL.md` (rules and routing) and loads details from its
 `references/` only when needed.
@@ -12,5 +12,6 @@ Each skill keeps a short `SKILL.md` (rules and routing) and loads details from i
 | [autocad-api](skills/autocad-api/SKILL.md) | .NET API, AutoLISP, accoreconsole batch, autoloader bundles, ezdxf | – |
 | [civil3d-api](skills/civil3d-api/SKILL.md) | Civil 3D .NET API, station/offset and elevations, Dynamo for Civil 3D | – |
 | [navisworks-api](skills/navisworks-api/SKILL.md) | Plug-ins, model tree and Search, Clash API, automation and batch NWD | – |
+| [aps-api](skills/aps-api/SKILL.md) | APS (Forge) tokens and provisioning, Data Management, OSS upload, SVF2 translation and properties, Viewer, Forma/ACC issues and webhooks, AEC Data Model GraphQL, Design Automation | `aps.py` |
 
 Install: `/plugin install programming@bim-skills`.
