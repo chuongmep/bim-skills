@@ -1,6 +1,6 @@
 ---
 name: cad-interop
-description: Exchanges geometry and drawings between CAD and BIM tools without losing quality - Revit to DWG with layer mapping and export setups, DWG into Revit (link, current view only, clean first), units and origin agreement, DWG/DXF versions and the ODA converter, model exchange with Rhino, SketchUp, 3ds Max and Civil 3D (3DM, SKP, FBX, OBJ, SAT, LandXML), and IFC as the neutral format, with a check after every exchange. Use when the user exports drawings or models from one tool to another, receives CAD files to use in a BIM model, or fixes broken imports (wrong scale, offsets, layers). Not for drafting standards inside AutoCAD (autocad).
+description: Exchanges geometry and drawings between CAD and BIM tools without losing quality - Revit to DWG with layer mapping and export setups, DWG into Revit (link, current view only, clean first), units and origin agreement, DWG/DXF versions and the ODA converter, model exchange with Rhino, SketchUp, 3ds Max and Civil 3D (3DM, SKP, FBX, OBJ, SAT, LandXML), and IFC as the neutral format, with a check after every exchange. Use when the user exports drawings or models from one tool to another, receives CAD files to use in a BIM model, or fixes broken imports (wrong scale, offsets, layers). Not for drafting standards inside AutoCAD (autocad) or Revit sheet sets and PDF issue (revit-documentation).
 ---
 
 # CAD and BIM interoperability
@@ -21,7 +21,7 @@ Agree with the receiver, once per project:
 
 | From → to | Method | Watch for |
 |---|---|---|
-| Revit → DWG | *Export > CAD Formats > DWG*, with a saved **export setup**: the layer mapping table for the CAD standard, colours, units, coordinates (shared or internal) | Views on sheets export as xrefs unless you merge them. Fonts and line weights differ, so check in AutoCAD |
+| Revit → DWG | *Export > CAD Formats > DWG*, with a saved **export setup** (kept in the template): the layer mapping table for the CAD standard, colours, units, coordinates (shared or internal) | Sheets export their views as xrefs while *Export views on sheets and links as external references* is ticked; untick it for one self-contained file per sheet. Fonts and line weights differ, so check in AutoCAD |
 | DWG → Revit | **Link** (not import), *Current view only* for 2D backgrounds, the right units and positioning | Clean the DWG first (purge, audit, delete unused layers and xrefs) with the `autocad` skill |
 | Revit → Navisworks | NWC export, or append RVT | Shared coordinates, and the 3D view used for export |
 | Rhino ↔ Revit | Rhino.Inside.Revit (design plugin), or SAT/3DM import into families | Closed solids, tolerance, and size near the origin |
@@ -42,7 +42,7 @@ here; tool-specific notes stay in each tool's skill.
 | Unitless or fixed-unit formats | OBJ and STL carry no unit; glTF is metres; FBX often centimetres; DXF relies on `INSUNITS` (may be unset) |
 | Area and volume | Convert with the square and cube of the length factor, not the length factor itself |
 | Angles and slopes | Degrees vs radians in scripts; slope as %, ratio or degrees; bearings vs math angles |
-| Imperial | Feet-inches text; survey foot vs international foot on US civil projects |
+| Imperial | Feet-inches text; US survey foot (1200/3937 m) vs international foot (0.3048 m): 2 ppm, about 0.6 m on a 300 km State Plane easting. NIST/NOAA retired the survey foot at the end of 2022, but older State Plane data still uses it |
 | Large coordinates | Easting/northing in m vs mm; far-from-origin geometry loses precision (`shared-coordinates`) |
 | Tolerances | Absolute tolerance set in the file's unit (Rhino, CAD); a mm tolerance in a m file is 1000× looser |
 | Quantities and properties | Values without a unit column; mixed units across models; currency and carbon factors per unit |
@@ -61,6 +61,9 @@ Before trusting any received file or extracted data:
 
 * Save down to the version the receiver uses (`SAVEAS`, or the ODA File Converter, which
   is free, for many files).
+* Read the version from the DXF header `$ACADVER`: AC1015 = 2000, AC1018 = 2004,
+  AC1021 = 2007, AC1024 = 2010, AC1027 = 2013, AC1032 = 2018 (still current for 2018-2026
+  releases; unverified for later ones). `dxf_audit.py` prints it.
 * Use **DXF** for exchange with scripts and non-Autodesk tools. Check it with
   `dxf_audit.py` from the `autocad` skill.
 * Bind xrefs (*Bind* or *eTransmit*) only for issue packages, and keep the live set with

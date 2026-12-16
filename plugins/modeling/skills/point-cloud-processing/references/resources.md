@@ -7,7 +7,10 @@ maintained and matches your software version and license needs before depending 
 
 | Repository | Use |
 |---|---|
-| [isl-org/Open3D](https://github.com/isl-org/Open3D) | Standard library for point cloud registration and processing |
+| [PDAL/PDAL](https://github.com/PDAL/PDAL) | Point Data Abstraction Library: pipelines to read, filter, reproject and write LAS/LAZ, E57 and more |
+| [CloudCompare/CloudCompare](https://github.com/CloudCompare/CloudCompare) | Desktop and command-line tool for registration, cloud-to-cloud and cloud-to-mesh distances, subsampling |
+| [laspy/laspy](https://github.com/laspy/laspy) | Python reading and writing of LAS/LAZ (LAZ through `lazrs` or `laszip`) |
+| [isl-org/Open3D](https://github.com/isl-org/Open3D) | Library for point cloud registration and processing |
 
 ## Also useful
 
@@ -20,7 +23,7 @@ maintained and matches your software version and license needs before depending 
 Created in 2026. Young projects: check recent activity, issues and license before
 depending on one.
 
-### Core
+### Viewers and Gaussian splats (not registration tools)
 
 | Repository | Use | Created |
 |---|---|---|

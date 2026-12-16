@@ -51,22 +51,44 @@ description: Models and documents in Graphisoft Archicad to a BIM standard - tem
 
 ## IFC export
 
-1. Use an **IFC translator** made for the purpose (coordination view, reference view,
-   handover). Do not use the default for everything.
-2. Map classifications to IFC entities and properties to property sets, and include
-   the georeferencing (`shared-coordinates`).
-3. Export only the elements needed (layer combination or filter), and check the file
+1. Use an **IFC translator** made for the purpose. For IFC4, pick *Reference View* for
+   coordination and handover, *Design Transfer View* only when the receiver must edit
+   geometry. Do not use the default for everything.
+2. Map classifications to IFC entities (*Type Mapping for Export*) and properties to
+   property sets (*Property Mapping for Export*; custom IFC properties in *IFC Scheme
+   Setup*). Details: `ifc`, references/export-mapping.md.
+3. Georeferencing: set the survey point and export it as `IfcMapConversion` from the
+   translator (Archicad 26 and later; `shared-coordinates`).
+4. Export only the elements needed (layer combination or filter), and check the file
    with the data and coordination plugins before you share it.
 
 ## Automation (JSON / Python API)
 
-* Use **Tapir** (free add-on, Archicad 25-30): it adds 800+ commands to Archicad's JSON
-  API for elements, properties, classifications, attributes, views, layouts and issues.
+* Use **Tapir** (free add-on, Archicad 25 and later): it adds hundreds of commands to
+  Archicad's JSON API for elements, properties, classifications, attributes, views,
+  layouts and issues.
   Install it with the Tapir Installer, or from the Rhino Package Manager (`tapir`) for
   Grasshopper.
 * Archicad answers JSON on `http://127.0.0.1:19723` (more instances: 19724, 19725, ...)
   with a project open. Tapir commands go through `API.ExecuteAddOnCommand` with
-  `commandNamespace: "TapirCommand"`; the standard library (`urllib.request`) is enough.
+  `commandNamespace: "TapirCommand"`; the standard library (`urllib.request`) is enough:
+
+  ```python
+  import json, urllib.request
+
+  def archicad(command, parameters=None, port=19723):
+      body = json.dumps({"command": command, "parameters": parameters or {}}).encode()
+      request = urllib.request.Request(f"http://127.0.0.1:{port}", body,
+                                       {"Content-Type": "application/json"})
+      with urllib.request.urlopen(request, timeout=30) as response:
+          return json.load(response)
+
+  print(archicad("API.IsAlive"))                       # {"succeeded": true, "result": {...}}
+  walls = archicad("API.GetElementsByType", {"elementType": "Wall"})
+  print(len(walls["result"]["elements"]), "walls")
+  ```
+
+  Written against the documented JSON API, not run against a live Archicad here.
 * For larger scripts use `multiconn_archicad` (Python 3.12+), the official typed client
   for both Tapir and official commands.
 * Read before you write: run commands that delete or change with `"dryRun": true` first,

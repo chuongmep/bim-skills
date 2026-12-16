@@ -33,21 +33,52 @@ from collections import Counter
 from pathlib import Path
 
 FAR_M = 10_000.0
-# $INSUNITS code -> metres per drawing unit (common codes only)
-METRES = {1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1.0, 7: 1000.0}
+# $INSUNITS code -> metres per drawing unit
+METRES = {
+    1: 0.0254,
+    2: 0.3048,
+    3: 1609.344,
+    4: 0.001,
+    5: 0.01,
+    6: 1.0,
+    7: 1000.0,
+    8: 0.0254e-6,
+    9: 0.0254e-3,
+    10: 0.9144,
+    11: 1e-10,
+    12: 1e-9,
+    13: 1e-6,
+    14: 0.1,
+    15: 10.0,
+    16: 100.0,
+    17: 1e9,
+    21: 1200 / 3937,
+}
 UNIT_NAMES = {
     0: "unitless",
     1: "inches",
     2: "feet",
+    3: "miles",
     4: "millimetres",
     5: "centimetres",
     6: "metres",
     7: "kilometres",
+    8: "microinches",
+    9: "mils",
+    10: "yards",
+    11: "angstroms",
+    12: "nanometres",
+    13: "microns",
+    14: "decimetres",
+    15: "decametres",
+    16: "hectometres",
+    17: "gigametres",
+    21: "US survey feet",
 }
 SYSTEM_LAYERS = {"0", "defpoints"}  # casefolded; DXF layer names ignore case
 
 
-def audit(path: Path, layer_pattern: str | None) -> dict:
+def audit(path: Path, layer_pattern: re.Pattern[str] | None) -> dict:
     import ezdxf
     from ezdxf import bbox
     from ezdxf.dynblkhelper import get_dynamic_block_definition
@@ -117,7 +148,7 @@ def audit(path: Path, layer_pattern: str | None) -> dict:
     if on_zero:
         add("objects-on-layer-0", f"{on_zero} model-space object(s) on layer 0")
     if layer_pattern:
-        rx = re.compile(layer_pattern)
+        rx = layer_pattern
         bad = [
             la["name"]
             for la in layers
@@ -149,6 +180,10 @@ def audit(path: Path, layer_pattern: str | None) -> dict:
         reach = max(abs(v) for v in ext[0][:2] + ext[1][:2]) * METRES[units]
         if reach > FAR_M:
             add("far-from-origin", f"extents reach {reach / 1000:.1f} km from 0,0")
+    elif ext and units:
+        print(
+            f"warning: INSUNITS code {units} has no known size; far-from-origin not checked", file=sys.stderr
+        )
     if auditor.has_errors:
         add("audit-errors", f"{len(auditor.errors)} error(s) found by the auditor")
 
@@ -172,6 +207,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--layer-pattern", help="regular expression every layer name must match")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        pattern = re.compile(args.layer_pattern) if args.layer_pattern else None
+    except re.error as exc:
+        print(f"error: invalid --layer-pattern: {exc}", file=sys.stderr)
+        return 2
     if not args.drawing.is_file() or args.drawing.suffix.lower() != ".dxf":
         print(
             f"error: {args.drawing} is not an existing .dxf file (convert DWG with ODA File Converter)",
@@ -179,8 +221,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     try:
-        info = audit(args.drawing, args.layer_pattern)
-    except Exception as exc:  # ezdxf.DXFStructureError, IOError, bad regex
+        info = audit(args.drawing, pattern)
+    except Exception as exc:  # ezdxf.DXFStructureError, IOError
         print(f"error: cannot read {args.drawing}: {exc}", file=sys.stderr)
         return 2
     if args.format == "json":

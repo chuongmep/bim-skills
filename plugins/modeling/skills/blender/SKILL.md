@@ -16,7 +16,7 @@ change between releases - check your Blender version.
 | FBX | Revit, 3ds Max, Archicad exports | Scale (cm or feet sources); set *Apply Unit* / scale on import |
 | OBJ | simple geometry, SketchUp | No hierarchy; materials only as MTL |
 | glTF / GLB | web-ready assets, PBR materials | Best material fidelity; Y-up converted on import |
-| IFC | through Bonsai, or convert to glTF/OBJ first | Do not edit and re-save as IFC unless you use Bonsai |
+| IFC | through Bonsai, or convert to glTF/OBJ first | Render from a copy: a .blend that loaded IFC through Bonsai stays tied to the .ifc; do not save changes back to the IFC from a render file |
 
 After import:
 
@@ -72,15 +72,8 @@ Keep the stack non-destructive until the end.
 
 ## Units
 
-* Exports to glTF are in metres; FBX export has its own scale option. Check the receiving
-  tool with a known dimension.
-* General unit checks: `cad-interop`.
-
-## References
-
-* [awesome-blender](https://github.com/agmmnn/awesome-blender): curated list of Blender
-  add-ons, tools, tutorials, asset libraries and community resources. Check an add-on's
-  supported Blender version and licence before using it on a project.
+* Exports to glTF are in metres; FBX export has its own scale option. Unit checks:
+  `cad-interop`.
 
 ## Resources
 

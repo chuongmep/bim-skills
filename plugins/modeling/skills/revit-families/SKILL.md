@@ -1,6 +1,6 @@
 ---
 name: revit-families
-description: Builds and reviews Revit loadable families that flex, schedule and stay light - choosing the template and category, reference planes and constraints, type vs instance and shared parameters, formulas, nested and shared families, visibility and detail levels, subcategories and materials, IFC mapping, naming and a flex-test checklist before publishing to the library. Use when the user creates, fixes or audits a Revit family or a family library. Not for system families and project modelling (revit-modeling) or family code via the API (programming plugin).
+description: Builds and reviews Revit loadable families that flex, schedule and stay light - choosing the template and category, reference planes and constraints, type vs instance and shared parameters, formulas, nested and shared families, visibility and detail levels, subcategories and materials, IFC class per family, naming, type catalogues with a check script, and a flex-test checklist before publishing to the library. Use when the user creates, fixes or audits a Revit family, a type catalogue (.txt) or a family library. Not for system families and project modelling (revit-modeling), IFC export setups and mapping files (ifc) or family code via the API (revit-api).
 ---
 
 # Revit families
@@ -34,9 +34,25 @@ description: Builds and reviews Revit loadable families that flex, schedule and 
 * Formulas use the parameter names exactly (case-sensitive). Examples:
   `if(Width < 900 mm, 1, 2)`, `Height * 0.5`. Use `not()`, `and()` and `or()` for
   Yes/No parameters.
-* Use type catalogues (`.txt` next to the `.rfa`) for families with many sizes, so
-  projects load only the sizes they need.
-* For IFC, set `IfcExportAs` / `IfcExportType` and the parameters the project's IDS needs.
+* Use type catalogues for families with many sizes, so projects load only the sizes
+  they need. Rules: the `.txt` has the same name as the `.rfa` and sits in the same
+  folder; the first header cell is empty; each other header is
+  `Name##TYPE##UNIT`, for example `,Width##LENGTH##MILLIMETERS,Height##LENGTH##MILLIMETERS`;
+  save it as ANSI or UTF-16 ("Unicode") when names have non-ASCII characters.
+  Check it before publishing:
+
+  ```bash
+  uv run scripts/catalog_check.py Door_Single.txt
+  ```
+
+  It flags bad headers, unknown units for length/area/volume/angle, duplicate
+  parameter or type names, rows with the wrong number of columns, non-numeric values in
+  numeric columns and a missing `.rfa` next to the file. Exit code 1 means findings.
+* **IFC class:** set the built-in *Export Type to IFC As* and *Type IFC Predefined Type*
+  on the type (instance overrides: *Export to IFC As*, *IFC Predefined Type*). Older
+  libraries use the shared parameters `IfcExportAs` / `IfcExportType`; check which ones
+  your exporter version reads (unverified per version). Mapping rules and syntax:
+  `ifc`, references/export-mapping.md. Add the parameters the project's IDS needs.
 
 ## 4. Graphics and weight
 
@@ -53,10 +69,9 @@ description: Builds and reviews Revit loadable families that flex, schedule and 
 
 * Give each dimension parameter the right data type (Length, Area, Angle), not Number;
   Number has no unit and does not convert.
-* Type catalogue headers carry the unit, for example `Width##LENGTH##MILLIMETERS`; a
-  missing or wrong unit gives wrong sizes silently.
+* A missing or wrong unit in a type catalogue header gives wrong sizes silently; run
+  `catalog_check.py`.
 * Test the family in a metric and an imperial project if it will be shared.
-* General unit checks: `cad-interop`.
 
 ## 5. Publish checklist
 

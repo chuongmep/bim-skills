@@ -7,7 +7,8 @@ description: Models buildings in BricsCAD BIM in a DWG-native workflow - set-up 
 
 BricsCAD BIM is a DWG-based modeller: walls and slabs are classified 3D solids, not
 separate object types. Command names and features differ between versions and
-licence levels - check the current version.
+licence levels: `BIMSECTION` and `BIMSECTIONUPDATE` are confirmed in the current command
+reference; check the others named below in the reference for your release.
 
 ## Set-up for AutoCAD users
 
@@ -41,19 +42,20 @@ licence levels - check the current version.
 * **Compositions** are layered build-ups (wall and slab types). Attach them to solids
   so the thickness, layers and hatching follow the specification.
 * Name compositions like the specification; they become types in IFC and schedules.
-* Propagate standard **details** (wall/slab junctions) along the model with the
-  propagate tools instead of editing each junction.
+* Propagate standard **details** (wall/slab junctions) along the model with
+  `BIMPROPAGATE` instead of editing each junction.
 
 ## Spatial locations and spaces
 
-* Define **spatial locations** (building, storeys with elevations) and assign every
-  element to a storey.
+* Define **spatial locations** (building, storeys with elevations) with
+  `BIMSPATIALLOCATIONS` and assign every element to a storey.
 * Create **spaces** from enclosing walls for areas and room data.
 
 ## Drawings
 
-* Place **sections** (plans, sections, elevations) in the model and generate drawings
-  from them; drawings go to sheet layouts and update when the model changes.
+* Place **sections** (plans, sections, elevations) in the model with `BIMSECTION` and
+  generate or update their drawings with `BIMSECTIONUPDATE`; drawings go to sheet
+  layouts and update when the model changes.
 * Control graphics through section and drawing styles, not by exploding views.
 * Schedules (BIM tables) come from classified elements and properties.
 
@@ -61,7 +63,8 @@ licence levels - check the current version.
 
 1. Add **property sets** to classified elements, using IFC common sets where possible.
 2. Check classification, storey, composition and properties in the Properties panel.
-3. Export IFC (IFC2x3 or IFC4, as agreed) with the spatial structure and georeference.
+3. Export IFC with `IFCEXPORT` (IFC2x3 or IFC4, as agreed) with the spatial structure and
+   georeference.
 4. Import received IFC as a reference or as solids depending on whether you must edit.
 5. Check the file with the data and coordination plugins before sharing.
 

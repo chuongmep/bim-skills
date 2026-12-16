@@ -1,6 +1,6 @@
 ---
 name: revit-model-health
-description: Audits and cleans Revit models - warnings by type, file size and what drives it, purgeable content, imported CAD, in-place families, groups, unused views and design options, worksets and link status, central model maintenance (audit, compact, detach) - and reports a scored health check with fixes in priority order. Use when a Revit model is slow, large, crashes or syncs badly, before a milestone or handover, or when the user asks for a Revit model audit. Not for IFC model checks (model-health-check in coordination) or for modelling rules (revit-modeling).
+description: Audits and cleans Revit models - warnings by type, file size and what drives it, purgeable content, imported CAD, in-place families, groups, unused views and design options, worksets and link status, rooms, duplicate marks, central model maintenance (audit, compact, detach) - and reports a scored health check (indicative thresholds, a score formula and a script that summarises the Revit warnings HTML export) with fixes in priority order. Use when a Revit model is slow, large, crashes or syncs badly, before a milestone or handover, when the user asks for a Revit model audit, or has a Revit warnings export to analyse. Not for IFC model checks (model-health-check in coordination), modelling rules (revit-modeling) or template content (template-setup).
 ---
 
 # Revit model health
@@ -9,9 +9,9 @@ description: Audits and cleans Revit models - warnings by type, file size and wh
 
 | Metric | Where to get it | Why it matters |
 |---|---|---|
-| Warnings, by type | *Manage > Warnings > Export* (HTML) | Duplicates, overlaps and joins slow the model and hide errors |
+| Warnings, by type | *Manage > Warnings > Export* (HTML), then `warnings_summary.py` | Duplicates, overlaps and joins slow the model and hide errors |
 | File size and its growth per week | The central file on disk or in ACC | Sudden growth points to imports, images or groups |
-| Imported CAD (not linked) | *Manage > Object Styles > Imported* categories, or the API | Heavy, and it pollutes line patterns and layers |
+| Imported CAD (not linked) | *Manage > Object Styles > Imported Objects* tab (imported and linked CAD); tell imports from links with the API (`ImportInstance.IsLinked`) or *Insert > Manage Links > CAD Formats* (whether imports are listed there: unverified per version) | Heavy, and it pollutes line patterns and layers |
 | In-place families | A schedule or the API | Hard to manage, regenerate slowly |
 | Model groups, and how often each is used | *Project Browser > Groups* | Large nested groups slow every edit |
 | Views not on sheets | A view list schedule | They are opened and regenerated for no use |
@@ -19,6 +19,9 @@ description: Audits and cleans Revit models - warnings by type, file size and wh
 | Design options and phases still in use | *Manage > Design Options* | Skewed schedules and clashes |
 | Links: loaded, unloaded, not found | *Manage Links* | Broken references and coordination gaps |
 | Worksets and who owns them | *Worksets* dialog | Blocked edits and slow syncs |
+| Rooms not placed, not enclosed or redundant | A room schedule (Area, Perimeter) and the warnings | Wrong areas and room data |
+| Families loaded vs placed | *Purge Unused* preview, or a family schedule | Load time and file size |
+| Duplicate *Mark* values | A schedule sorted by Mark, or the "Elements have duplicate Mark values" warning | Tags and schedules point at the wrong element |
 
 With a Revit MCP server or an add-in, collect these with the API in one pass. The rules
 are in `revit-api` (programming plugin).
@@ -27,7 +30,21 @@ are in `revit-api` (programming plugin).
 
 Report each metric with its value, the project's threshold, and a status
 (OK / watch / fix). Thresholds depend on model size and the team, so agree them in the
-BEP. Typical priorities:
+BEP. Indicative values and the score formula are in
+[references/thresholds.md](references/thresholds.md). Summarise the warnings export with:
+
+```bash
+uv run scripts/warnings_summary.py "Model_Error Report.html" --elements 48000 --max-per-1000 20
+uv run scripts/warnings_summary.py after.html --baseline before.html
+```
+
+It counts warnings by message, lists the top 20 with their element ids, works out warnings
+per 1000 elements, and with `--baseline` shows what was fixed and what is new. Exit code 1
+means a threshold was exceeded or the count went up. It finds the table by its
+*Error message* header; if a Revit version writes a different layout, it stops with an
+error instead of guessing.
+
+Typical priorities:
 
 1. **Crash or sync failures:** corrupt elements (try *Audit* on open), and central
    model problems.
@@ -40,7 +57,7 @@ BEP. Typical priorities:
 * Work on a **detached copy** first and compare. Then fix the live model with the
   team informed, and everyone synced and out of the model when it is needed.
 * **Purge** only after you check that the content is not needed later (template
-  families). Run it two or three times, because nested content becomes purgeable.
+  families). Repeat it until the count is 0, because nested content becomes purgeable.
 * **Imported CAD:** delete it and link the CAD file instead, or rebuild it as Revit
   elements.
 * **Warnings:** remove duplicate instances, fix wall and room overlaps, and join or
@@ -61,9 +78,8 @@ Keep the results to show the trend from one milestone to the next.
 
 ## Units
 
-* Check Project Units against the standard, and look for imported CAD with wrong units
-  (huge extents, tiny or kilometre-sized geometry).
-* General unit checks: `cad-interop`.
+* Look for imported CAD with wrong units (huge extents, tiny or kilometre-sized
+  geometry). Unit checks: `cad-interop`.
 
 ## Resources
 

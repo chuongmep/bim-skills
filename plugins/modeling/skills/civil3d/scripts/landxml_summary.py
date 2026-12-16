@@ -6,8 +6,11 @@ surfaces, alignments with profiles, and pipe networks.
 
 Flags:
   no-coordinate-system   no CoordinateSystem element (cannot be georeferenced)
+  coordinate-system-incomplete
+                         a CoordinateSystem without epsgCode, ogcWktCode,
+                         horizontalCoordinateSystemName or name
   empty-surface          a surface without points or faces
-  alignment-no-profile   an alignment without a vertical profile
+  alignment-no-profile   an alignment without a design profile (ProfAlign)
   zero-length            an alignment with length 0
 
 Standard library only. Works with LandXML 1.0, 1.1 and 1.2.
@@ -38,58 +41,88 @@ def children(node: ET.Element, name: str) -> list[ET.Element]:
 
 
 def summarise(path: Path) -> dict:
-    root = ET.parse(path).getroot()
-    if local(root.tag) != "LandXML":
-        raise ValueError("root element is not LandXML")
-    version = root.tag.split("LandXML-")[-1].split("}")[0] if "}" in root.tag else root.get("version")
-    units = {}
-    for u in children(root, "Units"):
-        for child in u:
-            units = {
-                "system": local(child.tag),
-                **{k: v for k, v in child.attrib.items() if k.endswith("Unit")},
-            }
-    crs = children(root, "CoordinateSystem")
-    crs_info = {k: v for k, v in crs[0].attrib.items()} if crs else None
-
-    surfaces = []
-    for s in children(root, "Surface"):
-        points = children(s, "P")
-        faces = children(s, "F")
-        zs = []
-        for p in points:
-            parts = (p.text or "").split()
+    """Stream the file (iterparse) so large surfaces do not have to fit in memory."""
+    version = None
+    units: dict = {}
+    crs_info: dict | None = None
+    surfaces: list[dict] = []
+    alignments: list[dict] = []
+    networks: list[dict] = []
+    surface: dict | None = None
+    zs: list[float] = []
+    network: dict | None = None
+    first = True
+    for event, elem in ET.iterparse(path, events=("start", "end")):
+        tag = local(elem.tag)
+        if first:
+            first = False
+            if tag != "LandXML":
+                raise ValueError("root element is not LandXML")
+            version = elem.tag.split("LandXML-")[-1].split("}")[0] if "}" in elem.tag else elem.get("version")
+            continue
+        if event == "start":
+            if tag == "Surface":
+                surface, zs = {"name": elem.get("name"), "points": 0, "faces": 0}, []
+            elif tag == "PipeNetwork":
+                network = {"name": elem.get("name"), "pipes": 0, "structures": 0}
+            continue
+        if tag == "Units":
+            for child in elem:
+                units = {
+                    "system": local(child.tag),
+                    **{k: v for k, v in child.attrib.items() if k.endswith("Unit")},
+                }
+        elif tag == "CoordinateSystem" and crs_info is None:
+            crs_info = dict(elem.attrib)
+        elif surface is not None and tag == "P":
+            surface["points"] += 1
+            parts = (elem.text or "").split()
             if len(parts) >= 3:
                 zs.append(float(parts[2]))
-        surfaces.append(
-            {
-                "name": s.get("name"),
-                "points": len(points),
-                "faces": len(faces),
-                "z_range": [min(zs), max(zs)] if zs else None,
-            }
-        )
-    alignments = []
-    for a in children(root, "Alignment"):
-        geom = [local(c.tag) for g in children(a, "CoordGeom") for c in g]
-        profiles = [p.get("name") for p in children(a, "ProfAlign")]
-        alignments.append(
-            {
-                "name": a.get("name"),
-                "length": float(a.get("length", 0) or 0),
-                "sta_start": float(a.get("staStart", 0) or 0),
-                "elements": {k: geom.count(k) for k in sorted(set(geom))},
-                "profiles": profiles,
-            }
-        )
-    networks = [
-        {"name": n.get("name"), "pipes": len(children(n, "Pipe")), "structures": len(children(n, "Struct"))}
-        for n in children(root, "PipeNetwork")
-    ]
+            elem.clear()
+        elif surface is not None and tag == "F":
+            surface["faces"] += 1
+            elem.clear()
+        elif tag == "Surface" and surface is not None:
+            surface["z_range"] = [min(zs), max(zs)] if zs else None
+            surfaces.append(surface)
+            surface = None
+            elem.clear()
+        elif tag == "Alignment":
+            geom = [local(c.tag) for g in children(elem, "CoordGeom") for c in g]
+            alignments.append(
+                {
+                    "name": elem.get("name"),
+                    "length": float(elem.get("length", 0) or 0),
+                    "sta_start": float(elem.get("staStart", 0) or 0),
+                    "elements": {k: geom.count(k) for k in sorted(set(geom))},
+                    "profiles": [p.get("name") for p in children(elem, "ProfAlign")],
+                }
+            )
+            elem.clear()
+        elif network is not None and tag == "Pipe":
+            network["pipes"] += 1
+        elif network is not None and tag == "Struct":
+            network["structures"] += 1
+        elif tag == "PipeNetwork" and network is not None:
+            networks.append(network)
+            network = None
+            elem.clear()
+    if first:
+        raise ValueError("empty file")
+    crs = crs_info is not None
+    crs_keys = ("epsgCode", "ogcWktCode", "horizontalCoordinateSystemName", "name")
 
     findings = []
     if not crs:
         findings.append({"rule": "no-coordinate-system", "detail": "add the CRS (EPSG code) before export"})
+    elif not any((crs_info or {}).get(k, "").strip() for k in crs_keys):
+        findings.append(
+            {
+                "rule": "coordinate-system-incomplete",
+                "detail": "CoordinateSystem has no EPSG code, WKT or name",
+            }
+        )
     for s in surfaces:
         if not s["points"] or not s["faces"]:
             findings.append(
@@ -97,7 +130,9 @@ def summarise(path: Path) -> dict:
             )
     for a in alignments:
         if not a["profiles"]:
-            findings.append({"rule": "alignment-no-profile", "detail": a["name"]})
+            findings.append(
+                {"rule": "alignment-no-profile", "detail": f"{a['name']}: no design profile (ProfAlign)"}
+            )
         if a["length"] <= 0:
             findings.append({"rule": "zero-length", "detail": a["name"]})
     return {
@@ -117,12 +152,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("landxml", type=Path)
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not args.landxml.is_file():
         print(f"error: {args.landxml} not found", file=sys.stderr)
         return 2
     try:
         info = summarise(args.landxml)
-    except (ET.ParseError, ValueError) as exc:
+    except (ET.ParseError, ValueError, OSError) as exc:
         print(f"error: cannot read {args.landxml}: {exc}", file=sys.stderr)
         return 2
     if args.format == "json":

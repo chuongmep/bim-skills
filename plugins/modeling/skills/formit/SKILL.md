@@ -1,13 +1,23 @@
 ---
 name: formit
-description: Models early-stage massing in Autodesk FormIt - units and site set-up, sketching and solids, levels and gross area, groups and materials, importing context, the Revit round trip (FormIt Converter add-in, AXM and RVT), Dynamo in FormIt for parametric massing, simple solar and energy analysis, and knowing when to move the design to Revit. Use when the user designs concept massing in FormIt, needs areas per level, or moves a FormIt model to or from Revit. Not for detailed Revit modelling (revit-modeling) or SketchUp concept work (sketchup).
+description: Models early-stage massing in Autodesk FormIt for Windows, a product in maintenance mode (no new sales since April 2024, Autodesk Forma is the successor) - product status and when to move to Forma, units and site set-up, sketching and solids, levels and gross area, groups and materials, importing context, the Revit round trip (FormIt Converter add-in, AXM and RVT), Dynamo in FormIt for parametric massing, solar studies, and knowing when to move the design to Revit. Use when the user still works in FormIt, opens or migrates FormIt (.axm) files, needs areas per level, or moves a FormIt model to or from Revit. Not for detailed Revit modelling (revit-modeling) or SketchUp concept work (sketchup).
 ---
 
 # FormIt
 
-FormIt is a concept tool. Its value is fast massing with real levels and areas that
-carry into Revit. Features differ between FormIt, FormIt Pro and the web version -
-check the current version and licence.
+**Status (Autodesk notices of 2024-2025; check the FormIt product page for changes):** Autodesk put FormIt in maintenance mode: FormIt Pro
+has not been sold or renewed since April 2024, FormIt for iPad was withdrawn after
+31 August 2024 (the web version was withdrawn in 2024 too: unverified), and FormIt for
+Windows is maintained, with critical fixes only, until 2027. Autodesk moved the concept
+modelling capabilities into **Autodesk Forma**. Tell the user this before planning work:
+
+* **New projects:** use Forma (or another supported concept tool such as SketchUp,
+  `sketchup`), not FormIt.
+* **Existing FormIt work:** finish the stage in FormIt for Windows, move the design to
+  Revit (below) or Forma, and archive the `.axm` files with the version used.
+
+FormIt's value was fast massing with real levels and areas that carry into Revit. The
+rest of this skill is for maintaining or migrating existing FormIt models.
 
 ## Set-up
 
@@ -41,9 +51,9 @@ check the current version and licence.
 ## Analysis
 
 * **Solar / shadow** studies use the location and time; set them before reviewing.
-* **Energy analysis** (Insight-based) needs a sign-in and cloud service and works on
-  massing levels - check the current availability. Treat results as early comparisons,
-  not compliance.
+* **Energy analysis** in FormIt relied on Autodesk cloud services that may no longer be
+  available in maintenance mode. For new early-stage analysis use Forma's analyses, and
+  treat any result as an early comparison, not compliance.
 
 ## Revit round trip
 
@@ -51,8 +61,7 @@ check the current version and licence.
 2. From Revit, import the **.axm** file: groups become Revit mass families or generic
    geometry, levels become Revit levels, materials keep their names. Check the exact
    mapping in the add-in version you use.
-3. Revit masses can be sent back to FormIt as .axm through the same add-in. FormIt Pro
-   can also open or export .rvt directly - check your version.
+3. Revit masses can be sent back to FormIt as .axm through the same add-in.
 4. In Revit, use **mass floors and Wall/Floor by Face** or remodel with native
    elements (`revit-modeling`). Do not keep mass geometry as the final building.
 
@@ -67,9 +76,8 @@ design in both tools.
 
 ## Units
 
-* Set the units (metric or imperial) in FormIt settings before sketching; check a known
-  dimension after sending the model to Revit or importing SketchUp/DWG.
-* General unit checks: `cad-interop`.
+* Set the units (metric or imperial) in FormIt settings before sketching. Unit checks
+  after sending the model to Revit or importing SketchUp/DWG: `cad-interop`.
 
 ## Resources
 

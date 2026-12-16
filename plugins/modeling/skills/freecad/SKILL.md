@@ -73,14 +73,15 @@ can be lost.
   for batch IFC export or conversion. GUI-only modules (TechDraw page export, view
   providers) may not work headless.
 * Pattern: open document, `doc.recompute()`, then call the IFC exporter on the Site
-  object; the module path (for example `importers.exportIFC` or `exportIFC`) depends on
-  the version.
+  object. A ready script for FreeCAD 1.0 (`importers.exportIFC`) is in
+  [templates/export_ifc.py](templates/export_ifc.py): copy it and run
+  `FC_IN=house.FCStd FC_OUT=house.ifc freecadcmd export_ifc.py`. Older releases used the
+  module `exportIFC`.
 
 ## Units
 
 * FreeCAD stores lengths in mm internally whatever the unit schema shows; Python scripts
-  get mm values (or `Quantity` objects), so convert explicitly.
-* General unit checks: `cad-interop`.
+  get mm values (or `Quantity` objects), so convert explicitly. Unit checks: `cad-interop`.
 
 ## Resources
 

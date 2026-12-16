@@ -39,6 +39,10 @@ LOIN describes need, not a number; a LOD label is at most a shorthand for its ge
 
 ## 4. Build the matrix
 
+Start from [templates/loin-matrix.csv](templates/loin-matrix.csv): one row per element,
+classification and stage, with LOD, property sets, documents, supplier, receiver, purpose
+and the IDS file that checks it (same columns as `ids-authoring` needs).
+
 1. List elements by classification (rows) and stages or milestones (columns).
 2. Per cell: LOD (geometry), required properties (by property set), required documents, responsible party.
 3. Tie each requirement to a purpose from the EIR (`eir-air-oir`); drop cells with no purpose.
@@ -64,4 +68,5 @@ LOIN describes need, not a number; a LOD label is at most a shorthand for its ge
 * **LOD 500 is about verification,** not geometry detail; the BIMForum spec itself does not define it in depth (check current edition).
 * **Higher LOD everywhere is not better:** it costs time and file size with no purpose.
 * **Geometry and information progress separately:** a LOD 200 object may need full FM data, and vice versa.
-* **Regional terms differ;** state which definition the contract uses.
+* **Regional terms differ;** state which definition the contract uses. Vietnam: see
+  `vietnam-bim` for the LOD terms in the Ministry of Construction guidance.

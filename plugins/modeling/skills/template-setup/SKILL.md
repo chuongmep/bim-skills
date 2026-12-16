@@ -21,9 +21,16 @@ description: Sets up and maintains a Revit project template (RTE) - what belongs
 | Parameters | Shared parameter file reference, project parameters bound to categories |
 | Phases | Standard phases and phase filters |
 | Worksets | Default names (created on enabling worksharing; document them or set with a script) |
-| Export settings | DWG layer and line weight mapping, IFC export setups and property mapping |
+| Export settings | DWG export setups with layer and line weight mapping (`cad-interop`); IFC: see below |
 | Materials | A small, named library with identity data and appearance |
 | Starting view | A cover view with template version, help links and rules |
+
+**IFC export in the template:** keep the IFC export classes mapping file, a saved IFC setup
+per purpose (IFC version and MVD, *Coordinate Base = Shared Coordinates*, common property
+sets, base quantities, classification), the user-defined property set file, and the
+built-in IFC type parameters on the template's types. Store the files next to the
+template in the controlled folder. How to set each option: `ifc`,
+references/export-mapping.md.
 
 ## 2. What does not belong
 
@@ -43,7 +50,7 @@ description: Sets up and maintains a Revit project template (RTE) - what belongs
 1. Open the template in the new version and save as a new file; never overwrite the old one.
 2. Upgrade the families and title blocks in the library in the same pass.
 3. Purge unused (repeat until nothing changes) and check warnings.
-4. Audit and compact on save.
+4. Open with *Audit* ticked; then *Save As > Options > Compact file*.
 5. Check new release features and default settings that may need configuring (check current release notes).
 6. Run the test project (section 6) before release.
 
@@ -55,7 +62,7 @@ description: Sets up and maintains a Revit project template (RTE) - what belongs
 * Live projects do not auto-update: decide per change whether to push it, and how.
 * Record decisions and how-tos in the knowledge base (`knowledge-management`).
 
-**Transfer Project Standards caveats:** it copies whole categories of settings, can overwrite same-named types and view templates, may bring in unwanted dependent items (fill patterns, line styles), and does not transfer everything (for example browser organisation and some parameters). Test on a copy first, and use *New Only* where available.
+**Transfer Project Standards caveats:** it copies whole categories of settings, can overwrite same-named types and view templates, and may bring in unwanted dependent items (fill patterns, line styles). It moves only what its list shows in your Revit version (recent lists include browser organisation, project parameters and revision numbering sequences); anything not in the list, such as worksets, the starting view or loadable families, must be set up by another route (unverified per version: read the list in the dialog). Test on a copy first, and use *New Only* where available.
 
 ## 6. Test with a sample project
 
@@ -69,6 +76,5 @@ description: Sets up and maintains a Revit project template (RTE) - what belongs
 
 ## Units
 
-* Set project units in the template; Revit internal units are feet regardless, which matters to API scripts and some exports.
+* Project units (*Manage > Project Units*: length, area, volume, angle, slope, rounding) are set here and inherited by every project.
 * DWG and IFC export setups carry their own unit setting; check it matches (mm vs m) per discipline.
-* General unit checks: `cad-interop`.

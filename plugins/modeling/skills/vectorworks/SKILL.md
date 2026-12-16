@@ -48,10 +48,10 @@ version.
 
 ## IFC mapping and export
 
-1. In the **Data Manager**, map Vectorworks objects and records to IFC entities and
+1. In the **Data Manager** (*Tools > Data Manager*), map Vectorworks objects and records to IFC entities and
    property sets; map classes to IFC types where the office standard says so.
 2. Check IFC data on selected objects in the Object Info palette.
-3. Export (IFC2x3 or IFC4, as agreed) with the right stories, georeference and model
+3. Export with *File > Export > Export IFC Project* (IFC2x3 or IFC4, as agreed) with the right stories, georeference and model
    view; export only the layers and classes needed.
 4. Check the file with the data and coordination plugins before sharing.
 

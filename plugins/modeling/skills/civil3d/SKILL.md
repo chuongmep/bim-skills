@@ -1,6 +1,6 @@
 ---
 name: civil3d
-description: Models civil and site works in Autodesk Civil 3D - drawing set-up and coordinate system, points and description keys, surfaces (TIN from points, breaklines, boundaries), alignments, profiles and assemblies, corridors and sections, grading and feature lines, gravity and pressure pipe networks, data shortcuts between drawings, quantity takeoff, and exchange through LandXML, IFC and DWG - with a LandXML check script. Use when the user designs roads, site grading, drainage or utilities in Civil 3D, structures a Civil 3D project, or exchanges civil data with other tools. Not for IFC 4.3 rules (infrastructure plugin) or plain drafting (autocad).
+description: Models civil and site works in Autodesk Civil 3D - drawing set-up and coordinate system, points and description keys, surfaces (TIN from points, breaklines, boundaries), alignments, profiles and assemblies, corridors and sections, grading and feature lines, gravity and pressure pipe networks, data shortcuts between drawings, quantity takeoff, and exchange through LandXML, IFC and DWG - with a LandXML check script. Use when the user designs roads, site grading, drainage or utilities in Civil 3D, structures a Civil 3D project, or exchanges civil data with other tools. Not for IFC 4.3 rules (ifc-infrastructure in civil), road design criteria and earthworks method (alignment-corridor, earthworks), Civil 3D API code (civil3d-api) or plain drafting (autocad).
 ---
 
 # Civil 3D
@@ -47,10 +47,14 @@ description: Models civil and site works in Autodesk Civil 3D - drawing set-up a
 
   It reports the units, coordinate system, surfaces (points, faces, Z range),
   alignments (length, geometry elements, profiles) and pipe networks. It flags a
-  missing coordinate system, empty surfaces, alignments without a profile, and zero
-  length. Exit code 1 means there are findings.
-* **IFC:** check that your Civil 3D version can export IFC 4.3 for alignments and
-  facilities. Validate the result in the data and coordination plugins.
+  missing or empty coordinate system, empty surfaces, alignments without a design
+  profile (`ProfAlign`), and zero length. It streams the file, so large surfaces are
+  fine. Exit code 1 means there are findings.
+* **IFC:** Civil 3D 2024 and later have an IFC 4.3 export extension (Autodesk, May 2023)
+  for corridors, pipe networks, bridges and other objects; what it writes for alignments
+  depends on the release, so check that `IfcAlignment` is in the file. Set the IFC base
+  point or `IfcMapConversion` so the file lands at the right place. IFC 4.3 rules:
+  `ifc-infrastructure`; validate the result in the data and coordination plugins.
 * **DWG for others:** export to AutoCAD with *Export Civil 3D Drawing* (it explodes the
   objects), and agree the layer mapping first.
 * **Dynamo for Civil 3D:** use it for repetitive placement and checks, such as
@@ -60,9 +64,8 @@ description: Models civil and site works in Autodesk Civil 3D - drawing set-up a
 
 * *Drawing Settings > Units and Zone*: drawing units, angle units, scale and coordinate
   system. Check them before importing points or LandXML.
-* On US projects confirm survey foot vs international foot; LandXML states its own units in
-  the `Units` element.
-* General unit checks: `cad-interop`.
+* On US projects confirm survey foot vs international foot (`cad-interop`); LandXML states
+  its own units in the `Units` element.
 
 ## Before issue
 
