@@ -19,6 +19,8 @@ Examples::
     uv run scripts/bcf_tool.py from-issues clashes.json -o clashes.bcf --author "coordinator@example.com"
     uv run scripts/bcf_tool.py list clashes.bcf
     uv run scripts/bcf_tool.py to-issues returned.bcf -o returned.json
+
+Exit codes: 0 success, 2 bad input (missing or unreadable file, duplicate issue ids).
 """
 
 from __future__ import annotations
@@ -70,7 +72,9 @@ def _guid(issue_id: str | None) -> str:
 
 
 # --------------------------------------------------------------------------- writing
-def markup_xml(issue: dict, index: int, author: str, models: list[str], viewpoint_guid: str) -> bytes:
+def markup_xml(
+    issue: dict, index: int, author: str, models: list[str], topic_guid: str, viewpoint_guid: str
+) -> bytes:
     markup = ET.Element("Markup", {"xmlns:xsi": XSI})
     header = _sub(markup, "Header")
     for model in models:
@@ -79,7 +83,7 @@ def markup_xml(issue: dict, index: int, author: str, models: list[str], viewpoin
     topic = _sub(
         markup,
         "Topic",
-        Guid=_guid(issue.get("id")),
+        Guid=topic_guid,
         TopicType=CATEGORY_TO_TYPE.get(issue.get("category", "other"), "Issue"),
         TopicStatus=STATUS_TO_BCF.get(issue.get("status", "open"), "Open"),
     )
@@ -134,6 +138,11 @@ def viewpoint_xml(issue: dict, viewpoint_guid: str) -> bytes:
 def from_issues(document: dict, output: Path, author: str) -> int:
     issues = document.get("issues", [])
     models = document.get("models", [])
+    ids = [str(issue["id"]) for issue in issues if issue.get("id")]
+    duplicates = sorted({i for i in ids if ids.count(i) > 1})
+    if duplicates:
+        # Equal ids map to the same topic GUID (folder), so one topic would silently replace the other.
+        raise ValueError(f"duplicate issue id(s): {', '.join(map(str, duplicates))}")
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as bcf:
         version = ET.Element("Version", {"VersionId": "2.1", "xmlns:xsi": XSI})
         _sub(version, "DetailedVersion", "2.1")
@@ -146,7 +155,8 @@ def from_issues(document: dict, output: Path, author: str) -> int:
         for index, issue in enumerate(issues, start=1):
             topic_guid = _guid(issue.get("id"))
             viewpoint_guid = str(uuid.uuid5(uuid.NAMESPACE_URL, topic_guid + ":vp"))
-            bcf.writestr(f"{topic_guid}/markup.bcf", markup_xml(issue, index, author, models, viewpoint_guid))
+            markup = markup_xml(issue, index, author, models, topic_guid, viewpoint_guid)
+            bcf.writestr(f"{topic_guid}/markup.bcf", markup)
             bcf.writestr(f"{topic_guid}/viewpoint.bcfv", viewpoint_xml(issue, viewpoint_guid))
     return len(issues)
 
@@ -282,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"wrote {args.output}: {count} topic(s), BCF 2.1", file=sys.stderr)
             return 0
         topics = read_topics(source)
-    except (zipfile.BadZipFile, ET.ParseError, json.JSONDecodeError, KeyError) as exc:
+    except (zipfile.BadZipFile, ET.ParseError, json.JSONDecodeError, KeyError, ValueError) as exc:
         print(f"error: cannot read {source}: {exc}", file=sys.stderr)
         return 2
 

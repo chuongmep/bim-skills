@@ -62,7 +62,8 @@ def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
         "INSERT INTO models (model, file, schema, length_unit_m) VALUES (?,?,?,?)",
         (model_name, path.name, ifc.schema, uu.calculate_unit_scale(ifc)),
     )
-    products = list(ifc.by_type("IfcElement")) + list(ifc.by_type("IfcSpatialElement"))
+    spatial = "IfcSpatialStructureElement" if ifc.schema == "IFC2X3" else "IfcSpatialElement"
+    products = list(ifc.by_type("IfcElement")) + list(ifc.by_type(spatial))
     for el in products:
         guid = el.GlobalId
         storey = eu.get_container(el)
@@ -82,22 +83,25 @@ def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
                 elevation,
             ),
         )
-        # Instance values override type values with the same pset and name.
+        # Instance values override type values with the same pset/qset and name. Read
+        # each owner without inheritance so type values are counted (and labelled) once.
         rows: dict[tuple[str, str], tuple[str, str]] = {}
+        qtys: dict[tuple[str, str], float] = {}
         for source, owner in (("type", el_type), ("instance", el)):
             if owner is None:
                 continue
-            for pset, props in eu.get_psets(owner, psets_only=True).items():
+            for pset, props in eu.get_psets(owner, psets_only=True, should_inherit=False).items():
                 for name, value in props.items():
                     if name != "id":
                         rows[(pset, name)] = (value, source)
-            for qset, qtos in eu.get_psets(owner, qtos_only=True).items():
+            for qset, qtos in eu.get_psets(owner, qtos_only=True, should_inherit=False).items():
                 for name, value in qtos.items():
                     if name != "id" and as_number(value) is not None:
-                        con.execute(
-                            "INSERT INTO quantities VALUES (?,?,?,?,?)",
-                            (model_name, guid, qset, name, float(value)),
-                        )
+                        qtys[(qset, name)] = float(value)
+        con.executemany(
+            "INSERT INTO quantities VALUES (?,?,?,?,?)",
+            [(model_name, guid, qset, name, v) for (qset, name), v in qtys.items()],
+        )
         con.executemany(
             "INSERT INTO properties VALUES (?,?,?,?,?,?,?)",
             [

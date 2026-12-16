@@ -56,3 +56,48 @@ def test_bad_input(tmp_path: Path) -> None:
     broken.write_text("not ifc", encoding="utf-8")
     assert tool.main([str(broken), "-o", str(db)]) == 2
     assert not db.exists()
+
+
+def test_export_ifc2x3_model(ifc2x3_model: Path, tmp_path: Path) -> None:
+    db = tmp_path / "old.sqlite"
+    assert tool.main([str(ifc2x3_model), "-o", str(db)]) == 0
+    con = sqlite3.connect(db)
+    rows = dict(con.execute("SELECT ifc_class, COUNT(*) FROM elements GROUP BY ifc_class").fetchall())
+    assert rows == {"IfcWall": 1, "IfcBuildingStorey": 1}
+
+
+def _typed_wall_model(path: Path) -> Path:
+    """A wall whose type carries a quantity and a property, and the instance one property."""
+    import ifcopenshell.api
+
+    f = ifcopenshell.file(schema="IFC4")
+    ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcProject", name="P")
+    wall = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWall", name="W")
+    wtype = ifcopenshell.api.run("root.create_entity", f, ifc_class="IfcWallType", name="T")
+    ifcopenshell.api.run("type.assign_type", f, related_objects=[wall], relating_type=wtype)
+    qto = ifcopenshell.api.run("pset.add_qto", f, product=wtype, name="Qto_WallBaseQuantities")
+    ifcopenshell.api.run("pset.edit_qto", f, qto=qto, properties={"Width": 0.2})
+    tpset = ifcopenshell.api.run("pset.add_pset", f, product=wtype, name="Pset_WallCommon")
+    ifcopenshell.api.run(
+        "pset.edit_pset", f, pset=tpset, properties={"FireRating": "REI 60", "Reference": "T1"}
+    )
+    ipset = ifcopenshell.api.run("pset.add_pset", f, product=wall, name="Pset_WallCommon")
+    ifcopenshell.api.run("pset.edit_pset", f, pset=ipset, properties={"FireRating": "REI 120"})
+    f.write(str(path))
+    return path
+
+
+def test_type_values_counted_once_with_source(tmp_path: Path) -> None:
+    model = _typed_wall_model(tmp_path / "typed.ifc")
+    db = tmp_path / "typed.sqlite"
+    assert tool.main([str(model), "-o", str(db)]) == 0
+    con = sqlite3.connect(db)
+    qtys = con.execute("SELECT name, value FROM quantities").fetchall()
+    assert qtys == [("Width", 0.2)]
+    props = {
+        name: (value, source)
+        for name, value, source in con.execute(
+            "SELECT name, value, source FROM properties WHERE pset='Pset_WallCommon'"
+        )
+    }
+    assert props == {"FireRating": ("REI 120", "instance"), "Reference": ("T1", "type")}

@@ -99,3 +99,10 @@ def test_pipe_and_batch(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     out = json.loads(capsys.readouterr().out)
     assert out[0]["size"] and out[1]["size"] is None
     assert mep.main(["pipe", "--flow", "-1"]) == 2
+
+
+@pytest.mark.parametrize("row", ["A,pipe,-2,l/s", "A,pipe,0,l/s", "A,pipe"])
+def test_batch_rejects_bad_flow(row: str, tmp_path: Path) -> None:
+    rows = tmp_path / "rows.csv"
+    rows.write_text(f"id,system,flow,flow_unit\n{row}\n", encoding="utf-8")
+    assert mep.main(["batch", str(rows)]) == 2

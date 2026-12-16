@@ -31,11 +31,16 @@ uv run scripts/qto_from_ifc.py model.ifc --group-by class,type,storey --csv qto.
 uv run scripts/qto_from_ifc.py model.ifc --class IfcWall --class IfcSlab --group-by type
 ```
 
-The script sums every numeric quantity in each group and counts the elements, so a total
-can be traced to the elements behind it. It prints the length unit (in metres) because
-quantities are in the project units. Elements without quantity sets are listed as
-`missing-quantities` (exit code 1): do not issue totals until they are resolved or
-excluded on purpose.
+The script sums the additive quantities in each group and counts the elements, so a total
+can be traced to the elements behind it. Additive means areas, volumes, weights, counts
+and the lengths `Length`, `Perimeter`, `GrossPerimeter` and `NetPerimeter`; dimensions
+such as `Width`, `Height`, `Depth` or `Thickness` are left out, because their sum over
+a group means nothing. Each quantity name is counted once per element: from a standard
+`Qto_*` set when one has it, else from the first other set in name order, so a value
+exported in both `Qto_WallBaseQuantities` and `BaseQuantities` is not doubled.
+It prints the length unit (in metres) because quantities are in the project units.
+Elements without quantity sets are listed as `missing-quantities` (exit code 1): do not
+issue totals until they are resolved or excluded on purpose.
 
 ## 4. Check before you issue
 

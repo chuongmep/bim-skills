@@ -52,6 +52,40 @@ def test_dxf_far_from_origin_and_clean(tmp_path: Path, capsys: pytest.CaptureFix
     assert {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]} == {"far-from-origin"}
 
 
+def test_dxf_no_false_purge_candidates(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    doc = ezdxf.new("R2018")
+    doc.units = ezdxf.units.MM
+    msp = doc.modelspace()
+    doc.layers.add("Walls")
+    doc.layers.add("Doors")
+    doc.layers.get("Defpoints").dxf.name = "DEFPOINTS"  # system layer, whatever its case
+    msp.add_line((0, 0), (1, 0), dxfattribs={"layer": "DOORS"})  # layer names ignore case
+    doc.blocks.new("INNER").add_circle((0, 0), 1)
+    doc.blocks.new("OUTER").add_blockref("inner", (0, 0))  # block names ignore case too
+    msp.add_blockref("OUTER", (0, 0), dxfattribs={"layer": "Walls"})
+    nested = doc.blocks.new("NESTED")
+    nested.add_circle((0, 0), 1)
+    anonymous = doc.blocks.new_anonymous_block("U")  # used only through an anonymous block
+    anonymous.add_blockref("NESTED", (0, 0))
+    msp.add_blockref(anonymous.name, (5, 0), dxfattribs={"layer": "Walls"})
+    for appid in ("AcDbDynamicBlockGUID", "AcDbBlockRepBTag"):
+        doc.appids.new(appid)
+    dynamic = doc.blocks.new("DYN-DOOR")  # dynamic block, referenced only via a *U copy
+    dynamic.add_circle((0, 0), 1)
+    dynamic.block_record.set_xdata("AcDbDynamicBlockGUID", [(1000, "{GUID}")])
+    representation = doc.blocks.new_anonymous_block("U")
+    representation.add_circle((0, 0), 1)
+    representation.block_record.set_xdata(
+        "AcDbBlockRepBTag", [(1070, 1), (1005, dynamic.block_record.dxf.handle)]
+    )
+    msp.add_blockref(representation.name, (10, 0), dxfattribs={"layer": "Walls"})
+    path = tmp_path / "used.dxf"
+    doc.saveas(path)
+    assert dxf.main([str(path), "--format", "json"]) == 0, capsys.readouterr().out
+    info = json.loads(capsys.readouterr().out)
+    assert {la["name"]: la["objects"] for la in info["layers"]}["Doors"] == 1
+
+
 def test_dxf_bad_input(tmp_path: Path) -> None:
     assert dxf.main([str(tmp_path / "missing.dxf")]) == 2
     bad = tmp_path / "bad.dxf"

@@ -36,6 +36,7 @@ from typing import Any
 
 BASE = "https://developer.api.autodesk.com"
 PART_SIZE = 100 * 1024 * 1024  # bytes per signed S3 part (minimum 5 MB except the last)
+URL_BATCH = 25  # most signed part URLs OSS hands out per signeds3upload request
 RETRIES = 5
 DONE = {"success", "failed", "timeout"}
 
@@ -238,21 +239,38 @@ def cmd_upload(client: Client, args: argparse.Namespace) -> Any:
             raise
     size = path.stat().st_size
     parts = max(1, math.ceil(size / PART_SIZE))
-    signed = client.call(
-        "GET",
-        f"/oss/v2/buckets/{quote(bucket)}/objects/{quote(key)}/signeds3upload?parts={parts}&minutesExpiration=60",
-        scopes="data:write data:create",
-    )
+    signed_path = f"/oss/v2/buckets/{quote(bucket)}/objects/{quote(key)}/signeds3upload"
+    upload_key: str | None = None
+    uploaded = 0
     with path.open("rb") as fh:
-        for n, url in enumerate(signed["urls"], 1):
-            chunk = fh.read(PART_SIZE)
-            client.raw("PUT", url, data=chunk, headers={"Content-Type": "application/octet-stream"})
-            print(f"uploaded part {n}/{parts}", file=sys.stderr)
+        while uploaded < parts:
+            # URLs come in batches (firstPart/parts), fetched just before use so none expire;
+            # later batches name the uploadKey of the first so all parts join one upload
+            count = min(URL_BATCH, parts - uploaded)
+            query = f"?firstPart={uploaded + 1}&parts={count}&minutesExpiration=60"
+            if upload_key:
+                query += f"&uploadKey={quote(upload_key)}"
+            signed = client.call("GET", signed_path + query, scopes="data:write data:create")
+            urls = (signed.get("urls") or [])[:count]
+            key_now = signed.get("uploadKey") or upload_key
+            if not urls or not key_now or (upload_key and key_now != upload_key):
+                raise ApsError(
+                    f"signeds3upload returned no usable URLs for parts {uploaded + 1}-{uploaded + count} "
+                    f"of {parts} (uploadKey {key_now!r}); nothing was completed"
+                )
+            upload_key = key_now
+            for url in urls:
+                chunk = fh.read(PART_SIZE)
+                client.raw("PUT", url, data=chunk, headers={"Content-Type": "application/octet-stream"})
+                uploaded += 1
+                print(f"uploaded part {uploaded}/{parts}", file=sys.stderr)
+    if uploaded != parts:  # defensive: never complete an upload with parts missing
+        raise ApsError(f"uploaded {uploaded} of {parts} parts; upload not completed")
     done = client.call(
         "POST",
-        f"/oss/v2/buckets/{quote(bucket)}/objects/{quote(key)}/signeds3upload",
+        signed_path,
         scopes="data:write data:create",
-        json_body={"uploadKey": signed["uploadKey"]},
+        json_body={"uploadKey": upload_key},
     )
     object_id = done.get("objectId") or f"urn:adsk.objects:os.object:{bucket}/{key}"
     return {"objectId": object_id, "urn": urn_of(object_id), "size": size}
@@ -356,7 +374,11 @@ def cmd_issues(client: Client, args: argparse.Namespace) -> Any:
 
 
 def cmd_graphql(client: Client, args: argparse.Namespace) -> Any:
-    query = Path(args.query).read_text(encoding="utf-8") if Path(args.query).is_file() else args.query
+    try:
+        is_file = Path(args.query).is_file()
+    except (OSError, ValueError):  # e.g. an inline query longer than the OS path limit
+        is_file = False
+    query = Path(args.query).read_text(encoding="utf-8") if is_file else args.query
     variables: dict[str, Any] = {}
     for pair in args.var or []:
         name, _, value = pair.partition("=")

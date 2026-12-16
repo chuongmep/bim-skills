@@ -42,3 +42,22 @@ def sample_ifc_copy(sample_ifc: Path, tmp_path: Path) -> Path:
     target = tmp_path / "sample-model.ifc"
     target.write_bytes(sample_ifc.read_bytes())
     return target
+
+
+@pytest.fixture()
+def ifc2x3_model(tmp_path: Path) -> Path:
+    """A minimal IFC2X3 model: project, storey and one badly named wall."""
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    model = ifcopenshell.file(schema="IFC2X3")
+    new = ifcopenshell.guid.new
+    metre = model.createIfcSIUnit(None, "LENGTHUNIT", None, "METRE")
+    project = model.createIfcProject(new(), Name="P", UnitsInContext=model.createIfcUnitAssignment([metre]))
+    storey = model.createIfcBuildingStorey(new(), Name="Level 1")
+    model.createIfcRelAggregates(new(), RelatingObject=project, RelatedObjects=[storey])
+    wall = model.createIfcWall(new(), Name="bad name")
+    model.createIfcRelContainedInSpatialStructure(new(), RelatedElements=[wall], RelatingStructure=storey)
+    path = tmp_path / "ifc2x3.ifc"
+    model.write(str(path))
+    return path

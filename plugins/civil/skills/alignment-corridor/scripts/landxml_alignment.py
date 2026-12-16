@@ -13,7 +13,8 @@ and radius, and flags:
 
 Directions come from the element points: Line Start->End; Curve and Spiral Start->PI and
 PI->End when PI is given, otherwise (curves) from the centre. LandXML points are
-"northing easting"; the order does not matter for these checks. Standard library only.
+"northing easting"; the checks work in that order (a mirrored plane, which flips the
+sense of rot="cw"/"ccw" for curves given by their centre). Standard library only.
 
 Examples::
 
@@ -66,7 +67,9 @@ def directions(el: ET.Element, kind: str, start, end) -> tuple[float | None, flo
     center = point(el, "Center")
     if kind == "Curve" and center is not None:
         ccw = (el.get("rot") or "ccw").lower() == "ccw"
-        offset = math.pi / 2 if ccw else -math.pi / 2
+        # Points are (northing, easting), a mirrored plane, so a counter-clockwise turn
+        # has its tangent at -90 deg from the radius here, not +90.
+        offset = -math.pi / 2 if ccw else math.pi / 2
         return heading(center, start) + offset, heading(center, end) + offset
     return None, None
 

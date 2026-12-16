@@ -113,6 +113,31 @@ def test_ids_finds_missing_fire_rating(ids_validate, sample_ifc, tmp_path):
     assert json.loads(json_out.read_text(encoding="utf-8"))["total_specifications"] == 3
 
 
+PROHIBITED_IDS = """<?xml version="1.0" encoding="utf-8"?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+  <info><title>Prohibited</title></info>
+  <specifications>
+    <specification name="No furniture" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="0">
+        <entity><name><simpleValue>IFCFURNITURE</simpleValue></name></entity>
+      </applicability>
+    </specification>
+  </specifications>
+</ids>
+"""
+
+
+def test_ids_prohibited_specification_produces_issues(ids_validate, sample_ifc, tmp_path):
+    ids_file, issues = tmp_path / "prohibited.ids", tmp_path / "ids.json"
+    ids_file.write_text(PROHIBITED_IDS, encoding="utf-8")
+    assert ids_validate.main([str(ids_file), str(sample_ifc), "--issues", str(issues)]) == 1
+    data = read_issues(issues)
+    assert [i["elements"][0]["name"] for i in data["issues"]] == ["Chair"]
+    assert data["issues"][0]["data"]["specification"] == "No furniture"
+    assert "prohibited" in data["issues"][0]["description"]
+
+
 def test_ids_invalid_file_returns_2(ids_validate, tmp_path):
     bad = tmp_path / "bad.ids"
     bad.write_text("<ids>not valid</ids>", encoding="utf-8")
@@ -146,6 +171,13 @@ def test_naming_invalid_regex_returns_2(names, sample_ifc, tmp_path):
     assert names.main([str(sample_ifc), "--rules", str(rules)]) == 2
 
 
+def test_naming_checks_ifc2x3_models(names, ifc2x3_model):
+    # IFC2X3 has no IfcSpatialElement; the check must not abort on it.
+    result = names.check(ifc2x3_model, names.load_rules(NAMING_RULES))
+    assert any("'bad name'" in v["title"] for v in result["violations"])
+    assert names.main([str(ifc2x3_model), "--rules", str(NAMING_RULES)]) == 1
+
+
 # --- parameter-completeness --------------------------------------------------------
 
 
@@ -170,6 +202,53 @@ def test_completeness_allowed_values(completeness, sample_ifc, tmp_path):
     result = completeness.evaluate(sample_ifc, req)
     assert len(result["gaps"]) == 4  # three have REI 120, one is missing
     assert any("not in allowed list" in p for g in result["gaps"] for p in g["problems"])
+
+
+def test_completeness_checks_enumerated_values(completeness):
+    spec = {"allowed": ["NEW", "EXISTING"], "pattern": "^[A-Z]+$"}
+    assert completeness.check_value(["NEW"], spec) is None
+    assert completeness.check_value(["NEW", "EXISTING"], spec) is None
+    assert "not in allowed list" in completeness.check_value(["NEW", "DEMOLISH"], spec)
+    assert completeness.check_value([], spec) == "missing"
+    assert completeness.check_value([], {}) == "missing"
+    assert completeness.check_value(["", None], {}) == "missing"
+    assert "does not match" in completeness.check_value(["new"], {"pattern": "^[A-Z]+$"})
+
+
+def test_completeness_enumerated_property_in_model(completeness, sample_ifc_copy):
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    walls = model.by_type("IfcWall")
+    for wall, values in zip(walls[:2], (["NEW"], []), strict=False):
+        prop = model.create_entity(
+            "IfcPropertyEnumeratedValue",
+            Name="Status",
+            EnumerationValues=[model.create_entity("IfcLabel", v) for v in values] or None,
+        )
+        pset = model.create_entity(
+            "IfcPropertySet", GlobalId=ifcopenshell.guid.new(), Name="Pset_Status", HasProperties=[prop]
+        )
+        model.create_entity(
+            "IfcRelDefinesByProperties",
+            GlobalId=ifcopenshell.guid.new(),
+            RelatedObjects=[wall],
+            RelatingPropertyDefinition=pset,
+        )
+    model.write(str(sample_ifc_copy))
+    req = {
+        "requirements": [
+            {
+                "ifc_class": "IfcWall",
+                "properties": [{"pset": "Pset_Status", "name": "Status", "allowed": ["NEW", "EXISTING"]}],
+            }
+        ]
+    }
+    result = completeness.evaluate(sample_ifc_copy, req)
+    problems = {g["element"]["name"]: g["problems"] for g in result["gaps"]}
+    assert walls[0].Name not in problems  # ['NEW'] is an allowed value
+    assert problems[walls[1].Name] == ["Pset_Status.Status: missing"]
 
 
 def test_completeness_min_percent_gate(completeness, sample_ifc):

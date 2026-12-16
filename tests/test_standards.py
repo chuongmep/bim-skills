@@ -158,6 +158,14 @@ def test_midp_missing_required_column(tmp_path: Path) -> None:
     assert midp.main([str(bad)]) == 2
 
 
+def test_midp_row_with_extra_fields_is_input_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bad = write_tidp(tmp_path / "extra.csv", ["PRJ1-ARC-ZZ-01-DR-A-0001,Plan, North,ARC,Ann,2027-05-01,,,"])
+    assert midp.main([str(bad), "--as-of", "2027-04-01"]) == 2
+    assert "extra.csv line 2" in capsys.readouterr().err
+
+
 # --- uniclass-omniclass -------------------------------------------------------------
 
 
@@ -207,3 +215,44 @@ def test_apply_skips_existing_unless_overwrite(sample_ifc: Path, tmp_path: Path)
 
 def test_apply_requires_output(sample_ifc: Path) -> None:
     assert classify.main(["apply", str(sample_ifc), "--mapping", str(MAPPING)]) == 2
+
+
+def _write_mapping(path: Path, rows: list[str]) -> Path:
+    path.write_text("ifc_class,name_pattern,code,title,system\n" + "\n".join(rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_apply_overwrite_replaces_code_in_same_system(sample_ifc: Path, tmp_path: Path) -> None:
+    model = ifcopenshell.open(str(sample_ifc))
+    classify.apply_mapping(model, classify.read_mapping(MAPPING))
+    new_mapping = _write_mapping(tmp_path / "new.csv", ["IfcWall,,EF_99_99,Other walls,Uniclass 2015"])
+    stats = classify.apply_mapping(model, classify.read_mapping(new_mapping), overwrite=True)
+    assert stats["classified"] == len(model.by_type("IfcWall"))
+    rows = {r["guid"]: r for r in classify.list_rows(model)}
+    for wall in model.by_type("IfcWall"):
+        assert rows[wall.GlobalId]["references"] == [
+            {"system": "Uniclass 2015", "code": "EF_99_99", "title": "Other walls"}
+        ]
+    # the slab keeps its code; the old wall references are gone with their last element
+    assert "EF_30_20" in {r.Identification for r in model.by_type("IfcClassificationReference")}
+    assert not {"EF_25_10", "EF_25_10_25"} & {
+        r.Identification for r in model.by_type("IfcClassificationReference")
+    }
+
+
+def test_apply_same_code_in_two_systems_stays_separate(sample_ifc: Path, tmp_path: Path) -> None:
+    mapping = _write_mapping(
+        tmp_path / "m.csv", ["IfcWall,,X-100,Walls,SystemA", "IfcSlab,,X-100,Slabs,SystemB"]
+    )
+    model = ifcopenshell.open(str(sample_ifc))
+    classify.apply_mapping(model, classify.read_mapping(mapping))
+    rows = {r["guid"]: r for r in classify.list_rows(model)}
+    wall, slab = model.by_type("IfcWall")[0], model.by_type("IfcSlab")[0]
+    assert rows[wall.GlobalId]["references"] == [{"system": "SystemA", "code": "X-100", "title": "Walls"}]
+    assert rows[slab.GlobalId]["references"] == [{"system": "SystemB", "code": "X-100", "title": "Slabs"}]
+    # a second system on top of the first keeps both
+    other = _write_mapping(tmp_path / "o.csv", ["IfcWall,,X-100,Walls B,SystemB"])
+    classify.apply_mapping(model, classify.read_mapping(other))
+    (wall_row,) = [r for r in classify.list_rows(model) if r["guid"] == wall.GlobalId]
+    systems = {ref["system"] for ref in wall_row["references"]}
+    assert systems == {"SystemA", "SystemB"}

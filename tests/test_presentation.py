@@ -55,6 +55,11 @@ def test_potx_is_converted_and_inspected(template_pptx: Path, tmp_path: Path) ->
     assert inspect.main([str(potx), "--convert", str(out)]) == 0
     assert len(Presentation(str(out)).slide_layouts) > 0
 
+    # Converting onto the source must not truncate it.
+    before = potx.read_bytes()
+    assert inspect.main([str(potx), "--convert", str(potx)]) == 2
+    assert potx.read_bytes() == before
+
 
 def test_rejects_wrong_input(tmp_path: Path) -> None:
     assert inspect.main([str(tmp_path / "missing.pptx")]) == 2
