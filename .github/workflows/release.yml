@@ -90,6 +90,9 @@ jobs:
     name: Install from the release (${{ matrix.os }})
     needs: release
     runs-on: ${{ matrix.os }}
+    # GitHub-hosted macOS runners are sometimes not acquired ("job was not acquired
+    # by Runner of type hosted"). Keep macOS informational so it cannot fail the run.
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     strategy:
       fail-fast: false
       matrix:

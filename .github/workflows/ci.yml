@@ -123,6 +123,9 @@ jobs:
     name: Installers (${{ matrix.os }})
     needs: package
     runs-on: ${{ matrix.os }}
+    # GitHub-hosted macOS runners are sometimes not acquired ("job was not acquired
+    # by Runner of type hosted"). Keep macOS informational so it cannot fail the run.
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     strategy:
       fail-fast: false
       matrix:
