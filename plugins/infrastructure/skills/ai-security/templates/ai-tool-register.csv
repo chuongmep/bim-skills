@@ -1,0 +1,3 @@
+tool,vendor_plan_or_tier,owner,users_or_groups,data_classes_allowed,data_storage_and_region,trains_on_customer_data,retention,integrations,sso_mfa,dpa_signed,approval_status,approved_on,review_date,notes
+Example chat assistant,Enterprise,IT lead,All staff,Public;Internal;Confidential,EU tenant,No (per contract),30 days,SharePoint (read-only),Yes,Yes,Approved,2026-09-01,2027-09-01,Restricted data not allowed
+Example meeting bot,Free personal accounts,None,Unknown,,Unknown,Unknown,Unknown,Calendar;Mail,No,No,Blocked (shadow AI),,2027-01-15,Offer the approved meeting tool instead

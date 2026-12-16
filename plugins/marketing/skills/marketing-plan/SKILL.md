@@ -54,8 +54,9 @@ Few channels done well beat many done thinly; match channel to funnel stage and 
 
 * 3-5 **pillars** (themes the audience cares about, where you have proof), each with formats.
 * **Campaign** = one goal, one audience, one offer, set dates, several channels, one KPI.
-* **Calendar** (spreadsheet via `spreadsheet-builder`): date, channel, pillar, campaign, format,
-  owner, status, link. Mix campaign peaks with always-on content.
+* **Calendar**: copy [templates/content-calendar.csv](templates/content-calendar.csv)
+  (date, channel, pillar, campaign, format, owner, status, link, utm_campaign); build
+  the workbook with `spreadsheet-builder`. Mix campaign peaks with always-on content.
 * Plan reuse: one big piece per month repurposed across channels (see `content-marketing`).
 
 ## 5. Budget
@@ -76,7 +77,13 @@ Base amounts on quotes and past spend; do not assume benchmark percentages.
 * Tag every campaign link with **UTM** parameters: `utm_source` (linkedin), `utm_medium`
   (social, email, paid), `utm_campaign` (q3-launch), optional `utm_content`. Keep a
   naming sheet; lower case, no spaces.
-* Track leads into the CRM with source, so wins can be traced to campaigns.
+* Data sources: GA4 for website sessions and conversions by UTM (Traffic acquisition by
+  session source / medium / campaign); LinkedIn Campaign Manager and page analytics,
+  and the other platforms' exports, for paid and organic reach; the email platform for
+  opens and clicks.
+* Track leads into the CRM with source: pass UTM values into hidden form fields and
+  store them in an "original source" and "original campaign" field that never changes,
+  so wins can be traced to campaigns.
 * Dashboard: KPIs vs target, trend, top content, cost per lead (BI tool or sheet).
 
 ## 7. Review cadence

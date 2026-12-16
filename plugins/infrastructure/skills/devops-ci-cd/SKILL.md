@@ -34,7 +34,9 @@ description: Sets up source control and CI/CD for an AEC firm's in-house code - 
 | Release | Tag `vX.Y.Z` | Create release with notes and artefacts; publish to the internal share or feed |
 | Deploy | Manual approval | Hand over to `software-deployment` (pilot ring first) |
 
-Host APIs (Revit, AutoCAD) are not installed on hosted runners: reference the API through NuGet packages where they exist, or use a **self-hosted runner** on a build machine with the host product licensed for that use (check the vendor's terms). Integration tests that open the host app run on that machine only.
+A copyable GitHub Actions workflow (matrix Revit 2024-2027, unit tests, artefacts, signed release on `v*` tags with an approval gate) is in [templates/build-addin.yml](templates/build-addin.yml).
+
+Host APIs (Revit, AutoCAD) are not installed on hosted runners. Autodesk does not publish the Revit API on NuGet; the common route is community reference-only packages (for example `Nice3point.Revit.Api.*`, compile-time references, not redistributable Autodesk binaries: check their licence). Otherwise use a **self-hosted runner** on a build machine with the host product licensed for that use (check the vendor's terms). Integration tests that open the host app run on that machine only.
 
 ## 4. Versioning and changelog
 
@@ -46,7 +48,7 @@ Host APIs (Revit, AutoCAD) are not installed on hosted runners: reference the AP
 
 | Secret | Store | Notes |
 |---|---|---|
-| Code-signing certificate | Cloud HSM / key vault or signing service; never in the repo | Restrict to the release job and environment |
+| Code-signing certificate | Cloud HSM / key vault or a managed signing service (e.g. Microsoft Artifact Signing, formerly Trusted Signing); never in the repo | Restrict to the release job and environment. Since 2026-03-01 public code-signing certificates (OV and EV) are valid for at most 460 days (CA/Browser Forum ballot CSC-31): renew yearly, put the date in the `license-management` renewal calendar, update the HSM or signing service before expiry. Timestamp signatures so they stay valid after the certificate expires |
 | API keys (APS, CDE, vendor) | GitHub encrypted secrets / Azure DevOps variable groups linked to Key Vault | Separate keys per environment |
 | Cloud access | OIDC federation instead of long-lived keys where supported | Least-privilege role per pipeline |
 

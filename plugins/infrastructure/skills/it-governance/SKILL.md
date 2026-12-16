@@ -1,6 +1,6 @@
 ---
 name: it-governance
-description: Sets up IT governance for a small or mid-size organisation - decision rights and roles, an IT policy set (acceptable use, access, passwords and MFA, devices, data classification, AI use, software approval), change management, risk register, vendor and contract management, IT budget and asset lifecycle, compliance mapping to frameworks such as ISO/IEC 27001, CIS Controls or national schemes, KPIs, and audits and reviews. Use when the user writes IT policies, sets up an IT steering group, approves software or vendors, builds an IT risk register, prepares for a security certification or client IT audit, or reports IT performance to management. Not for the digital strategy (digital-strategy), day-to-day support (help-desk) or AI-specific controls (ai-security).
+description: Sets up IT governance for a small or mid-size organisation - decision rights and roles, an IT policy set (acceptable use, access, passwords and MFA, devices, data classification, AI use, software approval), change management, risk register, vendor and contract management, IT budget and asset lifecycle, compliance mapping to frameworks such as ISO/IEC 27001, CIS Controls or national schemes, KPIs, and audits and reviews. Includes a scored risk register template and Vietnamese IT and data law pointers. Use when the user writes IT policies, sets up an IT steering group, approves software or vendors, builds an IT risk register, maps controls to a framework, prepares for a security certification or client IT audit, or reports IT performance to management. Not for the digital strategy (digital-strategy), day-to-day support and joiner or leaver access (help-desk), backups and incident response (backup-security) or AI-specific controls and the data classification table (ai-security).
 ---
 
 # IT governance
@@ -21,7 +21,9 @@ meets monthly or quarterly.
 ## 2. Policy set
 
 Acceptable use, access control and MFA, passwords and secrets, devices and remote work,
-data classification and handling, backup (`backup-security`), software approval and
+data classification and handling (use the four classes in `ai-security` section 2; do
+not define a second scheme), backup (`backup-security`), joiner, mover and leaver
+access (`help-desk`), software approval and
 licensing (`license-management`), AI use (`ai-security`), incident response, supplier
 security. Each policy: purpose, scope, rules, responsibilities, exceptions process,
 owner, review date. Keep them short and acknowledged by staff (structure in
@@ -37,9 +39,28 @@ owner, review date. Keep them short and acknowledged by staff (structure in
 
 ## 4. Risk register
 
-Risk, cause, impact, likelihood, rating, owner, controls, actions, due date, status.
-Review quarterly; top risks go to management. Common: ransomware, data leak, key person
-dependency, unsupported software, licence non-compliance, vendor failure.
+Copy [templates/risk-register.csv](templates/risk-register.csv). Rating = likelihood ×
+impact, each 1-5:
+
+| Score | Likelihood | Impact |
+|---|---|---|
+| 1 | Rare (less than once in 10 years) | Minor: hours of disruption, no client effect |
+| 2 | Unlikely (once in 5-10 years) | Days of disruption for one team |
+| 3 | Possible (once in 1-5 years) | A missed deliverable or a reportable personal data breach |
+| 4 | Likely (about once a year) | Several projects late; client claim possible |
+| 5 | Almost certain (more than once a year) | Firm-wide outage of a week or more; major claim or fine |
+
+| Rating | Action |
+|---|---|
+| 15-25 | Report to management at the next meeting; named owner and treatment plan with dates |
+| 8-14 | Treatment plan within the quarter; reviewed by the IT steering group |
+| 1-7 | Accept and monitor; review yearly |
+
+Example: "Ransomware encrypts file server and central models" - likelihood 3, impact 5,
+rating 15 → management; controls: immutable backups, EDR, MFA (`backup-security`);
+action: quarterly isolated restore test, owner IT lead. Review the register quarterly.
+Common risks: ransomware, data leak, key person dependency, unsupported software
+(e.g. Windows 10 after its end of support), licence non-compliance, vendor failure.
 
 ## 5. Vendors and assets
 
@@ -51,8 +72,15 @@ dependency, unsupported software, licence non-compliance, vendor failure.
 
 ## 6. Compliance and audits
 
-* Map policies and controls to the framework the business needs (client requirements,
-  certification, insurance); check the current version of the framework.
+* This skill is the home for framework mapping. Pick the framework the business needs
+  (client requirements, certification, insurance): ISO/IEC 27001 (2022 edition with
+  Annex A controls), CIS Controls (v8.1 at the time of writing), or a national scheme
+  such as UK Cyber Essentials. Check the current version before mapping.
+* Map each policy and each technical control (the `backup-security` baseline, the
+  `ai-security` controls) to the framework's controls in one table: control, policy,
+  evidence, owner, status.
+* Vietnam: Cybersecurity Law 2025, information system security levels and the Personal
+  Data Protection Law 2025 are summarised in [references/vietnam.md](references/vietnam.md).
 * Keep evidence: policy acknowledgements, access reviews, patch reports, restore tests,
   training records.
 * Internal review yearly; fix findings with owners and dates.

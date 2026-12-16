@@ -6,7 +6,10 @@ description: Runs performance management - SMART goals and OKRs, regular 1-to-1s
 # Performance review
 
 Not legal advice. Underperformance and dismissal processes must follow local labour law,
-the contract and HR policy: check them before starting a PIP.
+the contract and HR policy: check them before starting a PIP. Some laws only allow
+termination for poor performance against written work criteria published in advance
+(Vietnam: the employer's work-completion criteria, Labour Code 2019 Art. 36; see
+`hr-policy` references/vietnam.md): check those criteria exist before the PIP starts.
 
 ## 1. Goals
 
@@ -21,7 +24,8 @@ the contract and HR policy: check them before starting a PIP.
 ## 2. Regular 1-to-1s
 
 Every 1-2 weeks, employee's agenda first: progress, blockers, feedback both ways,
-wellbeing, development. Short shared notes (`meeting-notes`) give the review evidence.
+wellbeing, development. Short shared notes (`meeting-notes`) give the review evidence;
+they are HR records, so limit access and keep them per the retention rules in `hr-policy`.
 
 ## 3. Review cycle
 

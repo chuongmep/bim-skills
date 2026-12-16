@@ -1,6 +1,6 @@
 ---
 name: ai-security
-description: Secures the use of AI tools and AI agents in an organisation - inventory of approved tools and shadow AI, data classification rules for prompts and uploads, vendor and tenant settings review, identity and access for AI tools, prompt injection and untrusted content, permissions and sandboxing for agents, MCP servers and plugins, secrets and API keys, logging and monitoring, output review, and AI incident response. Use when the user approves an AI tool for staff, sets AI security rules, reviews an AI vendor, deploys MCP servers or agents with access to files, email or models, or investigates an AI-related incident. Not for choosing AI use cases (ai-in-aec), designing an agent's tools (llm-bim-agents) or general backup and ransomware controls (backup-security).
+description: Secures the use of AI tools and AI agents in an organisation - inventory of approved tools and shadow AI, the firm's data classification table (public, internal, confidential, restricted) and what each class may go into, vendor and tenant settings review, identity and access for AI tools, prompt injection and untrusted content, permissions and sandboxing for agents, MCP servers and plugins, secrets and API keys, logging and monitoring, output review, and AI incident response. Use when the user approves an AI tool for staff, sets AI security rules, reviews an AI vendor, deploys MCP servers or agents with access to files, email or models, or investigates an AI-related incident. Not for choosing AI use cases (ai-in-aec), designing an agent's tools (llm-bim-agents) or general backup and ransomware controls (backup-security).
 ---
 
 # AI security
@@ -8,23 +8,28 @@ description: Secures the use of AI tools and AI agents in an organisation - inve
 ## 1. Know what is in use
 
 * Inventory: tool, owner, users, data it can see, where data is stored, plan or tier,
-  integrations (mail, drive, CDE, Revit, code repositories).
+  integrations (mail, drive, CDE, Revit, code repositories), review date. Copy
+  [templates/ai-tool-register.csv](templates/ai-tool-register.csv).
 * Find shadow AI: browser extensions, personal accounts, meeting bots, unapproved
   plugins. Offer an approved alternative before blocking.
 * Approval path: request → security and data review → pilot → approved list, with a
   review date (`it-governance`).
 
-## 2. Data rules
+## 2. Data classification (firm-wide)
 
-| Data class | Examples | AI rule |
-|---|---|---|
-| Public | Published standards, marketing | Any approved tool |
-| Internal | Templates, internal guides | Approved business tools only |
-| Confidential | Client models, contracts, bids, drawings | Enterprise tenant with no training on data, agreed region |
-| Restricted | Personal data, security-sensitive buildings, credentials | Not in AI tools unless specifically approved |
+This is the firm's one data classification table. Other skills (`ai-in-aec`,
+`it-governance`, `low-code-automation`, `hr-policy`) point here instead of keeping their own.
 
-Follow the client's contract and the project's security requirements first; some
-projects forbid external AI services entirely.
+| Class | Examples | Handling (all systems) | AI tools |
+|---|---|---|---|
+| Public | Published standards, marketing, issued public documents | No restriction | Any approved tool |
+| Internal | Templates, internal guides, firm standards | Staff and approved partners only | Approved business tools only |
+| Confidential | Client models, drawings, contracts, bids, fees | Project members only; share through the CDE; encrypted at rest and in transit | Enterprise tenant, no training on data, agreed region, contract allows it |
+| Restricted | Personal data (staff, occupants, images of people), security-sensitive buildings and critical infrastructure layouts, credentials | Named people only; access logged; no personal or external sharing | Not in AI tools unless approved in writing for that use |
+
+Label a file or prompt by its most sensitive item. The client's contract, NDA and the
+project's security requirements override this table; some projects forbid external AI
+services entirely.
 
 ## 3. Vendor and tenant review
 
@@ -43,10 +48,16 @@ projects forbid external AI services entirely.
 | Excessive permissions | Least privilege per tool; read-only by default; separate accounts for agents |
 | Destructive or outward actions | Human approval for delete, send, publish, pay; dry run or rollback first |
 | Untrusted plugins and servers | Approved sources only; review code or vendor; pin versions |
+| MCP tool poisoning (hidden instructions in tool descriptions) | Read every tool description before approval; prefer servers whose tool list is fixed in code |
+| MCP server changes its tools after approval | Pin the package version or commit, record a hash of the tool list, re-review on update |
+| Remote MCP servers over OAuth | Smallest scopes, per-user tokens, no shared admin tokens; revoke on leaving |
 | Secrets exposure | Keys in a secret store, never in prompts, repos or config shared with the agent |
 | Data leaving | Allow-list of hosts; no uploads of restricted data |
 
-Run new agents in a sandbox or on test data first; see `llm-bim-agents` for tool design.
+Run new agents in a sandbox or on test data first; see `llm-bim-agents` for BIM tool
+design. Map these controls to the OWASP Top 10 for LLM Applications (2025 edition at the
+time of writing; check for a newer one), which clients and auditors ask about. To scan
+files for hidden instructions before an agent reads them, see `prompt-injection-scan`.
 
 ## 5. Logs and review
 
@@ -61,4 +72,5 @@ Examples: confidential data pasted into a public tool, an agent deleting or send
 data, a malicious plugin, leaked API key. Steps: contain (revoke key, disable account
 or connector), assess what data and who is affected, ask the vendor for deletion where
 possible, notify per policy, contract and law, fix the control, record the lesson. The
-general incident process is in `backup-security`.
+general incident process and the legal notification deadlines (GDPR, Vietnam, NIS2) are
+in `backup-security`.
