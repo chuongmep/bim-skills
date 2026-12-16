@@ -11,20 +11,27 @@ validation, naming, completeness, clash results, ...
         --title "Tower A - Stage 4 QA" --project "PRJ01" --md qa-report.md --html qa-report.html
 
 Score: 100 minus a weighted penalty per open issue (critical 10, major 5, minor 2,
-info 0; change with --weights critical=10,major=5,minor=1), floored at 0.
+info 0; change with --weights critical=10,major=5,minor=1), floored at 0. When two
+checks report the same problem (same category, same elements: IDS and completeness both
+flag a missing FireRating, model health and clash duplicates both flag a column), it is
+penalised once, by the check that weighs it most.
 Grades: A >= 90, B >= 75, C >= 60, D >= 40, else F. The score is a trend indicator:
 compare it between submissions of the same model with the same checks.
 
-Exit codes: 0 report written, 2 usage or input error.
+Inputs written by this script (``source: coordination/qaqc-report``, the ``--merged``
+file) are skipped with a warning, so a rerun on ``out/*.json`` does not count twice.
+
+Exit codes: 0 report written, 1 open issues at or above ``--fail-on``, 2 usage or input error.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -33,6 +40,7 @@ SEVERITIES = ["critical", "major", "minor", "info"]
 DEFAULT_WEIGHTS = {"critical": 10.0, "major": 5.0, "minor": 2.0, "info": 0.0}
 OPEN_STATUSES = {"open", "in-progress"}
 GRADES = [(90, "A"), (75, "B"), (60, "C"), (40, "D"), (0, "F")]
+SELF_SOURCE = "coordination/qaqc-report"
 
 
 def parse_weights(text: str | None) -> dict[str, float]:
@@ -55,6 +63,9 @@ def load_issue_files(paths: list[Path]) -> tuple[list[dict[str, Any]], list[str]
         if data.get("schema") != "bim-skills/issues@1":
             raise ValueError(f"{path} is not a bim-skills/issues@1 file")
         source = data.get("source", path.stem)
+        if source == SELF_SOURCE:
+            print(f"warning: skipped {path}: it is a qaqc-report output (--merged)", file=sys.stderr)
+            continue
         sources.append(source)
         models.extend(m for m in data.get("models", []) if m not in models)
         for issue in data.get("issues", []):
@@ -67,8 +78,41 @@ def load_issue_files(paths: list[Path]) -> tuple[list[dict[str, Any]], list[str]
     return issues, sources, models
 
 
+def fingerprint(issue: dict[str, Any]) -> tuple | None:
+    """Same category on the same elements = the same problem, whichever check found it."""
+    guids = frozenset(e.get("guid") for e in issue.get("elements") or [] if e.get("guid"))
+    return (issue.get("category"), guids) if guids else None
+
+
+def penalties(issues: list[dict[str, Any]], weights: dict[str, float]) -> tuple[float, int]:
+    """(penalty, overlapping findings counted once).
+
+    Issues of one check are all counted. When several checks report the same fingerprint,
+    only the check with the highest penalty for it counts.
+    """
+    total = 0.0
+    per_fp: dict[tuple, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    per_fp_count: dict[tuple, Counter] = defaultdict(Counter)
+    for i in issues:
+        if i["status"] not in OPEN_STATUSES:
+            continue
+        weight = weights.get(i["severity"], 0)
+        fp = fingerprint(i)
+        if fp is None:
+            total += weight
+        else:
+            per_fp[fp][i.get("_source", "")] += weight
+            per_fp_count[fp][i.get("_source", "")] += 1
+    overlaps = 0
+    for fp, by_source in per_fp.items():
+        best = max(by_source, key=lambda s: by_source[s])
+        total += by_source[best]
+        overlaps += sum(n for s, n in per_fp_count[fp].items() if s != best)
+    return total, overlaps
+
+
 def score(issues: list[dict[str, Any]], weights: dict[str, float]) -> tuple[float, str]:
-    penalty = sum(weights.get(i["severity"], 0) for i in issues if i["status"] in OPEN_STATUSES)
+    penalty, _ = penalties(issues, weights)
     value = max(0.0, round(100 - penalty, 1))
     grade = next(g for threshold, g in GRADES if value >= threshold)
     return value, grade
@@ -77,6 +121,7 @@ def score(issues: list[dict[str, Any]], weights: dict[str, float]) -> tuple[floa
 def summarise(issues: list[dict[str, Any]], weights: dict[str, float]) -> dict[str, Any]:
     open_issues = [i for i in issues if i["status"] in OPEN_STATUSES]
     value, grade = score(issues, weights)
+    _, overlaps = penalties(issues, weights)
     categories = sorted({i["category"] for i in issues})
     matrix = {c: Counter(i["severity"] for i in open_issues if i["category"] == c) for c in categories}
     return {
@@ -88,7 +133,18 @@ def summarise(issues: list[dict[str, Any]], weights: dict[str, float]) -> dict[s
         "categories": categories,
         "score": value,
         "grade": grade,
+        "overlaps": overlaps,
     }
+
+
+def issue_key(issue: dict[str, Any]) -> str:
+    """Stable across runs: the check's own data.key, else a hash of what the issue is about."""
+    key = (issue.get("data") or {}).get("key")
+    if key:
+        return str(key)
+    guids = sorted(e.get("guid") or "" for e in issue.get("elements") or [])
+    text = "|".join([issue.get("_source", ""), issue.get("category", ""), issue.get("title") or "", *guids])
+    return hashlib.sha1(text.encode()).hexdigest()[:12]
 
 
 def element_text(issue: dict[str, Any], limit: int = 3) -> str:
@@ -119,7 +175,12 @@ def render_markdown(meta: dict[str, Any], summary: dict[str, Any], issues: list[
         "",
         f"## Score: {summary['score']} / 100 (grade {summary['grade']})",
         "",
-        f"{summary['open']} open issues of {summary['total']} total.",
+        f"{summary['open']} open issues of {summary['total']} total."
+        + (
+            f" {summary['overlaps']} finding(s) reported by more than one check are scored once."
+            if summary["overlaps"]
+            else ""
+        ),
         "",
         "| Category | " + " | ".join(SEVERITIES) + " |",
         "|---|" + "---:|" * len(SEVERITIES),
@@ -229,7 +290,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--html", type=Path, help="write a self-contained HTML report")
     parser.add_argument("--merged", type=Path, help="also write all issues as one issues JSON file")
     parser.add_argument("--weights", help="e.g. critical=10,major=5,minor=2,info=0")
+    parser.add_argument(
+        "--fail-on",
+        choices=SEVERITIES[:3],
+        help="exit 1 when an open issue of this severity or worse exists (a submission gate)",
+    )
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     missing = [p for p in args.inputs if not p.is_file()]
     if missing:
@@ -238,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         weights = parse_weights(args.weights)
         issues, sources, models = load_issue_files(args.inputs)
-    except (ValueError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
@@ -270,16 +338,27 @@ def main(argv: list[str] | None = None) -> int:
                 {k: v for k, v in i.items() if k != "_source"}
                 | {
                     "id": f"QA-{n:04d}",
-                    "data": (i.get("data") or {}) | {"source": i["_source"], "source_id": i.get("id")},
+                    "data": (i.get("data") or {})
+                    | {"source": i["_source"], "source_id": i.get("id"), "key": issue_key(i)},
                 }
                 for n, i in enumerate(sorted_issues(issues), start=1)
             ],
         }
+        args.merged.parent.mkdir(parents=True, exist_ok=True)
         args.merged.write_text(json.dumps(merged, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"wrote {args.merged}", file=sys.stderr)
 
     sev = ", ".join(f"{s} {summary['by_severity'].get(s, 0)}" for s in SEVERITIES)
     print(f"Score {summary['score']}/100 (grade {summary['grade']}): {summary['open']} open issues ({sev})")
+    if summary["overlaps"]:
+        print(
+            f"note: {summary['overlaps']} finding(s) reported by more than one check were scored once",
+            file=sys.stderr,
+        )
+    if args.fail_on:
+        worst = SEVERITIES[: SEVERITIES.index(args.fail_on) + 1]
+        if any(summary["by_severity"].get(s, 0) for s in worst):
+            return 1
     return 0
 
 

@@ -1,0 +1,164 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
+"""Check an issue folder against the document register before a transmittal goes out.
+
+Finds register lines without a file, files not on the register, two files (two
+revisions) of one document, a revision in the file name that differs from the register,
+and formats on the register that are missing from the folder.
+
+File names are matched by document number: ``<document_number>`` optionally followed by
+a separator and the revision (``PRJ01-ABC-ZZ-01-DR-A-0001.pdf``,
+``PRJ01-ABC-ZZ-01-DR-A-0001-P02.pdf``, ``..._P02.pdf``, ``... [P02].pdf``). The register is a
+CSV with at least ``document_number`` and ``revision``; an optional ``format`` column
+lists the expected extensions (``pdf``, ``pdf;dwg``). See templates/document-register.csv.
+
+Examples::
+
+    uv run scripts/check_issue_set.py issue-folder/ document-register.csv
+    uv run scripts/check_issue_set.py issue-folder/ register.csv --format json
+
+Exit codes: 0 folder and register match, 1 problems found, 2 usage or input error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+SEPARATORS = re.compile(r"^[\s_\-.\[(]+|[\s\])]+$")
+IGNORED = {"thumbs.db", ".ds_store", "desktop.ini"}
+
+
+class InputError(Exception):
+    """Reported on stderr with exit code 2."""
+
+
+def read_register(path: Path) -> list[dict[str, str]]:
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as fh:
+            reader = csv.DictReader(fh)
+            fields = [f.strip().lower() for f in reader.fieldnames or []]
+            if "document_number" not in fields or "revision" not in fields:
+                raise InputError(f"{path}: needs the columns document_number and revision")
+            rows = []
+            for raw in reader:
+                row = {k.strip().lower(): (v or "").strip() for k, v in raw.items() if k}
+                if row.get("document_number"):
+                    rows.append(row)
+            return rows
+    except OSError as exc:
+        raise InputError(f"cannot read {path}: {exc}") from exc
+
+
+def match(stem: str, numbers: list[str]) -> tuple[str | None, str]:
+    """(document number, revision suffix) for a file stem; longest number wins."""
+    for number in numbers:  # sorted longest first
+        if stem.upper().startswith(number.upper()):
+            rest = stem[len(number) :]
+            if rest and rest[0].isalnum():
+                continue  # "...-0001" must not match "...-00012"
+            return number, SEPARATORS.sub("", rest)
+    return None, ""
+
+
+def check(folder: Path, register: list[dict[str, str]]) -> list[dict[str, str]]:
+    by_number = {r["document_number"]: r for r in register}
+    numbers = sorted(by_number, key=len, reverse=True)
+    files = sorted(p for p in folder.rglob("*") if p.is_file() and p.name.lower() not in IGNORED)
+    problems: list[dict[str, str]] = []
+    found: dict[str, list[tuple[Path, str]]] = defaultdict(list)
+    for path in files:
+        number, revision = match(path.stem, numbers)
+        if number is None:
+            problems.append(
+                {"problem": "not on register", "document": "", "file": str(path.relative_to(folder))}
+            )
+            continue
+        found[number].append((path, revision))
+    for number, row in by_number.items():
+        hits = found.get(number, [])
+        rel = lambda p: str(p.relative_to(folder))  # noqa: E731
+        if not hits:
+            problems.append({"problem": "missing file", "document": number, "file": ""})
+            continue
+        revisions = {rev for _, rev in hits if rev}
+        if len(revisions) > 1:
+            problems.append(
+                {
+                    "problem": f"several revisions in the set: {', '.join(sorted(revisions))}",
+                    "document": number,
+                    "file": "; ".join(rel(p) for p, _ in hits),
+                }
+            )
+        for path, rev in hits:
+            if rev and row.get("revision") and rev.upper() != row["revision"].upper():
+                problems.append(
+                    {
+                        "problem": f"revision {rev} in file name, register says {row['revision']}",
+                        "document": number,
+                        "file": rel(path),
+                    }
+                )
+        extensions = [
+            e.strip().lower().lstrip(".") for e in re.split(r"[;,/ ]+", row.get("format", "")) if e.strip()
+        ]
+        present = {p.suffix.lower().lstrip(".") for p, _ in hits}
+        for ext in extensions:
+            if ext not in present:
+                problems.append({"problem": f"no .{ext} file", "document": number, "file": ""})
+        per_ext: dict[str, list[Path]] = defaultdict(list)
+        for path, _ in hits:
+            per_ext[path.suffix.lower()].append(path)
+        for ext, paths in per_ext.items():
+            if len(paths) > 1 and len(revisions) <= 1:
+                problems.append(
+                    {
+                        "problem": f"{len(paths)} {ext} files for one document",
+                        "document": number,
+                        "file": "; ".join(rel(p) for p in paths),
+                    }
+                )
+    return problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("folder", type=Path, help="the folder of files to issue")
+    parser.add_argument("register", type=Path, help="document register CSV")
+    parser.add_argument("--format", choices=["table", "json"], default="table")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+    if not args.folder.is_dir():
+        print(f"error: {args.folder} is not a folder", file=sys.stderr)
+        return 2
+    try:
+        register = read_register(args.register)
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if not register:
+        print(f"error: {args.register} has no document rows", file=sys.stderr)
+        return 2
+    problems = check(args.folder, register)
+    if args.format == "json":
+        print(json.dumps(problems, indent=2))
+    elif problems:
+        for p in problems:
+            print(f"{p['problem']:<45} {p['document']:<32} {p['file']}")
+        print(f"\n{len(problems)} problem(s) in {len(register)} register line(s)")
+    else:
+        print(f"OK: {len(register)} register line(s) match the folder")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

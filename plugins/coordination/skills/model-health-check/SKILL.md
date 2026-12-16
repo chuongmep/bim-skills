@@ -1,6 +1,6 @@
 ---
 name: model-health-check
-description: Runs a structural health check on IFC models (BIM model audit) - units, georeferencing, duplicate GlobalIds, elements outside the spatial structure, duplicated/overlapping elements, missing geometry, untyped elements, IfcBuildingElementProxy usage, unnamed elements and empty storeys - and outputs a table, JSON or bim-skills issues JSON. Use when the user asks to audit, health-check, sanity-check or "QA" an .ifc file, before model submission or federation, or when a model behaves oddly in a viewer or coordination tool.
+description: Runs a structural health check on IFC models (BIM model audit) - units, georeferencing, duplicate GlobalIds, elements outside the spatial structure, duplicated/overlapping elements, missing geometry, untyped elements, IfcBuildingElementProxy usage, unnamed elements and empty storeys - and outputs a table, JSON or bim-skills issues JSON. Use when the user asks to audit, health-check, sanity-check or "QA" an .ifc file, before model submission or federation, or when a model behaves oddly in a viewer or coordination tool. Not for native Revit .rvt model health (revit-model-health), clash runs (clash-detection) or property requirements (ids-validation, parameter-completeness).
 ---
 
 # Model health check
@@ -30,12 +30,12 @@ final report and the `bcf-workflow` skill can turn into BCF topics.
 | ID | Check | Severity | Typical cause |
 |---|---|---|---|
 | H01 | Project length unit assigned | critical | broken exporter, hand-written IFC |
-| H02 | Georeferencing (IfcMapConversion or site lat/long) | minor | survey point/shared coordinates not exported |
+| H02 | Georeferencing: IfcMapConversion to an IfcProjectedCRS passes; site lat/long only is `info` (approximate, Revit always writes it); lat/long 0,0 or nothing fails | minor | survey point/shared coordinates not exported |
 | H03 | Unique GlobalIds | critical | copy-pasted files merged, exporter bug |
 | H04 | Every physical element contained in a storey/space | major | "Export only elements visible in view", elements hosted to nothing |
-| H05 | No two same-class elements with identical bounding box | major | duplicated copies, linked file exported twice |
-| H06 | Physical elements have geometry | minor | exporter filters, empty families |
-| H07 | Physical elements have a type object | minor | in-place families, generic exporters |
+| H05 | No two same-class elements whose bounding boxes match within `--tolerance` | major | duplicated copies, linked file exported twice |
+| H06 | Physical elements have geometry (assemblies whose parts have geometry are skipped) | minor | exporter filters, empty families |
+| H07 | Physical elements have a type object (same skip for assemblies) | minor | in-place families, generic exporters |
 | H08 | No IfcBuildingElementProxy | minor | unmapped categories in the export setup |
 | H09 | Physical elements have a Name | minor | exporter mapping |
 | H10 | Storeys are not empty | info | unused levels exported as storeys |
@@ -56,7 +56,9 @@ Rationale, false positives and fixes per check: [references/check-catalogue.md](
 
 - H05 compares world bounding boxes, so it also catches *different* elements that
   occupy the same box (e.g. a beam modelled twice in two disciplines). Check names
-  and GlobalIds before calling them duplicates.
+  and GlobalIds before calling them duplicates. H05 is the duplicate check for one
+  model; `clash-detection --mode duplicates` is for federations (a link loaded twice).
+  Both write category `geometry`; pass only one of them per model to `qaqc-report`.
 - H07 is noise for some deliverables (e.g. survey models). Say so instead of
   inflating the issue list; drop the finding from the report if the BEP does not
   require types.

@@ -15,7 +15,7 @@ Run the summary ([query.md](query.md)) on the exported file and look for:
 | No `Qto_*` | "Export base quantities" off |
 | Elements in the wrong storey | Revit: level not marked *Building Story*; Archicad: home story |
 | Model kilometres away or rotated | shared coordinates / survey point and the georeferencing settings |
-| GlobalIds change every export | "Store the IFC GUID in an element parameter after export" off (Revit) |
+| GlobalIds change between exports | Revit derives the GUID from the element's UniqueId, so changes usually come from: elements deleted and redrawn (or copied in from another model), *Split walls, columns, ducts by level* (each part gets a new GUID), a different exporter version or settings between issues, and parts/assemblies being rebuilt (unverified per exporter version). "Store the IFC GUID in an element parameter after export" helps trace GUIDs. Test with one element you know did not change |
 | Huge file | export of linked files, detailed MEP fittings, or Design Transfer View when Reference View was enough |
 
 ## Revit (Autodesk IFC exporter, Revit 2024-2026)

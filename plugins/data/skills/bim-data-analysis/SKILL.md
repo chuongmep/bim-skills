@@ -25,11 +25,12 @@ uv run scripts/bim_charts.py v1.sqlite diff --against v2.sqlite --out change.svg
 |---|---|---|
 | `counts` | Elements per IFC class, split by `--by storey` or `--by model` | Spatial elements (site, storeys, spaces) have no storey: `(none)` |
 | `completeness` | Heatmap, % of elements per class with a non-empty value | Without `--property`, takes the `--top` most used properties and leaves a cell blank when no element of that class has the property; with `--property`, missing is 0 % |
-| `diff` | Elements removed, added and unchanged per class, by GlobalId | Warns when no GlobalId is shared (exporter regenerated GUIDs) |
+| `diff` | Elements removed, added and kept per class, by GlobalId | "kept" means the GlobalId exists in both, not that nothing changed; attribute and property changes: `model-diff`. Warns when no GlobalId is shared (exporter regenerated GUIDs) |
 
 The data behind every chart goes to stdout (`--format table|csv|json`), so quote numbers
 from there, not from reading the picture. `--model` limits a federated database to one
-file stem. Exit codes: 0 done, 2 bad input or no matching data.
+file stem. The chart is written before the table is printed, and output is UTF-8 on every
+console. Exit codes: 0 done, 2 bad input or no matching data.
 
 ## 2. Custom analysis
 
@@ -83,8 +84,8 @@ the layout (report pages, fixed sizes, many panels).
   joins on it fail with `SchemaError`. Pass `schema_overrides` to `pl.read_database`.
 * Summing a null column in a pivot gives `0`, not null. Check `filled` counts before you
   report 0 % as a fact.
-* `quantities.value` is in the model's units. Join `models.length_unit_m` and convert
-  (squared for areas, cubed for volumes) before summing across models.
+* `quantities.value` is already SI (see `sqlite-bim`); filter on `unit` before summing.
+  Never cube `models.length_unit_m` to convert volumes: Revit exports mm lengths with m3.
 * Polars `DataFrame.pivot` is marked unstable in the Polars docs. Pin the Polars
   version in notebooks that other people rerun.
 * Scripts and servers have no display: call `matplotlib.use("Agg")` before `pyplot`, and save

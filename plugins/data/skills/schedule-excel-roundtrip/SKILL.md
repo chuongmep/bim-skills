@@ -12,7 +12,7 @@ change: key, validate, diff, write, verify.
 
 | Route | Export | Import | Notes |
 |---|---|---|---|
-| Revit built-in | View > Export > Reports > Schedule (`.txt`, delimited) | None | Formatted values with units; read-only snapshot |
+| Revit built-in | File > Export > Reports > Schedule, with the schedule view open (`.txt`, delimited) | None | Formatted values with units; read-only snapshot |
 | Dynamo (`dynamo`) | `Data.ExportExcel` or an OpenXML package | `Data.ImportExcel` | No Excel install needed with OpenXML nodes (check your version) |
 | pyRevit (`pyrevit`) | Script with `openpyxl` (CPython) or CSV | Same | Full control; best for a repeatable team tool |
 | C# add-in (`revit-api`) | Any library | Same | For large models and installers |
@@ -24,8 +24,10 @@ change: key, validate, diff, write, verify.
 * Column A: **UniqueId** (stable across sessions and file saves); ElementId as a helper
   column only, since it can change on worksharing operations and copies.
 * One sheet per category, or one for instances and one for types.
-* Header row with parameter name plus unit, e.g. `Width [mm]`; a hidden row or a
-  separate sheet with the parameter identity (BuiltInParameter, shared GUID).
+* Header row with parameter name plus unit, e.g. `Width [mm]`; mark read-only columns
+  with `[RO]` (`Area [m2] [RO]`) so `excel_diff.py` flags edits to them; a hidden row
+  below the header or a separate sheet with the parameter identity (BuiltInParameter,
+  shared GUID); pass `--header-row` if the header is not row 1.
 * Lock the key and read-only columns (sheet protection), grey them out; data validation
   lists for parameters with fixed values (fire rating, Yes/No, phase).
 * Design rules for the workbook itself: `spreadsheet-builder`.
@@ -51,7 +53,17 @@ Instance vs type, StorageType and the return value of `Set`:
 2. **Validate** each changed cell: type, unit, allowed values, read-only, duplicates of
    values that must be unique (Mark, room Number).
 3. **Dry run:** produce a diff (UniqueId, parameter, old value, new value) and show counts
-   per parameter; get confirmation before writing.
+   per parameter; get confirmation before writing:
+
+   ```bash
+   uv run scripts/excel_diff.py exported.xlsx edited.xlsx --read-only Family --read-only Area
+   uv run scripts/excel_diff.py exported.xlsx edited.xlsx --format csv > changes.csv
+   ```
+
+   It matches rows by `UniqueId` (`--key`) on every shared sheet and also reports edits to
+   read-only columns (`--read-only` or a header ending in `[RO]`), duplicate or empty
+   keys, rows added or deleted, and columns added or removed (exit 0 no differences,
+   1 differences, 2 bad input).
 4. **Write** in a named transaction per batch (per category or per few thousand
    elements), on a synced, backed-up model; check the `Set` result per value.
 5. **Log** every change and every failure with the reason; keep the log with the workbook.
@@ -71,7 +83,6 @@ Instance vs type, StorageType and the return value of `Set`:
 * Export numbers as plain values in one stated unit (no unit text in cells, no rounding
   from display formats); import by converting from that unit to internal feet with
   `UnitUtils`. Never round-trip `AsValueString()` text.
-* General unit checks: `cad-interop`.
 
 ## Resources
 

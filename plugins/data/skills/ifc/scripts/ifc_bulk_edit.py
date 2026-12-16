@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["ifcopenshell>=0.8.4"]
+# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
 # ///
 """Bulk-edit IFC elements selected with a selector query.
 
@@ -19,6 +19,10 @@ Examples::
 
     # delete elements (and their relationships) safely
     uv run scripts/ifc_bulk_edit.py model.ifc "IfcFurniture" --delete -o no-furniture.ifc
+
+Values: ``true``/``false`` become booleans and plain numbers become numbers, but codes
+with a leading zero (``007``, ``0042``) stay text. Prefix ``str:`` to force text
+(``--set-property ACME_Asset.Code=str:12``).
 """
 
 from __future__ import annotations
@@ -36,7 +40,16 @@ import ifcopenshell.util.selector
 
 
 def parse_value(raw: str):
-    """Turn CLI text into a typed value: true/false, int, float, or str."""
+    """Turn CLI text into a typed value: true/false, int, float, or str.
+
+    Asset codes, room numbers and classification codes often have leading zeros, so
+    ``007`` stays the string "007" (not 7), and ``str:...`` always gives text.
+    """
+    if raw.startswith("str:"):
+        return raw[4:]
+    stripped = raw.strip().lstrip("+-")
+    if len(stripped) > 1 and stripped[0] == "0" and stripped[1].isdigit():
+        return raw
     lowered = raw.strip().lower()
     if lowered in ("true", "false"):
         return lowered == "true"
@@ -80,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--in-place", action="store_true", help="overwrite the input (a .bak copy is kept)")
     parser.add_argument("--dry-run", action="store_true", help="list affected elements, write nothing")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if not args.ifc.is_file():
         print(f"error: {args.ifc} not found", file=sys.stderr)
@@ -91,7 +106,11 @@ def main(argv: list[str] | None = None) -> int:
         print("error: give --output PATH or --in-place", file=sys.stderr)
         return 2
 
-    model = ifcopenshell.open(str(args.ifc))
+    try:
+        model = ifcopenshell.open(str(args.ifc))
+    except Exception as exc:  # IfcOpenShell raises several error types on broken files
+        print(f"error: cannot read {args.ifc}: {exc}", file=sys.stderr)
+        return 2
     try:
         elements = list(ifcopenshell.util.selector.filter_elements(model, args.selector))
     except Exception as exc:

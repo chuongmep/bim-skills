@@ -1,6 +1,6 @@
 ---
 name: clash-triage
-description: Triage clash results into actionable issues - group clashes by shared element or by spatial grid cell, assign the responsible discipline with priority rules (the more flexible system moves), set severity from penetration depth, and output grouped issues JSON and a summary per discipline. Use when the user has a clash report (from IFC clash runs or Navisworks) that is too long to act on, asks who should fix which clash, wants clashes prioritised or grouped, or needs to prepare clashes for BCF or a coordination meeting.
+description: Triage clash results into actionable issues - group clashes by shared element or by spatial grid cell, assign the responsible discipline with priority rules (the more flexible system moves), set severity from penetration depth, and output grouped issues JSON and a summary per discipline. Use when the user has a clash report (from IFC clash runs or Navisworks) that is too long to act on, asks who should fix which clash, wants clashes prioritised or grouped, or needs to prepare clashes for BCF or a coordination meeting. Not for running clash tests (clash-detection, navisworks-clash), planning tests and tolerances (clash-matrix) or writing the BCF file (bcf-workflow).
 ---
 
 # Clash triage
@@ -23,14 +23,19 @@ With `--output`, the summary table is also printed to stderr.
 ## What it does
 
 1. **Discipline per element** from the IFC class (`IfcDuctSegment` -> HVAC, `IfcBeam` ->
-   STR). Element names containing drain/sewer/waste/storm map to DRN, sprinkler/fire to
-   FP (case-insensitive; the model file name is not used for keywords).
+   STR). Name keywords (drain/sewer/waste/soil/storm -> DRN, sprinkler/`FP-` -> FP,
+   case-insensitive) only re-classify pipes, flow and distribution elements, proxies and
+   items without an IFC class (`name_override_classes`), so a wall named `WAL-FIRE-200`
+   stays ARC. Walls and slabs take a discipline token from their model file name when
+   there is one (`PRJ-STR-01.ifc` -> STR, `model_first_classes`); otherwise they are ARC.
 2. **Responsible discipline** = the lower-ranked discipline of the pair (the more
    flexible system moves): STR 100 > ARC 80 > DRN 70 > HVAC 60 > PLU 50 > FP 40 > ELE 30 > OTHER 10.
    Both elements in one discipline = internal clash, that discipline fixes it.
    An existing `assigned_to` (for example from Navisworks) is kept.
 3. **Severity** for hard clashes from `data.distance`: >= 0.10 m critical, >= 0.025 m
-   major, otherwise minor. Clearance = minor, duplicates = major.
+   major, otherwise minor. Clearance = minor, duplicates = major. A clash with any class
+   in `critical_classes` (empty by default, e.g. `["IfcColumn"]`) is critical. The
+   severity set per test in the clash matrix is replaced by these rules.
 4. **Grouping**
    * `element`: each clash goes to the element it shares with the most other clashes,
      so one beam hit by twelve ducts becomes one issue.
@@ -40,8 +45,16 @@ With `--output`, the summary table is also printed to stderr.
    * Closed and resolved clashes are never grouped or reopened: they pass through with
      their own id and status.
 5. Groups are sorted by severity, then size. Each group issue lists its members in
-   `data.members`, the responsible discipline in `assigned_to` (majority of members) and
-   the deepest penetration in `data.max_distance`.
+   `data.members` and `data.member_keys`, the responsible discipline in `assigned_to`
+   (majority of members) and the deepest penetration in `data.max_distance`.
+6. **Stable keys**: every output issue has `data.key`. Single clashes keep the clash's own
+   key; a group's key is a hash of its anchor element (or cell). `CG-nnnn` ids are
+   renumbered every run, so trackers and `bcf-workflow` (topic GUIDs) use `key`. A group's
+   anchor can change when clashes come and go; for one tracker row per clash, use
+   `--group-by none`.
+
+Non-clash issues in the input (QA findings) are left out, with a count on stderr. Exit
+codes: 0 nothing to triage, 1 issues written, 2 bad input or bad `--rules`.
 
 ## Project rules
 
@@ -53,9 +66,13 @@ Override any part with `--rules rules.json` (merged into the defaults; your
   "ranks": {"STR": 100, "ARC": 90, "DRN": 75, "HVAC": 60, "PLU": 50, "FP": 45, "ELE": 30, "OTHER": 10},
   "disciplines": {"FAC": ["IfcCurtainWall", "IfcPlate"]},
   "name_overrides": {"DRN": ["drain", "sewer", "waste", "storm", "SAN-"]},
+  "critical_classes": ["IfcColumn"],
   "severity": {"critical": 0.05, "major": 0.02}
 }
 ```
+
+Navisworks items often have no IFC class ("Solid", a family name); give them disciplines
+by model name or by name keywords in the rules.
 
 Take the ranks from the BEP or the clash matrix (`clash-matrix` skill) so automated
 triage matches what was agreed.

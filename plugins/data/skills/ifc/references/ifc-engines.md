@@ -12,7 +12,7 @@ to plug into agents. Use whichever is installed; the IFC concepts are the same.
 | Schemas | IFC2X3, IFC4, IFC4X3 | IFC2X3, IFC4, IFC4X3 | IFC2X3, IFC4, IFC4X3, IFC5 (IFCX) |
 | Strengths | Most complete API (authoring, IDS via IfcTester, BCF, clash, drawings), largest community | Very fast open/query/mesh, converts to CSV/Excel/SQLite/Parquet/glTF, agent-first MCP | Client-side web viewer and SDK, IDS, BCF, clash, diff, merge, 2D drawings, export (glTF, Parquet, IFC5) |
 | Licence | LGPL-3.0 | LGPL-3.0-or-later | MPL-2.0 |
-| Install | `pip install ifcopenshell` (or `uv run` the scripts) | `irm https://ifcnext.org/install.ps1 \| iex` (Windows), `curl -fsSL https://ifcnext.org/install.sh \| sh`, `pip install ifcnext`, `npm install @chuongmep/ifcnext`, `dotnet add package Ifcnext` | `npm install -g @ifc-lite/cli`, `npm install @ifc-lite/sdk`, `pip install ifclite-geom` |
+| Install | `pip install ifcopenshell` (or `uv run` the scripts) | Prefer `pip install ifcnext`, `npm install @chuongmep/ifcnext` or `dotnet add package Ifcnext`. Install scripts exist (`https://ifcnext.org/install.ps1`, `install.sh`): download and read them before running, do not pipe them straight into a shell | `npm install -g @ifc-lite/cli`, `npm install @ifc-lite/sdk`, `pip install ifclite-geom` |
 
 Both newer projects publish benchmarks showing large speed-ups over IfcOpenShell on
 opening, querying and meshing. They are self-reported; measure on your own models if speed

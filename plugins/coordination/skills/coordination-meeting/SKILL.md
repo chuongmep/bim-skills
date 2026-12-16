@@ -1,6 +1,6 @@
 ---
 name: coordination-meeting
-description: Prepare and run BIM design coordination meetings - agenda, clash and issue review pack, decision log, minutes with actions, and a clash status tracker that carries issues across meetings. Use when the user asks to prepare a coordination or clash review meeting, write meeting minutes or an agenda for BIM coordination, track clash status over time, or report coordination progress (open/closed clashes per discipline).
+description: Prepare and run BIM design coordination meetings - agenda, clash and issue review pack, decision log, minutes with actions, and a clash status tracker that carries issues across meetings. Use when the user asks to prepare a coordination or clash review meeting, write meeting minutes or an agenda for BIM coordination, track clash status over time, or report coordination progress (open/closed clashes per discipline). Not for general meeting minutes (meeting-notes), RFIs (rfi-writer) or grouping clashes (clash-triage).
 ---
 
 # Coordination meeting
@@ -14,8 +14,18 @@ and a tracker that carries actions to the next meeting.
 1. Run the clash matrix on the latest shared models (`clash-detection`, or Navisworks).
 2. Triage (`clash-triage`) and keep only groups that need a decision. Internal clashes
    go straight to the owning team; they do not need meeting time.
-3. Update `templates/clash-tracker.csv`: add new groups, close resolved ones, keep the
-   `key`/clash GUID so the same issue is recognised across runs.
+3. Update the tracker (copy `templates/clash-tracker.csv` once, delete the example row):
+
+   ```bash
+   uv run scripts/update_tracker.py clash-tracker.csv triaged.json --in-place
+   ```
+
+   It matches rows by `data.key` (stable across runs; ids such as `CG-0001` are
+   renumbered), adds new issues, marks rows whose key disappeared as `resolved` with the
+   run date in `closed`, reopens rows that come back, keeps `decision`, `due`,
+   `assigned_to` and `notes`, and prints opened / closed / reopened / open / overdue.
+   `clash-triage` gives every issue a key; a group's key follows its anchor element, so
+   use `--group-by none` when you want exactly one row per clash.
 4. Fill `templates/agenda.md`: one line per decision needed, owner, time box.
 5. Send the agenda, the tracker and the viewpoints/BCF at least one working day before.
 
@@ -39,7 +49,7 @@ and a tracker that carries actions to the next meeting.
 | Column | Content |
 |---|---|
 | `id` | issue or group id (CG-0001, NW-0012) |
-| `key` | stable key (clash `key` or Navisworks GUID) to match across runs |
+| `key` | stable key (`data.key` from clash-detection, clash-triage or the Navisworks GUID) to match across runs |
 | `title` | short description |
 | `test` | clash test name |
 | `area` | level / grid / zone |
@@ -53,6 +63,9 @@ and a tracker that carries actions to the next meeting.
 | `notes` | anything else |
 
 ## Progress metrics worth showing
+
+`update_tracker.py` prints the counts for the run; chart the tracker history with
+`bim-data-analysis` or `powerbi-bim`.
 
 * Open critical/major issues per discipline (bar chart).
 * Opened vs closed per week (line chart).

@@ -92,7 +92,7 @@ resources:
           spec:
             environment_version: "4"
             dependencies:
-              - ifcopenshell==0.8.4             # same version as the team uses locally
+              - ifcopenshell==0.8.5             # same version as the team uses locally (<0.9)
 ```
 
 For a fixed time instead of file arrival, replace `trigger` with

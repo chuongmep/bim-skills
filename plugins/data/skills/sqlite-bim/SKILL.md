@@ -18,16 +18,18 @@ uv run scripts/ifc_to_sqlite.py model.ifc -o model.sqlite --csv out/ --overwrite
 
 | Table / view | Grain | Key columns |
 |---|---|---|
-| `models` | One row per file | `model` (the file stem), `schema`, `length_unit_m` |
-| `elements` | One row per element or spatial element | `model, guid`, `ifc_class`, `name`, `type_name`, `storey`, `storey_elevation` |
+| `models` | One row per file | `model` (the file stem), `schema`, `length_unit_m`, `area_unit_m2`, `volume_unit_m3`, `mass_unit_kg` (factors from the file's own units) |
+| `elements` | One row per element or spatial element | `model, guid`, `ifc_class`, `name`, `type_name`, `storey` (the IfcBuildingStorey, found through spaces and assemblies), `storey_elevation` (m), `container` (direct spatial container, may be a space) |
 | `properties` | One row per property value | `pset`, `name`, `value` (text), `num` (numeric or boolean as 0/1), `source` (instance/type) |
-| `quantities` | One row per quantity | `qset`, `name`, `value` in the model's own units |
+| `quantities` | One row per quantity | `qset`, `name`, `value` in SI, `kind` (length/area/volume/mass/time/count), `unit` (m, m2, m3, kg, s), `raw_value` and `factor` as stored in the file |
 | `materials` | One row per element and material | `material` |
 | `v_counts`, `v_props` | Views | Counts by class and storey; elements joined to properties |
 
 Instance values override type values. Quantities are only as good as the exporter, so
-check that `Qto_*` sets exist before you trust a sum. Convert lengths with
-`models.length_unit_m`. Areas and volumes need the matching unit scale.
+check that `Qto_*` sets exist before you trust a sum. `quantities.value` is already SI:
+each quantity is converted with the file's own unit for its kind (LENGTHUNIT, AREAUNIT,
+VOLUMEUNIT, MASSUNIT), never with the length factor squared or cubed. A Revit export in
+mm has `length_unit_m = 0.001` but `area_unit_m2 = volume_unit_m3 = 1`.
 
 ## 2. Query recipes
 
@@ -49,8 +51,8 @@ GROUP BY 1;
 -- Value distribution
 SELECT value, COUNT(*) FROM properties WHERE name = 'FireRating' GROUP BY 1 ORDER BY 2 DESC;
 
--- Quantity takeoff (check units in models first)
-SELECT e.type_name, SUM(q.value) AS net_volume
+-- Quantity takeoff (value is SI, m3 here)
+SELECT e.type_name, SUM(q.value) AS net_volume_m3
 FROM quantities q JOIN elements e USING (model, guid)
 WHERE q.name = 'NetVolume' GROUP BY 1 ORDER BY 2 DESC;
 ```
@@ -79,9 +81,10 @@ every element look new, so check this with a known unchanged element first.
 
 ## Units
 
-* Never sum `quantities.value` across models without joining `models.length_unit_m` and
-  converting (area and volume by the square and cube).
-* General unit checks: `cad-interop`.
+* `quantities.value` is SI and safe to sum across models; filter on `kind` or `unit` so
+  lengths and areas never land in one sum. `raw_value * factor = value`.
+* Property values (`properties.num`) are stored as written; IFC property sets carry no
+  unit conversion here. Check their unit before summing.
 
 ## Resources
 

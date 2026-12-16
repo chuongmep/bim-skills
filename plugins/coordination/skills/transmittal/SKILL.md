@@ -16,14 +16,14 @@ revision. It is the evidence when someone later says "we never received that".
 | From / to | Organisation and person; cc from the distribution matrix |
 | Date | Issue date |
 | Purpose of issue | For information, coordination, review and comment, approval, construction, ... |
-| Status / suitability | ISO 19650 code per document (S-codes for shared, A-stages for published); definitions in `iso-19650`, project codes in the BEP |
+| Status / suitability | ISO 19650 code per document: S-codes for shared (UK NA S1-S4, S6, S7; S0 is work in progress and is not issued), A1..An (authorised) and B1..Bn (partially authorised, with comments) for published, CR for as-constructed records; definitions in `iso-19650`, project codes in the BEP |
 | Document list | Number, title, revision, suitability, format, size (or sheet count) |
 | Method | CDE link, file share, email |
 | Remarks | What changed since the last issue, known limitations, RFIs answered |
 | Acknowledgement | Requested by date |
 
 Document numbers follow the project naming standard (`naming-convention`); do not
-invent fields on the transmittal.
+invent fields on the transmittal. Start from [templates/transmittal.md](templates/transmittal.md).
 
 ## 2. Document register
 
@@ -33,9 +33,21 @@ One register per project (or per package), updated with every issue:
 |---|---|---|---|---|---|---|
 
 Columns per issue (date across, revision in the cell) show the history at a glance.
-Build it with `spreadsheet-builder` or export from the CDE.
+Build it with `spreadsheet-builder` or export from the CDE. The minimal CSV form the
+check script reads is [templates/document-register.csv](templates/document-register.csv)
+(`document_number`, `revision`, optional `format` such as `pdf;dwg`).
 
 ## 3. Issue checks before sending
+
+Automate the register-versus-folder lines first:
+
+```bash
+uv run scripts/check_issue_set.py issue-folder/ document-register.csv
+```
+
+It reports register lines without a file, files not on the register, two revisions of
+one document, a file-name revision that differs from the register, and missing formats
+(exit 0 match, 1 problems, 2 bad input). The rest of the list is manual.
 
 - [ ] File names match the naming convention (`naming-convention-check`)
 - [ ] Revision and suitability in the file name / metadata = title block = register
