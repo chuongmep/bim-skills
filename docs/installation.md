@@ -26,7 +26,7 @@ npx skills add chuongmep/bim-skills#v0.2.0 --skill ifc    # a specific release
 | `-y` | No prompts (scripts and CI) |
 | `--copy` | Copy files instead of linking them from `.agents/skills` |
 
-Update with `npx skills update`, remove with `npx skills remove NAME`. The CLI installs
+Update with `npx skills update -g` (or `-p` for project skills), remove with `npx skills remove NAME`. The CLI installs
 skills only: for the Claude Code commands and agents use the plugin marketplace (below).
 
 ## 2. One-line installer (any tool, no Node.js)
@@ -96,7 +96,9 @@ Plugins are the native route: they add commands (`/coordination:qaqc-check`) and
 /plugin install marketing@bim-skills
 ```
 
-Update later with `/plugin marketplace update bim-skills`. From a local clone:
+Update later with `/plugin marketplace update bim-skills`, which refreshes the catalog,
+then `/plugin update data@bim-skills` for each installed plugin, and restart Claude Code.
+From a local clone:
 `/plugin marketplace add ./path/to/bim-skills`. Commands are namespaced by plugin, e.g.
 `/data:ifc-summary model.ifc`, `/coordination:clash-run arch.ifc mep.ifc`, `/management:bep`.
 
