@@ -8,3 +8,4 @@ maintained and matches your software version and license needs before depending 
 | Repository | Use |
 |---|---|
 | [joniles/mpxj](https://github.com/joniles/mpxj) | Read/write MPP, XER and other schedule formats |
+| [jjCode01/xerparser](https://github.com/jjCode01/xerparser) | Python reader for Primavera P6 XER files |

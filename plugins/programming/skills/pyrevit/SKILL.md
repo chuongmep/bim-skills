@@ -1,6 +1,6 @@
 ---
 name: pyrevit
-description: pyRevit tools for Revit - extension, tab, panel and pushbutton folder structure with bundle.yaml and icons, the pyrevit module (revit, DB, forms, script), selection, transactions, forms.alert and SelectFromList, output window with print_md and linkify, CPython vs IronPython engines, user config and logging, units, testing on a copy, deploying extensions to a team from git with the pyrevit CLI, and when to move to a C# add-in. Use when the user writes, debugs or deploys a pyRevit button or extension. Not for Dynamo graphs (dynamo) or compiled C# add-ins (revit-api).
+description: pyRevit tools for Revit - extension, tab, panel and pushbutton folder structure with bundle.yaml and icons, smart, URL, invoke and content buttons, the pyrevit module (revit, DB, forms, script), selection, transactions, forms.alert, SelectFromList and WPF windows, output window with print_md, linkify and charts, event hooks and Routes, CPython vs IronPython engines, user config and logging, units, testing on a copy, deploying extensions to a team from git with the pyrevit CLI, the pyRevit Agent Runtime that lets MCP agents such as Claude Code run queries and approved changes in a live Revit model (pyrevit mcp, run_query, run_modify), and when to move to a C# add-in. Use when the user writes, debugs or deploys a pyRevit button or extension, or connects an AI agent to Revit through pyRevit. Not for Dynamo graphs (dynamo), compiled C# add-ins (revit-api) or designing agent tools in general (llm-bim-agents).
 ---
 
 # pyRevit
@@ -56,13 +56,23 @@ for w in failed:
 | Pick sheets or views | `forms.select_sheets()`, `forms.select_views()` |
 | Yes/No | `forms.alert(msg, yes=True, no=True)` |
 | Table in output | `output.print_table(rows, columns=[...])` |
+
 API rules (parameters, StorageType, transactions, collectors): `revit-api`.
+
+## More extension features
+
+Smart, URL, invoke and content buttons, `context` and Shift+click, selection helpers,
+WPF windows, output charts, event hooks, `startup.py`, the Routes HTTP API and the admin
+CLI (`pyrevit run`, `clones`, `caches`):
+[references/extension-features.md](references/extension-features.md).
 
 ## Engines
 
-* Default IronPython 2.7; CPython 3 per script with a `#! python3` first line or in
-  `bundle.yaml` (check current options). Use CPython for `numpy`/`pandas`; .NET interop
-  and some pyRevit features differ there, so test in the engine you ship.
+* IronPython is the default: 2.7.12, and IronPython 3.4.2 in recent versions (check
+  Settings). CPython 3 (3.12 in recent versions) per script with a `#! python3` first
+  line or in `bundle.yaml` (check current options).
+* Use CPython for `numpy`/`pandas`; .NET interop and some pyRevit features differ
+  there, so test in the engine you ship.
 
 ## Settings and logging
 
@@ -83,6 +93,25 @@ API rules (parameters, StorageType, transactions, collectors): `revit-api`.
 
 * Test on a detached copy; one transaction per user action so Undo reverts it. Confirm
   bulk edits (count and sample first); no hard-coded ids, level names or paths.
+
+## Agent Runtime (MCP)
+
+Experimental, off by default, Windows only. It lets an MCP client such as Claude Code
+send Python to a live Revit session:
+
+```
+pyrevit configs agent enable          # reload pyRevit afterwards
+pyrevit mcp install claude --project  # or without --project for user scope
+pyrevit agent status
+```
+
+* Keep policy `ask`, so every change waits for Keep/Discard in Revit.
+* Agents read with `run_query` and change with `run_modify`; run `dry_run=true` first.
+  Scripts open their own transaction and return data in `result`.
+* There is no sandbox: scripts can reach the file system and network as the user.
+* Tools, the script contract, guard errors, the CLI and security notes:
+  [references/agent-runtime.md](references/agent-runtime.md). For agent design in
+  general, see `llm-bim-agents`.
 
 ## When to move to C#
 

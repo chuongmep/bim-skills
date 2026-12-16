@@ -76,3 +76,12 @@ the same dates.
 * After importing an XER: compare activity count, relationships, start, finish and the
   critical path with the sender's report.
 * For 4D, export activity IDs with a UDF that holds the model key (`4d-scheduling`).
+
+## 7. Reading XER in code
+
+* Python, XER only: `xerparser`. Several formats, or MS Project conversion: MPXJ (Java,
+  .NET, Python).
+* Compare counts (activities, relationships) and the data date with P6 after parsing.
+  Durations in the file are in hours, and exports are often Windows-1252.
+* Libraries, examples and the XER table layout:
+  [references/resources.md](references/resources.md).
