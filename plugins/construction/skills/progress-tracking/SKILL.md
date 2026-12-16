@@ -1,6 +1,6 @@
 ---
 name: progress-tracking
-description: Tracks construction progress against the model and schedule - defining what "done" means per element and task, capturing progress (site updates on tablets, photos, 360 capture, drones, laser scans), writing status and dates back to model elements, planned vs actual in 4D, earned value from model quantities, and progress dashboards and reports. Use when the user measures or reports site progress with BIM, compares planned and actual progress, builds a progress dashboard, or sets up reality capture for progress. Not for building the 4D model (4d-scheduling) or checking geometry deviations (as-built-verification).
+description: Tracks construction progress against the model and schedule - defining what "done" means per element and task, capturing progress (site updates on tablets, photos, 360 capture, drones, laser scans), writing status and dates back to model elements (a script that writes a progress CSV into an IFC property set), planned vs actual in 4D, earned value (SPI, CPI) from model quantities, and progress dashboards and reports. Use when the user measures or reports site progress with BIM, compares planned and actual progress, builds a progress dashboard, or sets up reality capture for progress. Not for building the 4D model (see 4d-scheduling) or checking geometry deviations (see as-built-verification).
 ---
 
 # Progress tracking
@@ -13,7 +13,10 @@ description: Tracks construction progress against the model and schedule - defin
 * **Unit of progress:** element, zone or task. Elements give detail; zones are faster to
   update. Match it to the 4D link granularity.
 * **Properties** on each element: `Status`, `ActualStart`, `ActualFinish`, `UpdatedBy`,
-  `UpdatedOn` (one property set, for example `Pset_Progress`).
+  `UpdatedOn`, in one project property set such as `CPset_Progress` (the `Pset_` prefix
+  is reserved for buildingSMART sets).
+* With an IFC 4D schedule, actual task dates also belong in `IfcTaskTime.ActualStart` and
+  `ActualFinish` of each `IfcTask` (see `4d-scheduling`).
 
 ## 2. Capture
 
@@ -29,8 +32,19 @@ description: Tracks construction progress against the model and schedule - defin
 ## 3. Write status back
 
 Update the status properties on the elements (in the authoring model, the federated
-model, or the platform's own layer). With IFC, use the `ifc` skill in the data
-plugin to write a CSV of `GlobalId, Status, ActualFinish` back to the model.
+model, or the platform's own layer). With IFC, write the field export back:
+
+```bash
+uv run scripts/progress_to_ifc.py model.ifc progress.csv -o model-progress.ifc \
+    --status-values "Not started,In progress,Installed,Inspected,Accepted"
+```
+
+`progress.csv` has `GlobalId` and one column per property
+(`GlobalId,Status,ActualStart,ActualFinish,UpdatedBy,UpdatedOn`; ISO dates). Every column
+becomes a text property of `CPset_Progress` (`--pset` to change). The script reports
+unknown GlobalIds, duplicate rows and status values outside the agreed list, and never
+overwrites the input. For one-off edits by selector use `ifc_bulk_edit.py` of the `ifc`
+skill (data plugin).
 
 ## 4. Analyse
 
@@ -38,9 +52,11 @@ plugin to write a CSV of `GlobalId, Status, ActualFinish` back to the model.
   on and ahead of plan by colour.
 * **Quantities done:** model quantities (`quantity-takeoff`) × status gives quantities
   installed per period, by trade and zone.
-* **Earned value:** planned value from the cost-loaded schedule, earned value from
-  quantities installed × rates, actual cost from accounts; SPI and CPI per trade.
-  Explain the method in the report; the numbers are only as good as the status updates.
+* **Earned value:** planned value (PV) from the cost-loaded schedule, earned value (EV)
+  from quantities installed × budget rates, actual cost (AC) from accounts. Schedule
+  performance SPI = EV / PV, cost performance CPI = EV / AC (below 1 means behind
+  schedule or over budget); report them per trade. Explain the method in the report; the
+  numbers are only as good as the status updates.
 
 ## 5. Report
 

@@ -1,6 +1,6 @@
 ---
 name: structural-analysis-exchange
-description: Exchanges structural models between BIM and analysis software without losing or corrupting data - the physical vs analytical model, preparing the Revit analytical model (nodes, alignment, releases, supports, loads), exchange routes (Revit to Robot, ETABS and SAP2000 through CSiXRevit, Tekla Structural Designer, SCIA, SAF format, IFC structural analysis view), mapping sections and materials, round-tripping results and design changes, and checks after every exchange. Use when the user sends a structural model to analysis software, brings analysis changes back to Revit or Tekla, fixes a broken analytical model, or sets up a structural BIM-analysis workflow. Not for structural design checks themselves or detailing (tekla-structures).
+description: Exchanges structural models between BIM and analysis software without losing or corrupting data - the physical vs analytical model, preparing the Revit analytical model (nodes, alignment, releases, supports, loads), exchange routes (Revit to Robot, ETABS, SAP2000 and SAFE through CSiXRevit, midas Gen through midas Link for Revit, Dlubal RFEM, Tekla Structural Designer, SCIA, SAF format, IFC2x3 structural analysis view and IFC4 structural analysis entities), mapping sections and materials, round-tripping results and design changes, and checks after every exchange. Use when the user sends a structural model to analysis software, brings analysis changes back to Revit or Tekla, fixes a broken analytical model, or sets up a structural BIM-analysis workflow. Not for structural design checks themselves or detailing (tekla-structures).
 ---
 
 # Structural analysis exchange
@@ -12,6 +12,9 @@ description: Exchanges structural models between BIM and analysis software witho
 * In Revit 2023 and later the analytical model is a separate set of elements that can be
   associated with the physical ones; in older versions it was generated from them. Check
   the version and the team's workflow.
+* Revit 2023.1 and later can generate the analytical model from the physical one with
+  **Analytical Automation** (Analyze tab, Dynamo-based routines; check the routines
+  available in your version). Review its output like a hand-made model.
 * Decide who owns what: the analysis model is usually the engineer's; the BIM model
   follows its sections and positions after each design cycle.
 
@@ -31,10 +34,16 @@ description: Exchanges structural models between BIM and analysis software witho
 | Target | Route |
 |---|---|
 | Autodesk Robot | Direct link from Revit (send, update, results back as needed) |
-| ETABS / SAP2000 | CSiXRevit (CSI plug-in) |
+| ETABS / SAP2000 / SAFE | CSiXRevit (CSI plug-in): Revit to CSI and CSI back to Revit (new model or update) |
+| midas Gen / midas Civil | midas Link for Revit (midas plug-in) |
+| Dlubal RFEM / RSTAB | Dlubal's Revit interface (add-on), or SAF |
+| Tekla Structures to ETABS, SAP2000, Robot and others | Tekla Analysis & Design links (check which tools your Tekla version supports, unverified) |
 | Tekla Structural Designer | Integration with Revit and Tekla Structures |
 | SCIA, others | **SAF** (Structural Analysis Format, an open Excel-based format), or vendor links |
-| Any | IFC with the structural analysis view (support varies by tool; test first) |
+| Any (IFC) | IFC2x3 with the **Structural Analysis View** MVD, or IFC4 with `IfcStructuralAnalysisModel` and its members, supports and loads. IFC4 has no certified analysis MVD, and few tools read IFC4 analysis entities: test first |
+
+ETABS, SAFE and midas are common in Vietnam and other Asian markets; agree the version of
+the plug-in with the engineer, as plug-ins follow specific Revit and solver versions.
 
 Agree the route at the start, with a test exchange of a small part of the model.
 

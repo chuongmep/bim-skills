@@ -9,8 +9,8 @@ description: Manages green building certification with BIM data - choosing a rat
 
 | System | Owner | Notes |
 |---|---|---|
-| LEED | USGBC / GBCI | Prerequisites and credits by category; versions change (check the current version and registration rules) |
-| EDGE | IFC (World Bank Group), certified by approved bodies | Resource-efficiency targets for energy, water and embodied energy in materials, through the EDGE app |
+| LEED | USGBC / GBCI | LEED v5 launched in April 2025 (embodied carbon becomes a prerequisite); v4.1 is still used by projects registered under it. Check which version the project can still register under |
+| EDGE | IFC (World Bank Group), certified by approved bodies | At least 20 % predicted savings in energy, water and materials against a local baseline, in the EDGE app; since version 3 the materials indicator is embodied carbon (formerly embodied energy) |
 | LOTUS | Vietnam Green Building Council (VGBC) | Vietnamese system for several building types |
 | BREEAM, Green Mark, WELL, others | Their own bodies | Choose by market, client and investor requirements |
 
@@ -20,7 +20,8 @@ anything taken from memory or an older version as *Unverified*.
 
 ## 2. Credit tracker
 
-One table for the project, kept in the CDE:
+One table for the project, kept in the CDE (starter CSV:
+[templates/credit-tracker.csv](templates/credit-tracker.csv)):
 
 | Credit | Points targeted | Status | Owner | Evidence | Source of data | Due |
 |---|---|---|---|---|---|---|
@@ -40,9 +41,23 @@ Review it at each design stage; move credits between Yes, Maybe and No with reas
 | Indoor environment | Room schedules: areas, occupancy, ventilation rates |
 | Regional and recycled content | Material properties (supplier, distance, recycled content) on types |
 
-Add the properties the evidence needs (flow rate, recycled content, EPD reference) to the
-families or types **early**, and check them with IDS (coordination plugin), so evidence
-comes from schedules, not from hand counts.
+Add the properties the evidence needs to the families or types **early**, in one
+project property set (not a `Pset_` name, which is reserved for buildingSMART sets), for
+example `CPset_Sustainability` with `EPDReference`, `RecycledContent`, `FlowRate`. Require
+them with an IDS so evidence comes from schedules, not hand counts:
+
+```xml
+<specification name="EPD reference on wall and slab types" ifcVersion="IFC4">
+  <applicability><entity><name><simpleValue>IFCWALLTYPE</simpleValue></name></entity></applicability>
+  <requirements>
+    <property dataType="IFCLABEL"><propertySet><simpleValue>CPset_Sustainability</simpleValue></propertySet>
+      <baseName><simpleValue>EPDReference</simpleValue></baseName></property>
+  </requirements>
+</specification>
+```
+
+Write and run IDS files with `ids-authoring` and `ids-validation`. Credit areas mapped to
+BIM data for EDGE and LOTUS: [references/credit-data-map.md](references/credit-data-map.md).
 
 ## 4. Evidence
 

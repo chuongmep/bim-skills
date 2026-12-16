@@ -1,24 +1,35 @@
-"""Tests for the operations plugin scripts (asset register and IFC to Brick)."""
+"""Tests for the operations plugin scripts (asset register, COBie, IFC to Brick, space inventory)."""
 
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
 import ifcopenshell
 import ifcopenshell.api.aggregate
+import ifcopenshell.api.classification
+import ifcopenshell.api.group
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.api.system
+import ifcopenshell.api.type
+import ifcopenshell.guid
 import pytest
 import rdflib
 from conftest import load_script
 
 assets = load_script("plugins/operations/skills/fm-asset-data/scripts/asset_register.py")
 brick = load_script("plugins/operations/skills/brick-haystack/scripts/ifc_to_brick.py")
+cobie = load_script("plugins/operations/skills/cobie-handover/scripts/cobie_extract.py")
+spaces = load_script("plugins/operations/skills/space-management/scripts/space_inventory.py")
+bms = load_script("plugins/operations/skills/iot-integration/scripts/bms_points.py")
+forecast = load_script("plugins/operations/skills/maintenance-planning/scripts/replacement_forecast.py")
 
 REQ = "Pset_ManufacturerTypeInformation.Manufacturer"
+B = rdflib.Namespace("https://brickschema.org/schema/Brick#")
+REC = rdflib.Namespace("https://w3id.org/rec#")
 
 
 def fm_model(path: Path) -> Path:
@@ -75,6 +86,25 @@ def test_asset_register(sample_ifc_copy: Path, tmp_path: Path, capsys: pytest.Ca
     assert ("no-location", "IfcPump PMP-02") in rules
     assert sum(1 for f in r["findings"] if f["rule"] == "missing-value") == 2
     assert len(out.read_text(encoding="utf-8").splitlines()) == 4
+    assert r["completeness"]["Tag"] == 100.0
+    assert r["completeness"][REQ] == pytest.approx(33.3)
+    assert r["completeness"]["Location"] == pytest.approx(66.7)
+
+
+def test_asset_register_referenced_space_and_no_segments(
+    sample_ifc_copy: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = fm_model(sample_ifc_copy)
+    m = ifcopenshell.open(str(path))
+    pump2 = next(e for e in m.by_type("IfcPump") if e.Name == "PMP-02")
+    space = next(s for s in m.by_type("IfcSpace") if s.Name == "L1-01")
+    ifcopenshell.api.spatial.reference_structure(m, products=[pump2], relating_structure=space)
+    m.write(str(path))
+    assets.main([str(path), "--class", "IfcDistributionElement", "--format", "json"])
+    r = json.loads(capsys.readouterr().out)
+    by_name = {a["Name"]: a for a in r["assets"]}
+    assert by_name["PMP-02"]["Space"] == "L1-01" and by_name["PMP-02"]["Storey"] == "Level 1"
+    assert "DUC-400x300-01" not in by_name  # segments are never assets
 
 
 def test_asset_register_bad_input(sample_ifc: Path, tmp_path: Path) -> None:
@@ -89,15 +119,258 @@ def test_ifc_to_brick_parses(sample_ifc_copy: Path, tmp_path: Path) -> None:
     mapping.write_text("ifc_class,brick_class\nIfcSpace,Room\n", encoding="utf-8")
     assert brick.main([str(path), str(ttl), "--namespace", "urn:test:", "--map", str(mapping)]) == 1  # PMP-02
     g = rdflib.Graph().parse(ttl, format="turtle")
-    B = rdflib.Namespace("https://brickschema.org/schema/Brick#")
     names = {str(g.value(s, rdflib.RDFS.label)): s for s in g.subjects(rdflib.RDF.type, None)}
     assert (names["FAN-01"], rdflib.RDF.type, B.Fan) in g
     assert (names["FAN-01"], B.hasLocation, names["L1-01"]) in g
-    assert (names["L1-01"], rdflib.RDF.type, B.Room) in g
+    assert (names["L1-01"], rdflib.RDF.type, REC.Room) in g
+    assert (names["Level 1"], rdflib.RDF.type, REC.Level) in g
     assert (names["Level 1"], B.hasPart, names["L1-01"]) in g
-    assert (names["CHW"], B.hasPart, names["PMP-01"]) in g
+    assert (names["CHW"], REC.includes, names["PMP-01"]) in g
     assert not list(g.subjects(rdflib.RDF.type, B.Duct_Segment))
+
+
+def test_ifc_to_brick_13(sample_ifc_copy: Path, tmp_path: Path) -> None:
+    path = fm_model(sample_ifc_copy)
+    ttl = tmp_path / "b.ttl"
+    brick.main([str(path), str(ttl), "--brick-version", "1.3"])
+    g = rdflib.Graph().parse(ttl, format="turtle")
+    names = {str(g.value(s, rdflib.RDFS.label)): s for s in g.subjects(rdflib.RDF.type, None)}
+    assert (names["Level 1"], rdflib.RDF.type, B.Floor) in g
+    assert (names["L1-01"], rdflib.RDF.type, B.Space) in g
+    assert (names["CHW"], B.hasPart, names["PMP-01"]) in g
 
 
 def test_ifc_to_brick_bad_input(tmp_path: Path) -> None:
     assert brick.main([str(tmp_path / "none.ifc"), str(tmp_path / "x.ttl")]) == 2
+
+
+def cobie_model(path: Path) -> Path:
+    path = fm_model(path)
+    m = ifcopenshell.open(str(path))
+    root = ifcopenshell.api.root
+    # areas in mm2: 50 m2 = 5e7 mm2
+    area_unit = next(u for u in m.by_type("IfcSIUnit") if u.UnitType == "AREAUNIT")
+    area_unit.Prefix = "MILLI"
+    space = next(s for s in m.by_type("IfcSpace") if s.Name == "L1-01")
+    qto = ifcopenshell.api.pset.add_qto(m, product=space, name="Qto_SpaceBaseQuantities")
+    ifcopenshell.api.pset.edit_qto(m, qto=qto, properties={"NetFloorArea": 5.0e7})
+    fan_type = root.create_entity(m, ifc_class="IfcFanType", name="FAN-TYPE-A")
+    pump_type = root.create_entity(m, ifc_class="IfcPumpType", name="FAN-TYPE-A")  # duplicate type name
+    ifcopenshell.api.type.assign_type(m, related_objects=[m.by_type("IfcFan")[0]], relating_type=fan_type)
+    ifcopenshell.api.type.assign_type(m, related_objects=m.by_type("IfcPump"), relating_type=pump_type)
+    w = ifcopenshell.api.pset.add_pset(m, product=fan_type, name="Pset_Warranty")
+    ifcopenshell.api.pset.edit_pset(
+        m, pset=w, properties={"PointOfContact": "service@acme.example", "WarrantyIdentifier": "W-123"}
+    )
+    period = m.createIfcPropertySingleValue("WarrantyPeriod", None, m.createIfcDuration("P2Y6M"), None)
+    w.HasProperties = [*w.HasProperties, period]
+    life = ifcopenshell.api.pset.add_pset(m, product=fan_type, name="Pset_ServiceLife")
+    bad = m.createIfcPropertySingleValue("ServiceLifeDuration", None, m.createIfcDuration("fifteen"), None)
+    life.HasProperties = [bad]
+    zone = ifcopenshell.api.system.add_system(m, ifc_class="IfcZone")
+    zone.Name = "Fire zone 1"
+    ifcopenshell.api.group.assign_group(m, products=[space], group=zone)
+    m.write(str(path))
+    return path
+
+
+def read_sheet(folder: Path, name: str) -> list[dict]:
+    with (folder / f"{name}.csv").open(encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def test_cobie_extract(sample_ifc_copy: Path, tmp_path: Path) -> None:
+    path = cobie_model(sample_ifc_copy)
+    out = tmp_path / "cobie"
+    assert cobie.main([str(path), "-o", str(out), "--format", "csv", "--created-by", "im@x.example"]) == 1
+    facility = read_sheet(out, "Facility")
+    assert list(facility[0])[9:18] == [
+        "CurrencyUnit",
+        "AreaMeasurement",
+        "ExternalSystem",
+        "ExternalProjectObject",
+        "ExternalProjectIdentifier",
+        "ExternalSiteObject",
+        "ExternalSiteIdentifier",
+        "ExternalFacilityObject",
+        "ExternalFacilityIdentifier",
+    ]
+    assert facility[0]["ExternalFacilityObject"] == "IfcBuilding"
+    space = next(r for r in read_sheet(out, "Space") if r["Name"] == "L1-01")
+    assert float(space["NetArea"]) == pytest.approx(50.0)
+    types = {r["ExtObject"]: r for r in read_sheet(out, "Type")}
+    fan = types["IfcFanType"]
+    assert fan["WarrantyGuarantorParts"] == "service@acme.example"
+    assert float(fan["WarrantyDurationParts"]) == pytest.approx(2.5)
+    assert fan["WarrantyDurationUnit"] == "year" and fan["ExpectedLife"] == ""
+    components = {r["Name"]: r for r in read_sheet(out, "Component")}
+    assert "DUC-400x300-01" not in components  # duct segments are not components
+    assert components["FAN-01"]["Space"] == "L1-01" and components["FAN-01"]["TypeName"] == "FAN-TYPE-A"
+    assert read_sheet(out, "Zone")[0]["SpaceNames"] == "L1-01"
+    assert read_sheet(out, "System")[0]["ComponentNames"] == "PMP-01,PMP-02"
+    assert {r["Email"] for r in read_sheet(out, "Contact")} == {"im@x.example", "service@acme.example"}
+    gaps = {(g["Sheet"], g["Field"], g["Problem"].split(" ")[0]) for g in read_sheet(out, "Gaps")}
+    assert ("Type", "Name", "duplicate") in gaps
+    assert ("Type", "ExpectedLife", "cannot") in gaps
+    assert ("Component", "Space", "missing") in gaps
+
+
+def test_cobie_duration_years() -> None:
+    assert cobie.duration_years("P5Y") == 5
+    assert cobie.duration_years("P18M") == 1.5
+    assert cobie.duration_years("P365D") == pytest.approx(1.0, abs=0.01)
+    assert cobie.duration_years(31557600) == 1.0
+    assert cobie.duration_years("5 years") is None and cobie.duration_years("P") is None
+
+
+def test_cobie_bad_input(tmp_path: Path) -> None:
+    junk = tmp_path / "junk.ifc"
+    junk.write_text("not an ifc", encoding="utf-8")
+    assert cobie.main([str(junk), "-o", str(tmp_path / "c.xlsx")]) == 2
+    assert cobie.main([str(tmp_path / "none.ifc"), "-o", str(tmp_path / "c.xlsx")]) == 2
+
+
+def test_cobie_xlsx(sample_ifc: Path, tmp_path: Path) -> None:
+    from openpyxl import load_workbook
+
+    out = tmp_path / "c.xlsx"
+    assert cobie.main([str(sample_ifc), "-o", str(out)]) in (0, 1)
+    wb = load_workbook(out)
+    assert wb.sheetnames == [
+        "Contact",
+        "Facility",
+        "Floor",
+        "Space",
+        "Zone",
+        "Type",
+        "Component",
+        "System",
+        "Gaps",
+    ]
+
+
+def test_ifc_to_brick_sensor_is_point(sample_ifc_copy: Path, tmp_path: Path) -> None:
+    path = fm_model(sample_ifc_copy)
+    m = ifcopenshell.open(str(path))
+    sensor = ifcopenshell.api.root.create_entity(m, ifc_class="IfcSensor", name="TS-01")
+    level1 = next(s for s in m.by_type("IfcBuildingStorey") if s.Name == "Level 1")
+    ifcopenshell.api.spatial.assign_container(m, products=[sensor], relating_structure=level1)
+    outlet = ifcopenshell.api.root.create_entity(m, ifc_class="IfcOutlet", name="SOCKET-01")
+    ifcopenshell.api.spatial.assign_container(m, products=[outlet], relating_structure=level1)
+    chw = next(s for s in m.by_type("IfcSystem") if s.Name == "CHW")
+    ifcopenshell.api.system.assign_system(m, products=[sensor], system=chw)
+    m.write(str(path))
+    ttl = tmp_path / "b.ttl"
+    brick.main([str(path), str(ttl)])
+    g = rdflib.Graph().parse(ttl, format="turtle")
+    names = {str(g.value(s, rdflib.RDFS.label)): s for s in g.subjects(rdflib.RDF.type, None)}
+    assert (names["TS-01"], rdflib.RDF.type, B.Sensor) in g
+    assert (names["Level 1"], B.hasPoint, names["TS-01"]) in g  # points have no location
+    assert not list(g.objects(names["TS-01"], B.hasLocation))
+    assert (names["CHW"], REC.includes, names["TS-01"]) not in g
+    assert "SOCKET-01" not in names  # unmapped: left out by default
+    brick.main([str(path), str(ttl), "--all-distribution"])
+    g = rdflib.Graph().parse(ttl, format="turtle")
+    assert "SOCKET-01" in {str(o) for o in g.objects(None, rdflib.RDFS.label)}
+
+
+def test_ifc_to_brick_ifc2x3_type_class(tmp_path: Path) -> None:
+    m = ifcopenshell.file(schema="IFC2X3")
+    new = ifcopenshell.guid.new
+    metre = m.createIfcSIUnit(None, "LENGTHUNIT", None, "METRE")
+    project = m.createIfcProject(new(), Name="P", UnitsInContext=m.createIfcUnitAssignment([metre]))
+    storey = m.createIfcBuildingStorey(new(), Name="Level 1")
+    m.createIfcRelAggregates(new(), RelatingObject=project, RelatedObjects=[storey])
+    device = m.createIfcFlowMovingDevice(new(), Name="FAN-01")
+    fan_type = m.createIfcFanType(new(), Name="Fan type", PredefinedType="CENTRIFUGALFORWARDCURVED")
+    m.createIfcRelDefinesByType(new(), RelatedObjects=[device], RelatingType=fan_type)
+    m.createIfcRelContainedInSpatialStructure(new(), RelatedElements=[device], RelatingStructure=storey)
+    path = tmp_path / "2x3.ifc"
+    m.write(str(path))
+    ttl = tmp_path / "b.ttl"
+    assert brick.main([str(path), str(ttl)]) == 0
+    g = rdflib.Graph().parse(ttl, format="turtle")
+    fan = next(s for s in g.subjects(rdflib.RDFS.label, rdflib.Literal("FAN-01")))
+    assert (fan, rdflib.RDF.type, B.Fan) in g
+
+
+def test_space_inventory(sample_ifc_copy: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = cobie_model(sample_ifc_copy)  # L1-01 has 5e7 mm2 = 50 m2, in "Fire zone 1"
+    m = ifcopenshell.open(str(path))
+    level1 = next(s for s in m.by_type("IfcBuildingStorey") if s.Name == "Level 1")
+    dup = ifcopenshell.api.root.create_entity(m, ifc_class="IfcSpace", name="L1-01")
+    ifcopenshell.api.aggregate.assign_object(m, products=[dup], relating_object=level1)
+    qto = ifcopenshell.api.pset.add_qto(m, product=dup, name="Qto_SpaceBaseQuantities")
+    ifcopenshell.api.pset.edit_qto(m, qto=qto, properties={"NetFloorArea": 0.0})
+    system = ifcopenshell.api.classification.add_classification(m, classification="Uniclass")
+    ifcopenshell.api.classification.add_reference(
+        m, products=[dup], classification=system, identification="SL_20_15", name="Offices"
+    )
+    m.write(str(path))
+    out = tmp_path / "spaces.csv"
+    assert spaces.main([str(path), "--format", "json", "--csv", str(out)]) == 1
+    r = json.loads(capsys.readouterr().out)
+    assert r["total_area_m2"] == pytest.approx(50.0)
+    assert r["by_zone"]["Fire zone 1"] == pytest.approx(50.0)
+    assert r["by_classification"]["SL_20_15"] == 0.0
+    rules = {(f["rule"], f["space"]) for f in r["findings"]}
+    assert ("duplicate-number", "L1-01") in rules
+    assert ("zero-area", "L1-01") in rules
+    assert ("missing-area", "101") in rules
+    assert len(out.read_text(encoding="utf-8").splitlines()) == 4  # header + 3 spaces
+
+
+def test_space_inventory_bad_input(tmp_path: Path) -> None:
+    assert spaces.main([str(tmp_path / "none.ifc")]) == 2
+    assert spaces.main([str(tmp_path / "none.ifc"), "--department", "NoDot"]) == 2
+
+
+def test_bms_points(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    points = tmp_path / "points.csv"
+    points.write_text("name,units\nAHU1_SAT,degC\nAHU1_XYZ,\nAHU2_SAT,degC\nbadname,\n", encoding="utf-8")
+    pmap = tmp_path / "p.csv"
+    pmap.write_text("code,point_type\nSAT,Supply_Air_Temperature_Sensor\n", encoding="utf-8")
+    emap = tmp_path / "e.csv"
+    emap.write_text("code,asset\nAHU1,B1-HVAC-AHU-001\n", encoding="utf-8")
+    out = tmp_path / "map.csv"
+    pattern = r"^(?P<equip>AHU\d+)_(?P<point>[A-Z]+)$"
+    args = [
+        str(points),
+        "--pattern",
+        pattern,
+        "--point-map",
+        str(pmap),
+        "--equip-map",
+        str(emap),
+        "-o",
+        str(out),
+    ]
+    assert bms.main(args) == 1
+    rows = {r["name"]: r for r in csv.DictReader(out.open(encoding="utf-8"))}
+    assert rows["AHU1_SAT"]["point_type"] == "Supply_Air_Temperature_Sensor"
+    assert rows["AHU1_SAT"]["asset"] == "B1-HVAC-AHU-001" and rows["AHU1_SAT"]["status"] == "ok"
+    assert rows["AHU1_XYZ"]["status"] == "unknown-point"
+    assert rows["AHU2_SAT"]["status"] == "unknown-equip"
+    assert rows["badname"]["status"] == "unparsed"
+    assert bms.main([str(points), "--pattern", "(?P<equip>x"]) == 2
+    assert bms.main([str(points), "--pattern", "(?P<equip>x)"]) == 2  # no point group
+
+
+def test_replacement_forecast(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    reg = tmp_path / "assets.csv"
+    reg.write_text(
+        "asset,install_date,expected_life,replacement_cost\n"
+        "PMP-01,2020-06-01,10,1000\n"  # due 2030 and 2040
+        "FAN-01,2000,P15Y,500\n"  # overdue (2015): counted in 2027, then 2042 (outside)
+        "AHU-01,2020,,9000\n",  # no life: skipped
+        encoding="utf-8",
+    )
+    args = [str(reg), "--start-year", "2027", "--years", "14", "--escalation", "0.1", "--format", "json"]
+    assert forecast.main(args) == 1
+    r = json.loads(capsys.readouterr().out)
+    assert r["per_year"]["2027"] == pytest.approx(500.0)
+    assert r["per_year"]["2030"] == pytest.approx(1000 * 1.1**3, rel=1e-4)
+    assert r["per_year"]["2040"] == pytest.approx(1000 * 1.1**13, rel=1e-4)
+    assert [s["asset"] for s in r["skipped"]] == ["AHU-01"]
+    assert any(e["overdue"] for e in r["events"])
+    assert forecast.main([str(reg), "--asset-column", "tag"]) == 2

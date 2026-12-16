@@ -39,6 +39,11 @@ Results are only comparable with the same scope, method and area definition.
 * Each element has a **material** (or layer set) whose name the factor table can match,
   and **quantities** (`Qto_*BaseQuantities`: NetVolume, areas, weights). See
   `quantity-takeoff` in the construction plugin for exporting quantities.
+* Most IFC exports have **no base quantities** unless asked for: in Revit IFC export, tick
+  *Property Sets > Export base quantities*; in Bonsai, run the quantity take-off
+  calculation before saving. Without them, run the script with `--compute-volume` to take
+  each element's volume from its body geometry (slower, and the volume is the gross
+  modelled solid, not the net quantity rule of a Qto set).
 * Rebar, fixings and services that are not modelled are added by ratio (for example kg
   rebar per m³ concrete), as separate lines with their basis.
 
@@ -46,13 +51,19 @@ Results are only comparable with the same scope, method and area definition.
 
 ```bash
 uv run scripts/carbon_from_ifc.py model.ifc factors.csv --floor-area 5400
+uv run scripts/carbon_from_ifc.py model.ifc factors.csv --compute-volume --elements-csv elements.csv
 ```
 
 The script splits each element's volume between its materials (layer thickness or
 constituent fraction), applies the factor by unit (`m3`, `kg` with density, `m2`,
 `item`), and reports totals by material (with source) and by IFC class, plus kgCO2e/m²
-when a floor area is given. It flags elements with no material, materials with no
-factor and elements without the quantity a factor needs (exit code 1). Fix or explain
+when a floor area is given. Quantities are converted to m³, m² and kg with the file's own
+VOLUMEUNIT, AREAUNIT and MASSUNIT. Only leaf elements are counted: an aggregate such as a
+curtain wall, stair, roof or element assembly that has parts is skipped and its parts are
+counted (listed as `aggregates_skipped`), so nothing is counted twice. `--elements-csv`
+writes one row per element and material (GlobalId, material, quantity, kgCO2e) for
+tracing hotspots back to the model. It flags elements with no material, materials with
+no factor and elements without the quantity a factor needs (exit code 1). Fix or explain
 every finding before reporting.
 
 ## 5. Use the result
@@ -61,8 +72,18 @@ every finding before reporting.
   insulation) that make most of the total; focus design options on them.
 * **Compare options** with the same scope and factors: lower-carbon concrete mixes,
   structural grid and span changes, reuse of existing structure, timber or hybrid frames.
+* **Timber and other bio-based materials:** EPDs to EN 15804+A2 (with EN 16485 for wood)
+  declare biogenic carbon taken up as -1 in A1-A3 and released as +1 at end of life
+  (C3/C4), so it nets to zero over A-C. Compare timber options over A-C, never A1-A3
+  alone, and report biogenic carbon as its own line.
+* **Module D** (reuse, recycling, energy recovery credits) is reported separately and
+  never subtracted from the A-C total.
 * **Benchmarks:** compare per m² with benchmarks of the same building type and scope
   (for example LETI or RIBA targets); state the benchmark source.
+* **Vietnam:** EDGE (version 3) scores the materials category by embodied carbon, in the
+  EDGE app with its own material library; LOTUS has materials credits that use the same
+  model quantities. Use the certification's tool and factors for the credit, and this
+  script for design comparisons (see `green-certification`).
 
 ## 6. Report
 
@@ -72,6 +93,6 @@ carbon number without its scope and sources cannot be used.
 
 ## Units
 
-* Carbon factors are per declared unit (kg, m³, m², piece); convert quantities to the
-  factor's unit, including density for kg.
-* General unit checks: `cad-interop`.
+* Carbon factors are per declared unit (kg, m³, m², piece); the script converts model
+  quantities to m³, m² and kg from the file's units (a mm² AREAUNIT or a tonne MASSUNIT is
+  handled) and uses the `density` column to go from m³ to kg.

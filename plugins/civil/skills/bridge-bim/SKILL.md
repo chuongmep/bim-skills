@@ -1,6 +1,6 @@
 ---
 name: bridge-bim
-description: Models bridges with BIM along an alignment - breaking down the bridge (substructure, superstructure, bearings, deck, barriers, approach slabs), placing components by station and offset on the alignment, parametric girders and piers, precast segments and camber, tools (Revit with Dynamo, Civil 3D, OpenBridge, Allplan Bridge, Tekla), IFC 4.3 IfcBridge and bridge parts, linking to structural analysis, reinforcement and fabrication, and inspection and maintenance data. Use when the user models or coordinates a bridge, sets up a bridge BIM workflow, places bridge elements along an alignment, or prepares bridge models for IFC, analysis or asset management. Not for alignment design (alignment-corridor) or structural analysis exchange in general (structural-analysis-exchange in analysis).
+description: Models bridges with BIM along an alignment - breaking down the bridge (substructure, superstructure, bearings, deck, barriers, approach slabs), placing components by station and offset on the alignment (with a script that converts station/offset to coordinates from LandXML), parametric girders and piers, precast segments and camber, tools (Revit with Dynamo, Civil 3D, OpenBridge, Allplan Bridge, Tekla), IFC 4.3 IfcBridge, bridge parts (PredefinedType) and element classes, linking to structural analysis, reinforcement and fabrication, and inspection and maintenance data. Use when the user models or coordinates a bridge, sets up a bridge BIM workflow, places bridge elements along an alignment, or prepares bridge models for IFC, analysis or asset management. Not for alignment design (alignment-corridor) or structural analysis exchange in general (structural-analysis-exchange in analysis).
 ---
 
 # Bridge BIM
@@ -9,9 +9,24 @@ description: Models bridges with BIM along an alignment - breaking down the brid
 
 | Level | Examples |
 |---|---|
-| Facility | IfcBridge (with predefined type: girder, arch, cable-stayed, suspension...) |
-| Facility parts | Substructure, superstructure, deck, abutments, piers, foundations (IfcBridgePart with usage) |
+| Facility | IfcBridge, PredefinedType GIRDER, ARCHED, CABLE_STAYED, SUSPENSION, TRUSS, CULVERT... |
+| Facility parts | IfcBridgePart, PredefinedType SUPERSTRUCTURE, SUBSTRUCTURE, DECK, DECK_SEGMENT, PIER, PIER_SEGMENT, ABUTMENT, FOUNDATION, PYLON; `UsageType` LONGITUDINAL (spans along the bridge) or VERTICAL (layers) |
 | Elements | Piles, pile caps, columns, pier caps, bearings, girders, segments, deck slab, barriers, joints, approach slabs |
+
+IFC 4.3 classes for the elements (enumerations from IFC4X3_ADD2):
+
+| Element | Class and PredefinedType |
+|---|---|
+| Piles, caissons | IfcPile (BORED, DRIVEN...), IfcCaissonFoundation (both IfcDeepFoundation) |
+| Pile cap, spread footing | IfcFooting PILE_CAP, PAD_FOOTING |
+| Pier column | IfcColumn PIERSTEM, PIERSTEM_SEGMENT |
+| Pier cap, girder, diaphragm, edge beam | IfcBeam PIERCAP, GIRDER_SEGMENT, DIAPHRAGM, EDGEBEAM |
+| Bearing | IfcBearing (POT, ELASTOMERIC, SPHERICAL...) |
+| Deck slab, approach slab | IfcSlab (FLOOR or USERDEFINED for the deck), APPROACH_SLAB |
+| Barrier, parapet | IfcRailing GUARDRAIL, or IfcWall for concrete parapets |
+| Expansion joint | IfcDiscreteAccessory EXPANSION_JOINT_DEVICE |
+| Prestressing | IfcTendon (STRAND, BAR, WIRE), IfcTendonAnchor |
+| Stay and suspension cables | IfcMember STAY_CABLE, SUSPENSION_CABLE, SUSPENDER |
 
 Agree this breakdown with the structural team and the client's asset system before
 modelling; it drives naming, quantities, 4D and asset data.
@@ -27,6 +42,18 @@ modelling; it drives naming, quantities, 4D and asset data.
   the elements by hand.
 * Keep camber and precamber as data (values per point or segment), with the
   construction stage they refer to.
+
+Compute setting-out coordinates for a table of stations and offsets (offset positive to
+the right, Line and Curve elements; spirals are reported as errors):
+
+```bash
+uv run scripts/place_by_station.py road.xml piers.csv --output piers_xy.csv
+```
+
+**Verify the placement:** export a pier and bearing schedule from the model (id,
+station, offset, top elevation, skew) and compare it row by row with the design table
+and with the script output; differences above the agreed tolerance (e.g. 5 mm) are
+modelling errors. Check skews at abutments and the span lengths between bearing lines.
 
 ## 3. Tools (check current capabilities)
 
@@ -55,8 +82,12 @@ modelling; it drives naming, quantities, 4D and asset data.
   system, materials, bearing and joint types, inspection access, design life
   (`fm-asset-data` in operations).
 
+## 6. Vietnam
+
+Road bridge design follows TCVN 11823:2017 (Thiết kế cầu đường bộ, several parts);
+check the current edition before citing clauses.
+
 ## Units
 
-* Check units at each exchange: analysis models often use kN and m, drawings mm, and loads
-  in kN/m or kN/m². Record units in the exchange agreement.
-* General unit checks: `cad-interop`.
+* Analysis models often use kN and m, drawings mm, loads kN/m or kN/m²; record the
+  units in the exchange agreement. Stations and offsets use the LandXML linear unit.

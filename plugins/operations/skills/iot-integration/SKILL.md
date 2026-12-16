@@ -1,6 +1,6 @@
 ---
 name: iot-integration
-description: Integrates building systems and IoT sensors with BIM and digital twin platforms - inventorying data sources (BMS, meters, sensors, access, lighting), building protocols (BACnet, Modbus, KNX, LonWorks, M-Bus) and IoT protocols (MQTT, LoRaWAN, OPC UA, HTTP APIs), gateways and edge, point naming and mapping points to assets and spaces, data quality (units, gaps, timestamps), timeseries storage, and OT security. Use when the user connects sensors or a BMS to a twin or analytics platform, maps BMS points to model elements, plans a sensor deployment, or troubleshoots building data pipelines. Not for the semantic model format (brick-haystack) or the overall twin design (digital-twin-architecture).
+description: Integrates building systems and IoT sensors with BIM and digital twin platforms - inventorying data sources (BMS, meters, sensors, access, lighting), building protocols (BACnet including MS/TP and BACnet/SC, Modbus, KNX, LonWorks, M-Bus) and IoT protocols (MQTT, LoRaWAN, OPC UA, HTTP APIs), gateways and edge, point naming and mapping points to assets and spaces (with a BMS point-list parser), data quality (units, gaps, timestamps), timeseries storage, and OT security. Use when the user connects sensors or a BMS to a twin or analytics platform, maps BMS points to model elements, plans a sensor deployment, or troubleshoots building data pipelines. Not for the semantic model format (brick-haystack) or the overall twin design (digital-twin-architecture).
 ---
 
 # IoT and BMS integration
@@ -9,7 +9,8 @@ description: Integrates building systems and IoT sensors with BIM and digital tw
 
 | Source | Typical protocol | Data |
 |---|---|---|
-| BMS / BAS | BACnet/IP or MSTP, Modbus, vendor APIs | HVAC points: temperatures, setpoints, status, alarms |
+| BMS / BAS | BACnet/IP, BACnet MS/TP, BACnet/SC, Modbus, vendor APIs | HVAC points: temperatures, setpoints, status, alarms |
+| Legacy controls | LonWorks (LonTalk, ISO/IEC 14908), often via a LON/IP or LON-to-BACnet gateway | Older HVAC and lighting controllers |
 | Energy meters | Modbus, M-Bus, pulse, utility APIs | kWh, kW, water and gas volume |
 | Lighting, blinds | DALI, KNX | Status, occupancy, lux |
 | Wireless IoT sensors | LoRaWAN, Zigbee, BLE, Wi-Fi via gateway, MQTT | IAQ, occupancy, temperature, leaks |
@@ -31,7 +32,17 @@ whether read-only access is possible.
 
 * Get the BMS point list (name, description, units, object type and id).
 * Parse names into **equipment, location and point type** using the naming convention;
-  where the convention is broken, map by hand and fix the convention for new points.
+  where the convention is broken, map by hand and fix the convention for new points:
+
+  ```bash
+  uv run scripts/bms_points.py points.csv --pattern "^(?P<equip>[A-Z]+-?\d+)_(?P<point>[A-Z]+)$" \
+      --point-map point_types.csv -o mapping.csv
+  ```
+
+  The script applies the regex (named groups `equip`, `point`, optional `space`) to the
+  `name` column, maps the point code to a point type with `--point-map`
+  (`code,point_type`, e.g. `SAT,Supply_Air_Temperature_Sensor`), writes the mapping CSV
+  and lists unparsed names and unknown codes (exit code 1).
 * Link each point to its asset (asset tag, IFC GlobalId) and space; store the mapping in
   the semantic model (`brick-haystack`).
 * For new sensors, plan placement in the model (space, height, away from sun and
@@ -60,5 +71,10 @@ model links to assets and spaces.
 * Network segregation (OT separate from IT and guest), firewall rules per gateway,
   unique credentials, encrypted connections, firmware updates, an asset inventory of
   connected devices. Follow IEC 62443 guidance and the owner's IT security policy.
+* Classic BACnet/IP and MS/TP have no encryption or authentication. **BACnet/SC**
+  (Secure Connect, added to ASHRAE 135 by Addendum bj and part of 135-2020) carries BACnet
+  over TLS-secured WebSockets through a hub with device certificates. Specify it for new
+  IP networks and gateways, and plan certificate management with the owner's IT team.
+* LonWorks and Modbus are also unauthenticated: keep them behind the gateway.
 * Occupancy and badge data are personal data: minimise, aggregate and follow privacy
   law.
