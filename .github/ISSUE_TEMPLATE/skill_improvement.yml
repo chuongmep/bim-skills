@@ -1,0 +1,76 @@
+name: Skill improvement
+description: Wrong or outdated guidance, a missing tool or library, or a better way to do something in an existing skill
+title: "[Improve] <plugin>/<skill>: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - analysis
+        - civil
+        - construction
+        - coordination
+        - data
+        - design
+        - digital
+        - documents
+        - hr
+        - infrastructure
+        - management
+        - marketing
+        - modeling
+        - operations
+        - planning
+        - programming
+    validations:
+      required: true
+  - type: input
+    id: skill
+    attributes:
+      label: Skill
+      placeholder: "e.g. databricks-bim"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of change
+      options:
+        - Wrong or outdated guidance
+        - Missing tool, library or workflow
+        - Script feature or option
+        - Clearer wording, examples or references
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: What the skill says or does now
+      description: Quote the line or section, or describe the behaviour.
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: What it should say or do
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Links to official documentation, release notes, API references or standard clauses that back the change.
+      placeholder: |
+        - https://docs.pola.rs/...
+    validations:
+      required: true
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you help?
+      options:
+        - I can open the pull request
+        - I can review or test it
+        - Not this time

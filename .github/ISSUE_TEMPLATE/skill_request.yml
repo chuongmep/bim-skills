@@ -1,0 +1,74 @@
+name: Skill request
+description: Propose a new skill or plugin
+title: "[Skill] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [docs/catalog.md](https://github.com/chuongmep/bim-skills/blob/main/docs/catalog.md) first: the skill may exist or be on the roadmap.
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      description: Where the skill belongs.
+      options:
+        - analysis
+        - civil
+        - construction
+        - coordination
+        - data
+        - design
+        - digital
+        - documents
+        - hr
+        - infrastructure
+        - management
+        - marketing
+        - modeling
+        - operations
+        - planning
+        - programming
+        - new plugin (explain below)
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Proposed skill name
+      description: kebab-case, unique across the repository.
+      placeholder: "e.g. door-fire-rating-check"
+  - type: textarea
+    id: task
+    attributes:
+      label: The task the skill should handle
+      description: Real requests a BIM professional would type.
+      placeholder: |
+        "Check that every door has a fire rating and export the failures to BCF."
+    validations:
+      required: true
+  - type: textarea
+    id: io
+    attributes:
+      label: Inputs and outputs
+      description: Files in (IFC, RVT, DWG, CSV, ...) and what should come out (report, BCF, chart, edited model, ...).
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Standards, tools or APIs involved
+      description: With links to primary sources.
+  - type: textarea
+    id: overlap
+    attributes:
+      label: Overlap with existing skills
+      description: Which existing skills come close, and why they are not enough.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you help build or review it?
+      options:
+        - I can open the pull request
+        - I can review or test it
+        - Not this time

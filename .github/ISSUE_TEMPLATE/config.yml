@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/chuongmep/bim-skills/security/advisories/new
+    about: Report vulnerabilities privately, not in a public issue.
+  - name: Contributing guide
+    url: https://github.com/chuongmep/bim-skills/blob/main/CONTRIBUTING.md
+    about: How to set up, add a skill and open a pull request.

@@ -1,0 +1,86 @@
+name: Bug report
+description: A script fails, or a check misses or invents problems
+title: "[Bug] <plugin>/<skill>: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please **remove client and project data** before attaching files.
+        For wrong or outdated guidance in a SKILL.md, use the "Skill improvement" form instead.
+        For security problems, open a private security advisory, not an issue.
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - analysis
+        - civil
+        - construction
+        - coordination
+        - data
+        - design
+        - digital
+        - documents
+        - hr
+        - infrastructure
+        - management
+        - marketing
+        - modeling
+        - operations
+        - planning
+        - programming
+        - installer / CI / release
+    validations:
+      required: true
+  - type: input
+    id: skill
+    attributes:
+      label: Skill and script
+      placeholder: "e.g. sqlite-bim / scripts/ifc_to_sqlite.py"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The exact command you ran, or the prompt you gave the agent.
+      placeholder: |
+        uv run scripts/ifc_to_sqlite.py model.ifc -o model.sqlite
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or traceback
+      render: shell
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, `uv --version`, Python, library versions (IfcOpenShell, Polars, ...), authoring tool and exporter version, and the agent you used (Claude Code, Claude.ai, other).
+      placeholder: |
+        macOS 15, uv 0.9, Python 3.12, IfcOpenShell 0.8.4, Revit 2026 IFC exporter 26.1
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Minimal sample file
+      description: Attach the smallest IFC, IDS, BCF, CSV or DWG that shows the problem (zip it if needed). Synthetic or openly licensed files only.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: The attached files and logs contain no client, project or personal data.
+          required: true
