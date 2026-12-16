@@ -25,6 +25,8 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ### Added
 
+* programming: `aps-api` (Autodesk Platform Services: tokens, Data Management, Model Derivative, ACC).
+
 * documents: `technical-writing` (READMEs, guides, API reference, architecture docs, ADRs,
   runbooks, release notes) and `test-documentation` (test plans, test cases, UAT, bug reports,
   test summary reports).

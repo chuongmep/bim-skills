@@ -59,8 +59,8 @@ Per-tool folders, options, offline install and uninstall: **[docs/installation.m
 | [**modeling**](plugins/modeling/README.md) | 20 | Revit, AutoCAD, Civil 3D, Archicad, Tekla, SketchUp, Bonsai, Blender, FreeCAD, Bentley, Allplan, Vectorworks, BricsCAD; coordinates and CAD/BIM exchange |
 | [**design**](plugins/design/README.md) | 11 | Grasshopper, Rhino.Inside.Revit, computational design, rendering and AI rendering, Adobe presentation graphics, UI/UX and web components |
 | [**management**](plugins/management/README.md) | 7 | ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming, Uniclass/OmniClass, Vietnam BIM. Command `/management:bep` |
-| [**coordination**](plugins/coordination/README.md) | 10 | Model health, IDS validation, naming and completeness, clash detection and triage, scored QA/QC report. Agents `bim-auditor`, `clash-coordinator` |
-| [**data**](plugins/data/README.md) | 6 | Query, edit and create IFC; IDS authoring, BCF; SQLite, Power BI, Databricks. Command `/ifc-summary` |
+| [**coordination**](plugins/coordination/README.md) | 10 | Model health, IDS validation, naming and completeness, clash detection and triage, scored QA/QC report. Commands `/coordination:clash-run`, `/coordination:qaqc-check`; agents `bim-auditor`, `clash-coordinator` |
+| [**data**](plugins/data/README.md) | 6 | Query, edit and create IFC; IDS authoring, BCF; SQLite, Power BI, Databricks. Command `/data:ifc-summary` |
 | [**analysis**](plugins/analysis/README.md) | 6 | Embodied carbon, energy, daylight, green certification, structural exchange, MEP sizing |
 | [**planning**](plugins/planning/README.md) | 7 | CPM, Primavera P6, MS Project, DCMA checks, updates, delay analysis |
 | [**construction**](plugins/construction/README.md) | 7 | Quantity takeoff, 5D cost, 4D links, site logistics, field BIM, progress, as-built |
