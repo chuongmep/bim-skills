@@ -5,14 +5,21 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-17
+
 ### Added
 
 * data: new `bim-data-analysis` skill. It analyses the `sqlite-bim` export with Polars and
   charts it with Matplotlib and Seaborn. `bim_charts.py` draws element counts, a property
   completeness heatmap and a GlobalId diff between two exports, and prints the numbers
   behind each chart. References cover Polars patterns and chart rules.
+* README: Update section on updating each install method (npx skills, installer, Claude Code plugin).
+
 ### Changed
 
+* CI: `actions/download-artifact` moved to v7; v6 still targeted Node 20.
+* GitHub: issue forms (bug report, skill improvement, skill request) with required
+  fields and a plugin dropdown; blank issues disabled; fuller pull request template.
 * data: `databricks-bim` reorganised around the CLI (profiles, Unity Catalog commands,
   `databricks fs cp` to volumes), the data layer (raw/bronze/silver/gold) and ETL (parse
   task, Auto Loader `read_files`, Lakeflow Spark Declarative Pipelines with expectations).

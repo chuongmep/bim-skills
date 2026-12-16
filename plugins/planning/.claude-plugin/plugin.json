@@ -1,6 +1,6 @@
 {
   "name": "planning",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Project planning and scheduling: CPM fundamentals, Primavera P6, Microsoft Project, other scheduling tools and exchange, schedule quality checks (DCMA), updating and delay analysis.",
   "author": {
     "name": "bim-skills contributors"
