@@ -62,6 +62,19 @@ jobs:
         run: |
           uv run --no-project plugins/data/skills/ifc/scripts/ifc_summary.py examples/sample-model.ifc
           uv run --no-project plugins/coordination/skills/clash-detection/scripts/ifc_clash.py examples/sample-model.ifc --help
+      - name: Report writers work with the pinned dependencies
+        run: |
+          # Exit 1 means the check ran and found issues; anything else (2, 139 segfault) fails.
+          set +e
+          uv run --no-project plugins/coordination/skills/ids-validation/scripts/ids_validate.py \
+            plugins/coordination/skills/ids-validation/templates/sample-requirements.ids \
+            examples/sample-model.ifc --html "$RUNNER_TEMP/ids.html" --bcf "$RUNNER_TEMP/ids.bcf"
+          code=$?
+          set -e
+          if [ "$code" -gt 1 ]; then echo "::error::ids_validate exited $code"; exit 1; fi
+          test -s "$RUNNER_TEMP/ids.html" && test -s "$RUNNER_TEMP/ids.bcf"
+          uv run --no-project plugins/infrastructure/skills/prompt-injection-scan/scripts/scan_injection.py \
+            examples/sample-model.ifc
 
   npx-skills:
     name: npx skills add (${{ matrix.os }})

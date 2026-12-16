@@ -106,6 +106,8 @@ def check_skill(skill_dir: Path, report: Report) -> str | None:
             )
         if "use when" not in description.lower():
             report.warn(skill_md, "description should say when to use the skill ('Use when ...')")
+        if "not for" not in description.lower():
+            report.warn(skill_md, "description should end with 'Not for X (see Y)'")
     extra = set(meta) - {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
     if extra:
         report.warn(skill_md, f"unknown frontmatter keys: {sorted(extra)}")
@@ -128,6 +130,12 @@ def check_skill(skill_dir: Path, report: Report) -> str | None:
             report.error(script, "missing PEP 723 header ('# /// script' on the first line)")
         if not any(isinstance(n, ast.FunctionDef) and n.name == "main" for n in tree.body):
             report.error(script, "must define main(argv=None) so tests can call it")
+        header = source.split("# ///", 2)[1] if source.count("# ///") >= 2 else ""
+        for dep in re.findall(r'"(ifcopenshell|ifctester)([^"]*)"', header):
+            if "<0.9" not in dep[1]:
+                report.error(script, f"pin {dep[0]} below 0.9 ('{dep[0]}>=0.8.4,<0.9'): 0.9 changed the API")
+        if "print(" in source and "reconfigure(" not in source:
+            report.warn(script, "call sys.stdout.reconfigure(encoding='utf-8') in main() (cp1252 pipes)")
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level > 0:
                 report.error(script, "relative imports are not allowed: skills must be self-contained")
