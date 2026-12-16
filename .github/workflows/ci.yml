@@ -129,7 +129,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]  # macOS dropped: hosted macOS runners were not being acquired
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v7
         with:
           name: skills
           path: bundle
