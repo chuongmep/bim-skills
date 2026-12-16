@@ -21,6 +21,7 @@ maintained and matches your software version and license needs before depending 
 | [ricaun-io/RevitTest](https://github.com/ricaun-io/RevitTest) | Samples for ricaun.RevitTest testing framework |
 | [WhiteSharq/RevitTask](https://github.com/WhiteSharq/RevitTask) | Async/await pattern for Revit external events |
 | [dosymep/RevitCoreConsole](https://github.com/dosymep/RevitCoreConsole) | Headless command-line processing of RVT/RFA files |
+| [GraphBIM/RevitMCPGraphQL](https://github.com/GraphBIM/RevitMCPGraphQL) | Revit MCP server: let an MCP client query and edit the open model and run C# scripts |
 | [Nice3point/revit-skills](https://github.com/Nice3point/revit-skills) | Agent skills for Revit add-in development |
 | [lookup-foundation/LookupEngine](https://github.com/lookup-foundation/LookupEngine) | Reflection engine powering RevitLookup inspection |
 | [BIM-Advantage/RevitVSExtension](https://github.com/BIM-Advantage/RevitVSExtension) | Visual Studio templates for Revit add-ins 2018+ |
