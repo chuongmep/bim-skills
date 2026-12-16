@@ -31,7 +31,13 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ERRORS = {"#REF!", "#DIV/0!", "#VALUE!", "#N/A", "#NAME?", "#NUM!", "#NULL!"}
-REF = re.compile(r"(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\d(])")
+# A sheet prefix (Sheet!, 'Sheet name'!) is matched first and kept as is, so sheet names such
+# as FY2024 or Q1 are not read as cells. A cell reference must not touch a name character on
+# either side, so defined names such as RATE2024 and functions such as LOG10( are left alone.
+REF = re.compile(
+    r"(?P<sheet>'(?:[^']|'')+'!|[\w.]+!)"
+    r"|(?<![\w.$])(?P<abs_col>\$?)(?P<col>[A-Z]{1,3})(?P<abs_row>\$?)(?P<row>\d+)(?![\w(!\[])"
+)
 STRING = re.compile(r'"[^"]*"')
 EXTERNAL = re.compile(r"\[[^\]]+\.xls[xmb]?\]|\[\d+\]", re.IGNORECASE)
 MIN_PATTERN = 3  # formulas needed in a column before a pattern is trusted
@@ -49,8 +55,10 @@ def relative(formula: str, row: int, col: int) -> str:
     body = STRING.sub('""', formula)
 
     def repl(m: re.Match) -> str:
-        c = m.group(2) if m.group(1) else f"C[{col_index(m.group(2)) - col}]"
-        r = m.group(4) if m.group(3) else f"R[{int(m.group(4)) - row}]"
+        if m.group("sheet"):
+            return m.group("sheet")
+        c = m["col"] if m["abs_col"] else f"C[{col_index(m['col']) - col}]"
+        r = m["row"] if m["abs_row"] else f"R[{int(m['row']) - row}]"
         return f"{r}{c}"
 
     return REF.sub(repl, body)

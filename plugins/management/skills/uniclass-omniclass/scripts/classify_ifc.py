@@ -36,7 +36,10 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.api.classification
+import ifcopenshell.api.owner
+import ifcopenshell.guid
 import ifcopenshell.util.classification
+import ifcopenshell.util.element
 
 
 class InputError(ValueError):
@@ -132,14 +135,40 @@ def match(element: ifcopenshell.entity_instance, mapping: list[dict[str, Any]]) 
     return None
 
 
+def _assign(model: ifcopenshell.file, reference: ifcopenshell.entity_instance, element) -> None:
+    """Associate ``reference`` with ``element``, reusing the reference's existing relationship.
+
+    ``classification.add_reference`` is not used here: it looks references up by code alone,
+    so the same code in two systems would collapse into one reference.
+    """
+    rel = next((r for r in model.get_inverse(reference) if r.is_a("IfcRelAssociatesClassification")), None)
+    if rel is None:
+        model.create_entity(
+            "IfcRelAssociatesClassification",
+            GlobalId=ifcopenshell.guid.new(),
+            OwnerHistory=ifcopenshell.api.owner.create_owner_history(model),
+            RelatedObjects=[element],
+            RelatingClassification=reference,
+        )
+    elif element not in rel.RelatedObjects:
+        rel.RelatedObjects = [*rel.RelatedObjects, element]
+
+
 def apply_mapping(
     model: ifcopenshell.file, mapping: list[dict[str, Any]], overwrite: bool = False
 ) -> dict[str, int]:
-    """Add classification references in place on ``model``; return counters."""
+    """Add classification references in place on ``model``; return counters.
+
+    With ``overwrite`` an element's existing references in the rule's system are replaced.
+    """
     systems: dict[str, ifcopenshell.entity_instance] = {
         c.Name: c for c in model.by_type("IfcClassification") if c.Name
     }
+    # References are keyed by (system, code): equal codes in different systems stay separate.
     references: dict[tuple[str, str], ifcopenshell.entity_instance] = {}
+    for reference in model.by_type("IfcClassificationReference"):
+        info = reference_info(reference)
+        references.setdefault((info["system"], info["code"]), reference)
     stats = {"classified": 0, "skipped_existing": 0, "unmatched": 0}
 
     for element in classified_elements(model):
@@ -147,30 +176,37 @@ def apply_mapping(
         if rule is None:
             stats["unmatched"] += 1
             continue
-        existing = [
-            reference_info(r)
+        same_system = [
+            r
             for r in ifcopenshell.util.classification.get_references(element, should_inherit=False)
+            if reference_info(r)["system"] == rule["system"]
         ]
-        if any(r["system"] == rule["system"] for r in existing) and not overwrite:
+        if same_system and not overwrite:
             stats["skipped_existing"] += 1
             continue
+        key = (rule["system"], rule["code"])
+        for old in same_system:
+            if references.get(key) == old:
+                continue  # already carries the target reference
+            if set(ifcopenshell.util.element.get_referenced_elements(old)) <= {element}:
+                # remove_reference deletes a reference it orphans; forget it while it is still valid
+                references = {k: v for k, v in references.items() if v != old}
+            ifcopenshell.api.classification.remove_reference(model, reference=old, products=[element])
         system = systems.get(rule["system"])
         if system is None:
             system = ifcopenshell.api.classification.add_classification(model, classification=rule["system"])
             systems[rule["system"]] = system
-        key = (rule["system"], rule["code"])
-        if key in references:
-            ifcopenshell.api.classification.add_reference(
-                model, products=[element], reference=references[key]
+        reference = references.get(key)
+        if reference is None:
+            code_attr = "ItemReference" if model.schema == "IFC2X3" else "Identification"
+            reference = model.create_entity(
+                "IfcClassificationReference",
+                Name=rule["title"] or None,
+                ReferencedSource=system,
+                **{code_attr: rule["code"]},
             )
-        else:
-            references[key] = ifcopenshell.api.classification.add_reference(
-                model,
-                products=[element],
-                identification=rule["code"],
-                name=rule["title"] or None,
-                classification=system,
-            )
+            references[key] = reference
+        _assign(model, reference, element)
         stats["classified"] += 1
     return stats
 

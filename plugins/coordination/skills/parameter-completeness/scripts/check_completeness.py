@@ -52,17 +52,24 @@ SOURCE = "coordination/parameter-completeness"
 
 
 def is_empty(value: Any) -> bool:
+    if isinstance(value, (list, tuple)):  # enumerated / list values
+        return all(is_empty(v) for v in value)
     return value is None or (isinstance(value, str) and not value.strip())
 
 
 def check_value(value: Any, spec: dict[str, Any]) -> str | None:
-    """Return a problem description, or None when the value satisfies the spec."""
+    """Return a problem description, or None when the value satisfies the spec.
+
+    Enumerated and list properties come back as lists (``['NEW']``): each item is checked.
+    """
     if is_empty(value):
         return "missing"
-    if "allowed" in spec and value not in spec["allowed"] and str(value) not in map(str, spec["allowed"]):
-        return f"value {value!r} not in allowed list"
-    if "pattern" in spec and not re.fullmatch(spec["pattern"], str(value)):
-        return f"value {value!r} does not match {spec['pattern']}"
+    items = [v for v in value if not is_empty(v)] if isinstance(value, (list, tuple)) else [value]
+    for item in items:
+        if "allowed" in spec and item not in spec["allowed"] and str(item) not in map(str, spec["allowed"]):
+            return f"value {item!r} not in allowed list"
+        if "pattern" in spec and not re.fullmatch(spec["pattern"], str(item)):
+            return f"value {item!r} does not match {spec['pattern']}"
     return None
 
 

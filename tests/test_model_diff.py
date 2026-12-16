@@ -83,3 +83,22 @@ def test_bad_input(tmp_path: Path, sample_ifc: Path) -> None:
     bad = tmp_path / "bad.ifc"
     bad.write_text("not ifc", encoding="utf-8")
     assert diff.main([str(bad), str(sample_ifc)]) == 2
+
+
+def test_enumerated_property_change(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def with_status(value: str, path: Path) -> Path:
+        m = ifcopenshell.open(str(sample_ifc))
+        wall = m.by_type("IfcWall")[0]
+        pset = ifcopenshell.api.run("pset.add_pset", m, product=wall, name="Custom_Status")
+        prop = m.createIfcPropertyEnumeratedValue("Status", None, [m.createIfcLabel(value)], None)
+        pset.HasProperties = [prop]
+        m.write(str(path))
+        return path
+
+    a = with_status("NEW", tmp_path / "a.ifc")
+    b = with_status("DEMOLISH", tmp_path / "b.ifc")
+    assert diff.main([str(a), str(b), "--format", "json"]) == 1
+    changes = [c for e in json.loads(capsys.readouterr().out)["changed"] for c in e["changes"]]
+    assert {"field": "Custom_Status.Status", "old": ["NEW"], "new": ["DEMOLISH"]} in changes

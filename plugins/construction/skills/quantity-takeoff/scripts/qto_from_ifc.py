@@ -4,10 +4,14 @@
 # ///
 """Take off quantities from an IFC model, grouped by class, type and storey.
 
-Sums every numeric quantity in the elements' quantity sets (Qto_*BaseQuantities and
-custom sets) and counts elements, so each total can be traced to the model. Elements
-without any quantity set are reported as ``missing-quantities``: export the IFC with
-base quantities, or compute them, before you trust the totals.
+Sums the additive quantities in the elements' quantity sets (Qto_*BaseQuantities and
+custom sets) and counts elements, so each total can be traced to the model. Additive means
+areas, volumes, weights, counts and the lengths Length, Perimeter, GrossPerimeter and
+NetPerimeter; dimensions such as Width, Height or Thickness are not summed. A quantity name
+is taken once per element: from a standard Qto_* set if one has it, else from the first other
+set in name order (so BaseQuantities does not double a Qto_* value). Elements without any
+quantity set are reported as ``missing-quantities``: export the IFC with base quantities,
+or compute them, before you trust the totals.
 
 Examples::
 
@@ -29,6 +33,10 @@ from pathlib import Path
 
 GROUP_KEYS = ("class", "type", "storey", "qto")
 SKIP = ("IfcFeatureElement", "IfcVirtualElement")
+# Quantities that add up across elements. Other lengths (Width, Height, Depth, Thickness)
+# are dimensions of one element: summing them over a group means nothing, so they are left out.
+ADDITIVE_CLASSES = ("IfcQuantityArea", "IfcQuantityVolume", "IfcQuantityWeight", "IfcQuantityCount")
+ADDITIVE_LENGTHS = {"Length", "Perimeter", "GrossPerimeter", "NetPerimeter"}
 
 
 def element_keys(element) -> dict:
@@ -41,6 +49,30 @@ def element_keys(element) -> dict:
         "type": (etype.Name if etype else None) or "(no type)",
         "storey": (storey.Name if storey else None) or "(no storey)",
     }
+
+
+def additive(quantity) -> bool:
+    if quantity.is_a("IfcQuantityLength"):
+        return quantity.Name in ADDITIVE_LENGTHS
+    return quantity.is_a() in ADDITIVE_CLASSES
+
+
+def element_quantities(model, qtos: dict) -> dict[str, float]:
+    """One value per quantity name for an element, from the first set that has it.
+
+    Standard Qto_* sets come first, then other sets, each in name order, so a quantity
+    exported in both Qto_WallBaseQuantities and BaseQuantities is counted once. Only
+    additive quantities are kept (see ADDITIVE_CLASSES and ADDITIVE_LENGTHS).
+    """
+    values: dict[str, float] = {}
+    for set_name in sorted(qtos, key=lambda n: (not n.startswith("Qto_"), n)):
+        for quantity in getattr(model.by_id(qtos[set_name]["id"]), "Quantities", None) or []:
+            if quantity.Name in values or not quantity.is_a("IfcPhysicalSimpleQuantity"):
+                continue
+            value = quantity[3]
+            if additive(quantity) and isinstance(value, (int, float)) and not isinstance(value, bool):
+                values[quantity.Name] = value
+    return values
 
 
 def take_off(path: Path, classes: list[str], group_by: list[str]) -> dict:
@@ -64,10 +96,8 @@ def take_off(path: Path, classes: list[str], group_by: list[str]) -> dict:
         keys["qto"] = ", ".join(qto_names)
         group = groups[tuple(keys[k] for k in group_by)]
         group["count"] += 1
-        for qto in qtos.values():
-            for name, value in qto.items():
-                if name != "id" and isinstance(value, (int, float)) and not isinstance(value, bool):
-                    group["quantities"][name] += value
+        for name, value in element_quantities(model, qtos).items():
+            group["quantities"][name] += value
 
     rows = []
     for key, data in sorted(groups.items(), key=lambda kv: [str(k) for k in kv[0]]):

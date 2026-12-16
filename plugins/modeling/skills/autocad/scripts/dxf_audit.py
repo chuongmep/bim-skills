@@ -44,37 +44,50 @@ UNIT_NAMES = {
     6: "metres",
     7: "kilometres",
 }
-SYSTEM_LAYERS = {"0", "Defpoints"}
+SYSTEM_LAYERS = {"0", "defpoints"}  # casefolded; DXF layer names ignore case
 
 
 def audit(path: Path, layer_pattern: str | None) -> dict:
     import ezdxf
     from ezdxf import bbox
+    from ezdxf.dynblkhelper import get_dynamic_block_definition
 
     doc = ezdxf.readfile(str(path))
     auditor = doc.audit()
     msp = doc.modelspace()
     units = doc.header.get("$INSUNITS", 0)
 
-    used_layers: Counter[str] = Counter()
-    inserted: set[str] = set()
+    used_layers: Counter[str] = Counter()  # keyed by casefolded name: DXF layer names ignore case
+    inserted: set[str] = set()  # casefolded block names
     proxies = 0
     by_type: Counter[str] = Counter()
+
+    def scan(entity) -> None:
+        used_layers[entity.dxf.layer.casefold()] += 1
+        if entity.dxftype() == "INSERT":
+            inserted.add(entity.dxf.name.casefold())
+            try:  # *U anonymous blocks of a dynamic block: the dynamic block itself is in use
+                dynamic = get_dynamic_block_definition(entity, doc)
+            except Exception:  # malformed XDATA; the plain block name is still recorded
+                dynamic = None
+            if dynamic is not None:
+                inserted.add(dynamic.name.casefold())
+
     for layout in doc.layouts:
         for e in layout:
-            used_layers[e.dxf.layer] += 1
-            if layout.is_modelspace:
-                by_type[e.dxftype()] += 1
-            if e.dxftype() == "INSERT":
-                inserted.add(e.dxf.name)
+            scan(e)
             if e.dxftype() == "ACAD_PROXY_ENTITY":
                 proxies += 1
+            if layout.is_modelspace:
+                by_type[e.dxftype()] += 1
     user_blocks = [b for b in doc.blocks if not b.name.startswith("*") and not b.block.is_xref]
-    for block in user_blocks:  # nested inserts and layers used inside blocks
+    # every block definition, anonymous ones (*U, *D, *X...) included: nested inserts and layers
+    # used inside blocks count as used; model and paper space were scanned above
+    for block in doc.blocks:
+        if block.block_record.is_any_layout or block.block.is_xref:
+            continue
         for e in block:
-            used_layers[e.dxf.layer] += 1
-            if e.dxftype() == "INSERT":
-                inserted.add(e.dxf.name)
+            scan(e)
     xrefs = [
         {"name": b.name, "path": b.block.dxf.get("xref_path", ""), "overlay": b.block.is_xref_overlay}
         for b in doc.blocks
@@ -83,7 +96,7 @@ def audit(path: Path, layer_pattern: str | None) -> dict:
     layers = [
         {
             "name": la.dxf.name,
-            "objects": used_layers.get(la.dxf.name, 0),
+            "objects": used_layers.get(la.dxf.name.casefold(), 0),
             "on": la.is_on(),
             "frozen": la.is_frozen(),
             "locked": la.is_locked(),
@@ -100,7 +113,7 @@ def audit(path: Path, layer_pattern: str | None) -> dict:
 
     if units == 0:
         add("units-unset", "set INSUNITS (UNITS command) to the drawing unit")
-    on_zero = sum(1 for e in msp if e.dxf.layer == "0")
+    on_zero = sum(1 for e in msp if e.dxf.layer.casefold() == "0")
     if on_zero:
         add("objects-on-layer-0", f"{on_zero} model-space object(s) on layer 0")
     if layer_pattern:
@@ -108,18 +121,22 @@ def audit(path: Path, layer_pattern: str | None) -> dict:
         bad = [
             la["name"]
             for la in layers
-            if la["name"] not in SYSTEM_LAYERS and not rx.search(la["name"]) and "|" not in la["name"]
+            if la["name"].casefold() not in SYSTEM_LAYERS
+            and not rx.search(la["name"])
+            and "|" not in la["name"]
         ]
         if bad:
             add("layer-name", f"{len(bad)} layer(s) break the standard: {', '.join(bad[:10])}")
     unused = [
         la["name"]
         for la in layers
-        if la["objects"] == 0 and la["name"] not in SYSTEM_LAYERS and "|" not in la["name"]
+        if la["objects"] == 0 and la["name"].casefold() not in SYSTEM_LAYERS and "|" not in la["name"]
     ]
     if unused:
         add("unused-layers", f"{len(unused)}: {', '.join(unused[:10])}")
-    unused_blocks = [b.name for b in user_blocks if b.name not in inserted and not b.name.startswith("_")]
+    unused_blocks = [
+        b.name for b in user_blocks if b.name.casefold() not in inserted and not b.name.startswith("_")
+    ]
     if unused_blocks:
         add("unused-blocks", f"{len(unused_blocks)}: {', '.join(unused_blocks[:10])}")
     for x in xrefs:

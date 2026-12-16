@@ -166,7 +166,9 @@ def main(argv: list[str] | None = None) -> int:
             with args.csv.open(encoding="utf-8-sig", newline="") as fh:
                 rows = list(csv.DictReader(fh))
             results = []
-            for row in rows:
+            for n, row in enumerate(rows, start=2):
+                if float(row["flow"]) <= 0:
+                    raise ValueError(f"line {n}: flow must be positive")
                 r = size(
                     row["system"].strip(),
                     float(row["flow"]),
@@ -188,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
                     getattr(args, "aspect", 2.0),
                 )
             ]
-    except (OSError, KeyError, ValueError) as exc:
+    except (OSError, KeyError, ValueError, TypeError, AttributeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

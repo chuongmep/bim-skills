@@ -46,6 +46,33 @@ def test_xlsx_clean(tmp_path: Path) -> None:
     assert xlsx.main([str(make_workbook(tmp_path / "ok.xlsx", broken=False))]) == 0
 
 
+def test_xlsx_sheet_and_defined_names_are_not_cells(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Calc"
+    for name in ("FY2024", "Q1 2024", "Q2"):
+        wb.create_sheet(name)
+    for r in range(2, 8):
+        ws[f"A{r}"] = r
+        ws[f"B{r}"] = f"=FY2024!B{r}*A{r}"
+        ws[f"C{r}"] = f"=A{r}*RATE2024"
+        ws[f"D{r}"] = f"='Q1 2024'!C{r}+Q2!C{r}"
+    ws["B5"] = "=FY2024!B4*A5"  # wrong row
+    ws["C6"] = "=A5*RATE2024"  # wrong row
+    ws["D4"] = "='Q1 2024'!C4+FY2024!C4"  # wrong sheet
+    path = tmp_path / "sheets.xlsx"
+    wb.save(path)
+    assert xlsx.main([str(path), "--format", "json"]) == 1
+    found = {(f["rule"], f["cell"]) for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert found == {
+        ("inconsistent-formula", "B5"),
+        ("inconsistent-formula", "C6"),
+        ("inconsistent-formula", "D4"),
+    }
+
+
 def test_xlsx_bad_input(tmp_path: Path) -> None:
     assert xlsx.main([str(tmp_path / "missing.xlsx")]) == 2
     bad = tmp_path / "bad.xlsx"
@@ -78,6 +105,20 @@ def test_glossary_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     assert ("avoided-term", "investor") in found
     assert ("missing-translation", "contractor") in found
     assert not any(term == "shop drawing" for _, term in found)
+
+
+def test_glossary_avoided_term_inside_approved_translation(tmp_path: Path) -> None:
+    terms = tmp_path / "glossary.csv"
+    terms.write_text(
+        "term,translation,avoid\nmô hình thông tin công trình,building information model,model\n",
+        encoding="utf-8",
+    )
+    target = tmp_path / "target.txt"
+    target.write_text("The building information models are shared.", encoding="utf-8")
+    assert glossary.main([str(target), "--glossary", str(terms)]) == 0
+    target.write_text("The building information model and the model are shared.", encoding="utf-8")
+    findings = glossary.check(target.read_text(encoding="utf-8"), glossary.load_glossary(terms), None)
+    assert [(f["rule"], f["detail"][:2]) for f in findings] == [("avoided-term", "1x")]
 
 
 def test_glossary_clean_and_bad_input(tmp_path: Path) -> None:

@@ -55,6 +55,13 @@ def test_dotx_is_inspected_and_converted(template_docx: Path, tmp_path: Path) ->
     assert Document(str(out)).paragraphs
 
 
+def test_convert_onto_itself_keeps_the_source(template_docx: Path, tmp_path: Path) -> None:
+    dotx = as_dotx(template_docx, tmp_path / "company.dotx")
+    before = dotx.read_bytes()
+    assert tool.main(["convert", str(dotx), str(dotx)]) == 2
+    assert dotx.read_bytes() == before
+
+
 def test_check_finds_writing_problems(template_docx: Path, tmp_path: Path, capsys) -> None:
     doc = Document()
     doc.core_properties.title = "BIM Execution Plan"
@@ -80,6 +87,35 @@ def test_clean_document_passes(tmp_path: Path) -> None:
     clean = tmp_path / "clean.docx"
     doc.save(clean)
     assert tool.main(["check", str(clean)]) == 0
+
+
+def add_content_control(doc, *, text: str, props: str) -> None:
+    from docx.oxml import parse_xml
+
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    run = f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>" if text else "<w:p/>"
+    sdt = f'<w:sdt xmlns:w="{ns}"><w:sdtPr>{props}</w:sdtPr><w:sdtContent>{run}</w:sdtContent></w:sdt>'
+    doc.element.body.insert(0, parse_xml(sdt))
+
+
+def test_only_unfilled_content_controls_are_placeholders(tmp_path: Path, capsys) -> None:
+    doc = Document()
+    doc.core_properties.title = "Report"
+    doc.add_heading("Scope", 1)
+    toc = '<w:docPartObj><w:docPartGallery w:val="Table of Contents"/></w:docPartObj>'
+    add_content_control(doc, text="Contents", props=toc)
+    add_content_control(doc, text="ACME Tower", props='<w:alias w:val="Project"/>')
+    path = tmp_path / "filled.docx"
+    doc.save(path)
+    assert tool.main(["check", str(path)]) == 0, capsys.readouterr().out
+
+    add_content_control(doc, text="Click here", props='<w:alias w:val="Client"/><w:showingPlcHdr/>')
+    add_content_control(doc, text="", props='<w:tag w:val="Date"/>')
+    doc.save(path)
+    capsys.readouterr()
+    assert tool.main(["check", str(path), "--format", "json"]) == 1
+    details = [f["detail"] for f in json.loads(capsys.readouterr().out)["findings"]]
+    assert sorted(details) == ["content control: Client", "content control: Date"]
 
 
 def test_rejects_wrong_input(tmp_path: Path) -> None:

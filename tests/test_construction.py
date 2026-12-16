@@ -51,6 +51,25 @@ def test_qto_groups_and_sums(
     assert out.read_text(encoding="utf-8").splitlines()[0] == "class,type,count,Length,NetVolume"
 
 
+def test_qto_counts_each_quantity_once_and_skips_dimensions(
+    sample_ifc_copy: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    for wall in model.by_type("IfcWall"):
+        q = ifcopenshell.api.pset.add_qto(model, product=wall, name="Qto_WallBaseQuantities")
+        ifcopenshell.api.pset.edit_qto(
+            model, qto=q, properties={"NetVolume": 1.5, "Length": 5.0, "Width": 0.2, "Height": 3.0}
+        )
+        # Revit-style duplicate set; a different NetVolume shows which set wins.
+        q = ifcopenshell.api.pset.add_qto(model, product=wall, name="BaseQuantities")
+        ifcopenshell.api.pset.edit_qto(model, qto=q, properties={"NetVolume": 9.0, "GrossArea": 15.0})
+    model.write(str(sample_ifc_copy))
+    args = [str(sample_ifc_copy), "--class", "IfcWall", "--group-by", "class", "--format", "json"]
+    assert qto.main(args) == 0
+    rows = json.loads(capsys.readouterr().out)["rows"]
+    assert rows == [{"class": "IfcWall", "count": 4, "GrossArea": 60.0, "Length": 20.0, "NetVolume": 6.0}]
+
+
 def test_qto_flags_missing_quantities(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert qto.main([str(sample_ifc), "--format", "json"]) == 1
     info = json.loads(capsys.readouterr().out)

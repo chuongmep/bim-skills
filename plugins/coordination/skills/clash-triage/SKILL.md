@@ -23,8 +23,8 @@ With `--output`, the summary table is also printed to stderr.
 ## What it does
 
 1. **Discipline per element** from the IFC class (`IfcDuctSegment` -> HVAC, `IfcBeam` ->
-   STR). Element names or model names containing drain/sewer/waste/storm map to DRN,
-   sprinkler/fire to FP.
+   STR). Element names containing drain/sewer/waste/storm map to DRN, sprinkler/fire to
+   FP (case-insensitive; the model file name is not used for keywords).
 2. **Responsible discipline** = the lower-ranked discipline of the pair (the more
    flexible system moves): STR 100 > ARC 80 > DRN 70 > HVAC 60 > PLU 50 > FP 40 > ELE 30 > OTHER 10.
    Both elements in one discipline = internal clash, that discipline fixes it.
@@ -37,13 +37,16 @@ With `--output`, the summary table is also printed to stderr.
    * `cell`: clashes are bucketed by location in a grid (`--cell` m in plan, `--cell-z`
      m vertically, default 5 m x 3 m): good for area-based meetings.
    * `none`: one issue per clash, annotated only.
+   * Closed and resolved clashes are never grouped or reopened: they pass through with
+     their own id and status.
 5. Groups are sorted by severity, then size. Each group issue lists its members in
    `data.members`, the responsible discipline in `assigned_to` (majority of members) and
    the deepest penetration in `data.max_distance`.
 
 ## Project rules
 
-Override any part with `--rules rules.json` (merged into the defaults):
+Override any part with `--rules rules.json` (merged into the defaults; your
+`disciplines` and `name_overrides` entries are checked before the default ones):
 
 ```json
 {

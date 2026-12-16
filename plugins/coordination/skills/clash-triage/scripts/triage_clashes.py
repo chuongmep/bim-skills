@@ -20,6 +20,11 @@ Rules (all overridable with ``--rules rules.json``):
   other clashes (one beam hit by 12 ducts = one issue); ``cell`` buckets clashes in a
   spatial grid (``--cell`` m in plan, ``--cell-z`` m in height); ``none`` keeps one issue
   per clash.
+  Closed and resolved clashes are never grouped: they pass through with their own id
+  and status.
+* **Project rules**: ``disciplines`` and ``name_overrides`` entries from ``--rules`` are
+  checked before the defaults. Name keywords match the element name (case-insensitive),
+  not the model file name.
 
 Examples::
 
@@ -111,12 +116,16 @@ DEFAULT_RULES: dict[str, Any] = {
             "IfcSensor",
         ],
     },
-    # Name/label keywords that override the class-based discipline (case-insensitive).
+    # Element-name keywords that override the class-based discipline (case-insensitive).
     "name_overrides": {"DRN": ["drain", "sewer", "waste", "soil", "storm"], "FP": ["sprinkler", "fire"]},
     "severity": {"critical": 0.10, "major": 0.025},
 }
 
 SEVERITY_ORDER = {"info": 0, "minor": 1, "major": 2, "critical": 3}
+# Issues in these states are passed through as they are, never regrouped (and so never reopened).
+DONE_STATUSES = {"closed", "resolved"}
+# First match wins in these maps, so project entries are checked before the defaults.
+ORDERED_RULES = ("disciplines", "name_overrides")
 
 
 def load_rules(path: Path | None) -> dict[str, Any]:
@@ -124,7 +133,9 @@ def load_rules(path: Path | None) -> dict[str, Any]:
     if path:
         user = json.loads(path.read_text(encoding="utf-8"))
         for key, value in user.items():
-            if isinstance(value, dict) and isinstance(rules.get(key), dict):
+            if isinstance(value, dict) and key in ORDERED_RULES and isinstance(rules.get(key), dict):
+                rules[key] = {**value, **{k: v for k, v in rules[key].items() if k not in value}}
+            elif isinstance(value, dict) and isinstance(rules.get(key), dict):
                 rules[key].update(value)
             else:
                 rules[key] = value
@@ -132,9 +143,11 @@ def load_rules(path: Path | None) -> dict[str, Any]:
 
 
 def discipline(element: dict[str, Any], rules: dict[str, Any]) -> str:
-    text = " ".join(str(element.get(k) or "") for k in ("name", "model")).lower()
+    # Only the element's own name: a model file name such as "Firestation-STR.ifc" says nothing
+    # about the element.
+    text = str(element.get("name") or "").lower()
     for disc, words in rules["name_overrides"].items():
-        if any(w in text for w in words):
+        if any(str(w).lower() in text for w in words):
             return disc
     cls = str(element.get("ifc_class") or "")
     for disc, prefixes in rules["disciplines"].items():
@@ -171,8 +184,22 @@ def severity_for(issue: dict[str, Any], rules: dict[str, Any]) -> str:
     return "minor"
 
 
-def element_key(e: dict[str, Any]) -> str:
-    return f"{e.get('model')}:{e.get('guid') or e.get('element_id') or e.get('name')}"
+def element_key(e: dict[str, Any], owner: str = "") -> str:
+    """Identity of an element. Without guid, element_id or path, a name (often a type name such
+    as "Basic Wall: Generic 200mm") is not unique, so the element is keyed to its issue ``owner``.
+    """
+    ident = e.get("guid") or e.get("element_id") or e.get("path")
+    if ident:
+        return f"{e.get('model')}:{ident}"
+    return f"{e.get('model')}:{owner}:{e.get('name')}"
+
+
+def issue_elements(issue: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    return [(element_key(e, f"{issue.get('id')}#{n}"), e) for n, e in enumerate(issue.get("elements", []))]
+
+
+def is_done(issue: dict[str, Any]) -> bool:
+    return str(issue.get("status") or "open").lower() in DONE_STATUSES
 
 
 def annotate(issues: list[dict[str, Any]], rules: dict[str, Any]) -> None:
@@ -190,15 +217,15 @@ def annotate(issues: list[dict[str, Any]], rules: dict[str, Any]) -> None:
 
 
 def group_by_element(issues: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    counts = Counter(element_key(e) for i in issues for e in i.get("elements", []))
+    counts = Counter(key for i in issues for key, _ in issue_elements(i))
     groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for issue in issues:
-        elements = issue.get("elements", [])
-        if not elements:
+        keys = [key for key, _ in issue_elements(issue)]
+        if not keys:
             groups["(no elements)"].append(issue)
             continue
-        anchor = max(elements, key=lambda e: (counts[element_key(e)], element_key(e)))
-        groups[element_key(anchor)].append(issue)
+        anchor = max(keys, key=lambda k: (counts[k], k))
+        groups[anchor].append(issue)
     return groups
 
 
@@ -227,8 +254,8 @@ def collapse(name: str, members: list[dict[str, Any]], n: int, by: str) -> dict[
     owner = owners.most_common(1)[0][0]
     elements: dict[str, dict[str, Any]] = {}
     for m in members:
-        for e in m.get("elements", []):
-            elements.setdefault(element_key(e), e)
+        for key, e in issue_elements(m):
+            elements.setdefault(key, e)
     locs = [m["location"] for m in members if m.get("location")]
     centre = [round(sum(c) / len(locs), 4) for c in zip(*locs, strict=False)] if locs else None
     if by == "element":
@@ -267,12 +294,16 @@ def triage(doc: dict[str, Any], rules: dict[str, Any], by: str, cell: float, cel
     if by == "none":
         out = issues
     else:
-        groups = group_by_element(issues) if by == "element" else group_by_cell(issues, cell, cell_z)
+        # Closed and resolved clashes keep their own issue and status; only live ones are grouped.
+        live = [i for i in issues if not is_done(i)]
+        done = [i for i in issues if is_done(i)]
+        groups = group_by_element(live) if by == "element" else group_by_cell(live, cell, cell_z)
         ordered = sorted(
             groups.items(),
             key=lambda kv: (-max(SEVERITY_ORDER.get(i["severity"], 0) for i in kv[1]), -len(kv[1]), kv[0]),
         )
         out = [collapse(name, members, n, by) for n, (name, members) in enumerate(ordered, 1)]
+        out += done
     return {
         "schema": "bim-skills/issues@1",
         "source": "coordination/clash-triage",

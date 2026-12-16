@@ -59,9 +59,14 @@ def inspect(path: Path, required_keys: list[str]) -> dict:
     examples: dict[str, list[str]] = {key: [] for key in required_keys}
     far = 0
     bbox = None
+    block_layers: set[int] = set()  # layers used only by block definition geometry
     for obj in model.Objects:
         attrs = obj.Attributes
         geometry = obj.Geometry
+        if attrs.Mode == rhino3dm.ObjectMode.InstanceDefinitionObject:
+            # geometry inside a block definition, not a model object: its instances count instead
+            block_layers.add(attrs.LayerIndex)
+            continue
         per_layer[attrs.LayerIndex] += 1
         per_type[type(geometry).__name__] += 1
         if not attrs.Name:
@@ -115,7 +120,9 @@ def inspect(path: Path, required_keys: list[str]) -> dict:
     leaf_empty = [
         la["path"]
         for la in layers
-        if la["objects"] == 0 and not any(o["path"].startswith(la["path"] + "::") for o in layers)
+        if la["objects"] == 0
+        and la["index"] not in block_layers
+        and not any(o["path"].startswith(la["path"] + "::") for o in layers)
     ]
     if leaf_empty:
         findings.append({"rule": "empty-layers", "detail": ", ".join(leaf_empty[:10])})
