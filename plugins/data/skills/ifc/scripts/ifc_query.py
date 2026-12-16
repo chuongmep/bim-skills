@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["ifcopenshell>=0.8.4"]
+# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
 # ///
 """Select IFC elements with an IfcOpenShell selector query and tabulate their values.
 
@@ -15,6 +15,10 @@ Examples::
 Columns are IfcOpenShell value queries: attribute names (``Name``, ``Tag``,
 ``PredefinedType``), ``Pset.Property`` / ``Qto.Quantity``, ``type.Name``,
 ``storey.Name``, ``container.Name``, ``material.Name``, ``class``, ``id``.
+
+``--si`` converts quantity columns (``Qto_WallBaseQuantities.NetVolume``) to SI with the
+file's unit for that quantity kind (LENGTHUNIT, AREAUNIT, VOLUMEUNIT, MASSUNIT). Without
+it, quantities are printed as stored in the file.
 """
 
 from __future__ import annotations
@@ -49,10 +53,82 @@ def value(element: ifcopenshell.entity_instance, query: str):
     return result
 
 
-def query(path: Path, selector: str, columns: list[str]) -> list[dict]:
+QUANTITY_UNITS = {
+    "IfcQuantityLength": "LENGTHUNIT",
+    "IfcQuantityArea": "AREAUNIT",
+    "IfcQuantityVolume": "VOLUMEUNIT",
+    "IfcQuantityWeight": "MASSUNIT",
+}
+
+
+def unit_to_si(unit) -> float:
+    """SI factor (m, m2, m3, kg) of one IFC named unit.
+
+    ifcopenshell.util.unit.calculate_unit_scale applies an SI prefix once and measures mass
+    from grams. Here the prefix applies to the metre before the exponent (MILLI SQUARE_METRE
+    is mm2, 1e-6 m2) and mass is in kilograms.
+    """
+    import ifcopenshell.util.unit as uu
+
+    scale = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        factor = unit.ConversionFactor
+        scale *= factor.ValueComponent.wrappedValue
+        unit = factor.UnitComponent
+    if unit is not None and unit.is_a("IfcSIUnit"):
+        power = {"SQUARE_METRE": 2, "CUBIC_METRE": 3}.get(unit.Name, 1)
+        scale *= uu.get_prefix_multiplier(unit.Prefix) ** power
+        if unit.Name == "GRAM":
+            scale /= 1000.0
+    return scale
+
+
+def project_unit_scale(model, unit_type: str) -> float:
+    """SI factor of the project's unit of one type (1.0 when the type is not assigned)."""
+    import ifcopenshell.util.unit as uu
+
+    unit = uu.get_project_unit(model, unit_type)
+    return unit_to_si(unit) if unit is not None else 1.0
+
+
+def si_factors(model) -> dict[str, float]:
+    return {u: project_unit_scale(model, u) for u in QUANTITY_UNITS.values()}
+
+
+def quantity_factor(element, column: str, factors: dict[str, float]) -> float | None:
+    """SI factor for a ``Qset.Quantity`` column, from the quantity's own class; else None."""
+    import ifcopenshell.util.element as eu
+
+    qset_name, _, name = column.partition(".")
+    if not name:
+        return None
+    for owner in (element, eu.get_type(element)):
+        if owner is None:
+            continue
+        qtos = eu.get_psets(owner, qtos_only=True, should_inherit=False).get(qset_name)
+        if not qtos or "id" not in qtos:
+            continue
+        for q in element.wrapped_data.file.by_id(qtos["id"]).Quantities or []:
+            if q.Name == name:
+                unit_type = QUANTITY_UNITS.get(q.is_a())
+                return factors[unit_type] if unit_type else None
+    return None
+
+
+def query(path: Path, selector: str, columns: list[str], si: bool = False) -> list[dict]:
     model = ifcopenshell.open(str(path))
     elements = ifcopenshell.util.selector.filter_elements(model, selector)
-    rows = [{col: value(e, col) for col in columns} for e in elements]
+    factors = si_factors(model) if si else {}
+    rows = []
+    for e in elements:
+        row = {col: value(e, col) for col in columns}
+        if si:
+            for col, val in row.items():
+                if isinstance(val, (int, float)) and not isinstance(val, bool):
+                    factor = quantity_factor(e, col, factors)
+                    if factor is not None:
+                        row[col] = val * factor
+        rows.append(row)
     rows.sort(key=lambda r: (str(r.get("class") or ""), str(r.get("Name") or ""), r.get("id") or 0))
     return rows
 
@@ -85,9 +161,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--count", action="store_true", help="print only the number of matches")
     parser.add_argument("--group-by", metavar="QUERY", help="count matches grouped by a value query")
     parser.add_argument("--limit", type=int, default=0, help="show at most N rows (0 = all)")
+    parser.add_argument("--si", action="store_true", help="convert quantity columns to m, m2, m3, kg")
     parser.add_argument("--format", choices=["table", "csv", "json"], default="table")
     parser.add_argument("-o", "--output", type=Path, help="write to a file instead of stdout")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if not args.ifc.is_file():
         print(f"error: {args.ifc} not found", file=sys.stderr)
@@ -96,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.group_by and args.group_by not in columns:
         columns = [*columns, args.group_by]
     try:
-        rows = query(args.ifc, args.selector, columns)
+        rows = query(args.ifc, args.selector, columns, args.si)
     except Exception as exc:  # selector syntax errors come from the lark parser
         print(f"error: invalid selector {args.selector!r}: {exc}", file=sys.stderr)
         return 2

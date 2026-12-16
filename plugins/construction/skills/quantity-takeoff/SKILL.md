@@ -1,6 +1,6 @@
 ---
 name: quantity-takeoff
-description: Takes off quantities from BIM models in a way that can be traced and checked - agreeing the measurement rules first (NRM, CESMM, national norms), what the model can and cannot give (net vs gross, openings, finishes, items not modelled), exporting base quantities, a takeoff script that groups IFC quantities by class, type and storey, reconciliation against manual or 2D takeoff, and a takeoff report with assumptions. Use when the user needs quantities or a bill of quantities from Revit or IFC models, checks model quantities, or prepares quantities for cost estimating. Not for pricing (cost-estimation) or 4D links (4d-scheduling).
+description: Takes off quantities from BIM models in a way that can be traced and checked - agreeing the measurement rules first (NRM, CESMM, national norms), what the model can and cannot give (net vs gross, openings, finishes, items not modelled), exporting base quantities, a takeoff script that groups IFC quantities by class, type and storey in SI units without double counting aggregates, reconciliation against manual or 2D takeoff, and a takeoff report with assumptions. Use when the user needs quantities or a bill of quantities from Revit or IFC models, checks model quantities, or prepares quantities for cost estimating. Not for pricing (see cost-estimation) or 4D links (see 4d-scheduling).
 ---
 
 # Quantity takeoff from BIM
@@ -10,6 +10,7 @@ description: Takes off quantities from BIM models in a way that can be traced an
 | Question | Why |
 |---|---|
 | Which measurement standard? (NRM 2, CESMM4, POMI, the national norm and its work codes) | It decides net or gross, deductions for openings, units and item breakdown |
+| Vietnam: the Ministry of Construction guidance on measuring quantities (Circular 11/2021/TT-BXD as amended, check the current text) and the norm work codes (`AF.xxxxx` for concrete...) | Use the norm work code as the item code so `cost-estimation` can price it |
 | Which model, which version, which LOD? | Quantities are only as good as the model; record the source |
 | Which items are **not** modelled? (rebar, formwork, finishes, small fixings, temporary works) | They need another method: ratios, 2D takeoff or the specialist |
 | How are items coded? (classification, work breakdown, cost codes) | So quantities map to bill items without retyping |
@@ -38,7 +39,17 @@ such as `Width`, `Height`, `Depth` or `Thickness` are left out, because their su
 a group means nothing. Each quantity name is counted once per element: from a standard
 `Qto_*` set when one has it, else from the first other set in name order, so a value
 exported in both `Qto_WallBaseQuantities` and `BaseQuantities` is not doubled.
-It prints the length unit (in metres) because quantities are in the project units.
+Values are converted to SI per kind of quantity: lengths with the project LENGTHUNIT,
+areas with AREAUNIT, volumes with VOLUMEUNIT, weights with MASSUNIT (in kg), or with the
+quantity's own unit when it has one. A Revit export in millimetres usually has areas in
+m² and volumes in m³ already, so the length scale must never be squared or cubed. The
+column names carry the unit (`Length_m`, `NetArea_m2`, `NetVolume_m3`, `NetWeight_kg`).
+
+Aggregates are counted once, on their parts: when a curtain wall, stair, roof or
+`IfcElementAssembly` and its parts are both selected, the parent is left out (listed in
+`aggregates_skipped`) and the parts take the parent's storey. Select the parent class
+alone to measure it as one item.
+
 Elements without quantity sets are listed as `missing-quantities` (exit code 1): do not
 issue totals until they are resolved or excluded on purpose.
 
@@ -51,7 +62,9 @@ issue totals until they are resolved or excluded on purpose.
 * **Reconcile:** compare 3 to 5 major items with a manual or 2D takeoff. A difference
   above the agreed tolerance (for example 3 %) needs an explanation.
 * **Double counting:** finishes modelled both as layers and as separate elements;
-  structural and architectural models both containing the slabs.
+  structural and architectural models both containing the slabs; an aggregate and its
+  parts both carrying quantities (the script counts the parts only; check any other tool
+  does the same).
 
 ## 5. Report
 

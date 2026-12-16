@@ -66,7 +66,7 @@ class ClashTest:
     mode: str = "intersection"
     a: Selection = field(default_factory=Selection)
     b: Selection | None = None
-    tolerance: float = 0.002
+    tolerance: float = 0.01
     clearance: float = 0.05
     dup_tolerance: float = 0.001
     severity: str | None = None
@@ -174,6 +174,10 @@ def run_test(test: ClashTest, models: list[LoadedModel], geo: GeometryIndex) -> 
     self_check = test.b is None
     _log(f"[{test.name}] {test.mode}: A={len(set_a)} B={len(set_b)} element(s)")
     if not set_a or not set_b:
+        empty = [s for s, items in (("A", set_a), ("B", set_b)) if not items]
+        globs = [s for s, sel in (("A", test.a), ("B", test.b)) if sel and sel.models]
+        reason = "model globs match no loaded file" if globs else "selection matches no element"
+        _log(f"[{test.name}] skipped: set {'/'.join(empty)} is empty ({reason})")
         return []
 
     for m in models:
@@ -201,8 +205,8 @@ def run_test(test: ClashTest, models: list[LoadedModel], geo: GeometryIndex) -> 
             continue
         ea, eb = ma.ifc.by_id(c.a.id()), mb.ifc.by_id(c.b.id())
         pair = frozenset({(ma.name, ea.id()), (mb.name, eb.id())})
-        if len(pair) < 2 or (self_check and pair in seen):
-            continue  # same element, or B-vs-A repeat of an A-vs-B self-check result
+        if len(pair) < 2 or pair in seen:
+            continue  # same element, or the B-vs-A repeat of a pair (self-check or overlapping sets)
         seen.add(pair)
         p1, p2 = [float(x) for x in c.p1], [float(x) for x in c.p2]
         refs = [_element_ref(ma, ea), _element_ref(mb, eb)]
@@ -286,7 +290,10 @@ def to_issues(results: list[dict[str, Any]], models: list[LoadedModel]) -> dict[
     issues = []
     for n, r in enumerate(results, start=1):
         a, b = r["a"], r["b"]
+        category = "clash"
         if r["mode"] == "duplicates":
+            # Same category as model-health-check H05, so qaqc-report counts duplicates in one cell.
+            category = "geometry"
             description = f"Duplicate {a['ifc_class']}: identical bounding box (test '{r['test']}')"
         elif r["mode"] == "clearance":
             description = f"Clearance clash, distance {r['distance']:.3f} m (test '{r['test']}')"
@@ -299,7 +306,7 @@ def to_issues(results: list[dict[str, Any]], models: list[LoadedModel]) -> dict[
                 "id": f"CL-{n:04d}",
                 "title": f"{_label(a)} x {_label(b)}",
                 "description": description,
-                "category": "clash",
+                "category": category,
                 "severity": r["severity"],
                 "status": "open",
                 "location": r["location"],
@@ -394,7 +401,7 @@ def load_config(path: Path) -> list[ClashTest]:
                 mode=mode,
                 a=_selection(merged.get("a"), f"test #{i + 1} 'a'") or Selection(),
                 b=_selection(merged.get("b"), f"test #{i + 1} 'b'"),
-                tolerance=float(merged.get("tolerance", 0.002)),
+                tolerance=float(merged.get("tolerance", 0.01)),
                 clearance=float(merged.get("clearance", 0.05)),
                 dup_tolerance=float(merged.get("dup_tolerance", 0.001)),
                 severity=merged.get("severity"),
@@ -418,7 +425,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--b", help="selector query for set B (default: A against itself)")
     p.add_argument("--a-models", nargs="*", help="glob(s) of model file names for set A")
     p.add_argument("--b-models", nargs="*", help="glob(s) of model file names for set B")
-    p.add_argument("--tolerance", type=float, default=0.002, help="intersection: min penetration in m")
+    p.add_argument(
+        "--tolerance", type=float, default=0.01, help="intersection: min penetration in m (default 0.01)"
+    )
     p.add_argument("--clearance", type=float, default=0.05, help="clearance: required gap in m")
     p.add_argument("--dup-tolerance", type=float, default=0.001, help="duplicates: bbox tolerance in m")
     p.add_argument("--name", default=None, help="test name used in reports")
@@ -434,6 +443,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         import ifcopenshell
 

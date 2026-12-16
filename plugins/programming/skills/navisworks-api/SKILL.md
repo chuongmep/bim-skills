@@ -1,6 +1,6 @@
 ---
 name: navisworks-api
-description: Programs Autodesk Navisworks Manage and Simulate - the .NET API (plug-in types AddInPlugin, DockPanePlugin, EventWatcherPlugin, ToolPlugin; ribbon and deployment folders), the document and model tree (ModelItem, properties, Search with SearchConditions, selection sets), the Clash Detective API (tests, results, groups, statuses, running tests), out-of-process automation and batch conversion to NWC/NWD, and the COM API bridge for writing custom properties. Use when the user writes Navisworks plug-ins, automates clash tests or reports, extracts model properties, or batch-builds NWD files. Not for clash process and rules (coordination plugin).
+description: Programs Autodesk Navisworks Manage and Simulate in C# - the .NET API (plug-in types AddInPlugin, DockPanePlugin, EventWatcherPlugin, ToolPlugin; ribbon and deployment folders), the document and model tree (ModelItem, properties, Search with SearchConditions, selection sets), the Clash Detective API (Manage only - tests, results, groups, statuses, running tests, export to issues JSON), out-of-process automation and batch conversion to NWC/NWD, and the COM API bridge for writing custom properties. Use when the user writes Navisworks plug-in or automation code (C#, .NET, NavisworksApplication), automates clash tests from code, extracts model properties programmatically, or batch-builds NWD files. Not for running Clash Detective in the UI, clash rules, search-set set-up or converting clash XML reports (navisworks-clash), nor for clash process and triage (clash-detection, clash-triage).
 ---
 
 # Navisworks API
@@ -39,8 +39,15 @@ public class ClashExport : AddInPlugin
   ribbon from a XAML file).
 * **Deploy:** copy to `<Navisworks install>\Plugins\<Name>\<Name>.dll`. The folder name
   must match the DLL name. For several versions, use an autoloader bundle in
-  `%APPDATA%\Autodesk\ApplicationPlugins`. Navisworks plug-ins target .NET Framework;
-  check the framework for each release.
+  `%APPDATA%\Autodesk\ApplicationPlugins`. Plug-ins target **.NET Framework 4.8**
+  (Navisworks 2024-2026; 2027 unverified, check the SDK readme), and a binary works only
+  in the major release it was built for: one build per release. Table for all Autodesk
+  hosts: `references/porting.md` in the `revit-api` skill.
+* **Products:** the .NET and Automation APIs work in Manage and Simulate, but **Clash
+  Detective, and so the Clash API, is in Manage only**; guard `doc.GetClash()` (null check
+  and try/catch) and tell Simulate users the command needs Manage.
+  Freedom has no API. Automation starts a licensed Navisworks on the machine that runs the
+  job (a build server needs its own licence and installation).
 
 ## Model tree and properties
 
@@ -65,7 +72,19 @@ public class ClashExport : AddInPlugin
 * Selection: `doc.CurrentSelection.CopyFrom(items)`. Saved selection and search sets are
   in `doc.SelectionSets`.
 * Property names depend on the source format (Revit, IFC, DWG). Look at the Properties
-  window first, and use the internal names where the display names are localised.
+  window first. Display names are localised, so code that must run on a non-English
+  Navisworks searches by **internal names**. Show them with Options > Interface >
+  Developer > *Show internal property names*, then:
+
+  ```csharp
+  // Revit category, language-independent (confirm both names in your model first)
+  search.SearchConditions.Add(
+      SearchCondition.HasPropertyByName("LcRevitData_Element", "LcRevitPropertyElementCategory")
+          .EqualValue(VariantData.FromDisplayString("Walls")));
+  ```
+
+  The value can still be localised (a German Revit export says `Wände`); compare against
+  the values in your model.
 
 ## Clash Detective
 
@@ -78,7 +97,27 @@ public class ClashExport : AddInPlugin
   `CreatedTime`, and the approval fields. Group with the matrix and triage rules in the
   coordination plugin.
 * Export the results to BCF or a table for the issue tracker, with the result GUID so the
-  next run can be matched.
+  next run can be matched. To issues JSON (`docs/conventions.md` format, read by
+  `clash-triage` and `bcf-workflow`):
+
+  ```csharp
+  double toMetres = UnitConversion.ScaleFactor(doc.Units, Units.Meters);
+  foreach (var result in test.Children.OfType<ClashResult>())   // also walk ClashResultGroup.Children
+  {
+      var c = result.Center;
+      issues.Add(new {
+          id = result.Guid.ToString(), title = result.DisplayName, category = "clash",
+          severity = "major",
+          status = result.Status switch {
+              ClashResultStatus.Reviewed => "in-progress", ClashResultStatus.Approved => "closed",
+              ClashResultStatus.Resolved => "resolved", _ => "open" },   // same map as navisworks-clash
+          location = new[] { c.X * toMetres, c.Y * toMetres, c.Z * toMetres },
+          data = new { distance_m = result.Distance * toMetres, test = test.DisplayName } });
+  }
+  ```
+
+  `Center` is in model coordinates, so `location` is world metres only if the models were
+  appended in shared coordinates. `Distance` is negative for penetrations.
 
 ## Automation (out of process)
 

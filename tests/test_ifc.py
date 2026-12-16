@@ -261,18 +261,69 @@ def test_bcf_rejects_non_zip(tmp_path: Path) -> None:
     assert bcf_tool.main(["list", str(fake)]) == 2
 
 
+def _bcf_from(tmp_path: Path, name: str, doc: dict, *extra: str) -> list[dict]:
+    src, out = tmp_path / f"{name}.json", tmp_path / f"{name}.bcf"
+    src.write_text(json.dumps(doc), encoding="utf-8")
+    assert bcf_tool.main(["from-issues", str(src), "-o", str(out), *extra]) == 0
+    return bcf_tool.read_topics(out)
+
+
+def test_bcf_guid_follows_key_not_renumbered_id(tmp_path: Path) -> None:
+    """Round 2 renumbers CL-0001 to a different clash: it must not reuse round 1's topic."""
+    one = {**ISSUES["issues"][0], "data": {"key": "aaa111"}}
+    round1 = _bcf_from(tmp_path, "r1", {**ISSUES, "issues": [one]})
+    other = {**one, "title": "Column x Pipe", "data": {"key": "bbb222"}}
+    round2 = _bcf_from(tmp_path, "r2", {**ISSUES, "issues": [other]})
+    assert round1[0]["guid"] != round2[0]["guid"]
+    moved = {**one, "id": "CL-0007"}  # same clash, new number: same topic
+    round3 = _bcf_from(tmp_path, "r3", {**ISSUES, "issues": [moved]})
+    assert round3[0]["guid"] == round1[0]["guid"]
+    elsewhere = _bcf_from(tmp_path, "p2", {**ISSUES, "issues": [one]}, "--project", "P002")
+    assert elsewhere[0]["guid"] != round1[0]["guid"]
+
+
+def test_bcf_round_trip_keeps_key_and_location(tmp_path: Path) -> None:
+    issue = {**ISSUES["issues"][0], "data": {"key": "abc123def456"}}
+    src, bcf_path, back = tmp_path / "i.json", tmp_path / "i.bcf", tmp_path / "b.json"
+    src.write_text(json.dumps({**ISSUES, "issues": [issue]}), encoding="utf-8")
+    assert bcf_tool.main(["from-issues", str(src), "-o", str(bcf_path)]) == 0
+    assert bcf_tool.main(["to-issues", str(bcf_path), "-o", str(back)]) == 0
+    (restored,) = json.loads(back.read_text(encoding="utf-8"))["issues"]
+    assert restored["data"]["key"] == "abc123def456"
+    assert restored["description"] == "Hard clash"
+    assert restored["location"] == pytest.approx([5.0, 3.0, 2.75], abs=1e-3)
+
+
+def test_bcf_rejects_foreign_json(tmp_path: Path) -> None:
+    src, out = tmp_path / "x.json", tmp_path / "x.bcf"
+    src.write_text(json.dumps({"issues": ISSUES["issues"]}), encoding="utf-8")
+    assert bcf_tool.main(["from-issues", str(src), "-o", str(out)]) == 2
+    assert not out.exists()
+
+
 # --------------------------------------------------------------------------- cobie-handover
 def test_cobie_extract_xlsx(sample_ifc: Path, tmp_path: Path) -> None:
     from openpyxl import load_workbook
 
     out = tmp_path / "cobie.xlsx"
-    assert cobie.main([str(sample_ifc), "-o", str(out), "--created-by", "fm@example.com"]) == 0
+    # 1: the sample model has gaps (missing serial numbers, chair without a space).
+    assert cobie.main([str(sample_ifc), "-o", str(out), "--created-by", "fm@example.com"]) == 1
     workbook = load_workbook(out)
-    assert workbook.sheetnames == ["Facility", "Floor", "Space", "Type", "Component", "Gaps"]
+    assert workbook.sheetnames == [
+        "Contact",
+        "Facility",
+        "Floor",
+        "Space",
+        "Zone",
+        "Type",
+        "Component",
+        "System",
+        "Gaps",
+    ]
     floors = [row[0] for row in workbook["Floor"].iter_rows(min_row=2, values_only=True)]
     assert floors == ["Level 1", "Level 2"]
     components = {row[0] for row in workbook["Component"].iter_rows(min_row=2, values_only=True)}
-    assert components == {"DUC-400x300-01", "Chair"}
+    assert components == {"Chair"}  # duct segments are System members, not Components
     assert workbook["Space"]["E2"].value == "Level 1"  # FloorName
     assert workbook["Gaps"].max_row > 1
 
@@ -283,7 +334,7 @@ def test_cobie_extract_csv(sample_ifc: Path, tmp_path: Path) -> None:
         cobie.main(
             [str(sample_ifc), "-o", str(out), "--format", "csv", "--component-classes", "IfcFurniture"]
         )
-        == 0
+        == 1
     )
     rows = list(csv.DictReader((out / "Component.csv").open(encoding="utf-8")))
     assert [r["Name"] for r in rows] == ["Chair"]
@@ -337,3 +388,86 @@ def test_cobie_converts_lengths_and_areas_to_si(area_unit_prefix: str | None) ->
     (chair,) = sheets["Component"]
     assert chair["WarrantyStartDate"] == "2025-01-01"
     assert chair["InstallationDate"] == ""  # not the warranty start date
+
+
+def test_ids_booleans_upper_case_and_measures_numeric(tmp_path: Path) -> None:
+    spec = {
+        "title": "t",
+        "specifications": [
+            {
+                "name": "s",
+                "applicability": [
+                    {"entity": "IfcWall"},
+                    {"property": "Pset_WallCommon.IsExternal", "datatype": "IfcBoolean", "value": "true"},
+                ],
+                "requirements": [
+                    {"property": "Pset_WallCommon.LoadBearing", "datatype": "IfcBoolean", "value": False},
+                    {"property": "P.Power", "datatype": "IfcPowerMeasure", "value": {"min": 10}},
+                ],
+            }
+        ],
+    }
+    src, out = tmp_path / "s.json", tmp_path / "s.ids"
+    src.write_text(json.dumps(spec), encoding="utf-8")
+    assert ids_build.main([str(src), "-o", str(out)]) == 0
+    xml = out.read_text(encoding="utf-8")
+    assert "<simpleValue>TRUE</simpleValue>" in xml and "<simpleValue>FALSE</simpleValue>" in xml
+    assert ">true<" not in xml and ">false<" not in xml
+    assert 'base="xs:double"' in xml
+
+
+# --------------------------------------------------------------------------- ifc regressions
+def test_bulk_edit_keeps_leading_zeros(sample_ifc_copy: Path, tmp_path: Path) -> None:
+    out = tmp_path / "codes.ifc"
+    args = [
+        str(sample_ifc_copy),
+        "IfcWall",
+        "--set-property",
+        "Pset_WallCommon.Reference=007",
+        "--set-property",
+        "ACME_Common.Code=0042",
+        "--set-property",
+        "ACME_Common.Text=str:12",
+        "--set-property",
+        "ACME_Common.Count=12",
+        "-o",
+        str(out),
+    ]
+    assert bulk_edit.main(args) == 0
+    wall = ifcopenshell.open(str(out)).by_type("IfcWall")[0]
+    psets = ifcopenshell.util.element.get_psets(wall)
+    assert psets["Pset_WallCommon"]["Reference"] == "007"
+    assert psets["ACME_Common"]["Code"] == "0042"
+    assert psets["ACME_Common"]["Text"] == "12"
+    assert psets["ACME_Common"]["Count"] == 12
+
+
+def test_scripts_reject_broken_ifc_with_2(tmp_path: Path) -> None:
+    broken = tmp_path / "broken.ifc"
+    broken.write_text("ISO-10303-21;\nnot really\n", encoding="utf-8")
+    assert summary.main([str(broken)]) == 2
+    assert bulk_edit.main([str(broken), "IfcWall", "--delete", "--dry-run"]) == 2
+
+
+def test_query_si_converts_quantities_by_kind(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import ifcopenshell.api
+
+    f = ifcopenshell.file(schema="IFC4")
+    run = ifcopenshell.api.run
+    run("root.create_entity", f, ifc_class="IfcProject", name="P")
+    units = [
+        run("unit.add_si_unit", f, unit_type="LENGTHUNIT", prefix="MILLI"),
+        run("unit.add_si_unit", f, unit_type="AREAUNIT"),
+        run("unit.add_si_unit", f, unit_type="VOLUMEUNIT"),
+    ]
+    run("unit.assign_unit", f, units=units)
+    slab = run("root.create_entity", f, ifc_class="IfcSlab", name="S1")
+    qto = run("pset.add_qto", f, product=slab, name="Qto_SlabBaseQuantities")
+    run("pset.edit_qto", f, qto=qto, properties={"Width": 250.0, "NetVolume": 7.5})
+    path = tmp_path / "mm.ifc"
+    f.write(str(path))
+    cols = ["-c", "Qto_SlabBaseQuantities.Width", "-c", "Qto_SlabBaseQuantities.NetVolume"]
+    assert query.main([str(path), "IfcSlab", *cols, "--si", "--format", "json"]) == 0
+    (row,) = json.loads(capsys.readouterr().out)
+    assert row["Qto_SlabBaseQuantities.Width"] == pytest.approx(0.25)
+    assert row["Qto_SlabBaseQuantities.NetVolume"] == pytest.approx(7.5)  # m3, not 7.5e-9

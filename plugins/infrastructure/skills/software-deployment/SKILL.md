@@ -32,13 +32,16 @@ description: Packages and mass-deploys design software on Windows - Microsoft In
 | Frozen | Projects that must stay on a version | Until project milestone |
 
 Annual versions: project teams decide the version at project start (in the BEP); install new versions **side by side** and keep old ones while projects need them. Updates within a version follow the rings; avoid changing the update level mid-milestone.
+Vendor self-updaters bypass the rings: on managed machines, control or hide Autodesk
+Access (Autodesk's in-version update app) and similar tools using the vendor's admin
+options (check what the current version offers), and ship updates as packages instead.
 
 ## 4. Add-ins and content
 
 | Location | Use |
 |---|---|
-| `%ProgramData%\...` (per machine) | Firm-standard add-ins, deployed as admin; users cannot change them |
-| `%AppData%\...` (per user) | User-selected or pilot add-ins; no admin needed |
+| Per machine: Revit `%ProgramData%\Autodesk\Revit\Addins\<year>`; bundles `%ProgramData%\Autodesk\ApplicationPlugins\<name>.bundle` (Revit, AutoCAD and others) | Firm-standard add-ins, deployed as admin; users cannot change them |
+| Per user: Revit `%AppData%\Autodesk\Revit\Addins\<year>`; bundles `%AppData%\Autodesk\ApplicationPlugins` | User-selected or pilot add-ins; no admin needed |
 | Network or synced library | Templates, families, settings files pointed to by deployed config |
 
 See `revit-api` (deployment reference) for load locations and installer formats. Deploy one version of an add-in per host version; remove the old one in the same package.

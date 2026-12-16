@@ -26,7 +26,7 @@ tools. Use draw.io (`.drawio`) only when users will edit the diagram by hand.
   uses the same direction. Arrows always point forwards. Loops go back explicitly.
 * **Shapes:** rectangle for a step, diamond for a decision (label the exits Yes/No),
   stadium shape for start and end, cylinder for data stores.
-* **Labels:** steps start with a verb ("Review drawings"). Decisions are questions ("Approved?").
+* **Labels:** steps start with a verb ("Review request"). Decisions are questions ("Approved?").
   Keep each label under about 6 words.
 * **Colour:** at most 3 colours plus grey, used for meaning (status, owner) and not
   decoration. Define them once with `classDef` and reuse them. Do not rely on colour
@@ -59,6 +59,10 @@ npx -y @mermaid-js/mermaid-cli -i diagram.mmd -o diagram.svg   # or .png; fails 
   nothing is invented.
 * For slides or documents, export SVG (or PNG at 2x), and use the organisation's colours
   if a template is in use.
+
+If `mermaid-cli` fails to download Chromium (offline, behind a proxy), point it at an
+installed browser with `PUPPETEER_EXECUTABLE_PATH=/path/to/chrome`, or paste the source
+into https://mermaid.live to check the syntax and export the image there.
 
 Hand over the source (`.mmd` or `.drawio`) together with the image, so the diagram can be
 updated later.

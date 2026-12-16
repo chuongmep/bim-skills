@@ -1,6 +1,6 @@
 ---
 name: daylight-solar
-description: Runs daylight, glare, sun-hours and solar radiation studies from BIM and Rhino models - choosing metrics (daylight factor, sDA and ASE, UDI, EN 17037 levels, glare DGP), preparing geometry and materials (reflectance, glazing transmittance), sensor grids, tools (Radiance-based Ladybug Tools and Honeybee, ClimateStudio, Revit Insight lighting, IES VE), sun path and shadow studies, solar radiation on roofs and facades for PV and shading design, and reporting against targets. Use when the user analyses daylight or glare, checks a design against a daylight standard or certification credit, studies shadows on neighbours, or sizes PV from solar radiation. Not for energy simulation (energy-modeling).
+description: Runs daylight, glare, sun-hours and solar radiation studies from BIM and Rhino models - choosing metrics (daylight factor, sDA and ASE, UDI, EN 17037 levels, glare DGP), preparing geometry and materials (reflectance, glazing transmittance), sensor grids, tools (Radiance-based Ladybug Tools and Honeybee, ClimateStudio, Revit Lighting Analysis, IES VE), sun path and shadow studies, solar radiation on roofs and facades for PV and shading design, and reporting against targets. Use when the user analyses daylight or glare, checks a design against a daylight standard or certification credit, studies shadows on neighbours, or sizes PV from solar radiation. Not for energy simulation (energy-modeling).
 ---
 
 # Daylight and solar studies
@@ -26,18 +26,22 @@ use those exactly when the study is for a credit.
 * Assign **materials**: reflectance of surfaces (for example ceiling ~0.8, walls ~0.5,
   floor ~0.2 if not specified) and **visible transmittance** of glazing from the product
   data. Record the values used.
-* Sensor grids at work-plane height (0.75–0.85 m, as the metric requires), with spacing
-  and edge offset as the standard sets.
+* Sensor grids at the height, spacing and edge offset the metric sets (LM-83: 0.76 m,
+  at most 0.6 m spacing; EN 17037: 0.85 m, EN 12464-1 grid, 0.5 m border). Full table
+  per metric, with sky and Radiance settings: [references/metric-settings.md](references/metric-settings.md).
 * Orientation and location from the project coordinates; weather file for the site.
 
 ## 3. Tools
 
 * **Ladybug Tools / Honeybee** (Grasshopper, free, Radiance and EnergyPlus engines):
   sun path, radiation, annual daylight, glare.
-* **ClimateStudio** (Rhino), **IES VE**, **DIALux evo** (also electric lighting),
-  **Revit Insight lighting** (cloud, quick checks).
-* Use the Radiance parameters the method requires (ambient bounces at least as the method
-  states); low-quality settings give wrong numbers fast.
+* **ClimateStudio** (Rhino), **IES VE**, **DIALux evo** (also electric lighting).
+* **Revit Lighting Analysis** (Analyze tab, runs on Autodesk cloud, quick illuminance
+  and LEED-style checks; documented for Revit 2026, unavailable for Revit 2019 and older).
+  Autodesk's Insight *energy* analysis is retired; see `energy-modeling`.
+* Use the Radiance parameters the method requires (for example at least 6 ambient
+  bounces for LM-83 sDA, direct sun only for ASE); low-quality settings give wrong
+  numbers fast. Record them in the report.
 
 ## 4. Sun and shadow
 
@@ -60,7 +64,9 @@ use those exactly when the study is for a credit.
 
 Metric and target, sky and weather data, model simplifications, material values, grid
 settings, results as plans with the percentage of area passing, glare views if needed,
-and the design changes tested. Keep the inputs so the study can be rerun after design
+and the design changes tested. Use one row per space and metric with target, result,
+area passing and pass/fail (example table in
+[references/metric-settings.md](references/metric-settings.md)). Keep the inputs so the study can be rerun after design
 changes.
 
 ## Units

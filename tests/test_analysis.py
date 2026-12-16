@@ -7,8 +7,11 @@ import math
 from pathlib import Path
 
 import ifcopenshell
+import ifcopenshell.api.aggregate
 import ifcopenshell.api.material
 import ifcopenshell.api.pset
+import ifcopenshell.api.root
+import ifcopenshell.api.unit
 import pytest
 from conftest import load_script
 
@@ -106,3 +109,185 @@ def test_batch_rejects_bad_flow(row: str, tmp_path: Path) -> None:
     rows = tmp_path / "rows.csv"
     rows.write_text(f"id,system,flow,flow_unit\n{row}\n", encoding="utf-8")
     assert mep.main(["batch", str(rows)]) == 2
+
+
+def _tonne_model(path: Path) -> Path:
+    """Model in tonnes and mm2/mm3 with a curtain wall made of two plates."""
+    api = ifcopenshell.api
+    m = ifcopenshell.file(schema="IFC4")
+    api.root.create_entity(m, ifc_class="IfcProject", name="P")
+    kg = m.createIfcSIUnit(None, "MASSUNIT", "KILO", "GRAM")
+    tonne = m.createIfcConversionBasedUnit(
+        m.createIfcDimensionalExponents(0, 1, 0, 0, 0, 0, 0),
+        "MASSUNIT",
+        "tonne",
+        m.createIfcMeasureWithUnit(m.createIfcMassMeasure(1000.0), kg),
+    )
+    units = [
+        m.createIfcSIUnit(None, "LENGTHUNIT", "MILLI", "METRE"),
+        m.createIfcSIUnit(None, "AREAUNIT", "MILLI", "SQUARE_METRE"),
+        m.createIfcSIUnit(None, "VOLUMEUNIT", "MILLI", "CUBIC_METRE"),
+        tonne,
+    ]
+    api.unit.assign_unit(m, units=units)
+    glass = api.material.add_material(m, name="Glass")
+    steel = api.material.add_material(m, name="Steel S355")
+    cw = api.root.create_entity(m, ifc_class="IfcCurtainWall", name="CW-1")
+    api.material.assign_material(m, products=[cw], material=glass)
+    q = api.pset.add_qto(m, product=cw, name="Qto_CurtainWallQuantities")
+    api.pset.edit_qto(m, qto=q, properties={"GrossSideArea": 4.0e6})
+    plates = []
+    for i in range(2):
+        plate = api.root.create_entity(m, ifc_class="IfcPlate", name=f"PL-{i}")
+        api.material.assign_material(m, products=[plate], material=glass)
+        q = api.pset.add_qto(m, product=plate, name="Qto_PlateBaseQuantities")
+        api.pset.edit_qto(m, qto=q, properties={"GrossArea": 2.0e6})  # 2 m2 in mm2
+        plates.append(plate)
+    api.aggregate.assign_object(m, products=plates, relating_object=cw)
+    beam = api.root.create_entity(m, ifc_class="IfcBeam", name="B-1")
+    api.material.assign_material(m, products=[beam], material=steel)
+    q = api.pset.add_qto(m, product=beam, name="Qto_BeamBaseQuantities")
+    api.pset.edit_qto(m, qto=q, properties={"NetWeight": 2.0, "NetVolume": 1.0e9})  # 2 t, 1 m3
+    unnamed = api.material.add_material(m, name="x")
+    unnamed.Name = ""  # Name is mandatory but exporters write empty strings
+    col = api.root.create_entity(m, ifc_class="IfcColumn", name="C-1")
+    api.material.assign_material(m, products=[col], material=unnamed)
+    m.write(str(path))
+    return path
+
+
+def test_carbon_units_and_aggregates(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = _tonne_model(tmp_path / "t.ifc")
+    factors = tmp_path / "f.csv"
+    factors.write_text("material,unit,factor,density\nGlass,m2,10,\nSteel*,kg,1.5,7850\n", encoding="utf-8")
+    out = tmp_path / "el.csv"
+    assert carbon.main([str(path), str(factors), "--format", "json", "--elements-csv", str(out)]) == 1
+    r = json.loads(capsys.readouterr().out)
+    by = {row["material"]: row["kgCO2e"] for row in r["by_material"]}
+    # 2 plates x 2 m2 x 10 (the curtain wall itself is not counted again); 2 t = 2000 kg x 1.5
+    assert by == {"Glass": pytest.approx(40.0), "Steel S355": pytest.approx(3000.0)}
+    assert r["aggregates_skipped"] == ["IfcCurtainWall CW-1"]
+    assert {f["rule"] for f in r["findings"]} == {"no-factor"}
+    assert "(unnamed material)" in r["findings"][0]["detail"]
+    lines = out.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "GlobalId,class,name,material,quantity,unit,kgCO2e" and len(lines) == 4
+
+
+def test_carbon_unit_scale_squares_prefix() -> None:
+    m = ifcopenshell.file(schema="IFC4")
+    assert carbon.unit_to_si(m.createIfcSIUnit(None, "AREAUNIT", "MILLI", "SQUARE_METRE")) == pytest.approx(
+        1e-6
+    )
+    assert carbon.unit_to_si(m.createIfcSIUnit(None, "VOLUMEUNIT", "MILLI", "CUBIC_METRE")) == pytest.approx(
+        1e-9
+    )
+    assert carbon.unit_to_si(m.createIfcSIUnit(None, "MASSUNIT", "KILO", "GRAM")) == pytest.approx(1.0)
+
+
+def test_carbon_compute_volume_from_geometry(
+    sample_ifc_copy: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    m = ifcopenshell.open(str(sample_ifc_copy))
+    slab = m.by_type("IfcSlab")[0]
+    ifcopenshell.api.material.assign_material(
+        m, products=[slab], material=ifcopenshell.api.material.add_material(m, name="Concrete C30/37")
+    )
+    m.write(str(sample_ifc_copy))
+    factors = tmp_path / "f.csv"
+    factors.write_text(FACTORS, encoding="utf-8")
+    carbon.main([str(sample_ifc_copy), str(factors), "--format", "json"])
+    before = json.loads(capsys.readouterr().out)
+    assert any("SLB-200-L2" in d for f in before["findings"] for d in f["detail"])
+    carbon.main([str(sample_ifc_copy), str(factors), "--format", "json", "--compute-volume"])
+    after = json.loads(capsys.readouterr().out)
+    concrete = {row["material"]: row["kgCO2e"] for row in after["by_material"]}["Concrete C30/37"]
+    assert concrete > 0
+
+
+def test_batch_normalises_system_and_unit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    rows = tmp_path / "rows.csv"
+    rows.write_text("id,system,flow,flow_unit\nA,Duct,100,\nB,PIPE,1,L/S\n", encoding="utf-8")
+    assert mep.main(["batch", str(rows), "--aspect", "3", "--format", "json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out[0]["system"] == "duct" and out[0]["flow_m3_s"] == pytest.approx(0.1)
+    a, b = (int(x) for x in out[0]["rectangular_mm"].split("x"))
+    assert a >= 3 * b - 50
+    rows.write_text("id,system,flow,flow_unit\nA,water,1,l/s\n", encoding="utf-8")
+    assert mep.main(["batch", str(rows)]) == 2
+    assert "line 2: unknown system" in capsys.readouterr().err
+
+
+def test_overrides_and_regime(capsys: pytest.CaptureFixture[str]) -> None:
+    args = ["pipe", "--flow", "1", "--material", "ppr", "--sizes", "20.4,26,32.6,40.8", "--format", "json"]
+    assert mep.main(args) == 0
+    r = json.loads(capsys.readouterr().out)[0]
+    assert r["size"].startswith("ID")
+    smooth = mep.evaluate(1e-3, 0.0326, {**mep.FLUIDS["pipe"], "eps_mm": 0.007})
+    rough = mep.evaluate(1e-3, 0.0326, mep.FLUIDS["pipe"])
+    assert smooth["dp_pa_m"] < rough["dp_pa_m"]
+    assert mep.evaluate(1e-5, 0.0042, mep.FLUIDS["pipe"])["regime"] == "transitional"
+    assert mep.main(["pipe", "--flow", "1", "--density", "0"]) == 2
+    assert mep.main(["pipe", "--flow", "1", "--sizes", "a,b"]) == 2
+
+
+vdrop = load_script("plugins/analysis/skills/mep-calculations/scripts/voltage_drop.py")
+
+
+def test_voltage_drop_three_phase(capsys: pytest.CaptureFixture[str]) -> None:
+    assert vdrop.main(["--current", "63", "--length", "85", "--size", "16", "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)[0]
+    rho = 0.017241 * (1 + 0.00393 * 50)  # copper at 70 C
+    expected = math.sqrt(3) * 63 * 85 * (rho / 16 * 0.85 + 0.08e-3 * math.sqrt(1 - 0.85**2))
+    assert r["drop_v"] == pytest.approx(expected, abs=0.01)
+    assert r["drop_pct"] == pytest.approx(100 * expected / 400, abs=0.01)
+    assert vdrop.main(["--current", "63", "--length", "85", "--size", "16", "--limit", "2"]) == 1
+
+
+def test_voltage_drop_picks_size_and_batch(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert vdrop.main(["--power", "30", "--length", "120", "--limit", "4", "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)[0]
+    assert r["drop_pct"] <= 4
+    smaller = vdrop.SIZES_MM2[vdrop.SIZES_MM2.index(r["size_mm2"]) - 1]
+    r_small = vdrop.resistance_ohm_m(smaller, "cu", "pvc")
+    assert vdrop.drop(r["current_a"], 120, r_small, 0.08e-3, 0.85, 3, 400)[1] > 4
+    rows = tmp_path / "c.csv"
+    rows.write_text("id,current,length,phases\nL1,10,30,1\nL2,10,,1\n", encoding="utf-8")
+    assert vdrop.main(["--batch", str(rows)]) == 2
+    assert "line 3" in capsys.readouterr().err
+    assert vdrop.main(["--current", "10"]) == 2
+
+
+gbxml = load_script("plugins/analysis/skills/energy-modeling/scripts/gbxml_check.py")
+
+GBXML = """<?xml version="1.0"?>
+<gbXML xmlns="http://www.gbxml.org/schema" lengthUnit="Feet" areaUnit="SquareFeet" version="0.37">
+ <Campus id="c"><Building id="b">
+  <Space id="sp1"/><Space id="sp2"/><Space id="sp3"/>
+ </Building>
+ <Surface id="s1" surfaceType="ExteriorWall"><AdjacentSpaceId spaceIdRef="sp1"/>
+  <RectangularGeometry><Azimuth>180</Azimuth><Width>10</Width><Height>10</Height></RectangularGeometry>
+  <Opening id="o1"><RectangularGeometry><Width>5</Width><Height>4</Height></RectangularGeometry></Opening>
+ </Surface>
+ <Surface id="s2" surfaceType="ExteriorWall"><AdjacentSpaceId spaceIdRef="sp2"/>
+  <RectangularGeometry><Azimuth>0</Azimuth><Width>10</Width><Height>10</Height></RectangularGeometry>
+ </Surface>
+ <Surface id="s3" surfaceType="InteriorWall"><AdjacentSpaceId spaceIdRef="sp1"/></Surface>
+ </Campus>
+</gbXML>
+"""
+
+
+def test_gbxml_check(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "m.xml"
+    path.write_text(GBXML, encoding="utf-8")
+    assert gbxml.main([str(path), "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    assert r["units"]["lengthUnit"] == "Feet"
+    assert r["wwr"]["S"]["wwr"] == pytest.approx(0.2)
+    assert r["wwr"]["S"]["wall_m2"] == pytest.approx(100 * 0.3048**2, abs=0.01)
+    assert r["wwr_total"] == pytest.approx(0.1)
+    rules = {f["rule"]: f["detail"] for f in r["findings"]}
+    assert rules == {"missing-adjacency": ["s3 (InteriorWall, 1 space)"], "space-no-surface": ["sp3"]}
+    bad = tmp_path / "bad.xml"
+    bad.write_text("<gbXML", encoding="utf-8")
+    assert gbxml.main([str(bad)]) == 2

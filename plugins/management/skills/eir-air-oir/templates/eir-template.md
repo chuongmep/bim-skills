@@ -44,22 +44,35 @@
 * Information standard and methods to be used: {{references}}
 * CDE to be used: {{platform provided by appointing party / delivery team}}, states and
   approval workflow: {{...}}
-* Coordination and issue management: {{BCF version, meeting cadence}}
+* Coordination and issue management: {{BCF 3.0, meeting cadence}}
 * Security requirements (ISO 19650-5): {{...}}
 * Health and safety information (ISO 19650-6): {{...}}
 
-## 4. Technical requirements
+## 4. Reference information and shared resources
+
+Provided by the appointing party with the invitation to tender (ISO 19650-2, 5.1.6 and
+5.2.2). List what exists and its status; tenderers must not have to guess.
+
+| Item | Description | Format | Status / reliability | Location |
+|---|---|---|---|---|
+| Survey | {{topographic, measured building, utilities}} | {{DWG, IFC, point cloud}} | {{date, accuracy}} | {{CDE path}} |
+| Existing models / record information | {{as-built, AIM extract}} | {{IFC, native}} | {{verified / indicative}} | {{...}} |
+| Templates | {{drawing borders, model templates, title blocks}} | {{...}} | {{version}} | {{...}} |
+| Object libraries | {{families, product data templates}} | {{...}} | {{version}} | {{...}} |
+| Standards and methods | {{project information standard, naming, classification}} | {{PDF}} | {{revision}} | {{...}} |
+
+## 5. Technical requirements
 
 | Topic | Requirement |
 |---|---|
-| Exchange formats | {{IFC 4 ADD2 TC1 Reference View; IFC 4.3 for infrastructure; BCF 2.1; COBie; PDF}} |
+| Exchange formats | {{IFC 4.3 ADD2 (ISO 16739-1:2024) or IFC 4 ADD2 TC1 Reference View; BCF 3.0; COBie; PDF}} |
 | Native formats | {{if required, with software version and reason}} |
 | Coordinates | {{CRS, project origin, survey point}} |
 | Units | {{SI, mm}} |
 | Classification | {{Uniclass 2015 tables ...}} |
 | Naming | {{national annex / project standard}} |
 
-## 5. Tender response requirements
+## 6. Tender response requirements
 
 The tenderer shall submit:
 

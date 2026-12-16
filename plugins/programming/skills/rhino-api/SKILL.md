@@ -1,6 +1,6 @@
 ---
 name: rhino-api
-description: Rhino programming and automation - RhinoCommon scripts and plug-ins (Python 3 or C# in the Rhino 8 ScriptEditor, rhinoscriptsyntax, C# plug-ins), reading .3dm files without Rhino through rhino3dm, units and tolerances, layers, attributes and user text, geometry types, transforms and undo, a .3dm inspection script for BIM handover, and driving Rhino and Grasshopper from Claude through an MCP server (rhinomcp, McNeel RhinoAI). Use when the user writes or debugs Rhino scripts, processes .3dm files in Python, prepares a Rhino model for Revit, IFC or Speckle, or wants Claude to model in Rhino directly. Not for Grasshopper definitions (grasshopper) or Rhino.Inside.Revit (rhino-inside-revit).
+description: Rhino programming and automation - RhinoCommon scripts and plug-ins (Python 3 or C# in the Rhino 8 ScriptEditor, rhinoscriptsyntax, C# plug-ins), reading .3dm files without Rhino through rhino3dm, units and tolerances, layers, attributes and user text, geometry types, transforms and undo, a .3dm inspection script for BIM handover, and driving Rhino and Grasshopper from Claude through an MCP server (rhinomcp, McNeel RhinoAI). Use when the user writes or debugs Rhino scripts, processes .3dm files in Python, prepares a Rhino model for Revit, IFC or Speckle, or wants Claude to model in Rhino directly. Not for manual Rhino modelling practice, commands and tolerances by project type (rhino-modeling), Grasshopper definitions (grasshopper) or Rhino.Inside.Revit (rhino-inside-revit).
 ---
 
 # Rhino API
@@ -19,8 +19,8 @@ over MCP (rhinomcp, McNeel RhinoAI and others), read [references/mcp.md](referen
 | Rhino.Compute / Hops | REST | Run Rhino or Grasshopper headless (see the `grasshopper` skill) |
 
 Packages in ScriptEditor scripts: `# r: numpy` or `# requirements: numpy, requests`,
-or a PEP 723 `# /// script` block. McNeel documents this on pages marked Rhino 9; check
-that it works in your Rhino 8 service release. C# scripts use `#r "nuget: Package, version"`.
+or a PEP 723 `# /// script` block (unverified: McNeel documents it on pages marked
+Rhino 9; test it in your Rhino 8 service release before relying on it). C# scripts use `#r "nuget: Package, version"`.
 
 ## Rules for correct code
 
@@ -59,15 +59,21 @@ uv run scripts/rhino_inspect.py facade.3dm --require-key IfcClass --require-key 
 The report lists units, tolerances, object counts by type and layer, blocks, user-text
 keys and the extents. It flags:
 
-* units that are not metric or imperial;
-* objects more than 10 km from the origin, where precision is lost in Revit and IFC;
+* model units that are missing (`None`, `Unset`) or custom; any real unit
+  (Millimeters, Decimeters, Microns, Feet, Yards, Miles, ...) is accepted;
+* objects more than 10 km from the origin in X, Y or Z, where precision is lost in Revit
+  and IFC;
 * objects on the default layer;
 * empty leaf layers;
 * objects missing a required user-text key.
 
-Exit code 1 means there are findings.
+Unnamed objects and hidden or locked layers are listed for information, not as findings.
+Exit code 1 means there are findings; 2 a missing or unreadable file.
 
 ## Handover to BIM (Revit, IFC, Speckle)
+
+This is the one home for the Rhino → BIM handover checklist; `rhino-modeling` and
+`computational-design` point here.
 
 * One layer per category or IFC class. User text `IfcClass`, `Name`, `Level` and any
   property the receiving model needs.
@@ -77,8 +83,8 @@ Exit code 1 means there are findings.
 * Routes: Rhino.Inside.Revit (the `rhino-inside-revit` skill), Speckle connectors, or
   IFC export. Then validate the result with the `data` and `coordination` skills.
 
-Sources: developer.rhino3d.com (scripting guides), rhino3dm on PyPI (9.2.0, MIT), read
-December 2026. Check the RhinoCommon API reference for your Rhino version.
+Sources: developer.rhino3d.com (scripting guides), rhino3dm on PyPI (9.2.0, MIT; checked
+on pypi.org), read December 2026. Check the RhinoCommon API reference for your Rhino version.
 
 ## Resources
 

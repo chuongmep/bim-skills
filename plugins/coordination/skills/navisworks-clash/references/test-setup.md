@@ -29,8 +29,9 @@ Common rules to enable:
 * Items in same layer: useful for self-tests of a single model.
 * Items in same file: for discipline-vs-discipline tests where each side is one file.
 * Items in same composite object: prevents clashes between parts of one family.
-* Insulation Clearance / Specified selection sets: custom rules to skip insulation vs
-  its host or sleeves vs their pipe.
+* Insulation Thickness (use with a Clearance test), Specified Selection Sets and Same
+  Property Value templates: custom rules to skip insulation vs its host or sleeves vs
+  their pipe. Template names vary between releases; check the help for your version.
 
 ## Running and refreshing
 
@@ -41,5 +42,9 @@ Common rules to enable:
 
 ## Composite objects and merge
 
-Turn on Merge Composites (in the test settings, where available) so a family with
-nested parts produces one clash, not one per part.
+Composite objects (a window of frame and pane, a layered wall) can produce one clash per
+part. The Select tab has a Settings checkbox that includes or excludes clashes inside one
+composite object or between a pair of composite objects, and the Rules tab has "Items in
+Same Composite Object" and "Items in Previously Found Pair of Composite Objects". Use them
+so a family with nested parts produces one clash, not one per part. Labels differ between
+releases; check the Clash Detective help (Select Tab, Set Clash Rules) for your version.

@@ -49,6 +49,22 @@ begin
   Result := RevitInstalled('2025') or RevitInstalled('2026');
 end;
 
+function RevitRunning(): Boolean;
+var
+  Locator, Service, Processes: Variant;
+begin
+  { WMI query for running Revit.exe processes. }
+  Result := False;
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Processes := Service.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name = ''Revit.exe''');
+    Result := Processes.Count > 0;
+  except
+    Result := False; { WMI unavailable: carry on; files in use fail with a retry prompt }
+  end;
+end;
+
 function InitializeSetup(): Boolean;
 begin
   Result := True;
@@ -58,7 +74,14 @@ begin
     Result := False;
     exit;
   end;
-  if MsgBox('Close all Revit sessions before continuing. Revit locks loaded add-in files.',
-            mbConfirmation, MB_OKCANCEL) = IDCANCEL then
-    Result := False;
+  { Revit locks loaded add-in files: ask until every session is closed, or cancel. }
+  while RevitRunning() do
+  begin
+    if MsgBox('Revit is running. Close every Revit session, then click OK to continue.',
+              mbError, MB_OKCANCEL) = IDCANCEL then
+    begin
+      Result := False;
+      exit;
+    end;
+  end;
 end;

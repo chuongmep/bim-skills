@@ -44,8 +44,9 @@ description: Query IFC models with IfcOpenShell ... Use when the user asks to ..
 Body rules:
 
 * Lead with the task, not with background. The agent already knows what BIM is.
-* Keep `SKILL.md` under ~400 lines. Move long tables, schema dumps and standards
-  excerpts to `references/` and link them with a relative path (one level deep).
+* Keep `SKILL.md` under about 200 lines (the validator warns above that). Move long tables,
+  schema dumps and standards excerpts to `references/` and link them with a relative path
+  (one level deep).
 * Give exact commands. Scripts are run as `uv run scripts/<name>.py ...` from the skill
   folder (paths in SKILL.md are relative to the skill folder).
 * State the decision rules (when to use which approach), the pitfalls, and how to verify
@@ -58,8 +59,9 @@ Body rules:
 Each rule, table or how-to lives in exactly one skill. Other skills mention it in one line
 and name the skill that owns it ("units and parameters: see `revit-api`") instead of
 repeating it. A description ends with "Not for X (see skill Y)" when a neighbouring skill
-could match the same request. Keep SKILL.md under about 200 lines; move long tables and
-examples to `references/`, which the agent loads only when needed.
+could match the same request (the validator warns when it is missing). Tool-specific facts
+such as a product's unit settings stay in that tool's skill; generic rules (SI output, unit
+scales) live once, in `ifc`.
 
 ## 3. Scripts
 
@@ -74,17 +76,31 @@ examples to `references/`, which the agent loads only when needed.
   # ///
   ```
 
-  Scripts that use `ifcopenshell.geom.tree` (clash detection) pin `ifcopenshell>=0.8.4,<0.9`:
-  the 0.9 release changed the geometry-tree backends and the clash API is not available there yet.
+  Every script that uses IfcOpenShell or IfcTester pins `>=0.8.4,<0.9` (the validator
+  enforces it): 0.9 changed the geometry-tree backends and the clash API, and `ifctester`
+  0.9 crashes on HTML and BCF reports. The dev environment and the tests use 0.8.x, so the
+  pin keeps users on what was tested.
 * `argparse` CLI with `--help`. Positional input path first.
 * **Read-only by default.** Scripts that modify a model write to `--output`; they only
   overwrite the input with an explicit `--in-place`.
-* Results go to stdout (or `--output`), logs and progress to stderr.
+* Results go to stdout (or `--output`), logs and progress to stderr. Call
+  `sys.stdout.reconfigure(encoding="utf-8", errors="replace")` at the start of `main()`:
+  agents read scripts through pipes, which are cp1252 on Windows.
 * `--format` chooses `table` (human), `json` or `csv` where it makes sense.
 * Exit codes: `0` success / no findings, `1` check ran and found issues, `2` usage or
   input error.
-* Lengths, areas and volumes are reported in SI (m, m², m³). Convert with
-  `ifcopenshell.util.unit.calculate_unit_scale(model)`.
+* Lengths, areas, volumes, masses and angles are reported in SI (m, m², m³, kg, rad). Use the
+  file's own unit for each kind (`LENGTHUNIT`, `AREAUNIT`, `VOLUMEUNIT`, `MASSUNIT`,
+  `PLANEANGLEUNIT`). Never square or cube the length scale: a Revit export in mm has m² and
+  m³ quantities. `calculate_unit_scale(model, unit_type)` is right for length and angle but
+  not for prefixed areas, volumes or masses (IfcOpenShell 0.8): it gives 0.001 for MILLI
+  SQUARE_METRE, which is mm² (1e-6), and 1000 for KILO GRAM. Copy `unit_to_si` from
+  `quantity-takeoff/scripts/qto_from_ifc.py`, which raises the prefix to the unit's power
+  and returns mass in kg. `tests/test_units.py` checks every script that reports quantities.
+* Custom property sets use a project prefix or `CPset_`, never `Pset_` or `Qto_`, which
+  buildingSMART reserves.
+* Bad input (missing file, unreadable model, invalid rules) prints `error: ...` and returns 2,
+  never a traceback. A check whose rules match nothing warns on stderr instead of passing.
 * Expose a `main(argv: list[str] | None = None) -> int` function so tests can call it.
 
 ## 4. Issues JSON (shared exchange format)
@@ -112,7 +128,7 @@ chained (`clash -> triage -> bcf`).
       ],
       "labels": ["STR", "MEP"],
       "assigned_to": null,
-      "data": {}
+      "data": {"key": "3f9a1c0b7d2e"}
     }
   ]
 }
@@ -125,6 +141,7 @@ chained (`clash -> triage -> bcf`).
 | `status` | `open`, `in-progress`, `resolved`, `closed` (maps to BCF `TopicStatus`) |
 | `location` | world coordinates in metres, optional |
 | `data` | free-form details from the producing check |
+| `data.key` | stable identity of the finding across runs (for a clash: a hash of the test name and the element GUIDs). `id` is only a sequence number of one run. Tools that merge, triage or export issues keep `key`; `bcf_tool.py` derives the topic GUID from project and key, so a re-run updates the same BCF topic instead of creating a new one |
 
 ## 5. Plugin manifest
 

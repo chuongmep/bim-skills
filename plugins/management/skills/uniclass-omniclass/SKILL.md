@@ -1,6 +1,6 @@
 ---
 name: uniclass-omniclass
-description: Explains and applies construction classification systems - Uniclass 2015 (tables Co, En, SL, EF, Ss, Pr, TE, PM, Ac, FI, Zz, RO, PC) and OmniClass (tables 11-49) - and writes them into IFC models as IfcClassificationReference. Lists which elements are classified and bulk-classifies an IFC model from a mapping CSV. Use when the user asks about Uniclass, OmniClass, classification codes, which code to use for an element, classifying a model, Revit assembly codes or keynotes mapping, COBie category, or missing classification in IFC.
+description: Explains and applies construction classification systems - Uniclass 2015 (tables such as Co, En, SL, EF, Ss, Pr, TE, PM, Ac, FI, Zz, RO, PC) and OmniClass (tables 11-49) - and writes them into IFC models as IfcClassificationReference. Lists which elements are classified and bulk-classifies an IFC model from a mapping CSV. Use when the user asks about Uniclass, OmniClass, classification codes, which code to use for an element, classifying a model, Revit assembly codes or keynotes mapping, COBie category, or missing classification in IFC. Not for general IFC property edits (ifc) or COBie handover sheets (cobie-handover).
 ---
 
 # Uniclass 2015 and OmniClass
@@ -68,9 +68,23 @@ References inherited from the element's type are reported too.
    uv run scripts/classify_ifc.py apply model.ifc --mapping mapping.csv --output model-classified.ifc
    ```
 
+   `--target` decides where the code goes:
+
+   | `--target` | Writes the reference on | `name_pattern` is matched against |
+   |---|---|---|
+   | `auto` (default) | the element's type when it has one, else the occurrence | the type name, or the occurrence name if untyped |
+   | `types` | types only; untyped elements are counted and skipped | the type name |
+   | `occurrences` | each occurrence | the occurrence name |
+
    Elements that already have a code in the same system are skipped unless you add
    `--overwrite`. One `IfcClassification` per system and one shared
-   `IfcClassificationReference` per code are created.
+   `IfcClassificationReference` per code are created. Give `--edition` (e.g. the release
+   date of the table you used) and optionally `--source`; an `edition` column in the
+   mapping overrides it per system.
+   IFC2X3 output stays valid: `Source` and `Edition` are filled (default `unknown`), the
+   classification is not linked to the project (IFC2X3 does not allow it), and the file's
+   `IfcOwnerHistory` is reused. Check with `ifcopenshell.validate` or your viewer's
+   schema check.
 4. Re-run `list` to confirm coverage.
 
 The authoring tool is still the master: feed the corrected codes back into Revit

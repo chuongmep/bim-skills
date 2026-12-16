@@ -45,7 +45,7 @@ skill is how to do them well in MS Project desktop.
 ## Baseline and tracking
 
 * **Set Baseline** (Project > Set Baseline) once logic is checked and approved. Baseline
-  1-10 can hold revisions; record which number is the approved baseline. *Clear
+  (0) plus Baseline 1-10 give 11 sets; Baseline (0) drives the variance columns; record which number is the approved baseline. *Clear
   Baseline* only for errors before approval.
 * **Status date** (Project Information) = data date. Update with *Update Project* or the
   Tracking table: actual start, actual finish, remaining duration. Prefer actuals and
@@ -69,8 +69,10 @@ skill is how to do them well in MS Project desktop.
 ## Exchange and checking
 
 * **File > Save As > XML (MSPDI)** carries tasks, links, lags, calendars, constraints,
-  baselines and resources; it is the format `schedule-quality-check` reads and that
-  P6, Asta, Synchro and Navisworks import (see `scheduling-tools`).
+  baselines and resources; it is the format `schedule-quality-check` and `schedule_compare.py`
+  (`scheduling-tools`) read, and that P6, Asta and Synchro import. Navisworks TimeLiner:
+  use MPX, CSV or the Microsoft Project data source (needs Project installed; check your
+  version), see `4d-scheduling`.
 * Export a CSV with ID, name, start, finish for `4d-scheduling`.
 * Keep the .mpp as master; send PDF with the legend, status date and baseline named.
 

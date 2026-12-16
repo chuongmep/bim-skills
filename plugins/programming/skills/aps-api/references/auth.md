@@ -69,7 +69,8 @@ access per client id on request.
 
 ## Secure Service Accounts (SSA)
 
-Generally available since September 2025. Create a service account and an RSA key pair
+Generally available since 4 September 2025 (APS blog "SSA goes GA"; the .NET and
+TypeScript SSA SDKs were still beta in May 2026). Create a service account and an RSA key pair
 through the SSA API, add the service account's email to hubs and projects like a user,
 then sign a short-lived JWT with the private key and exchange it at `/authentication/v2/token`
 for a 3-legged-style token (JWT bearer grant). Hub admins can restrict which projects the

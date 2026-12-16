@@ -1,6 +1,6 @@
 ---
 name: earthworks
-description: Calculates and plans earthworks with surfaces - existing ground and design surfaces (TIN from survey, corridor and grading), cut and fill volumes by grid or TIN-to-TIN and by average end area, a script that computes cut and fill between two LandXML surfaces with swell and compaction factors, material balance and mass haul, topsoil, unsuitable material and benching, staging, and checking volumes against survey for payment. Use when the user computes cut and fill, balances earthworks, prepares a mass haul or earthworks quantities, or checks contractor volumes. Not for designing alignments and corridors (alignment-corridor) or general quantity takeoff of buildings (quantity-takeoff in construction).
+description: Calculates and plans earthworks with surfaces - existing ground and design surfaces (TIN from survey, corridor and grading), cut and fill volumes by grid or TIN-to-TIN and by average end area, a script that computes cut and fill between two LandXML surfaces within a boundary polygon, with swell and compaction factors and a per-cell CSV for heatmaps, material balance and mass haul, topsoil, unsuitable material and benching, staging, and checking volumes against survey for payment. Use when the user computes cut and fill, balances earthworks, prepares a mass haul or earthworks quantities, or checks contractor volumes. Not for designing alignments and corridors (alignment-corridor) or general quantity takeoff of buildings (quantity-takeoff in construction).
 ---
 
 # Earthworks
@@ -30,12 +30,23 @@ Agree the method for payment in the contract; report volumes with the method.
 uv run scripts/cut_fill.py existing.xml design.xml --cell 1.0
 uv run scripts/cut_fill.py site.xml site.xml --existing-surface EG --design-surface FG \
     --swell 1.25 --fill-factor 1.10
+uv run scripts/cut_fill.py eg.xml fg.xml --boundary stage1.csv --grid-csv cells.csv
 ```
 
 Samples both TIN surfaces on a grid and reports compared area, cut (bank), fill
-(compacted), cut loose volume for haulage (`--swell`), bank volume needed for the fill
-(`--fill-factor`) and the balance. Factors come from the geotechnical report, not from
-defaults. Compare the result with the civil software's TIN-to-TIN volume; a difference of
+(compacted), `fill_minus_cut`, cut loose volume for haulage (`--swell`), bank volume
+needed for the fill (`--fill-factor`) and `balance` = cut bank - fill bank needed
+(positive = surplus). Factors come from the geotechnical report, not from defaults.
+
+* `--boundary` is a CSV of `easting,northing` vertices (the contract, stage or payment
+  limit). Without it the script uses the overlap of the two surfaces' extents, which is
+  rarely the payment area.
+* `--grid-csv` writes `easting,northing,dz` per cell for a cut/fill heatmap.
+* Pure Python: about a million cells take tens of seconds. Pick the cell so that
+  area / cell² stays near that, or split by boundary.
+
+Mass haul is not scripted: take cut and fill per station interval from the civil
+software's section volumes (average end area) and accumulate them along the alignment. Compare the result with the civil software's TIN-to-TIN volume; a difference of
 more than a few percent means a surface or boundary problem.
 
 ## 4. Balance and haul
@@ -58,7 +69,6 @@ more than a few percent means a surface or boundary problem.
 
 ## Units
 
-* Both surfaces must use the same units and vertical datum; volumes come out in cubic
-  drawing units, so convert m³ vs yd³ explicitly and state bulking or shrinkage factors
-  separately.
-* General unit checks: `cad-interop`.
+* The script reads `linearUnit` from each file's `Units` element, stops if they differ
+  and reports volumes in that unit cubed (m³ or ft³; convert to yd³ explicitly). Both
+  surfaces must also use the same vertical datum.

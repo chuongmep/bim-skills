@@ -5,6 +5,62 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
+Fixes from the full skill review of 2026-12-17 (20 P0, 89 P1, 205 P2, 100 P3 items). All
+plugins at 0.8.0.
+
+### Fixed
+
+* repo: every script that uses IfcOpenShell or IfcTester pins `>=0.8.4,<0.9` (the 0.9
+  ifctester crashed on `--html`/`--bcf`), and every script writes UTF-8 on Windows. The
+  validator enforces both, warns on descriptions without "Not for", on "Not for" names that
+  are not skills, and on "Last verified" dates over a year old.
+* units: quantities are converted per unit type, and an SI prefix is raised to the unit's
+  power (`calculate_unit_scale` gives 0.001 for mm², not 1e-6, and 1000 for kg). Fixed in
+  sqlite-bim, ifc_query, model-diff, parameter-completeness, area-calculation,
+  quantity-takeoff, embodied-carbon, ifc-infrastructure and COBie. Power BI, Databricks and
+  Polars guidance no longer cubes the length scale. New `examples/sample-model-mm.ifc` and
+  `tests/test_units.py`.
+* coordination, data: a stable `data.key` runs from clash through triage, report and BCF,
+  so BCF topic GUIDs no longer collide between rounds; triage keyword false positives,
+  Navisworks unknown units, the completeness gate, report deduplication and model-health
+  rules fixed; IDS booleans upper case.
+* modeling: VN-2000 EPSG codes (UTM 48N/49N and the TM-3 zones), FormIt maintenance status,
+  Bonsai Pset snippet, Revit built-in IFC export parameters, Coordinate Base and
+  Geographic Reference settings.
+* programming: `aps.py` keeps Model Derivative calls in the data's region; pyRevit uses
+  `ElementId.Value` (IntegerValue was removed in Revit 2026); Dynamo PythonNet3 defaults,
+  .NET 8/10 porting guide.
+* operations: `cobie_extract.py` writes COBie 2.4 Contact, Zone and System sheets, takes the
+  guarantor from the point of contact, parses ISO 8601 durations and excludes segments and
+  fittings from Components; it returns 1 when it finds gaps.
+* civil: `ifc_alignment_info.py` uses the file's angle and length units and checks ALB015;
+  IFC 4.3 facility-part wording.
+* management: `classify_ifc.py` writes schema-valid IFC2X3 and classifies types by default;
+  vietnam-bim follows Decree 217/2026/NĐ-CP and Decision 1986/QĐ-BXD.
+* planning: `schedule_check.py` reads MSPDI slack in tenths of a minute, baselines and
+  calendars, and adds BEI, dangling and out-of-sequence checks.
+* Every SKILL.md description has a "Not for" line; facts that could not be checked against a
+  primary source are marked "(unverified)".
+
+### Added
+
+* Scripts: `warnings_summary.py`, `catalog_check.py`, `pointcloud_summary.py` (modeling);
+  `update_tracker.py`, `check_issue_set.py` (coordination); `excel_diff.py` (data);
+  `area_check.py` (design); `schedule_compare.py` (planning); `template_inspect.py check`,
+  `traceability_check.py` (documents); `voltage_drop.py`, `gbxml_check.py` (analysis);
+  `place_by_station.py` (civil); `crane_reach.py`, `cost_from_qto.py`, `setting_out.py`,
+  `progress_to_ifc.py`, `deviation_classes.py` (construction); `space_inventory.py`,
+  `bms_points.py`, `replacement_forecast.py` (operations); `render_batch.py` (marketing).
+* Templates: RFI form and log, transmittal and document register, LOIN matrix, basis of
+  schedule, delay event register, competency matrix, LLM eval set, AI tool, licence and
+  risk registers, content calendar, README, ADR and test-case templates.
+* Current facts: Vietnam personal data law 91/2025/QH15 and Decree 356/2025, Cybersecurity
+  Law 116/2025, AI Law 134/2025, QCVN 04-3:2026/BXD, EU AI Act Art. 50, EU Pay Transparency
+  Directive, Windows 10 end of support, 460-day code-signing certificates, Gmail bulk-sender
+  rules, voice-model weight licences.
+
 ## [0.7.0] - 2026-12-17
 
 ### Added

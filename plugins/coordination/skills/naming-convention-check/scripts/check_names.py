@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["ifcopenshell>=0.8.4"]
+# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
 # ///
 """Check element, type, storey and file names in an IFC model against a rules file.
 
@@ -210,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-o", "--output", type=Path, help="write the result to this file")
     parser.add_argument("--report-unmatched", action="store_true", help="list classes no rule covers")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     for path in (args.model, args.rules):
         if not path.is_file():

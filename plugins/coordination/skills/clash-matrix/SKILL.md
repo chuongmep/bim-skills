@@ -1,6 +1,6 @@
 ---
 name: clash-matrix
-description: Design a clash matrix for a project - which discipline pairs to test, hard vs clearance tests, tolerances per element pair, exclusions and priorities - and turn it into a runnable config for ifc_clash.py or a Navisworks test plan. Use when the user asks to plan clash tests, set clash tolerances, define a clash matrix or coordination strategy, write the clash section of a BEP, or reduce false positives and noisy clash reports.
+description: Design a clash matrix for a project - which discipline pairs to test, hard vs clearance tests, tolerances per element pair, exclusions and priorities - and turn it into a runnable config for ifc_clash.py or a Navisworks test plan. Use when the user asks to plan clash tests, set clash tolerances, define a clash matrix or coordination strategy, write the clash section of a BEP, or reduce false positives and noisy clash reports. Not for running the tests (clash-detection, navisworks-clash) or grouping and assigning results (clash-triage).
 ---
 
 # Clash matrix
@@ -23,15 +23,22 @@ A good matrix keeps reports small enough that teams actually fix the clashes.
    system stays). Record them in the BEP so triage is not argued in every meeting.
 6. **Encode it** as `templates/clash-matrix.json` (runs directly with
    `ifc_clash.py --config`) or as a Navisworks test list (see the `navisworks-clash` skill).
+   A test's `severity` is only the starting value: `clash-triage` recomputes severity
+   from penetration depth (and its `critical_classes` rule).
 7. **Stage it** by project phase: fewer tests and larger tolerances at concept/schematic
    design, the full matrix with tight tolerances from developed design onwards.
 
 ## Config template
 
 `templates/clash-matrix.json` holds ten tests: STR x HVAC/PLU/ELE, ARC x STR, ARC x MEP,
-MEP x MEP pairs, a clearance test under slabs and beams, and a duplicate check. To adapt it:
+MEP x MEP pairs, a clearance test under slabs and beams, and a duplicate check. Every test
+runs on every loaded file until you restrict it. To adapt it:
 
-* add `"models": ["*STR*"]` style globs to `a`/`b` when models are split by discipline,
+* add `"models": ["*STR*"]` style globs to `a`/`b` when models are split by discipline
+  (`"a": {"query": "IfcBeam, IfcColumn", "models": ["*STR*"]}`); a test whose globs match
+  no loaded file is logged as `skipped`,
+* run the duplicates test per model, not on a large federation: it triangulates every
+  element of every file,
 * change `tolerance` / `clearance` to the BEP values,
 * set `"enabled": false` to switch a test off without deleting it,
 * keep test names numbered (`01 ...`) so reports sort in matrix order.

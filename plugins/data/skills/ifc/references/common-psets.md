@@ -16,7 +16,7 @@ definitions. Use these before you invent a custom property.
 | Surface spread of flame | `Pset_<Element>Common.SurfaceSpreadOfFlame` | IfcLabel |
 | Door/window security, handicap access | `Pset_DoorCommon.SecurityRating`, `Pset_DoorCommon.HandicapAccessible` | IfcLabel, IfcBoolean |
 | Space occupancy | `Pset_SpaceOccupancyRequirements.OccupancyType`, `.OccupancyNumber` | IfcLabel, IfcCountMeasure |
-| Space category | `Pset_SpaceCommon.Category` | IfcLabel |
+| Space category | IFC2X3: `Pset_SpaceCommon.Category`; IFC4/IFC4X3 dropped it, use `IfcSpace.ObjectType` or a classification reference | IfcLabel |
 | Manufacturer | `Pset_ManufacturerTypeInformation.Manufacturer`, `.ModelReference`, `.ModelLabel` | IfcLabel |
 | Serial number, barcode | `Pset_ManufacturerOccurrence.SerialNumber`, `.BarCode` | IfcIdentifier |
 | Warranty | `Pset_Warranty.WarrantyPeriod`, `.WarrantyStartDate`, `.WarrantyIdentifier` | IfcDuration, IfcDate, IfcIdentifier |

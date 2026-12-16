@@ -38,8 +38,12 @@ units from each file, so a mm and a m export of the same model compare correctly
 
 A diff is only meaningful when the same element keeps its GlobalId between exports.
 
-* Revit: IFC GUIDs come from the element's UniqueId; keep the same exporter settings and
-  option to store the IFC GUID in a parameter (check your exporter version).
+* Revit: IFC GUIDs come from the element's UniqueId, so the same element keeps its GUID.
+  GUIDs change when elements are deleted and redrawn (or copied from another model), when
+  *Split walls, columns, ducts by level* is on (each part gets a new GUID), when the
+  exporter version or settings change between issues, and when parts or assemblies are
+  rebuilt (exporter details unverified). Storing the IFC GUID in a parameter helps trace
+  them. Before reviewing, diff one element you know did not change.
 * Archicad, Tekla and others keep GUIDs per element; deleting and redrawing creates a new
   one.
 * If almost everything shows as removed and added, the export changed the GUIDs; fix the
@@ -56,9 +60,11 @@ A diff is only meaningful when the same element keeps its GlobalId between expor
 
 ## Units
 
-* The script converts placements to metres; property and quantity values are compared as
-  stored, so a changed export unit shows every length quantity as changed.
-* General unit checks: `cad-interop`.
+* Placements are converted to metres, and `Qto_*` quantities to SI with each quantity's
+  own unit (length, area, volume, mass), so an export that switched mm to m does not show
+  every quantity as changed. Other property values are compared as stored.
+* Elements whose placement cannot be resolved (for example `IfcGridPlacement`) get no
+  placement comparison instead of stopping the run.
 
 ## Resources
 

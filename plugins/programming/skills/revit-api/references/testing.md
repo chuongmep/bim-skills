@@ -103,7 +103,7 @@ switch, same configurations), modern .NET, async TUnit tests, and it is maintain
 maintainer of RevitLookup.
 
 Only reach for another framework when you inherit an existing suite: see
-[references/alternatives.md](testing-alternatives.md) for ricaun.RevitTest,
+[testing-alternatives.md](testing-alternatives.md) for ricaun.RevitTest,
 RevitXunit.TestAdapter, Geberit Revit.TestRunner, RevitTestLibrary and the legacy Dynamo
 RevitTestFramework, and how to migrate from them.
 

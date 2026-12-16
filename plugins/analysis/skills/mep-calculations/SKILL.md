@@ -1,6 +1,6 @@
 ---
 name: mep-calculations
-description: Runs and checks MEP engineering calculations with BIM data - heating and cooling loads from spaces, airflow and ventilation rates, duct and pipe sizing by velocity and pressure drop (with a Darcy-Weisbach sizing script), critical path pressure loss, electrical loads, cable sizing and voltage drop checks, plumbing and drainage sizing by fixture units, using Revit systems and spaces correctly, and documenting design criteria. Use when the user sizes ducts or pipes, checks MEP calculations from a model, sets up Revit systems for calculation, or prepares design criteria for MEP. Not for building energy simulation (energy-modeling) or MEP modelling practice (revit-modeling).
+description: Runs and checks MEP engineering calculations with BIM data - heating and cooling loads from spaces, airflow and ventilation rates, duct and pipe sizing by velocity and pressure drop (Darcy-Weisbach script with material, fluid and size-list options), critical path pressure loss, electrical loads, cable sizing steps and a voltage drop script, plumbing and drainage flows from fixture units (EN 12056, EN 806, US codes), Vietnamese MEP standards, using Revit systems and spaces correctly, and documenting design criteria. Use when the user sizes ducts or pipes, checks MEP calculations from a model, sets up Revit systems for calculation, or prepares design criteria for MEP. Not for building energy simulation (energy-modeling) or MEP modelling practice (revit-modeling).
 ---
 
 # MEP calculations
@@ -37,14 +37,24 @@ uv run scripts/mep_sizing.py batch sections.csv --format json
 
 The script uses Darcy-Weisbach with the Swamee-Jain friction factor, and picks the
 smallest size from the list that meets both limits. For ducts it also gives the
-equivalent rectangular size for an aspect ratio. Defaults are for air and water at
-20 °C, galvanised duct and schedule 40 steel pipe; change the fluid, roughness and size
-list in the script for other materials (copper, PPR, PVC) or fluids (glycol).
+equivalent rectangular size for `--aspect`. Defaults are for air and water at 20 °C,
+galvanised duct and schedule 40 steel pipe. For other cases pass `--material`
+(copper, ppr, pvc, galvanised... roughness presets) or `--roughness-mm`, `--density` and
+`--viscosity` (kinematic, m²/s; for glycol or hot water), and `--sizes` with the internal
+diameters of the pipe series used:
+
+```bash
+uv run scripts/mep_sizing.py pipe --flow 1.2 --material ppr --sizes 16.2,20.4,26,32.6,40.8
+```
+
+Results with 2300 < Re < 4000 carry `"regime": "transitional"`: the friction factor is
+uncertain there, so prefer the next size. Batch rows accept `Duct`/`PIPE` in any case and
+default to l/s when `flow_unit` is empty; errors name the CSV line.
 
 Then:
 
 * add fittings and equipment losses for the **critical path** (index circuit) to get
-  fan or pump pressure;
+  fan or pump pressure (steps in [references/methods.md](references/methods.md));
 * check noise-sensitive rooms against lower velocities;
 * in Revit, set the routing preferences and system types so that the model calculation
   (Revit's own sizing or a plug-in) uses the same criteria, and compare a few sections
@@ -56,11 +66,30 @@ Then:
   from the criteria.
 * Cable size by current-carrying capacity for the installation method, then check
   voltage drop and short-circuit protection against the standard (IEC 60364, national
-  code).
+  code). Step-by-step method: [references/methods.md](references/methods.md).
+* Voltage drop (three- or single-phase, copper or aluminium, PVC or XLPE):
+
+  ```bash
+  uv run scripts/voltage_drop.py --current 63 --length 85 --size 16 --limit 4
+  uv run scripts/voltage_drop.py --power 30 --pf 0.85 --length 120 --limit 4   # smallest size
+  uv run scripts/voltage_drop.py --batch circuits.csv --limit 5 --format json
+  ```
+
+  It checks voltage drop only; current-carrying capacity and fault protection are separate
+  checks.
+
+## 5. Plumbing and drainage
+
+* Count fixtures per branch and stack from the plumbing fixture schedule (or
+  IfcSanitaryTerminal by type), sum discharge or loading units per section, convert to
+  design flow with the code's formula or table (EN 12056-2, EN 806-3, IPC/UPC), then size
+  pressure pipes with `mep_sizing.py pipe` and gravity drains from the code tables.
+  Method and Vietnamese standards (TCVN 5687:2024, QCVN 06, TCVN 4513, TCVN 4474,
+  TCVN 9206/9207): [references/methods.md](references/methods.md).
 * Revit panel schedules show connected and demand loads; check that every device is on
   a circuit.
 
-## 5. Check and document
+## 6. Check and document
 
 * Every calculation states inputs, method, standard, result and date, and the model
   revision it came from.
@@ -70,9 +99,8 @@ Then:
 
 ## Units
 
-* Keep flow, pressure and power units explicit (L/s vs m³/h, Pa vs kPa, W vs kW) and
-  convert at input; state units on every result.
-* General unit checks: `cad-interop`.
+* `mep_sizing.py` takes `l/s`, `m3/s`, `m3/h`, `cfm` or `gpm` and reports m/s and Pa/m;
+  `voltage_drop.py` takes A or kW, m and mm². Keep units explicit on every result.
 
 ## Resources
 

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["ifcopenshell>=0.8.4"]
+# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
 # ///
 """Compare two versions of an IFC model by GlobalId and report what changed.
 
@@ -42,10 +42,70 @@ import ifcopenshell.util.unit as uun
 
 SOURCE = "coordination/model-diff"
 ATTRS = ("Name", "ObjectType", "Tag", "PredefinedType", "Description")
+QUANTITY_UNITS = {
+    "IfcQuantityLength": "LENGTHUNIT",
+    "IfcQuantityArea": "AREAUNIT",
+    "IfcQuantityVolume": "VOLUMEUNIT",
+    "IfcQuantityWeight": "MASSUNIT",
+}
+
+
+def unit_to_si(unit) -> float:
+    """SI factor (m, m2, m3, kg) of one IFC named unit.
+
+    ifcopenshell.util.unit.calculate_unit_scale applies an SI prefix once and measures mass
+    from grams. Here the prefix applies to the metre before the exponent (MILLI SQUARE_METRE
+    is mm2, 1e-6 m2) and mass is in kilograms.
+    """
+    import ifcopenshell.util.unit as uu
+
+    scale = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        factor = unit.ConversionFactor
+        scale *= factor.ValueComponent.wrappedValue
+        unit = factor.UnitComponent
+    if unit is not None and unit.is_a("IfcSIUnit"):
+        power = {"SQUARE_METRE": 2, "CUBIC_METRE": 3}.get(unit.Name, 1)
+        scale *= uu.get_prefix_multiplier(unit.Prefix) ** power
+        if unit.Name == "GRAM":
+            scale /= 1000.0
+    return scale
+
+
+def project_unit_scale(model, unit_type: str) -> float:
+    """SI factor of the project's unit of one type (1.0 when the type is not assigned)."""
+    import ifcopenshell.util.unit as uu
+
+    unit = uu.get_project_unit(model, unit_type)
+    return unit_to_si(unit) if unit is not None else 1.0
+
+
+def si_factors(model: ifcopenshell.file) -> dict[str, float]:
+    return {u: project_unit_scale(model, u) for u in QUANTITY_UNITS.values()}
+
+
+def quantities_si(e, factors: dict[str, float]) -> dict[str, Any]:
+    """Qto values in SI, each with its own unit (type values first, instance values win)."""
+    out: dict[str, Any] = {}
+    for owner in (uel.get_type(e), e):
+        if owner is None:
+            continue
+        for qset_name, qtos in uel.get_psets(owner, qtos_only=True, should_inherit=False).items():
+            if "id" not in qtos:
+                continue
+            for q in e.wrapped_data.file.by_id(qtos["id"]).Quantities or []:
+                raw = q[3] if len(q) > 3 else None
+                if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+                    continue
+                unit_type = QUANTITY_UNITS.get(q.is_a())
+                factor = factors[unit_type] if unit_type else 1.0
+                out[f"{qset_name}.{q.Name}"] = round(float(raw) * factor, 9)
+    return out
 
 
 def snapshot(model: ifcopenshell.file, classes: list[str], psets: bool) -> dict[str, dict[str, Any]]:
     scale = uun.calculate_unit_scale(model)
+    factors = si_factors(model) if psets else {}
     elements = {e.id(): e for c in classes for e in model.by_type(c)}
     out = {}
     for e in elements.values():
@@ -61,15 +121,19 @@ def snapshot(model: ifcopenshell.file, classes: list[str], psets: bool) -> dict[
         rec["container"] = c.Name if c else None
         rec["origin"] = None
         if getattr(e, "ObjectPlacement", None):
-            m = upl.get_local_placement(e.ObjectPlacement)
-            rec["origin"] = [round(float(m[i][3]) * scale, 6) for i in range(3)]
+            try:
+                m = upl.get_local_placement(e.ObjectPlacement)
+                rec["origin"] = [round(float(m[i][3]) * scale, 6) for i in range(3)]
+            except Exception:  # IfcGridPlacement and other placements util.placement cannot solve
+                rec["origin"] = None
         if psets:
             rec["props"] = {
                 f"{ps}.{k}": _plain(v)
-                for ps, props in uel.get_psets(e).items()
+                for ps, props in uel.get_psets(e, psets_only=True).items()
                 for k, v in props.items()
                 if k != "id"
             }
+            rec["props"].update(quantities_si(e, factors))
         out[e.GlobalId] = rec
     return out
 
@@ -192,6 +256,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     parser.add_argument("-o", "--output", type=Path, help="write the result to this file")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     for path in (args.old, args.new):
         if not path.is_file():

@@ -14,10 +14,21 @@ every value from the current code text and cite clause and edition.
 
 | Region | Typical sources (names only) |
 |---|---|
-| Vietnam | National technical regulations (QCVN series, e.g. QCVN 06 on fire safety), standards (TCVN), local planning rules |
+| Vietnam | National technical regulations (QCVN) and standards (TCVN), local planning rules; starting register below |
 | US | IBC with local amendments, NFPA standards, ADA, energy code |
 | UK | Building Regulations and Approved Documents |
 | EU | National building rules; Eurocodes for structure with national annexes |
+
+Vietnam starting register (names and editions only; read December 2026, confirm on the
+Ministry of Construction site or thuvienphapluat.vn before use):
+
+| Topic | Regulation |
+|---|---|
+| Fire safety | QCVN 06:2022/BXD with Amendment 1:2023 |
+| Construction planning (density, land-use coefficient) | QCVN 01:2021/BXD |
+| Apartment buildings | QCVN 04:2021/BXD |
+| Accessibility | QCVN 10:2024/BXD (Circular 06/2024/TT-BXD, in force 1 February 2025; replaces QCVN 10:2014/BXD) |
+| Energy efficiency | QCVN 09:2017/BXD (unverified whether a newer edition replaced it) |
 
 Check the current edition and amendments, transition rules (which edition applies to
 this permit date), local amendments, and project-specific requirements from the
@@ -54,7 +65,8 @@ clause ...]` until it is read from the text.
 1. Express each checkable rule as data: element or space, parameter, condition.
 2. Add parameters to the model (fire rating, occupancy, occupant load, compartment ID).
 3. Check with schedules (filters, conditional formatting), IDS for required properties
-   and values (`ids-authoring`, run with `ids-validation`), or a rule-based model checker.
+   and values (`ids-authoring`, run with `ids-validation`), or a rule-based model checker
+   (for example Solibri, an IfcOpenShell script, or UpCodes for US codes).
 4. Geometric rules (travel distance, clear width) need dedicated tools or manual checks;
    do not treat a property check as proof of geometry.
 5. Keep the rule set versioned with the code edition it was built from.

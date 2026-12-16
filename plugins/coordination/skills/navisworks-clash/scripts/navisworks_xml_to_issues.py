@@ -17,6 +17,10 @@ exact element set depends on the Navisworks version and on the report options. I
 results nested inside ``clashgroup``) and looks up each value by tag name, so missing
 optional elements simply leave fields empty.
 
+Units: the report's ``units`` attribute (m, mm, cm, ft, in and their long names) scales
+clash points and distances to metres. An unknown unit is an input error (exit 2) unless
+``--units`` names the unit; a missing attribute is read as metres with a warning.
+
 Exit codes: 0 no clashes, 1 clashes converted, 2 usage or input error.
 """
 
@@ -41,6 +45,42 @@ STATUS_MAP = {
 # Navisworks test types -> severity used when no penetration distance is available.
 TYPE_SEVERITY = {"hard": "major", "hard (conservative)": "major", "clearance": "minor", "duplicates": "major"}
 GUID_KEYS = ("ifcguid", "ifc guid", "globalid", "guid", "item guid", "authoring guid")
+# Smart tags / properties that may carry the IFC entity; "Item Type" is often "Solid",
+# "Geometry" or a Revit family name instead, so a value is only used when it starts with "Ifc".
+IFC_CLASS_KEYS = ("IFC Entity", "Entity", "IfcEntity", "Item Type")
+UNIT_SCALE = {
+    "m": 1.0,
+    "meter": 1.0,
+    "meters": 1.0,
+    "metre": 1.0,
+    "metres": 1.0,
+    "cm": 0.01,
+    "centimeter": 0.01,
+    "centimeters": 0.01,
+    "centimetre": 0.01,
+    "centimetres": 0.01,
+    "mm": 0.001,
+    "millimeter": 0.001,
+    "millimeters": 0.001,
+    "millimetre": 0.001,
+    "millimetres": 0.001,
+    "ft": 0.3048,
+    "foot": 0.3048,
+    "feet": 0.3048,
+    "ft-in": 0.3048,  # feet and inches display; values in the XML are decimal feet (unverified)
+    "feet and inches": 0.3048,
+    "in": 0.0254,
+    "inch": 0.0254,
+    "inches": 0.0254,
+}
+
+
+def unit_scale(units: str | None) -> float:
+    """Metres per report unit. Raises ValueError for a unit not in UNIT_SCALE."""
+    key = str(units or "").strip().lower()
+    if key not in UNIT_SCALE:
+        raise ValueError(f"unknown report units {units!r}; pass --units with one of: m, cm, mm, ft, in")
+    return UNIT_SCALE[key]
 
 
 def _local(tag: str) -> str:
@@ -104,11 +144,14 @@ def parse_object(obj: ET.Element) -> dict[str, Any]:
     merged = {**attributes, **tags}
     guid = next((v for k, v in merged.items() if k.lower() in GUID_KEYS and v), None)
     name = tags.get("Item Name") or (path[-1] if path else None)
-    ifc_class = tags.get("Item Type") or tags.get("IFC Entity") or None
+    candidates = [merged.get(k) for k in IFC_CLASS_KEYS]
+    ifc_class = next((v for v in candidates if v and v.strip().lower().startswith("ifc")), None)
+    item_type = tags.get("Item Type") or None
     model = path[1] if len(path) > 1 else (path[0] if path else None)
     return {
         "guid": guid,
         "ifc_class": ifc_class,
+        "item_type": item_type,
         "name": name,
         "model": model,
         "element_id": attributes.get("Element ID") or tags.get("Element ID"),
@@ -159,8 +202,7 @@ def parse_report(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         raise ValueError(f"cannot parse {path}: {exc}") from exc
     if _local(root.tag) != "exchange":
         raise ValueError(f"{path}: root element is <{_local(root.tag)}>, expected <exchange>")
-    units = _attr(root, "units") or "m"
-    meta = {"file": _attr(root, "filename"), "units": units}
+    meta = {"file": _attr(root, "filename"), "units": _attr(root, "units")}
     rows: list[dict[str, Any]] = []
     for batch in root.iter():
         if _local(batch.tag) != "clashtest":
@@ -195,10 +237,9 @@ def parse_report(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     return meta, rows
 
 
-def to_issues(meta: dict[str, Any], rows: list[dict[str, Any]], source_name: str) -> dict[str, Any]:
-    scale = {"m": 1.0, "mm": 0.001, "cm": 0.01, "ft": 0.3048, "in": 0.0254}.get(
-        str(meta["units"]).lower(), 1.0
-    )
+def to_issues(
+    meta: dict[str, Any], rows: list[dict[str, Any]], source_name: str, scale: float = 1.0
+) -> dict[str, Any]:
     issues = []
     for n, r in enumerate(rows, 1):
         dist = r["distance"]
@@ -206,9 +247,14 @@ def to_issues(meta: dict[str, Any], rows: list[dict[str, Any]], source_name: str
             depth = abs(dist) * scale
             severity = "critical" if depth >= 0.1 else "major" if depth >= 0.025 else "minor"
         else:
-            severity = TYPE_SEVERITY.get(r["test_type"], "major")
+            severity = (
+                "major" if r["test_type"].startswith("dup") else TYPE_SEVERITY.get(r["test_type"], "major")
+            )
         objects = r["objects"]
-        names = [f"{o['ifc_class'] or 'Item'} {o['name'] or o['element_id'] or '?'}" for o in objects]
+        names = [
+            f"{o['ifc_class'] or o['item_type'] or 'Item'} {o['name'] or o['element_id'] or '?'}"
+            for o in objects
+        ]
         point = [round(v * scale, 4) for v in r["point"]] if r["point"] else None
         issues.append(
             {
@@ -225,7 +271,7 @@ def to_issues(meta: dict[str, Any], rows: list[dict[str, Any]], source_name: str
                     )
                     if x
                 ),
-                "category": "clash",
+                "category": "geometry" if r["test_type"].startswith("dup") else "clash",
                 "severity": severity,
                 "status": STATUS_MAP.get(r["status"], "open"),
                 "location": point,
@@ -233,6 +279,7 @@ def to_issues(meta: dict[str, Any], rows: list[dict[str, Any]], source_name: str
                     {
                         "guid": o["guid"],
                         "ifc_class": o["ifc_class"],
+                        "item_type": o["item_type"],
                         "name": o["name"],
                         "model": o["model"],
                         "element_id": o["element_id"],
@@ -251,6 +298,7 @@ def to_issues(meta: dict[str, Any], rows: list[dict[str, Any]], source_name: str
                     "group": r["group"],
                     "image": r["image"],
                     "created": r["created"],
+                    "units": meta["units"] or "m",
                     "key": r["guid"] or f"{r['test']}/{r['name']}",
                 },
             }
@@ -294,14 +342,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--test", nargs="*", help="keep only these clash test names")
     p.add_argument("--format", choices=("issues", "table"), default="issues")
+    p.add_argument(
+        "--units", help="unit of the report's coordinates and distances when its 'units' attribute is odd"
+    )
     p.add_argument("--output", type=Path, help="write to this file instead of stdout")
     args = p.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if not args.report.is_file():
         print(f"error: report not found: {args.report}", file=sys.stderr)
         return 2
     try:
         meta, rows = parse_report(args.report)
+        if not args.units and not meta["units"]:
+            print("warning: the report has no 'units' attribute; reading it as metres", file=sys.stderr)
+        scale = unit_scale(args.units or meta["units"] or "m")
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -314,7 +370,7 @@ def main(argv: list[str] | None = None) -> int:
     text = (
         to_table(rows)
         if args.format == "table"
-        else json.dumps(to_issues(meta, rows, args.report.name), indent=2)
+        else json.dumps(to_issues(meta, rows, args.report.name, scale), indent=2)
     )
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

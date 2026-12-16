@@ -1,6 +1,6 @@
 ---
 name: scheduling-tools
-description: Helps choose a scheduling tool and move schedules between tools - Primavera P6 Professional and EPPM, Primavera Cloud, Microsoft Project, Asta Powerproject, Synchro 4D, Tilos linear scheduling, Smartsheet and spreadsheet Gantt charts - with a comparison of typical use, strengths and exchange formats (XER, P6 XML, MSPDI XML, MPP, PP), conversion pitfalls (calendars, lag units, constraint mapping, activity IDs, codes, resources, percent complete types), linear and time-location scheduling for roads, rail and pipelines, and a checklist to verify every conversion. Use when the user selects a planning tool, converts or imports a schedule between tools, or checks that a converted schedule still matches the source. Not for working inside one tool (primavera-p6, ms-project) or CPM concepts (scheduling-fundamentals).
+description: Helps choose a scheduling tool and move schedules between tools - Primavera P6 Professional and EPPM, Primavera Cloud, Microsoft Project, Asta Powerproject, Synchro 4D, Tilos linear scheduling, Smartsheet and spreadsheet Gantt charts - with a comparison of typical use, strengths and exchange formats (XER, P6 XML, MSPDI XML, MPP, PP), conversion pitfalls (calendars, lag units, constraint mapping, activity IDs, codes, resources, percent complete types), linear and time-location scheduling for roads, rail and pipelines, a checklist and a compare script (counts, relationship and constraint types, dates and float per activity) to verify every conversion. Use when the user selects a planning tool, converts or imports a schedule between tools, or checks that a converted schedule still matches the source. Not for working inside one tool (primavera-p6, ms-project) or CPM concepts (scheduling-fundamentals).
 ---
 
 # Scheduling tools and exchange
@@ -46,6 +46,19 @@ as slopes and gaps. Keep the CPM schedule as the contract schedule; link linear
 activities to it by ID, or use a tool that holds both.
 
 ## After every conversion
+
+Automate steps 1, 2, 4, 5 and 7 with the compare script (XER or MSPDI on either side):
+
+```
+uv run scripts/schedule_compare.py source.xer converted.xml --match name
+uv run scripts/schedule_compare.py source.xer converted.xer --format json > compare.json
+```
+
+`--match code` pairs P6 Activity ID with Activity ID, or MS Project ID with ID; use
+`--match name` across tools, where IDs change. `--tolerance-days` (default 1) sets what
+counts as a difference; `--project` picks one project in a multi-project XER. Exit code 0
+means no differences, 1 differences found, 2 a read error. The same script compares two
+updates of one schedule (`schedule-updating`).
 
 1. Count activities, milestones and relationships (by type) in source and target.
 2. Project start, finish and data date are equal.

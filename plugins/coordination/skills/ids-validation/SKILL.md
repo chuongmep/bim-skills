@@ -1,6 +1,6 @@
 ---
 name: ids-validation
-description: Validates IFC models against buildingSMART IDS (Information Delivery Specification, .ids) files with IfcTester and produces a console summary, JSON, HTML, BCF and bim-skills issues JSON. Use when the user has an .ids file or information requirements to check, asks whether a model meets the EIR/AIR/LOIN, wants an IDS compliance report, or needs to check that an .ids file itself is valid.
+description: Validates IFC models against buildingSMART IDS (Information Delivery Specification, .ids) files with IfcTester and produces a console summary, JSON, HTML, BCF and bim-skills issues JSON. Use when the user has an .ids file or information requirements to check, asks whether a model meets the EIR/AIR/LOIN, wants an IDS compliance report, or needs to check that an .ids file itself is valid. Not for writing IDS files (ids-authoring) or JSON property checklists (parameter-completeness).
 ---
 
 # IDS validation
@@ -15,7 +15,7 @@ requirements: *which* elements (applicability) must have *what* information
 From this skill folder:
 
 ```bash
-# 1. Check the IDS file itself against the official XSD
+# 1. Check the IDS file itself against the official XSD (exit 1 if invalid)
 uv run scripts/ids_validate.py requirements.ids --check-ids
 
 # 2. Validate a model; summary on stdout, exit 1 if any specification fails
@@ -33,6 +33,11 @@ uv run scripts/ids_validate.py requirements.ids model.ifc \
 | `--issues` | one `bim-skills/issues@1` issue per failing element, for `qaqc-report` |
 | `--bcf` | IfcTester BCF, open it in any BCF-capable viewer (Solibri, BIMcollab, Bonsai) |
 | `--filter-version` | skip specifications whose `ifcVersion` does not match the model |
+
+Exit codes: 0 all specifications pass (or the IDS is valid), 1 a specification fails (or
+the IDS is invalid), 2 missing file or unreadable input. The script pins
+`ifcopenshell`/`ifctester` `>=0.8.4,<0.9`: with 0.9.0 the `--html` and `--bcf` reporters
+crashed (segmentation fault) in our runs.
 
 Try it on the sample model in the bim-skills repository (`examples/sample-model.ifc`):
 `uv run scripts/ids_validate.py templates/sample-requirements.ids <path>/sample-model.ifc`
@@ -63,10 +68,13 @@ finds the wall without `Pset_WallCommon.FireRating`.
 
 - Data types are IFC types in capitals: `IFCLABEL`, `IFCBOOLEAN`, `IFCLENGTHMEASURE`.
   A Revit text parameter exported as `IfcText` fails an `IFCLABEL` requirement.
-- Values are compared in the model's units; IDS 1.0 expects SI for measures
-  (a 200 mm thickness is `0.2` when the IDS says metres). Check units before blaming
-  the model.
-- Boolean values in IDS are `TRUE`/`FALSE` (case-sensitive XSD values).
+- IDS values for measures are SI (a 200 mm thickness is `0.2`); the checker converts the
+  model's values to SI before comparing (IfcTester 0.8 does this for property values with
+  a unit). Never rewrite the IDS in mm: if a 0.2 m requirement fails on a mm model, check
+  the checker and the property's unit, not the IDS.
+  Source: [IDS user manual, units](https://github.com/buildingSMART/IDS/blob/development/Documentation/UserManual/units.md).
+- Boolean values in IDS are uppercase `TRUE`/`FALSE`; lower case fails in conformant
+  checkers even where IfcTester accepts it.
 - Property facets match properties on the element *and* inherited from its type.
 - Large models: IfcTester loads the full model into memory; allow ~5-10x the file size.
 
@@ -74,5 +82,5 @@ finds the wall without `Pset_WallCommon.FireRating`.
 
 The same IDS file runs in other checkers. Command-line alternatives: `ifcnext validate
 model.ifc --rules requirements.ids` (ifcnext) and `ifc-lite ids model.ifc requirements.ids`
-(IFClite). Use one to cross-check an unexpected result from IfcTester; see the data
+(IFClite); command syntax unverified, check each tool's `--help`. Use one to cross-check an unexpected result from IfcTester; see the data
 `ifc` skill, `references/ifc-engines.md`.

@@ -69,3 +69,38 @@ def test_rejects_wrong_input(tmp_path: Path) -> None:
     broken = tmp_path / "broken.pptx"
     broken.write_text("not a zip", encoding="utf-8")
     assert inspect.main([str(broken)]) == 2
+
+
+def test_check_finds_deck_problems(template_pptx: Path, tmp_path: Path, capsys) -> None:
+    prs = Presentation(str(template_pptx))
+    slide = prs.slides.add_slide(prs.slide_layouts[1])  # Title and Content
+    slide.shapes.title.text = "Costs fell 12%"  # body placeholder left empty
+    box = slide.shapes.add_textbox(Cm(1), Cm(1), Cm(3), Cm(1))
+    box.text_frame.text = "A long sentence that cannot fit in a small box " * 4
+    box.text_frame.paragraphs[0].runs[0].font.name = "Comic Sans MS"
+    deck = tmp_path / "deck.pptx"
+    prs.save(deck)
+    assert inspect.main(["check", str(deck), "--template", str(template_pptx), "--format", "json"]) == 1
+    found = {(f["rule"], f["slide"]) for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert ("sample-slide-left", 1) in found
+    assert ("empty-placeholder", 2) in found
+    assert ("font-not-in-theme", 2) in found
+    assert ("text-overflow", 2) in found
+    assert not any(rule == "layout-not-in-template" for rule, _ in found)
+
+
+def test_check_clean_deck_and_layout_mismatch(template_pptx: Path, tmp_path: Path, capsys) -> None:
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[5])  # Title Only
+    slide.shapes.title.text = "Revenue grew in every region"
+    clean = tmp_path / "clean.pptx"
+    prs.save(clean)
+    assert inspect.main(["check", str(clean), "--template", str(template_pptx)]) == 0
+    slide.slide_layout.name = "Custom Layout"
+    odd = tmp_path / "odd.pptx"
+    prs.save(odd)
+    capsys.readouterr()
+    assert inspect.main(["check", str(odd), "--template", str(template_pptx), "--format", "json"]) == 1
+    rules = [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]]
+    assert rules == ["layout-not-in-template"]
+    assert inspect.main(["check", str(tmp_path / "missing.pptx")]) == 2

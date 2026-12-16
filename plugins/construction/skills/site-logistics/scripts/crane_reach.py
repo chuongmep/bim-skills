@@ -1,0 +1,278 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["ifcopenshell>=0.8.4,<0.9", "numpy"]
+# ///
+"""Check crane reach and lifting loads for IFC elements against a crane load chart.
+
+For each selected element the script finds the plan radius from the crane centre to the
+element's centre (bounding-box centre of its body geometry), the mass of the lift, and the
+chart capacity at that radius:
+
+* mass: Qto NetWeight or GrossWeight (MASSUNIT converted to kg), else volume (Qto
+  NetVolume or GrossVolume, else the geometry's volume) x ``--density`` kg/m3;
+* load = (mass + ``--rigging`` tonnes of hook block, slings and spreader) x ``--factor``;
+* capacity: the chart value at the smallest chart radius that is not below the element
+  radius (no interpolation, which is on the safe side); beyond the largest radius the
+  element is out of reach.
+
+The load chart CSV has the columns ``radius_m,capacity_t`` for the crane model, jib length
+and configuration you will use (the manufacturer's chart, never an estimate). Crane
+position and hook height are in the model's engineering coordinates, in metres.
+
+Findings per element: overload (load above capacity), out-of-reach, hook-height (top of the
+element plus ``--sling-height`` above the hook height under the jib), no-mass (no weight,
+no volume, or no density), no-geometry.
+
+This is a planning check: the lifting plan is still made and approved by a competent person.
+
+Examples::
+
+    uv run scripts/crane_reach.py model.ifc --crane 25,40 --chart chart.csv --class IfcBeam \\
+        --density 7850 --rigging 0.5 --factor 1.1
+    uv run scripts/crane_reach.py model.ifc --crane 25,40 --chart chart.csv --hook-height 62 --format csv
+
+Exit codes: 0 every lift is within the chart, 1 findings, 2 usage or read error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import sys
+from pathlib import Path
+
+FIELDS = [
+    "GlobalId",
+    "class",
+    "name",
+    "radius_m",
+    "top_z_m",
+    "mass_t",
+    "mass_source",
+    "load_t",
+    "capacity_t",
+    "utilisation",
+    "status",
+]
+
+
+def read_chart(path: Path) -> list[tuple[float, float]]:
+    with path.open(encoding="utf-8-sig", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    if not rows or not {"radius_m", "capacity_t"} <= set(rows[0]):
+        raise ValueError("load chart CSV needs the columns radius_m, capacity_t")
+    chart = sorted((float(r["radius_m"]), float(r["capacity_t"])) for r in rows)
+    if any(r <= 0 or c <= 0 for r, c in chart):
+        raise ValueError("load chart radii and capacities must be positive")
+    return chart
+
+
+def capacity_at(chart: list[tuple[float, float]], radius: float) -> float | None:
+    """Capacity at the first chart radius >= radius; None when beyond the chart."""
+    for r, c in chart:
+        if r >= radius - 1e-9:
+            return c
+    return None
+
+
+def unit_to_si(unit) -> float:
+    import ifcopenshell.util.unit as uu
+
+    scale = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        scale *= unit.ConversionFactor.ValueComponent.wrappedValue
+        unit = unit.ConversionFactor.UnitComponent
+    if unit is not None and unit.is_a("IfcSIUnit"):
+        # An SI prefix applies to the metre before the exponent: MILLI SQUARE_METRE is mm2 (1e-6 m2).
+        power = {"SQUARE_METRE": 2, "CUBIC_METRE": 3}.get(unit.Name, 1)
+        scale *= uu.get_prefix_multiplier(unit.Prefix) ** power
+        if unit.Name == "GRAM":
+            scale /= 1000.0  # report kilograms
+    return scale
+
+
+def project_scale(model, unit_type: str) -> float:
+    projects = model.by_type("IfcProject")
+    units = projects[0].UnitsInContext if projects else None
+    for unit in getattr(units, "Units", None) or []:
+        if getattr(unit, "UnitType", None) == unit_type:
+            return unit_to_si(unit)
+    return 1.0
+
+
+def first_quantity(qtos: dict, names: tuple[str, ...]):
+    for set_name in sorted(qtos, key=lambda n: (not n.startswith("Qto_"), n)):
+        for name in names:
+            value = qtos[set_name].get(name)
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+                return value
+    return None
+
+
+def mass_kg(element, geometry_volume, density: float | None, mass_scale: float, volume_scale: float):
+    import ifcopenshell.util.element as ue
+
+    qtos = ue.get_psets(element, qtos_only=True)
+    weight = first_quantity(qtos, ("NetWeight", "GrossWeight"))
+    if weight is not None:
+        return weight * mass_scale, "qto-weight"
+    volume = first_quantity(qtos, ("NetVolume", "GrossVolume"))
+    source = "qto-volume"
+    if volume is not None:
+        volume *= volume_scale
+    elif geometry_volume:
+        volume, source = geometry_volume, "geometry-volume"
+    if not volume or density is None:
+        return None, "none"
+    return volume * density, source
+
+
+def check(args) -> dict:
+    import ifcopenshell
+    import ifcopenshell.geom
+    import ifcopenshell.util.shape as us
+    import numpy as np
+
+    chart = read_chart(args.chart)
+    model = ifcopenshell.open(str(args.ifc))
+    classes = args.classes or ["IfcElement"]
+    found = {e.id(): e for c in classes for e in model.by_type(c)}
+    found = {
+        i: e for i, e in found.items() if not e.is_a("IfcFeatureElement") and not e.is_a("IfcVirtualElement")
+    }
+    # Lift leaf parts, not the aggregate that contains them (unless the parts are not selected).
+    elements = [
+        e
+        for e in found.values()
+        if not any(p.id() in found for rel in e.IsDecomposedBy or [] for p in rel.RelatedObjects)
+    ]
+    mass_scale, volume_scale = project_scale(model, "MASSUNIT"), project_scale(model, "VOLUMEUNIT")
+    settings = ifcopenshell.geom.settings()
+    settings.set("use-world-coords", True)
+    shapes = {}
+    if elements:
+        iterator = ifcopenshell.geom.iterator(settings, model, include=elements)
+        if iterator.initialize():
+            while True:
+                shape = iterator.get()
+                # copy now: the iterator reuses its buffers on next()
+                verts = np.array(shape.geometry.verts, dtype=float).reshape(-1, 3)
+                if len(verts):
+                    shapes[shape.id] = (verts.min(axis=0), verts.max(axis=0), us.get_volume(shape.geometry))
+                if not iterator.next():
+                    break
+    cx, cy = args.crane
+    rows, findings = [], []
+    for element in elements:
+        shape = shapes.get(element.id())
+        row = {"GlobalId": element.GlobalId, "class": element.is_a(), "name": element.Name or ""}
+        if shape is None:
+            row["status"] = "no-geometry"
+            findings.append({"rule": "no-geometry", "detail": f"{element.is_a()} {element.Name}"})
+            rows.append(row)
+            continue
+        lo, hi, geometry_volume = shape  # metres, world coordinates
+        centre = (lo + hi) / 2
+        radius = math.hypot(centre[0] - cx, centre[1] - cy)
+        mass, source = mass_kg(element, geometry_volume, args.density, mass_scale, volume_scale)
+        capacity = capacity_at(chart, radius)
+        row.update(
+            radius_m=round(radius, 3), top_z_m=round(float(hi[2]), 3), mass_source=source, capacity_t=capacity
+        )
+        status = []
+        if capacity is None:
+            status.append("out-of-reach")
+        if mass is None:
+            status.append("no-mass")
+        else:
+            load = (mass / 1000.0 + args.rigging) * args.factor
+            row.update(mass_t=round(mass / 1000.0, 3), load_t=round(load, 3))
+            if capacity is not None:
+                row["utilisation"] = round(load / capacity, 3)
+                if load > capacity:
+                    status.append("overload")
+        if args.hook_height is not None and hi[2] + args.sling_height > args.hook_height:
+            status.append("hook-height")
+        row["status"] = ",".join(status) or "ok"
+        for rule in status:
+            findings.append(
+                {
+                    "rule": rule,
+                    "detail": f"{element.is_a()} {element.Name} ({element.GlobalId}) at {radius:.2f} m",
+                }
+            )
+        rows.append(row)
+    return {
+        "file": str(args.ifc),
+        "crane": {"x": cx, "y": cy, "hook_height": args.hook_height, "max_radius_m": chart[-1][0]},
+        "rigging_t": args.rigging,
+        "factor": args.factor,
+        "elements": len(rows),
+        "rows": sorted(rows, key=lambda r: -(r.get("utilisation") or 0)),
+        "findings": findings,
+    }
+
+
+def point(text: str) -> tuple[float, float]:
+    try:
+        x, y = (float(v) for v in text.split(","))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected X,Y in metres") from exc
+    return x, y
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("ifc", type=Path)
+    parser.add_argument(
+        "--crane", type=point, required=True, help="crane centre X,Y in model coordinates (m)"
+    )
+    parser.add_argument("--chart", type=Path, required=True, help="load chart CSV: radius_m,capacity_t")
+    parser.add_argument("--class", dest="classes", action="append", default=[], help="IFC class (repeatable)")
+    parser.add_argument("--density", type=float, help="kg/m3 used when an element has no weight quantity")
+    parser.add_argument(
+        "--rigging", type=float, default=0.0, help="tonnes added to every lift (hook block, slings)"
+    )
+    parser.add_argument(
+        "--factor", type=float, default=1.0, help="multiplier on the lift (dynamic or contingency)"
+    )
+    parser.add_argument("--hook-height", type=float, help="max hook height under the jib, model z in metres")
+    parser.add_argument(
+        "--sling-height", type=float, default=0.0, help="height of slings above the element (m)"
+    )
+    parser.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    for p in (args.ifc, args.chart):
+        if not p.is_file():
+            print(f"error: {p} not found", file=sys.stderr)
+            return 2
+    if args.factor < 1.0 or args.rigging < 0 or (args.density is not None and args.density <= 0):
+        print("error: --factor must be >= 1, --rigging >= 0 and --density > 0", file=sys.stderr)
+        return 2
+    try:
+        result = check(args)
+    except Exception as exc:  # bad chart, unreadable IFC, unknown class
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if not result["elements"]:
+        print("warning: no elements matched the selected classes", file=sys.stderr)
+    if args.format == "json":
+        print(json.dumps(result, indent=2))
+    elif args.format == "csv":
+        writer = csv.DictWriter(sys.stdout, fieldnames=FIELDS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(result["rows"])
+    else:
+        print(" | ".join(FIELDS[1:]))
+        for row in result["rows"]:
+            print(" | ".join(str(row.get(c, "")) for c in FIELDS[1:]))
+        print(f"{len(result['findings'])} finding(s) for {result['elements']} element(s)")
+    return 1 if result["findings"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

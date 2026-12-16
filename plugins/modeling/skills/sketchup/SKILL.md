@@ -47,7 +47,7 @@ description: Models cleanly in SketchUp for design, presentation and handover - 
 
 Do these steps in order:
 
-1. Purge.
+1. Purge (*Window > Model Info > Statistics > Purge Unused*).
 2. Fix units, scale and position.
 3. Group the loose geometry.
 4. Move the raw geometry to Untagged.

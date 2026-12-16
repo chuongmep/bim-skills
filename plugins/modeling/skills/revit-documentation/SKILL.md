@@ -1,13 +1,14 @@
 ---
 name: revit-documentation
-description: Produces drawing sets from Revit consistently - view templates and view naming, scope boxes and dependent views, sheets and title blocks, tags, keynotes and legends, schedules, revisions and issue sheets, and batch export to PDF and DWG with consistent settings. Use when the user sets up views and sheets, standardises drawing output, issues a revision, or exports a drawing set from Revit. Not for modelling (revit-modeling) or CAD layer standards (autocad).
+description: Produces drawing sets from Revit consistently - view templates and view naming, scope boxes and dependent views, sheets and title blocks, tags, keynotes and legends, schedules, revisions and issue sheets, and batch export to PDF and DWG with consistent settings. Use when the user sets up views and sheets, standardises drawing output, issues a revision, or exports a drawing set from Revit. Not for modelling (revit-modeling), view templates and title blocks kept in the template (template-setup), DWG export setups and layer mapping (cad-interop) or CAD layer standards (autocad).
 ---
 
 # Revit documentation
 
 ## Views
 
-* **Control every view with a view template.** Use one template for each drawing type and
+* **Control every view with a view template** (the templates themselves are kept in the
+  project template: `template-setup`). Use one template for each drawing type and
   scale (for example `ARC_Plan_1-100`, `ARC_Section_1-50`). Templates fix the visibility,
   graphics, phase, detail level, underlay and filters. Leave a property unchecked
   ("not controlled") only when it must vary from view to view.
@@ -24,7 +25,10 @@ description: Produces drawing sets from Revit consistently - view templates and 
   naming standard, and the title block reads the project information and sheet
   parameters. Never type in the title block by hand.
 * Use guide grids, so views sit in the same place on every sheet.
-* Make legends and key plans once, then place them on many sheets.
+* Legends (and schedules) can be placed on many sheets; any other view, a key plan
+  included, can be on one sheet only. For a key plan on every sheet, use a key plan
+  annotation family (or a legend) with a zone parameter, or duplicate the key plan view
+  per sheet.
 
 ## Annotation
 
@@ -45,8 +49,10 @@ description: Produces drawing sets from Revit consistently - view templates and 
 
 ## Revisions and issue
 
-1. Create the revision (sequence, date, description, issued to). Set the
-   numbering per sheet or per project, as the standard requires.
+1. Create the revision (sequence, date, description, issued to) in *Sheet
+   Issues/Revisions*. Set revision numbering per sheet or per project, and pick or create
+   the *numbering sequence* (Revit 2022+: several numeric or alphanumeric sequences with
+   prefix and suffix), as the standard requires.
 2. Draw revision clouds on the changed views, and assign them to the revision.
 3. Check that the sheet's revision schedule shows the new revision. Mark the
    revision *Issued* after issue, which locks the clouds.
@@ -58,16 +64,22 @@ description: Produces drawing sets from Revit consistently - view templates and 
 * **PDF:** use the built-in PDF export (Revit 2022+) with a saved setup: naming rule from
   sheet number, revision and name; vector output; colour or black lines as the standard
   requires. Use one PDF per sheet unless a combined set is asked for.
-* **DWG:** use an export setup with the layer mapping table of the CAD standard. Keep
-  the shared coordinates when the receiver needs them, and bind the views onto the
-  sheets if they need one file per sheet (`cad-interop`).
+* **DWG:** export setup, layer mapping and coordinates: `cad-interop` (the one home for
+  DWG export).
 * Use print or view sets to save sheet selections.
 * Check the exported files, not only the Revit views: missing fonts, line weights, and
   images that did not export.
+
+**Before issue, check the set:**
+
+* [ ] The number of exported files equals the number of sheets in the set.
+* [ ] Every file name matches the drawing register (number, revision, name).
+* [ ] The revision on each title block equals the revision in the issue register.
+* Vietnam: title block content and the drawing record rules of the Ministry of
+  Construction: `vietnam-bim`.
 
 ## Units
 
 * Schedule fields format units and rounding per field; totals add unrounded values, so a
   column of rounded areas may not add up to the total shown.
 * State the unit in every schedule header and on sheets (m², mm, m).
-* General unit checks: `cad-interop`.

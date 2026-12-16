@@ -1,17 +1,23 @@
 # Delivery process and CDE
 
+Last verified: 2026-12.
+
 ## ISO 19650-2 delivery activities (clause 5)
 
 | Clause | Activity | Main owner | Key outputs |
 |---|---|---|---|
-| 5.1 | Assessment and need | Appointing party | Appointed information manager role, PIR, project information standard, production methods and procedures, reference information and shared resources, CDE set up, information protocol |
+| 5.1 | Assessment and need | Appointing party | Appointed information manager role, PIR, project information delivery milestones (5.1.3), project information standard, production methods and procedures, reference information and shared resources, CDE set up, information protocol |
 | 5.2 | Invitation to tender | Appointing party | EIR per appointment, tender response requirements and evaluation criteria |
 | 5.3 | Tender response | Prospective lead appointed party | Pre-appointment BEP, capability and capacity assessment, mobilization plan, information delivery risk register |
-| 5.4 | Appointment | Lead appointed party with appointing party | Confirmed (post-appointment) BEP, detailed responsibility matrix, TIDPs, MIDP, appointment documents |
+| 5.4 | Appointment | Lead appointed party with appointing party | Confirmed (post-appointment) BEP, detailed responsibility matrix, lead appointed party's EIR for each appointed party (5.4.3), TIDPs (5.4.4), MIDP (5.4.5), appointment documents |
 | 5.5 | Mobilization | Lead appointed party | Resources and IT mobilized and tested, production methods tested |
 | 5.6 | Collaborative production of information | Task teams | Information produced in WIP, checked, reviewed and shared; coordination |
 | 5.7 | Information model delivery | Lead appointed party, then appointing party | Information model authorized by the lead appointed party and accepted (or rejected) by the appointing party |
 | 5.8 | Project close-out | Appointing party | PIM archived, lessons learned captured for future projects |
+
+5.7 in steps: 5.7.1 submit the information model for lead appointed party authorization,
+5.7.2 review and authorize it, 5.7.3 submit it for appointing party acceptance, 5.7.4
+review and accept it.
 
 Activities 5.2 to 5.7 repeat for every appointment; 5.6 and 5.7 repeat for every
 information delivery milestone.
@@ -36,8 +42,10 @@ Rules worth enforcing:
 
 ## UK National Annex status codes
 
-From Table NA.1 of the UK National Annex to BS EN ISO 19650-2 (current edition),
-summarised. Check the edition used on your project.
+From Table NA.1 of the UK National Annex to BS EN ISO 19650-2 (2021 edition), summarised.
+Check the edition used on your project. This is the one home for these codes in the
+repository; `naming-convention` points here and keeps only the machine-readable copy in
+its config.
 
 | Code | State | Meaning | Revision |
 |---|---|---|---|

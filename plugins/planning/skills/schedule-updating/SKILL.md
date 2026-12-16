@@ -28,11 +28,22 @@ Tool steps: `primavera-p6`, `ms-project`. Concepts (data date, float, baselines)
    then fix the logic where the real sequence changed. Record which setting you used.
 5. **Schedule** (F9 in P6 / recalculate) and **re-forecast**: review remaining
    durations, add new work, change logic only with a note.
-6. **Check** with `schedule-quality-check` (no actuals after the data date, no open
-   ends, invalid dates, out-of-sequence list).
+6. **Check** with `schedule-quality-check`: invalid dates (actuals after the data date),
+   open ends, dangling and out-of-sequence activities, missed tasks and BEI.
 7. **Compare and report** (below), then issue and archive.
 
 ## Compare to baseline
+
+Get the numbers from the tool, not by eye:
+
+* `uv run scripts/schedule_compare.py UPD06.xer UPD07.xer` (in `scheduling-tools`):
+  activities, relationships and constraints by type, project finish, and every activity
+  whose start, finish or total float moved by more than a day. Use it for update to update.
+* Against the baseline: P6 layout with *BL Project Start/Finish*, *Variance - BL Project
+  Finish Date* and *Total Float* columns, baseline bars on (`primavera-p6`); MS Project
+  *Tracking Gantt* with the *Variance* table and *Start/Finish Variance* columns (`ms-project`).
+
+Report:
 
 * Start and finish variance per activity and per milestone.
 * Total float change since the last update; activities that became critical or near critical.

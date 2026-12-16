@@ -58,5 +58,12 @@ code. Use the code tools only for loops and logic. The rules for that code are i
 | Facade study | Build the Grasshopper graph (`gh_build_graph`, `gh_set_parameter_value`, `gh_run_solution`), capture views for each option, and keep the options as named views |
 | Clean-up | Find duplicates and bad objects with `analyze_objects`, report them, and delete only after the user confirms |
 
+Tool names above (`get_document_summary`, `begin_undo_group`/`end_undo_group`,
+`save_document_copy`, `capture_viewport`, `extrude_curve`, `boolean_union`, `gh_build_graph`,
+`gh_set_parameter_value`, `gh_run_solution`, `analyze_objects`) were checked against
+`server/src/rhinomcp/tools/` in the rhinomcp repository, December 2026.
+
+This file is the one home for the Rhino MCP server list; `llm-bim-agents` should point here.
+
 Sources: READMEs of jingcheng-chen/rhinomcp (PyPI 0.5.2), mcneel/RhinoAI,
 tanishqbhattad/rhino-mcp and alfredatnycu/grasshopper-mcp, read December 2026.

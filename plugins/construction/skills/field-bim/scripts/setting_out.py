@@ -1,0 +1,180 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["ifcopenshell>=0.8.4,<0.9", "numpy"]
+# ///
+"""Export setting-out points from an IFC model as CSV ``id,E,N,Z,desc`` in metres.
+
+Points:
+
+* every intersection of two axes of an IfcGrid (id ``A/1`` from the axis tags), at the
+  height of the grid placement;
+* with ``--class``, the placement origin of each element of that class (columns, sleeves,
+  anchors, hangers); id is the element Tag, else its Name, else its GlobalId.
+
+Coordinates are converted to map coordinates with the model's IfcMapConversion (IFC4 and
+later, or ePSet_MapConversion in IFC2X3) and the map unit, so they match the surveyor's
+grid. Without a map conversion the script writes local engineering coordinates and warns;
+``--local`` forces local coordinates. Check two or three points against the control
+network before setting out.
+
+Examples::
+
+    uv run scripts/setting_out.py model.ifc --out points.csv
+    uv run scripts/setting_out.py model.ifc --no-grids --class IfcColumn --out columns.csv
+
+Exit codes: 0 points written, 1 no points found, 2 usage or read error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import sys
+from pathlib import Path
+
+FIELDS = ["id", "E", "N", "Z", "desc"]
+
+
+def unit_to_si(unit) -> float:
+    import ifcopenshell.util.unit as uu
+
+    scale = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        scale *= unit.ConversionFactor.ValueComponent.wrappedValue
+        unit = unit.ConversionFactor.UnitComponent
+    if unit is not None and unit.is_a("IfcSIUnit"):
+        scale *= uu.get_prefix_multiplier(unit.Prefix)
+    return scale
+
+
+def axis_line(axis, matrix):
+    """Start and end of a grid axis in project coordinates (2D)."""
+    import numpy as np
+
+    curve = axis.AxisCurve
+    if curve.is_a("IfcPolyline"):
+        pts = [p.Coordinates for p in curve.Points]
+    elif curve.is_a("IfcIndexedPolyCurve"):
+        pts = list(curve.Points.CoordList)
+    elif curve.is_a("IfcLine"):
+        p = curve.Pnt.Coordinates
+        d = curve.Dir.Orientation.DirectionRatios
+        m = curve.Dir.Magnitude
+        pts = [p, (p[0] + d[0] * m, p[1] + d[1] * m)]
+    else:
+        raise ValueError(f"grid axis {axis.AxisTag}: {curve.is_a()} is not supported")
+    a, b = (matrix @ np.array([q[0], q[1], 0.0, 1.0]) for q in (pts[0], pts[-1]))
+    return a[:3], b[:3]
+
+
+def intersect(p, q, tol: float = 1e-6):
+    """Intersection of segments p and q (2D, small tolerance at the ends), or None."""
+    import numpy as np
+
+    (x1, y1), (x2, y2) = p[0][:2], p[1][:2]
+    (x3, y3), (x4, y4) = q[0][:2], q[1][:2]
+    den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+    if abs(den) < 1e-12:
+        return None
+    t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den
+    u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / den
+    if -tol <= t <= 1 + tol and -tol <= u <= 1 + tol:
+        return np.array([x1 + t * (x2 - x1), y1 + t * (y2 - y1), p[0][2]])
+    return None
+
+
+def collect(model, classes: list[str], grids: bool) -> list[tuple[str, tuple[float, float, float], str]]:
+    import ifcopenshell.util.placement as up
+
+    points = []
+    if grids:
+        for grid in model.by_type("IfcGrid"):
+            matrix = up.get_local_placement(grid.ObjectPlacement)
+            groups = [
+                list(grid.UAxes or []),
+                list(grid.VAxes or []),
+                list(getattr(grid, "WAxes", None) or []),
+            ]
+            lines = [[(axis.AxisTag, axis_line(axis, matrix)) for axis in g] for g in groups]
+            pairs = [(0, 1), (0, 2), (1, 2)]
+            for i, j in pairs:
+                for tag_a, line_a in lines[i]:
+                    for tag_b, line_b in lines[j]:
+                        hit = intersect(line_a, line_b)
+                        if hit is not None:
+                            points.append((f"{tag_a}/{tag_b}", tuple(hit), f"grid {grid.Name or ''}".strip()))
+    for cls in classes:
+        for element in model.by_type(cls):
+            if element.ObjectPlacement is None:
+                continue
+            origin = up.get_local_placement(element.ObjectPlacement)[:3, 3]
+            ident = getattr(element, "Tag", None) or element.Name or element.GlobalId
+            points.append((ident, tuple(origin), f"{element.is_a()} {element.Name or ''}".strip()))
+    return points
+
+
+def export(path: Path, classes: list[str], grids: bool, local: bool) -> tuple[list[dict], bool]:
+    import ifcopenshell
+    import ifcopenshell.util.geolocation as geo
+    import ifcopenshell.util.unit as uu
+
+    model = ifcopenshell.open(str(path))
+    length = uu.calculate_unit_scale(model)
+    params = None if local else geo.get_helmert_transformation_parameters(model)
+    map_scale = length
+    if params is not None:
+        crs = model.by_type("IfcProjectedCRS")
+        unit = getattr(crs[0], "MapUnit", None) if crs else None
+        if unit is not None:
+            map_scale = unit_to_si(unit)
+    rows = []
+    for ident, (x, y, z), desc in collect(model, classes, grids):
+        if params is not None:
+            e, n, h = geo.auto_xyz2enh(model, x, y, z)  # map units
+            e, n, h = e * map_scale, n * map_scale, h * map_scale
+        else:
+            e, n, h = x * length, y * length, z * length
+        rows.append({"id": ident, "E": round(e, 4), "N": round(n, 4), "Z": round(h, 4), "desc": desc})
+    return rows, params is not None
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("ifc", type=Path)
+    parser.add_argument(
+        "--class", dest="classes", action="append", default=[], help="IFC class to export (repeatable)"
+    )
+    parser.add_argument("--no-grids", action="store_true", help="do not export grid intersections")
+    parser.add_argument("--local", action="store_true", help="write local engineering coordinates")
+    parser.add_argument("--out", type=Path, help="CSV file (default stdout)")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if not args.ifc.is_file():
+        print(f"error: {args.ifc} not found", file=sys.stderr)
+        return 2
+    try:
+        rows, georeferenced = export(args.ifc, args.classes, not args.no_grids, args.local)
+    except Exception as exc:  # unreadable IFC, unknown class, unsupported axis curve
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if not georeferenced and not args.local:
+        print("warning: no map conversion in the model; coordinates are local (m)", file=sys.stderr)
+    if not rows:
+        print("warning: no grid intersections or elements found", file=sys.stderr)
+        return 1
+    if args.out:
+        with args.out.open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=FIELDS)
+            writer.writeheader()
+            writer.writerows(rows)
+        print(f"{len(rows)} point(s) written to {args.out}", file=sys.stderr)
+    else:
+        writer = csv.DictWriter(sys.stdout, fieldnames=FIELDS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

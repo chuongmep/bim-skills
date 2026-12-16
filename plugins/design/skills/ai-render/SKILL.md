@@ -24,10 +24,31 @@ reference for final images.
 
 | Tool | Control | Notes |
 |---|---|---|
-| Stable Diffusion + ControlNet | High (depth, canny, lineart, normal, segmentation) | Local or cloud; needs a capable GPU (check VRAM needs per model) |
+| Stable Diffusion + ControlNet | High (depth, canny, lineart, normal, segmentation) | Local or cloud; needs a capable GPU (see VRAM below) |
 | ComfyUI | Highest; node graphs, saved workflows | Save the workflow `.json` with the image for repeatability |
-| AI features in renderers (check your engine's current version) | Medium; usually style/entourage/upscale on top of the 3D render | Geometry stays from the 3D scene |
-| Commercial AI render services | Low to medium; simple UI | Check data use, output rights and confidentiality first |
+| AI features in renderers (D5 Render, Enscape and others) | Medium; usually style, atmosphere, entourage or upscale on top of the 3D render | Geometry stays from the 3D scene; feature names change per release |
+| Commercial services (examples: Veras plug-in for Revit/SketchUp/Rhino, Krea, Midjourney, Adobe Firefly) | Low to medium; simple UI | Check data use, output rights and confidentiality first |
+
+Base models and licences (read December 2026; check the licence file of the exact version):
+
+| Model | Licence for the weights | Outputs |
+|---|---|---|
+| SDXL 1.0 | CreativeML Open RAIL++-M: commercial use allowed, with use restrictions | Yours |
+| Stable Diffusion 3.x | Stability AI Community Licence: free below USD 1 M annual revenue, enterprise licence above | Yours |
+| FLUX.1 [schnell] | Apache-2.0 | Yours |
+| FLUX.1 [dev] | Non-commercial for the model; commercial hosting needs a BFL licence | May be used commercially, per its licence |
+
+Rough VRAM for 1024 px images: SDXL 8 GB (12 GB comfortable), FLUX.1 12 GB with fp8
+weights, 24 GB at full precision (community figures, unverified).
+
+Minimum ComfyUI graph for faithful design images:
+
+1. *Load Checkpoint* (model, CLIP, VAE) and two *CLIP Text Encode* nodes (prompt, negative).
+2. *Load Image* for the base render, then *VAE Encode* (img2img latent).
+3. *Load Image* for each control pass (depth, lineart), *Load ControlNet Model* per pass,
+   and *Apply ControlNet* chained, with the weights and end step from §3.
+4. *KSampler* with the seed fixed and **denoise** from §3.
+5. *VAE Decode*, then *Save Image* (the workflow is embedded in the PNG).
 
 ## 3. Keeping geometry faithful
 

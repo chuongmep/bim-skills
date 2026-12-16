@@ -48,14 +48,14 @@ description: Prepares architectural visualisation scenes in Autodesk 3ds Max - s
 
 * Use physical cameras with a correct eye height (about 1.6 m for people views) and
   vertical tilt correction. Lock the camera once the user approves it.
-* Save the camera views as named states: a camera per view, plus the render settings
-  preset.
+* Keep one named camera per view. Use *Batch Render* to store each view with its camera,
+  frame range, output path and scene state, and *Scene States* (or the render engine's
+  presets) to save lights and visibility per view.
 
 ## Units
 
-* System units are what is stored; display units only change the readout. Check a known
-  dimension after every link or import.
-* General unit checks: `cad-interop`.
+* System units are what is stored; display units only change the readout. Unit checks
+  after every link or import: `cad-interop`.
 
 ## Render-ready checklist
 
@@ -65,3 +65,7 @@ description: Prepares architectural visualisation scenes in Autodesk 3ds Max - s
 * [ ] Materials are converted and named, with no default grey left
 * [ ] Cameras are approved, with tilt corrected and output size set
 * [ ] A test render at low quality was reviewed before the final render
+
+## Resources
+
+SDK, scripting and samples: [references/resources.md](references/resources.md).

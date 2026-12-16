@@ -41,7 +41,8 @@ WiX command-line tool (if needed): `dotnet tool install --global wix`.
 
 Template: [templates/RevitAddin.iss](../templates/RevitAddin.iss). It installs per user
 (no admin rights), copies each Revit version's build only when that Revit is installed,
-and uses Pascal Script to warn when Revit is running.
+and uses Pascal Script to stop when `Revit.exe` is running (checked through WMI
+`Win32_Process`), so locked add-in files are never half-replaced.
 
 ```powershell
 winget install --id JRSoftware.InnoSetup -e   # or the installer from jrsoftware.org

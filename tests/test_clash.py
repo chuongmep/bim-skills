@@ -304,6 +304,139 @@ def test_triage_rejects_foreign_json(triage, tmp_path):
     assert triage.main([str(src)]) == 2
 
 
+def test_overlapping_sets_report_each_pair_once(clash, sample_ifc, tmp_path):
+    # IfcElement includes the beam, so A x B also meets every pair as B x A.
+    code, results = _run_json(
+        clash,
+        [str(sample_ifc), "--a", "IfcElement", "--b", "IfcBeam, IfcDuctSegment", "--format", "json"],
+        tmp_path / "o.json",
+    )
+    assert code == 1
+    pairs = [frozenset({r["a"]["guid"], r["b"]["guid"]}) for r in results]
+    assert len(pairs) == len(set(pairs))
+
+
+def test_default_tolerance_matches_matrix(clash):
+    assert clash.build_parser().get_default("tolerance") == 0.01
+    assert json.loads(MATRIX.read_text(encoding="utf-8"))["defaults"]["tolerance"] == 0.01
+
+
+def test_duplicates_are_geometry_issues(clash, sample_ifc, tmp_path):
+    _, doc = _run_json(
+        clash, [str(sample_ifc), "--mode", "duplicates", "--format", "issues"], tmp_path / "d.json"
+    )
+    assert {i["category"] for i in doc["issues"]} == {"geometry"}
+
+
+def test_unmatched_model_glob_is_logged_as_skipped(clash, sample_ifc, tmp_path, capsys):
+    code = clash.main([str(sample_ifc), "--a", "IfcBeam", "--a-models", "*STR*", "--format", "json"])
+    assert code == 0
+    assert "skipped" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- triage keywords and keys
+def test_triage_name_keywords_do_not_reclassify_walls_and_beams(triage, tmp_path):
+    wall = {"guid": "W1", "ifc_class": "IfcWall", "name": "WAL-FIRE-200", "model": "a.ifc"}
+    beam = {"guid": "B1", "ifc_class": "IfcBeam", "name": "Fire-rated beam", "model": "s.ifc"}
+    waste_wall = {"guid": "W2", "ifc_class": "IfcWall", "name": "Waste room wall", "model": "a.ifc"}
+    duct = {"guid": "D1", "ifc_class": "IfcDuctSegment", "name": "DUC-1", "model": "m.ifc"}
+    sprinkler = {"guid": "P1", "ifc_class": "IfcPipeSegment", "name": "Sprinkler main", "model": "m.ifc"}
+    issues = [
+        _clash("CL-1", [wall, duct]),
+        _clash("CL-2", [beam, duct]),
+        _clash("CL-3", [waste_wall, sprinkler]),
+    ]
+    src = _write_issues(tmp_path / "in.json", issues)
+    _, doc = _run_json(triage, [str(src), "--group-by", "none"], tmp_path / "t.json")
+    got = {i["id"]: (i["data"]["disciplines"], i["assigned_to"]) for i in doc["issues"]}
+    assert got["CL-1"] == (["ARC", "HVAC"], "HVAC")  # the duct moves, not the "FIRE" wall
+    assert got["CL-2"] == (["STR", "HVAC"], "HVAC")
+    assert got["CL-3"] == (["ARC", "FP"], "FP")  # keywords still work on pipes
+
+
+def test_triage_walls_in_structural_model_are_str(triage, tmp_path):
+    wall = {"guid": "W1", "ifc_class": "IfcWall", "name": "Core wall", "model": "PRJ-STR-01.ifc"}
+    duct = {"guid": "D1", "ifc_class": "IfcDuctSegment", "name": "DUC-1", "model": "PRJ-MEP-01.ifc"}
+    src = _write_issues(tmp_path / "in.json", [_clash("CL-1", [wall, duct])])
+    _, doc = _run_json(triage, [str(src), "--group-by", "none"], tmp_path / "t.json")
+    assert doc["issues"][0]["data"]["disciplines"] == ["STR", "HVAC"]
+
+
+def test_triage_critical_classes_rule(triage, tmp_path):
+    column = {"guid": "C1", "ifc_class": "IfcColumn", "name": "C1", "model": "s.ifc"}
+    pipe = {"guid": "P1", "ifc_class": "IfcPipeSegment", "name": "P1", "model": "m.ifc"}
+    src = _write_issues(tmp_path / "in.json", [_clash("CL-1", [column, pipe], distance=0.005)])
+    rules = tmp_path / "rules.json"
+    rules.write_text(json.dumps({"critical_classes": ["IfcColumn"]}), encoding="utf-8")
+    _, doc = _run_json(triage, [str(src), "--group-by", "none"], tmp_path / "d.json")
+    assert doc["issues"][0]["severity"] == "minor"
+    _, doc = _run_json(triage, [str(src), "--group-by", "none", "--rules", str(rules)], tmp_path / "r.json")
+    assert doc["issues"][0]["severity"] == "critical"
+
+
+def test_triage_bad_rules_and_dropped_issues(triage, tmp_path, capsys):
+    beam = {"guid": "B1", "ifc_class": "IfcBeam", "name": "B1", "model": "s.ifc"}
+    duct = {"guid": "D1", "ifc_class": "IfcDuctSegment", "name": "D1", "model": "m.ifc"}
+    qa = {**_clash("QA-1", [beam]), "category": "data"}
+    src = _write_issues(tmp_path / "in.json", [_clash("CL-1", [beam, duct]), qa])
+    rules = tmp_path / "rules.json"
+    rules.write_text(json.dumps({"severity": {"major": 0.02, "critical": "high"}}), encoding="utf-8")
+    assert triage.main([str(src), "--rules", str(rules)]) == 2
+    capsys.readouterr()
+    assert triage.main([str(src), "--output", str(tmp_path / "t.json")]) == 1
+    assert "1 non-clash issue(s) left out" in capsys.readouterr().err
+
+
+def test_triage_keeps_stable_keys(triage, tmp_path):
+    beam = {"guid": "B1", "ifc_class": "IfcBeam", "name": "B1", "model": "s.ifc"}
+    duct = lambda i: {"guid": f"D{i}", "ifc_class": "IfcDuctSegment", "name": f"D{i}", "model": "m.ifc"}  # noqa: E731
+    issues = [_clash(f"CL-{i}", [beam, duct(i)]) for i in range(3)]
+    for i, issue in enumerate(issues):
+        issue["data"]["key"] = f"k{i}"
+    issues.append(_clash("CL-9", [duct(7), duct(8)]))  # no key: derived from the elements
+    src = _write_issues(tmp_path / "in.json", issues)
+    _, run1 = _run_json(triage, [str(src)], tmp_path / "1.json")
+    group = next(i for i in run1["issues"] if len(i["data"]["members"]) == 3)
+    assert sorted(group["data"]["member_keys"]) == ["k0", "k1", "k2"]
+    single = next(i for i in run1["issues"] if i["data"]["members"] == ["CL-9"])
+    assert single["data"]["key"] and single["data"]["member_keys"] == [single["data"]["key"]]
+    # Round 2: one clash fixed and the rest renumbered; the group keeps its key.
+    renumbered = [{**issues[1], "id": "CL-5"}, {**issues[2], "id": "CL-6"}, issues[3]]
+    src2 = _write_issues(tmp_path / "in2.json", renumbered)
+    _, run2 = _run_json(triage, [str(src2)], tmp_path / "2.json")
+    group2 = next(i for i in run2["issues"] if len(i["data"]["members"]) == 2)
+    assert group2["data"]["key"] == group["data"]["key"]
+    _, none = _run_json(triage, [str(src), "--group-by", "none"], tmp_path / "n.json")
+    assert [i["data"]["key"] for i in none["issues"]][:3] == ["k0", "k1", "k2"]
+
+
+def test_clash_triage_bcf_round_trip(clash, triage, sample_ifc, tmp_path):
+    """ifc_clash -> triage -> BCF -> issues: element GUIDs, ids and keys survive."""
+    bcf_tool = load_script("plugins/data/skills/bcf-workflow/scripts/bcf_tool.py")
+    clashes, triaged = tmp_path / "clashes.json", tmp_path / "triaged.json"
+    assert (
+        clash.main([str(sample_ifc), "--config", str(MATRIX), "--format", "issues", "--output", str(clashes)])
+        == 1
+    )
+    assert triage.main([str(clashes), "--output", str(triaged)]) == 1
+    doc = json.loads(triaged.read_text(encoding="utf-8"))
+    bcf_path, back = tmp_path / "round.bcf", tmp_path / "back.json"
+    assert bcf_tool.main(["from-issues", str(triaged), "-o", str(bcf_path), "--project", "P001"]) == 0
+    assert bcf_tool.main(["to-issues", str(bcf_path), "-o", str(back)]) == 0
+    restored = {i["id"]: i for i in json.loads(back.read_text(encoding="utf-8"))["issues"]}
+    assert set(restored) == {i["id"] for i in doc["issues"]}
+    for issue in doc["issues"]:
+        got = restored[issue["id"]]
+        assert got["data"]["key"] == issue["data"]["key"]
+        assert {e["guid"] for e in got["elements"]} == {e["guid"] for e in issue["elements"]}
+    # Re-running the whole chain gives the same topic GUIDs (same keys, same project).
+    again = tmp_path / "again.bcf"
+    assert bcf_tool.main(["from-issues", str(triaged), "-o", str(again), "--project", "P001"]) == 0
+    assert sorted(t["guid"] for t in bcf_tool.read_topics(again)) == sorted(
+        t["guid"] for t in bcf_tool.read_topics(bcf_path)
+    )
+
+
 # --------------------------------------------------------------------------- navisworks_xml_to_issues.py
 def test_navisworks_conversion(nw, tmp_path):
     code, doc = _run_json(nw, [str(NW_SAMPLE)], tmp_path / "nw.json")
@@ -342,3 +475,103 @@ def test_navisworks_output_feeds_triage(nw, triage, tmp_path):
     nw.main([str(NW_SAMPLE), "--output", str(converted)])
     code, doc = _run_json(triage, [str(converted), "--group-by", "none"], tmp_path / "t.json")
     assert code == 1 and len(doc["issues"]) == 3
+
+
+def _nw_variant(tmp_path: Path, name: str, units: str | None, test_type: str = "hard") -> Path:
+    text = NW_SAMPLE.read_text(encoding="utf-8")
+    head = '<exchange units="m"'
+    text = text.replace(head, f'<exchange units="{units}"' if units is not None else "<exchange", 1)
+    text = text.replace('test_type="hard"', f'test_type="{test_type}"', 1)
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("units", ["ft", "Feet", "FEET"])
+def test_navisworks_feet_are_converted(nw, tmp_path, units):
+    src = _nw_variant(tmp_path, "ft.xml", units)
+    code, doc = _run_json(nw, [str(src)], tmp_path / "ft.json")
+    assert code == 1
+    first = doc["issues"][0]
+    assert first["location"] == pytest.approx([5.0 * 0.3048, 2.85 * 0.3048, 2.75 * 0.3048], abs=1e-4)
+    assert first["data"]["distance"] == pytest.approx(-0.3 * 0.3048, abs=1e-6)
+
+
+def test_navisworks_unknown_units_fail_unless_given(nw, tmp_path, capsys):
+    src = _nw_variant(tmp_path, "odd.xml", "furlongs")
+    assert nw.main([str(src), "--output", str(tmp_path / "x.json")]) == 2
+    assert "unknown report units" in capsys.readouterr().err
+    code, doc = _run_json(nw, [str(src), "--units", "mm"], tmp_path / "mm.json")
+    assert code == 1 and doc["issues"][0]["location"] == pytest.approx([0.005, 0.0029, 0.0027], abs=1e-4)
+    missing = _nw_variant(tmp_path, "none.xml", None)
+    code, doc = _run_json(nw, [str(missing)], tmp_path / "none.json")
+    assert code == 1 and doc["issues"][0]["location"] == [5.0, 2.85, 2.75]
+    assert "no 'units' attribute" in capsys.readouterr().err
+
+
+def test_navisworks_duplicate_tests(nw, tmp_path):
+    src = _nw_variant(tmp_path, "dup.xml", "m", test_type="duplicate")
+    _, doc = _run_json(nw, [str(src)], tmp_path / "dup.json")
+    first = doc["issues"][0]
+    assert first["severity"] == "major" and first["category"] == "geometry"
+    assert first["data"]["mode"] == "duplicate"
+
+
+def test_navisworks_non_ifc_item_type_is_not_a_class(nw, tmp_path):
+    text = NW_SAMPLE.read_text(encoding="utf-8").replace("<value>IfcBeam</value>", "<value>Solid</value>", 1)
+    src = tmp_path / "solid.xml"
+    src.write_text(text, encoding="utf-8")
+    _, doc = _run_json(nw, [str(src)], tmp_path / "s.json")
+    element = doc["issues"][0]["elements"][0]
+    assert element["ifc_class"] is None and element["item_type"] == "Solid"
+
+
+# --------------------------------------------------------------------------- update_tracker.py
+@pytest.fixture(scope="module")
+def tracker_tool():
+    return load_script(f"{SKILLS}/coordination-meeting/scripts/update_tracker.py")
+
+
+def test_tracker_follows_keys_across_runs(tracker_tool, tmp_path):
+    import csv
+
+    def run(name: str, keys: list[str], date: str) -> Path:
+        issues = [
+            {**_clash(f"CG-{n:04d}", []), "title": f"clash {k}", "data": {"key": k, "test": "01"}}
+            for n, k in enumerate(keys, 1)
+        ]
+        return _write_issues(tmp_path / f"{name}.json", issues)
+
+    tracker = tmp_path / "tracker.csv"
+    r1 = run("r1", ["a", "b"], "2026-12-01")
+    assert tracker_tool.main([str(tracker), str(r1), "--date", "2026-12-01", "--in-place"]) == 0
+    rows = list(csv.DictReader(open(tracker, encoding="utf-8")))
+    assert [(r["key"], r["status"], r["raised"]) for r in rows] == [
+        ("a", "open", "2026-12-01"),
+        ("b", "open", "2026-12-01"),
+    ]
+    rows[0]["decision"], rows[0]["due"] = "HVAC lowers duct", "2026-12-05"
+    with open(tracker, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    # Round 2: "b" fixed, "c" new, "a" renumbered to CG-0002.
+    r2 = run("r2", ["c", "a"], "2026-12-08")
+    assert tracker_tool.main([str(tracker), str(r2), "--date", "2026-12-08", "--in-place"]) == 0
+    rows = {r["key"]: r for r in csv.DictReader(open(tracker, encoding="utf-8"))}
+    assert rows["a"]["id"] == "CG-0002" and rows["a"]["decision"] == "HVAC lowers duct"
+    assert rows["b"]["status"] == "resolved" and rows["b"]["closed"] == "2026-12-08"
+    assert rows["c"]["raised"] == "2026-12-08"
+    # Round 3: "b" comes back.
+    r3 = run("r3", ["a", "b"], "2026-12-15")
+    out = tmp_path / "t3.csv"
+    assert tracker_tool.main([str(tracker), str(r3), "--date", "2026-12-15", "--output", str(out)]) == 0
+    rows = {r["key"]: r for r in csv.DictReader(open(out, encoding="utf-8"))}
+    assert rows["b"]["status"] == "open" and rows["b"]["closed"] == "" and "reopened" in rows["b"]["notes"]
+
+
+def test_tracker_bad_input(tracker_tool, tmp_path):
+    foreign = tmp_path / "x.json"
+    foreign.write_text('{"issues": []}', encoding="utf-8")
+    assert tracker_tool.main([str(tmp_path / "t.csv"), str(foreign), "--in-place"]) == 2
+    assert tracker_tool.main([str(tmp_path / "t.csv"), str(foreign)]) == 2  # no output

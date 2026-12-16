@@ -11,19 +11,33 @@ Metrics (common thresholds; agree yours in the contract or the schedule specific
   lags               relationships with a positive lag                          <= 5 %
   relationship-types share of finish-to-start relationships                     >= 90 %
   hard-constraints   incomplete activities with hard constraints                <= 5 %
-  high-float         incomplete activities with total float > 44 working days    <= 5 %   (XER)
-  negative-float     incomplete activities with negative total float            0        (XER)
-  high-duration      incomplete activities with remaining duration > 44 days     <= 5 %
-  invalid-dates      actual dates after the data date, or forecast dates before it 0      (XER)
+  high-float         incomplete activities with total float > 44 working days    <= 5 %
+  negative-float     incomplete activities with negative total float            0
+  high-duration      incomplete activities with original duration > 44 days     <= 5 %
+  invalid-dates      actual dates after the data date, or forecast dates before it 0
+  missed-tasks       activities planned to finish by the data date and not finished on time <= 5 %
+  bei                baseline execution index: completed / planned to complete   >= 0.95
+  dangling           activities whose start is not driven (no FS/SS predecessor) or
+                     whose finish drives nothing (no FS/FF successor)            <= 5 %
+  out-of-sequence    started activities whose FS predecessor has not finished or
+                     whose SS predecessor has not started                       0
 
 Summary tasks, WBS summaries and level-of-effort activities are excluded; milestones are
-excluded from the duration and float metrics; a milestone may lack a predecessor
-(project start) or a successor (project finish), not both. Durations convert with --hours-per-day.
+excluded from the duration, float and dangling metrics; a milestone may lack a predecessor
+(project start) or a successor (project finish), not both.
+
+Float and duration thresholds use each activity's own calendar hours per day (XER
+CALENDAR.day_hr_cnt; MSPDI MinutesPerDay); --hours-per-day overrides them. Float, dates and
+durations are read from both formats (MSPDI TotalSlack and LinkLag are in tenths of a
+minute). Missed tasks and BEI use the XER Planned Finish (target_end_date) or the MSPDI
+Baseline 0 finish; P6 does not export the baseline in the project's own XER, so the
+planned dates must reflect the baseline for that metric to mean anything.
 
 Examples::
 
     uv run scripts/schedule_check.py project.xer
-    uv run scripts/schedule_check.py project.xml --hours-per-day 8 --format json
+    uv run scripts/schedule_check.py multi.xer --project DEMO
+    uv run scripts/schedule_check.py project.xml --format json
 
 Exit codes: 0 all metrics pass, 1 some fail, 2 usage or read error. Standard library only.
 """
@@ -63,7 +77,7 @@ def date(value: str | None) -> datetime | None:
     return None
 
 
-def read_xer(path: Path) -> dict:
+def read_xer(path: Path, project: str | None = None, default_hpd: float = 8.0) -> dict:
     tables: dict[str, list[dict]] = {}
     current, fields = None, []
     with path.open(encoding="cp1252", errors="replace") as fh:
@@ -78,13 +92,29 @@ def read_xer(path: Path) -> dict:
                 tables[current].append(dict(zip(fields, parts[1:], strict=False)))
     if "TASK" not in tables:
         raise ValueError("no TASK table: not a P6 XER export")
-    proj = (tables.get("PROJECT") or [{}])[0]
+    projects = tables.get("PROJECT") or [{}]
+    if project:
+        chosen = [p for p in projects if p.get("proj_short_name") == project]
+        if not chosen:
+            names = ", ".join(p.get("proj_short_name") or "?" for p in projects)
+            raise ValueError(f"project {project!r} not in the XER (projects: {names})")
+        proj = chosen[0]
+    elif len(projects) > 1:
+        names = ", ".join(p.get("proj_short_name") or "?" for p in projects)
+        raise ValueError(f"the XER holds {len(projects)} projects ({names}); choose one with --project")
+    else:
+        proj = projects[0]
+    pid = proj.get("proj_id")
     data_date = date(proj.get("last_recalc_date") or proj.get("next_data_date"))
+    cal_hours = {c.get("clndr_id"): num(c.get("day_hr_cnt")) for c in tables.get("CALENDAR", [])}
     acts = []
     for t in tables["TASK"]:
+        if pid and t.get("proj_id") and t.get("proj_id") != pid:
+            continue
         kind = t.get("task_type", "")
         if kind in ("TT_WBS", "TT_LOE"):
             continue
+        remaining = num(t.get("remain_drtn_hr_cnt"))
         acts.append(
             {
                 "id": t.get("task_id"),
@@ -92,13 +122,15 @@ def read_xer(path: Path) -> dict:
                 "name": t.get("task_name"),
                 "milestone": kind in ("TT_Mile", "TT_FinMile"),
                 "complete": t.get("status_code") == "TK_Complete",
-                "remaining_h": num(t.get("remain_drtn_hr_cnt")),
+                "duration_h": num(t.get("target_drtn_hr_cnt")) if t.get("target_drtn_hr_cnt") else remaining,
                 "float_h": num(t.get("total_float_hr_cnt")),
+                "hpd": cal_hours.get(t.get("clndr_id")) or default_hpd,
                 "hard": t.get("cstr_type") in HARD_P6 or t.get("cstr_type2") in HARD_P6,
                 "act_start": date(t.get("act_start_date")),
                 "act_end": date(t.get("act_end_date")),
                 "early_start": date(t.get("early_start_date")),
                 "early_end": date(t.get("early_end_date")),
+                "planned_end": date(t.get("target_end_date")),
             }
         )
     ids = {a["id"] for a in acts}
@@ -118,32 +150,43 @@ def read_xer(path: Path) -> dict:
         "data_date": data_date,
         "activities": acts,
         "relationships": rels,
-        "has_float": True,
+        "has_float": any(a["float_h"] is not None for a in acts),
     }
 
 
 def iso_hours(value: str | None) -> float | None:
-    m = re.fullmatch(r"PT(\d+(?:\.\d+)?)H(\d+(?:\.\d+)?)M(\d+(?:\.\d+)?)S", value or "")
-    return float(m[1]) + float(m[2]) / 60 + float(m[3]) / 3600 if m else None
+    m = re.fullmatch(r"-?PT(\d+(?:\.\d+)?)H(\d+(?:\.\d+)?)M(\d+(?:\.\d+)?)S", value or "")
+    if not m:
+        return None
+    hours = float(m[1]) + float(m[2]) / 60 + float(m[3]) / 3600
+    return -hours if (value or "").startswith("-") else hours
 
 
-def read_msp(path: Path) -> dict:
+def read_msp(path: Path, default_hpd: float | None = None) -> dict:
     root = ET.parse(path).getroot()
-    ns = {"p": root.tag[1:].split("}")[0]} if root.tag.startswith("{") else {"p": ""}
-    q = (lambda tag: f"p:{tag}") if ns["p"] else (lambda tag: tag)
-
-    def text(node, tag):
-        el = node.find(q(tag), ns)
-        return el.text if el is not None else None
-
     if (root.tag.rsplit("}", 1)[-1]) != "Project":
         raise ValueError("root element is not a Microsoft Project XML Project")
+    ns = root.tag[1:].split("}")[0] if root.tag.startswith("{") else ""
+
+    def q(tag: str) -> str:
+        return f"{{{ns}}}{tag}" if ns else tag
+
+    def text(node, tag):
+        el = node.find(q(tag))
+        return el.text if el is not None else None
+
+    minutes_per_day = num(text(root, "MinutesPerDay"))
+    hpd = default_hpd or (minutes_per_day / 60 if minutes_per_day else 8.0)
     acts, rels = [], []
-    for t in root.iter(f"{{{ns['p']}}}Task" if ns["p"] else "Task"):
+    for t in root.iter(q("Task")):
         if text(t, "Summary") == "1" or text(t, "IsNull") == "1" or text(t, "UID") == "0":
             continue
         uid = text(t, "UID")
-        remaining = iso_hours(text(t, "RemainingDuration")) or iso_hours(text(t, "Duration"))
+        slack = num(text(t, "TotalSlack"))  # tenths of a minute
+        baseline_end = None
+        for b in t.findall(q("Baseline")):
+            if text(b, "Number") in (None, "0"):
+                baseline_end = date(text(b, "Finish"))
         acts.append(
             {
                 "id": uid,
@@ -151,16 +194,18 @@ def read_msp(path: Path) -> dict:
                 "name": text(t, "Name"),
                 "milestone": text(t, "Milestone") == "1",
                 "complete": (num(text(t, "PercentComplete")) or 0) >= 100,
-                "remaining_h": remaining,
-                "float_h": None,
+                "duration_h": iso_hours(text(t, "Duration")),
+                "float_h": slack / 600 if slack is not None else None,
+                "hpd": hpd,
                 "hard": text(t, "ConstraintType") in HARD_MSP,
-                "act_start": None,
-                "act_end": None,
-                "early_start": None,
-                "early_end": None,
+                "act_start": date(text(t, "ActualStart")),
+                "act_end": date(text(t, "ActualFinish")),
+                "early_start": date(text(t, "Start")),
+                "early_end": date(text(t, "Finish")),
+                "planned_end": baseline_end,
             }
         )
-        for link in t.findall(q("PredecessorLink"), ns):
+        for link in t.findall(q("PredecessorLink")):
             lag = num(text(link, "LinkLag")) or 0.0  # tenths of minutes
             rels.append(
                 {
@@ -178,32 +223,36 @@ def read_msp(path: Path) -> dict:
         "data_date": date(text(root, "StatusDate")),
         "activities": acts,
         "relationships": rels,
-        "has_float": False,
+        "has_float": any(a["float_h"] is not None for a in acts),
     }
 
 
-def metric(name, count, base, limit, *, percent=True, at_least=False, examples=()):
-    value = round(100 * count / base, 1) if percent and base else (count if not percent else 0.0)
+def metric(name, count, base, limit, *, percent=True, at_least=False, examples=(), value=None):
+    if value is None:
+        value = round(100 * count / base, 1) if percent and base else (count if not percent else 0.0)
     ok = value >= limit if at_least else value <= limit
     return {
         "metric": name,
         "count": count,
         "of": base,
         "value": value,
-        "unit": "%" if percent else "count",
+        "unit": "%" if percent else ("ratio" if name == "bei" else "count"),
         "threshold": f"{'>=' if at_least else '<='} {limit}",
         "pass": ok,
         "examples": list(examples)[:5],
     }
 
 
-def evaluate(s: dict, hpd: float) -> list[dict]:
-    open_acts = [a for a in s["activities"] if not a["complete"]]
+def evaluate(s: dict, hpd_override: float | None = None) -> list[dict]:
+    acts = s["activities"]
+    by_id = {a["id"]: a for a in acts}
+    open_acts = [a for a in acts if not a["complete"]]
     tasks = [a for a in open_acts if not a["milestone"]]
-    preds = {r["succ"] for r in s["relationships"]}
-    succs = {r["pred"] for r in s["relationships"]}
     rels = s["relationships"]
+    preds = {r["succ"] for r in rels}
+    succs = {r["pred"] for r in rels}
     label = lambda a: f"{a['code']} {a['name']}"  # noqa: E731
+    day = lambda a: hpd_override or a["hpd"] or 8.0  # noqa: E731
     out = []
     # a milestone may open (no predecessor) or close (no successor) the network
     no_logic = [
@@ -221,16 +270,16 @@ def evaluate(s: dict, hpd: float) -> list[dict]:
     hard = [a for a in open_acts if a["hard"]]
     out.append(metric("hard-constraints", len(hard), len(open_acts), 5, examples=map(label, hard)))
     if s["has_float"]:
-        hi = [a for a in tasks if (a["float_h"] or 0) > LIMIT_DAYS * hpd]
+        hi = [a for a in tasks if (a["float_h"] or 0) > LIMIT_DAYS * day(a)]
         neg = [a for a in open_acts if (a["float_h"] or 0) < 0]
         out.append(metric("high-float", len(hi), len(tasks), 5, examples=map(label, hi)))
         out.append(
             metric("negative-float", len(neg), len(open_acts), 0, percent=False, examples=map(label, neg))
         )
-    long = [a for a in tasks if (a["remaining_h"] or 0) > LIMIT_DAYS * hpd]
+    long = [a for a in tasks if (a["duration_h"] or 0) > LIMIT_DAYS * day(a)]
     out.append(metric("high-duration", len(long), len(tasks), 5, examples=map(label, long)))
     dd = s["data_date"]
-    if dd and s["format"] == "XER":
+    if dd:
 
         def invalid(a: dict) -> bool:
             if any(d and d > dd for d in (a["act_start"], a["act_end"])):
@@ -241,29 +290,93 @@ def evaluate(s: dict, hpd: float) -> list[dict]:
                 return True  # not started but forecast to start in the past
             return bool(a["early_end"] and a["early_end"] < dd)  # forecast to finish in the past
 
-        bad = [a for a in s["activities"] if invalid(a)]
-        out.append(
-            metric(
-                "invalid-dates", len(bad), len(s["activities"]), 0, percent=False, examples=map(label, bad)
+        bad = [a for a in acts if invalid(a)]
+        out.append(metric("invalid-dates", len(bad), len(acts), 0, percent=False, examples=map(label, bad)))
+        due = [a for a in acts if a["planned_end"] and a["planned_end"] <= dd]
+        if due:
+            missed = [a for a in due if not a["act_end"] or a["act_end"] > a["planned_end"]]
+            done = [a for a in acts if a["complete"] or a["act_end"]]
+            out.append(metric("missed-tasks", len(missed), len(due), 5, examples=map(label, missed)))
+            bei = round(len(done) / len(due), 2)
+            out.append(metric("bei", len(done), len(due), 0.95, at_least=True, value=bei))
+        else:
+            print(
+                "warning: no planned or baseline finish on or before the data date; "
+                "missed-tasks and BEI skipped (export the baseline or planned dates)",
+                file=sys.stderr,
             )
+    # dangling: start not driven by FS/SS, or finish not driving through FS/FF
+    in_types: dict[str, set[str]] = {}
+    out_types: dict[str, set[str]] = {}
+    for r in rels:
+        in_types.setdefault(r["succ"], set()).add(r["type"])
+        out_types.setdefault(r["pred"], set()).add(r["type"])
+    dangling = [
+        a
+        for a in tasks
+        if (a["id"] in in_types and not in_types[a["id"]] & {"FS", "SS"} and not a["act_start"])
+        or (a["id"] in out_types and not out_types[a["id"]] & {"FS", "FF"})
+    ]
+    out.append(metric("dangling", len(dangling), len(tasks), 5, examples=map(label, dangling)))
+
+    def out_of_seq(r: dict) -> bool:
+        pred, succ = by_id[r["pred"]], by_id[r["succ"]]
+        if not succ["act_start"]:
+            return False
+        if r["type"] == "FS":
+            return not (pred["complete"] or pred["act_end"])
+        if r["type"] == "SS":
+            return not pred["act_start"]
+        return False
+
+    oos = [r for r in rels if r["succ"] in by_id and r["pred"] in by_id and out_of_seq(r)]
+    out.append(
+        metric(
+            "out-of-sequence",
+            len(oos),
+            len(rels),
+            0,
+            percent=False,
+            examples=(f"{label(by_id[r['pred']])} -> {label(by_id[r['succ']])} ({r['type']})" for r in oos),
         )
+    )
     return out
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("schedule", type=Path, help=".xer (Primavera P6) or .xml (Microsoft Project MSPDI)")
-    parser.add_argument("--hours-per-day", type=float, default=8.0)
+    parser.add_argument(
+        "--hours-per-day",
+        type=float,
+        default=None,
+        help="override the calendar hours per day (default: each activity's calendar, else 8)",
+    )
+    parser.add_argument("--project", help="XER project short name (required when the XER holds several)")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not args.schedule.is_file():
         print(f"error: {args.schedule} not found", file=sys.stderr)
         return 2
+    if args.hours_per_day is not None and args.hours_per_day <= 0:
+        print("error: --hours-per-day must be positive", file=sys.stderr)
+        return 2
     try:
-        s = read_xer(args.schedule) if args.schedule.suffix.lower() == ".xer" else read_msp(args.schedule)
+        if args.schedule.suffix.lower() == ".xer":
+            s = read_xer(args.schedule, args.project, args.hours_per_day or 8.0)
+        else:
+            s = read_msp(args.schedule, args.hours_per_day)
     except (OSError, ET.ParseError, ValueError) as exc:
         print(f"error: cannot read {args.schedule}: {exc}", file=sys.stderr)
         return 2
+    if not s["activities"]:
+        print(f"warning: no activities to check in {args.schedule}", file=sys.stderr)
+    if not s["has_float"]:
+        print("warning: no total float stored; high-float and negative-float skipped", file=sys.stderr)
+    if not s["data_date"]:
+        print("warning: no data date / status date; date metrics skipped", file=sys.stderr)
     results = evaluate(s, args.hours_per_day)
     if args.format == "json":
         print(

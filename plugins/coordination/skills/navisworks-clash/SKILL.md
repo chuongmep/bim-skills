@@ -1,6 +1,6 @@
 ---
 name: navisworks-clash
-description: Set up and run Autodesk Navisworks Manage Clash Detective - search sets and selection sets, test types and tolerances, rules, grouping, status workflow, viewpoints and HTML/XML reports - and convert Clash Detective XML reports to bim-skills issues JSON for triage, BCF or dashboards. Use when the user mentions Navisworks, NWD/NWF/NWC files, Clash Detective, search sets, clash groups, clash reports or exporting clash results.
+description: Set up and run Autodesk Navisworks Manage Clash Detective - search sets and selection sets, test types and tolerances, rules, grouping, status workflow, viewpoints and HTML/XML reports - and convert Clash Detective XML reports to bim-skills issues JSON for triage, BCF or dashboards. Use when the user mentions Navisworks, NWD/NWF/NWC files, Clash Detective, search sets, clash groups, clash reports or exporting clash results. Not for the Navisworks .NET API or plug-ins (navisworks-api) or IFC clash runs without Navisworks (clash-detection).
 ---
 
 # Navisworks Clash Detective
@@ -47,9 +47,11 @@ Mapping:
 | Reviewed | `in-progress` |
 | Approved | `closed` |
 | Resolved | `resolved` |
-| clash point | `location` (converted to metres using the report `units`) |
+| clash point | `location` (converted to metres using the report `units`; unknown units exit 2 unless `--units` is given) |
+| test type Duplicates | `category: geometry`, severity major |
 | distance (negative = penetration) | `data.distance`, and severity for hard tests (>= 100 mm critical, >= 25 mm major) |
-| Item Name / Item Type smart tags | `elements[].name` / `elements[].ifc_class` |
+| Item Name smart tag | `elements[].name` |
+| IFC Entity / Entity property, or Item Type when it starts with `Ifc` | `elements[].ifc_class` (else null; the raw Item Type is kept in `elements[].item_type`) |
 | `IfcGUID` / `GUID` property | `elements[].guid` |
 | Assigned To | `assigned_to` |
 | clash group | `labels`, `data.group` |
@@ -76,5 +78,13 @@ sample and adjust `parse_object()`.
   less. Decide per test.
 * Resolved clashes reappear as New when models are re-exported with new element IDs.
   Track by GUID (IFC) or by stable clash grouping, not by clash name.
-* Units: the report `units` attribute drives the conversion. A report in feet converts
-  correctly only if the attribute is present.
+* Units: the report `units` attribute drives the conversion (m, cm, mm, ft, in and long
+  names such as `Feet`). An unknown value stops the converter; a missing attribute is read
+  as metres with a warning. Pass `--units ft` when you know better.
+* Item Type is often "Solid", "Geometry" or a Revit family name, not an IFC class, so
+  `clash-triage` cannot infer the discipline from it. Tick an IFC Entity property in the
+  report when the models came from IFC, or give `clash-triage` rules by model name or
+  element name keywords.
+* Coordinates: clash points are in the NWF's coordinates, which can differ from the IFC
+  coordinates a BCF viewer uses (shared vs internal origin, NWC transforms). Check one clash
+  point against the IFC before publishing BCF cameras.

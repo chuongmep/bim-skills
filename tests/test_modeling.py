@@ -1,8 +1,10 @@
-"""Tests for the modeling plugin scripts (DXF audit and LandXML summary)."""
+"""Tests for the modeling plugin scripts: DXF audit, LandXML summary, Revit warnings summary,
+type catalogue check, point cloud header summary, and the Bonsai Pset snippet."""
 
 from __future__ import annotations
 
 import json
+import struct
 from pathlib import Path
 
 import ezdxf
@@ -11,6 +13,10 @@ from conftest import load_script
 
 dxf = load_script("plugins/modeling/skills/autocad/scripts/dxf_audit.py")
 landxml = load_script("plugins/modeling/skills/civil3d/scripts/landxml_summary.py")
+warnings_summary = load_script("plugins/modeling/skills/revit-model-health/scripts/warnings_summary.py")
+catalog = load_script("plugins/modeling/skills/revit-families/scripts/catalog_check.py")
+cloud = load_script("plugins/modeling/skills/point-cloud-processing/scripts/pointcloud_summary.py")
+SKILLS = Path(__file__).resolve().parents[1] / "plugins" / "modeling" / "skills"
 
 
 def make_dxf(path: Path, *, clean: bool) -> Path:
@@ -133,3 +139,317 @@ def test_landxml_bad_input(tmp_path: Path) -> None:
     other = tmp_path / "other.xml"
     other.write_text("<Root/>", encoding="utf-8")
     assert landxml.main([str(other)]) == 2
+
+
+# --- dxf_audit: branches not covered above ---------------------------------------------
+
+
+def test_dxf_missing_xref_and_proxy(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    doc = ezdxf.new("R2018")
+    doc.units = ezdxf.units.MM
+    doc.add_xref_def("missing-site.dwg", "SITE")
+    doc.modelspace().add_blockref("SITE", (0, 0))
+    path = tmp_path / "xref.dxf"
+    doc.saveas(path)
+    # add one proxy entity to model space by editing the DXF text
+    msp_handle = doc.modelspace().block_record_handle
+    proxy = (
+        f"  0\nACAD_PROXY_ENTITY\n  5\nFFF1\n330\n{msp_handle}\n"
+        "100\nAcDbEntity\n  8\n0\n100\nAcDbProxyEntity\n 90\n498\n"
+    )
+    text = path.read_text(encoding="utf-8")
+    head, tail = text.split("  0\nENDSEC\n  0\nSECTION\n  2\nOBJECTS", 1)
+    path.write_text(head + proxy + "  0\nENDSEC\n  0\nSECTION\n  2\nOBJECTS" + tail, encoding="utf-8")
+    assert dxf.main([str(path), "--format", "json"]) == 1
+    rules = {f["rule"]: f["detail"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert "missing-site.dwg" in rules["missing-xref"]
+    assert rules["proxy-objects"].startswith("1 proxy")
+
+
+def test_dxf_audit_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch) -> None:
+    path = make_dxf(tmp_path / "ok.dxf", clean=True)
+    real_audit = ezdxf.document.Drawing.audit
+
+    def audit_with_error(self):
+        auditor = real_audit(self)
+        auditor.add_error(1, "synthetic unrecoverable error")
+        return auditor
+
+    monkeypatch.setattr(ezdxf.document.Drawing, "audit", audit_with_error)
+    assert dxf.main([str(path), "--format", "json"]) == 1
+    assert {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]} == {"audit-errors"}
+
+
+def test_dxf_bad_regex_is_a_usage_error(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = make_dxf(tmp_path / "ok.dxf", clean=True)
+    assert dxf.main([str(path), "--layer-pattern", "([A-Z"]) == 2
+    assert "invalid --layer-pattern" in capsys.readouterr().err
+
+
+def test_dxf_far_from_origin_in_other_units(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    doc = ezdxf.new("R2018")
+    doc.header["$INSUNITS"] = 14  # decimetres: 200 000 dm = 20 km
+    doc.layers.add("A-WALL")
+    doc.modelspace().add_line((0, 0), (2e5, 0), dxfattribs={"layer": "A-WALL"})
+    path = tmp_path / "dm.dxf"
+    doc.saveas(path)
+    assert dxf.main([str(path), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert info["units"] == "decimetres"
+    assert {f["rule"] for f in info["findings"]} == {"far-from-origin"}
+    doc.header["$INSUNITS"] = 18  # astronomical units: no size known, so a warning, not a finding
+    doc.saveas(path)
+    assert dxf.main([str(path)]) == 0
+    assert "far-from-origin not checked" in capsys.readouterr().err
+
+
+# --- landxml_summary: branches not covered above ---------------------------------------
+
+
+def test_landxml_empty_surface_zero_length_and_pipes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = """<?xml version="1.0"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2">
+  <CoordinateSystem desc="placeholder"/>
+  <Surfaces><Surface name="EMPTY"><Definition surfType="TIN">
+    <Pnts><P id="1">0 0 1</P></Pnts></Definition></Surface></Surfaces>
+  <Alignments><Alignment name="STUB" length="0" staStart="0">
+    <CoordGeom/><Profile><ProfSurf name="EG"/></Profile></Alignment></Alignments>
+  <PipeNetworks><PipeNetwork name="STORM" pipeNetType="gravity">
+    <Structs><Struct name="MH1"/></Structs>
+    <Pipes><Pipe name="P1"/><Pipe name="P2"/></Pipes></PipeNetwork></PipeNetworks>
+</LandXML>"""
+    path = tmp_path / "stub.xml"
+    path.write_text(text, encoding="utf-8")
+    assert landxml.main([str(path), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    findings = {f["rule"]: f["detail"] for f in info["findings"]}
+    assert set(findings) == {
+        "coordinate-system-incomplete",
+        "empty-surface",
+        "alignment-no-profile",
+        "zero-length",
+    }
+    assert findings["empty-surface"] == "EMPTY: 1 points, 0 faces"
+    assert "ProfAlign" in findings["alignment-no-profile"]
+    assert info["pipe_networks"] == [{"name": "STORM", "pipes": 2, "structures": 1}]
+    assert info["surfaces"][0]["z_range"] == [1.0, 1.0]
+
+
+# --- warnings_summary (revit-model-health) ---------------------------------------------
+
+WALLS = "Highlighted walls overlap. One of them may be ignored when Revit finds room boundaries."
+ROOMS = "Room is not in a properly enclosed region"
+
+
+def warnings_html(rows: list[tuple[str, list[int]]]) -> str:
+    body = "".join(
+        f"<tr><td>{msg}  </td><td>"
+        + "<br>".join(f"Model.rvt : Walls : Basic Wall : Generic - 200mm : id {i}" for i in ids)
+        + "</td></tr>\n"
+        for msg, ids in rows
+    )
+    return (
+        "<html><head><title>Error Report</title></head><body><center>"
+        "<h1>Model Error Report (17/12/2026 09:30:00)</h1>"
+        "<table border=1 cellpadding=2><tr><td><b>Error message</b></td><td><b>Element</b></td></tr>\n"
+        f"{body}</table></center></body></html>"
+    )
+
+
+def test_warnings_summary_counts_and_baseline(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    before = tmp_path / "before.html"
+    before.write_text(warnings_html([(WALLS, [1, 2]), (WALLS, [3, 4]), (ROOMS, [9])]), encoding="utf-16")
+    after = tmp_path / "after.html"
+    after.write_text(warnings_html([(WALLS, [1, 2]), (ROOMS, [9]), (ROOMS, [10])]), encoding="utf-8")
+
+    assert warnings_summary.main([str(before), "--format", "json", "--elements", "1000"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert info["title"] == "Model Error Report (17/12/2026 09:30:00)"
+    assert (info["warnings"], info["types"], info["elements_involved"]) == (3, 2, 5)
+    assert info["per_1000_elements"] == 3.0
+    assert info["top"][0] == {"message": WALLS, "count": 2, "element_ids": [1, 2, 3, 4]}
+
+    assert warnings_summary.main([str(after), "--baseline", str(before), "--format", "json"]) == 0
+    comparison = json.loads(capsys.readouterr().out)["comparison"]
+    assert comparison["fixed"] == {WALLS: 1} and comparison["new_or_more"] == {ROOMS: 1}
+
+    worse = tmp_path / "worse.html"
+    worse.write_text(warnings_html([(WALLS, [1, 2])] * 4), encoding="utf-8")
+    assert warnings_summary.main([str(worse), "--baseline", str(before), "--format", "json"]) == 1
+    assert json.loads(capsys.readouterr().out)["findings"][0]["rule"] == "increase"
+
+
+def test_warnings_summary_thresholds_and_bad_input(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    export = tmp_path / "w.html"
+    export.write_text(warnings_html([(WALLS, [1, 2]), (ROOMS, [9])]), encoding="utf-8")
+    assert warnings_summary.main([str(export), "--max-warnings", "5"]) == 0
+    assert warnings_summary.main([str(export), "--elements", "100", "--max-per-1000", "10"]) == 1
+    assert "20.0 per 1000" in capsys.readouterr().out
+    assert warnings_summary.main([str(export), "--max-per-1000", "10"]) == 2  # needs --elements
+    other = tmp_path / "other.html"
+    other.write_text("<html><body><table><tr><td>x</td></tr></table></body></html>", encoding="utf-8")
+    assert warnings_summary.main([str(other)]) == 2
+    assert "Error message" in capsys.readouterr().err
+    assert warnings_summary.main([str(tmp_path / "none.html")]) == 2
+
+
+# --- catalog_check (revit-families) -----------------------------------------------------
+
+
+def test_catalog_check_clean(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "Door_Single.rfa").write_bytes(b"")
+    txt = tmp_path / "Door_Single.txt"
+    txt.write_text(
+        ",Width##LENGTH##MILLIMETERS,Height##LENGTH##MILLIMETERS,Finish##OTHER##\n"
+        '900x2100,900,2100,"Oak, oiled"\n1000x2100,1000,2100,Paint\n',
+        encoding="utf-16",
+    )
+    assert catalog.main([str(txt), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["types"] == 2 and info["encoding"] == "utf-16"
+    assert [p["type"] for p in info["parameters"]] == ["LENGTH", "LENGTH", "OTHER"]
+
+
+def test_catalog_check_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    txt = tmp_path / "Window.txt"  # no Window.rfa next to it
+    txt.write_text(
+        "Type,Width##LENGTH##MILIMETERS,Width##LENGTH##MILLIMETERS,Height\nA,900,900,x\nA,wide,900\n,1,2,3\n",
+        encoding="utf-8",
+    )
+    assert catalog.main([str(txt), "--format", "json"]) == 1
+    rules = [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]]
+    assert set(rules) == {
+        "no-family",
+        "first-cell",
+        "unknown-unit",
+        "duplicate-param",
+        "bad-header",
+        "duplicate-type",
+        "column-count",
+        "not-a-number",
+        "empty-type-name",
+    }
+    assert catalog.main([str(tmp_path / "none.txt")]) == 2
+    empty = tmp_path / "empty.txt"
+    empty.write_text("\n", encoding="utf-8")
+    assert catalog.main([str(empty)]) == 2
+
+
+# --- pointcloud_summary (point-cloud-processing) ----------------------------------------
+
+
+def make_las(
+    path: Path,
+    *,
+    points: list[tuple[float, float, float, int]],
+    epsg: int | None = 3405,
+    unit: int = 9001,
+    version: tuple[int, int] = (1, 2),
+    fmt: int = 0,
+) -> Path:
+    """Write a minimal uncompressed LAS file (formats 0 or 6) with an optional GeoKey VLR."""
+    header_size = 375 if version >= (1, 4) else 227
+    rec_len = 20 if fmt == 0 else 30
+    vlrs = b""
+    if epsg:
+        keys = [1, 1, 0, 2, 3072, 0, 1, epsg, 3076, 0, 1, unit]
+        data = struct.pack(f"<{len(keys)}H", *keys)
+        vlrs = struct.pack("<H16sHH32s", 0, b"LASF_Projection", 34735, len(data), b"GeoKeys") + data
+    scale, offset = (0.001, 0.001, 0.001), (0.0, 0.0, 0.0)
+    xs, ys, zs = ([p[i] for p in points] for i in range(3))
+    head = bytearray(header_size)
+    head[0:4] = b"LASF"
+    head[24], head[25] = version
+    struct.pack_into("<HII", head, 94, header_size, header_size + len(vlrs), 1 if epsg else 0)
+    struct.pack_into("<BHI", head, 104, fmt, rec_len, len(points) if fmt == 0 else 0)
+    struct.pack_into("<3d3d", head, 131, *scale, *offset)
+    struct.pack_into("<6d", head, 179, max(xs), min(xs), max(ys), min(ys), max(zs), min(zs))
+    if version >= (1, 4):
+        struct.pack_into("<Q", head, 247, len(points))
+    body = b""
+    for x, y, z, cls in points:
+        rec = bytearray(rec_len)
+        struct.pack_into("<3i", rec, 0, *(round(v / 0.001) for v in (x, y, z)))
+        rec[15 if fmt == 0 else 16] = cls
+        body += bytes(rec)
+    path.write_bytes(bytes(head) + vlrs + body)
+    return path
+
+
+def test_pointcloud_summary_local_metres(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    pts = [(0, 0, 0, 2), (10, 0, 1, 2), (10, 5, 2, 6), (0, 5, 3, 1)]
+    path = make_las(tmp_path / "scan.las", points=pts)
+    assert cloud.main([str(path), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["points"] == 4 and info["version"] == "1.2" and not info["compressed"]
+    assert info["crs"] == {"epsg": 3405, "linear_unit": "metre"}
+    assert info["bbox"] == {"min": [0, 0, 0], "max": [10, 5, 3]}
+    assert info["classes"] == {"1 unclassified": 1, "2 ground": 2, "6 building": 1}
+    assert info["points_per_area_unit"] == 0.08
+
+
+def test_pointcloud_summary_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    far = [(2_000_000, 600_000, 10, 2), (2_000_100, 600_050, 12, 2)]
+    feet = make_las(tmp_path / "spcs.las", points=far, epsg=2227, unit=9003, version=(1, 4), fmt=6)
+    assert cloud.main([str(feet), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert info["points"] == 2 and info["classes"] == {"2 ground": 2}
+    assert {f["rule"] for f in info["findings"]} == {"non-metre-units", "large-coordinates"}
+
+    no_crs = make_las(tmp_path / "nocrs.las", points=[(0, 0, 0, 1), (1, 1, 1, 1)], epsg=None)
+    assert cloud.main([str(no_crs), "--format", "json"]) == 1
+    assert {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]} == {"no-crs"}
+
+    bad = tmp_path / "bad.las"
+    bad.write_bytes(b"not a point cloud")
+    assert cloud.main([str(bad)]) == 2
+    assert cloud.main([str(tmp_path / "none.las")]) == 2
+
+
+@pytest.mark.parametrize("module", [warnings_summary, catalog, cloud])
+def test_new_scripts_have_help(module, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        module.main(["--help"])
+    assert exc.value.code == 0
+    assert "usage" in capsys.readouterr().out
+
+
+# --- the Bonsai snippet must not create a second Pset_WallCommon ------------------------
+
+
+def test_bonsai_snippet_reuses_existing_pset() -> None:
+    import re
+    import types
+
+    import ifcopenshell
+    import ifcopenshell.api.pset
+    import ifcopenshell.api.root
+    import ifcopenshell.util.element
+
+    text = (SKILLS / "bonsai-blenderbim" / "SKILL.md").read_text(encoding="utf-8")
+    code = re.search(r"```python\n(.*?)```", text, re.S).group(1)
+    code = code.replace("import bonsai.tool as tool\n", "")
+    code = code.split("obj = tool.Ifc.get_object")[0]  # Blender-only lines
+
+    model = ifcopenshell.file(schema="IFC4")
+    ifcopenshell.api.root.create_entity(model, ifc_class="IfcProject")
+    with_pset = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWall")
+    pset = ifcopenshell.api.pset.add_pset(model, product=with_pset, name="Pset_WallCommon")
+    ifcopenshell.api.pset.edit_pset(model, pset=pset, properties={"IsExternal": True})
+    bare = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWall")
+
+    tool = types.SimpleNamespace(Ifc=types.SimpleNamespace(get=lambda: model))
+    exec(code, {"tool": tool})
+    for wall in (with_pset, bare):
+        definitions = [
+            r.RelatingPropertyDefinition
+            for r in wall.IsDefinedBy
+            if r.RelatingPropertyDefinition.Name == "Pset_WallCommon"
+        ]
+        assert len(definitions) == 1
+        assert ifcopenshell.util.element.get_pset(wall, "Pset_WallCommon", "FireRating") == "REI 60"
+    assert ifcopenshell.util.element.get_pset(with_pset, "Pset_WallCommon", "IsExternal") is True

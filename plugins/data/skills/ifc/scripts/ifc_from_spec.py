@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["ifcopenshell>=0.8.4"]
+# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
 # ///
 """Create an IFC model from a JSON building specification.
 
@@ -175,6 +175,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("spec", type=Path, help="JSON building specification")
     parser.add_argument("-o", "--output", type=Path, required=True, help="output .ifc path")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         spec = json.loads(args.spec.read_text(encoding="utf-8"))
         model = Builder(spec).build()

@@ -13,9 +13,15 @@ something to find:
 * a wall named "Wall" that breaks the naming convention
 * a chair that is not contained in any storey (orphan element)
 
+``build_mm`` writes a second model shaped like a Revit export: lengths in millimetres,
+areas in m² and volumes in m³, ``Qto_*BaseQuantities`` on the elements and the common
+property set on the type. Unit-handling tests use it: a script that squares or cubes the
+length scale gets areas and volumes wrong by 10^6 or 10^9.
+
 Usage::
 
     uv run examples/build_sample_model.py [output.ifc]
+    uv run examples/build_sample_model.py --mm [output.ifc]
 """
 
 from __future__ import annotations
@@ -140,6 +146,91 @@ def build(path: Path) -> Path:
     return path
 
 
+MM_EXPECTED = {
+    # Values the mm model must give in SI, for tests.
+    "wall_length_m": 10.0,
+    "wall_net_side_area_m2": 30.0,
+    "wall_net_volume_m3": 6.0,
+    "slab_net_area_m2": 60.0,
+    "slab_net_volume_m3": 12.0,
+}
+
+
+def build_mm(path: Path) -> Path:
+    """A Revit-like IFC4 export: millimetre lengths, m2 / m3 quantities, Psets on types."""
+
+    model = ifcopenshell.api.project.create_file(version="IFC4")
+    project = ifcopenshell.api.root.create_entity(model, ifc_class="IfcProject", name="BIM Skills Sample mm")
+    units = [
+        ifcopenshell.api.unit.add_si_unit(model, unit_type="LENGTHUNIT", prefix="MILLI"),
+        ifcopenshell.api.unit.add_si_unit(model, unit_type="AREAUNIT"),
+        ifcopenshell.api.unit.add_si_unit(model, unit_type="VOLUMEUNIT"),
+    ]
+    ifcopenshell.api.unit.assign_unit(model, units=units)
+    model3d = ifcopenshell.api.context.add_context(model, context_type="Model")
+    body = ifcopenshell.api.context.add_context(
+        model, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model3d
+    )
+    site = ifcopenshell.api.root.create_entity(model, ifc_class="IfcSite", name="Sample Site")
+    building = ifcopenshell.api.root.create_entity(model, ifc_class="IfcBuilding", name="Building A")
+    level1 = ifcopenshell.api.root.create_entity(model, ifc_class="IfcBuildingStorey", name="Level 1")
+    level1.Elevation = 0.0
+    ifcopenshell.api.aggregate.assign_object(model, products=[site], relating_object=project)
+    ifcopenshell.api.aggregate.assign_object(model, products=[building], relating_object=site)
+    ifcopenshell.api.aggregate.assign_object(model, products=[level1], relating_object=building)
+    for element in (site, building, level1):
+        ifcopenshell.api.geometry.edit_object_placement(model, product=element, matrix=placement())
+
+    # A 10 m x 3 m wall, 200 mm thick. The API takes metres and writes millimetres;
+    # quantity values are given in the file units (Length in mm, areas m², volumes m³).
+    wall_type = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWallType", name="WAL-EXT-200")
+    type_pset = ifcopenshell.api.pset.add_pset(model, product=wall_type, name="Pset_WallCommon")
+    ifcopenshell.api.pset.edit_pset(
+        model, pset=type_pset, properties={"IsExternal": True, "LoadBearing": True, "FireRating": "REI 120"}
+    )
+    wall = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWall", name="WAL-EXT-200-01")
+    rep = ifcopenshell.api.geometry.add_wall_representation(
+        model, context=body, length=10.0, height=3.0, thickness=0.2
+    )
+    ifcopenshell.api.geometry.assign_representation(model, product=wall, representation=rep)
+    ifcopenshell.api.geometry.edit_object_placement(model, product=wall, matrix=placement())
+    ifcopenshell.api.spatial.assign_container(model, products=[wall], relating_structure=level1)
+    ifcopenshell.api.type.assign_type(model, related_objects=[wall], relating_type=wall_type)
+    qto = ifcopenshell.api.pset.add_qto(model, product=wall, name="Qto_WallBaseQuantities")
+    ifcopenshell.api.pset.edit_qto(
+        model,
+        qto=qto,
+        properties={
+            "Length": 10000.0,
+            "Height": 3000.0,
+            "Width": 200.0,
+            "NetSideArea": 30.0,
+            "NetVolume": 6.0,
+        },
+    )
+
+    slab = ifcopenshell.api.root.create_entity(model, ifc_class="IfcSlab", name="SLB-200-L1")
+    slab.PredefinedType = "FLOOR"
+    rep = ifcopenshell.api.geometry.add_slab_representation(
+        model, context=body, depth=0.2, polyline=[(0, 0), (10, 0), (10, 6), (0, 6)]
+    )
+    ifcopenshell.api.geometry.assign_representation(model, product=slab, representation=rep)
+    ifcopenshell.api.geometry.edit_object_placement(model, product=slab, matrix=placement())
+    ifcopenshell.api.spatial.assign_container(model, products=[slab], relating_structure=level1)
+    qto = ifcopenshell.api.pset.add_qto(model, product=slab, name="Qto_SlabBaseQuantities")
+    ifcopenshell.api.pset.edit_qto(
+        model, qto=qto, properties={"Depth": 200.0, "NetArea": 60.0, "NetVolume": 12.0}
+    )
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    model.write(str(path))
+    return path
+
+
 if __name__ == "__main__":
-    out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("sample-model.ifc")
-    print(f"Wrote {build(out)}")
+    args = sys.argv[1:]
+    mm = "--mm" in args
+    args = [a for a in args if a != "--mm"]
+    default = "sample-model-mm.ifc" if mm else "sample-model.ifc"
+    out = Path(args[0]) if args else Path(__file__).with_name(default)
+    print(f"Wrote {(build_mm if mm else build)(out)}")

@@ -45,8 +45,12 @@ x-ads-force: true            (only to translate again)
 
 * Zip with references (Revit links, Navisworks appended files, assemblies): upload the zip
   and set `"compressedUrn": true, "rootFilename": "main.rvt"`.
-* EMEA data: use the regional route `/modelderivative/v2/regions/eu/designdata/...` and keep
-  storage in EMEA. Other regions: see the Model Derivative regions guide.
+* Data outside the US: send header `region: EMEA` (or `AUS`, `CAN`, `DEU`, `IND`, `JPN`,
+  `GBR`; `US` is the default) on the job and on every manifest, metadata and properties call
+  for that URN. The body `output.destination.region` attribute is deprecated in favour of
+  the header. The older EMEA route `/modelderivative/v2/regions/eu/designdata/...` still
+  appears in samples; do not mix it with the header for one URN. Keep storage in the same
+  region. Source: Model Derivative "POST job" reference (read December 2026).
 * Other outputs: `ifc` (from Revit, with an export setting name), `obj`, `stl`, `step`,
   `iges`, `dwg`, `thumbnail`. Check the supported translations table for each input type.
 * Files in Forma/ACC are translated on upload; read their manifest instead of starting a job.

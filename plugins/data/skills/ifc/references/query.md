@@ -62,8 +62,8 @@ uv run scripts/ifc_query.py model.ifc "IfcDoor" -c Name -c type.Name -c storey.N
 # Which walls are missing a fire rating?
 uv run scripts/ifc_query.py model.ifc "IfcWall, Pset_WallCommon.FireRating=NULL" -c GlobalId -c Name
 
-# Volume of concrete in slabs (sum the column in the CSV)
-uv run scripts/ifc_query.py model.ifc "IfcSlab" -c Name -c Qto_SlabBaseQuantities.NetVolume --format csv
+# Volume of concrete in slabs in m3 (sum the column in the CSV)
+uv run scripts/ifc_query.py model.ifc "IfcSlab" -c Name -c Qto_SlabBaseQuantities.NetVolume --si --format csv
 ```
 
 ## 3. Going further in Python
@@ -86,7 +86,10 @@ Useful helpers: `E.get_type`, `E.get_material`, `E.get_decomposition`,
 
 ## Rules
 
-* Report quantities in SI. Multiply raw lengths by the summary's `unit_scale_to_metre`.
+* Report quantities in SI. Pass `--si` so each quantity is converted with its own unit
+  (LENGTHUNIT, AREAUNIT, VOLUMEUNIT): a Revit export has mm lengths but m2 and m3, so never
+  square or cube `unit_scale_to_metre`. Raw attribute lengths (placements, `Elevation`)
+  are multiplied by `unit_scale_to_metre`.
 * Large models (>500 MB): open once and run several queries in one Python session rather
   than calling the CLI repeatedly. `--count` and `--group-by` avoid printing huge tables.
 * Say which property set a value came from. "Fire rating missing" is ambiguous when a

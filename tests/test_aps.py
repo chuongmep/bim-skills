@@ -188,9 +188,9 @@ def test_upload_reports_other_bucket_errors(server: FakeAps, tmp_path: Path) -> 
     assert aps.main(["upload", str(tmp_path / "a.ifc"), "--bucket", "BAD"], client=client()) == 2
 
 
-def test_translate_emea_route_and_wait(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+def test_translate_emea_region_header_and_wait(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
     urn = aps.urn_of("urn:adsk.objects:os.object:b/k.rvt")
-    md = "/modelderivative/v2/regions/eu/designdata"
+    md = "/modelderivative/v2/designdata"
     server.on("POST", f"{md}/job", (200, {"result": "created"}))
     server.on(
         "GET",
@@ -203,7 +203,86 @@ def test_translate_emea_route_and_wait(server: FakeAps, capsys: pytest.CaptureFi
     job = server.sent("POST", f"{md}/job")[0]
     assert json.loads(job.data)["output"]["formats"] == [{"type": "svf2", "views": ["2d", "3d"]}]
     assert job.headers["X-ads-force"] == "true"
+    assert job.headers["Region"] == "EMEA"
+    assert all(r.headers["Region"] == "EMEA" for r in server.sent("GET", f"{md}/{urn}/manifest"))
     assert "success" in capsys.readouterr().out
+
+
+def test_translate_aus_sends_region_header_everywhere(server: FakeAps) -> None:
+    """Regression: AUS used to fall through to the US route with no region at all."""
+    md = "/modelderivative/v2/designdata"
+    server.on("POST", f"{md}/job", (200, {"result": "created"}))
+    server.on("GET", f"{md}/URN/manifest", (200, {"status": "success", "derivatives": []}))
+    server.on("GET", f"{md}/URN/metadata", (200, {"data": {"metadata": [{"guid": "g", "role": "3d"}]}}))
+    server.on("GET", f"{md}/URN/metadata/g/properties", (200, {"data": {"collection": []}}))
+    c = client(region="aus")
+    assert aps.main(["translate", "URN", "--wait"], client=c) == 0
+    assert aps.main(["properties", "URN"], client=c) == 0
+    md_calls = [r for r in server.requests if "/modelderivative/" in r.full_url]
+    assert len(md_calls) == 4 and all(r.headers.get("Region") == "AUS" for r in md_calls)
+
+
+def test_us_sends_no_region_header(server: FakeAps) -> None:
+    server.on(
+        "GET", "/modelderivative/v2/designdata/URN/manifest", (200, {"status": "success", "derivatives": []})
+    )
+    assert aps.main(["manifest", "URN"], client=client()) == 0
+    assert "Region" not in server.sent("GET", "/manifest")[0].headers
+
+
+def test_unknown_region_exits_2_without_calling_model_derivative(
+    server: FakeAps, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert aps.main(["translate", "URN"], client=client(region="MARS")) == 2
+    assert "region MARS is not supported" in capsys.readouterr().err
+    assert not [r for r in server.requests if "/modelderivative/" in r.full_url]
+
+
+def test_non_json_response_exits_2(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+    server.on("GET", "/project/v1/hubs", (200, b"<html>502 Bad Gateway</html>"))
+    assert aps.main(["hubs"], client=client()) == 2
+    assert "not JSON" in capsys.readouterr().err
+
+
+def test_contents_finds_hub_of_project(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+    server.on(
+        "GET",
+        "/project/v1/hubs",
+        (200, {"data": [{"id": "b.h1", "type": "hubs"}, {"id": "b.h2", "type": "hubs"}], "links": {}}),
+    )
+    server.on("GET", "/project/v1/hubs/b.h1/projects", (200, {"data": [{"id": "b.other"}], "links": {}}))
+    server.on("GET", "/project/v1/hubs/b.h2/projects", (200, {"data": [{"id": "b.p1"}], "links": {}}))
+    folder = {"id": "urn:f1", "type": "folders", "attributes": {"displayName": "Project Files"}}
+    server.on("GET", "/project/v1/hubs/b.h2/projects/b.p1/topFolders", (200, {"data": [folder], "links": {}}))
+    assert aps.main(["contents", "b.p1", "--format", "json"], client=client()) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows == [
+        {"id": "urn:f1", "type": "folders", "displayName": "Project Files", "lastModifiedTime": None}
+    ]
+
+
+def test_contents_without_hub_exits_2(server: FakeAps) -> None:
+    server.on("GET", "/project/v1/hubs", (200, {"data": [], "links": {}}))
+    assert aps.main(["contents", "b.unknown"], client=client()) == 2
+
+
+def test_contents_of_folder_and_versions(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+    item = {"id": "urn:item", "type": "items", "attributes": {"displayName": "arch.rvt"}}
+    server.on("GET", "/data/v1/projects/b.p1/folders/urn%3Af1/contents", (200, {"data": [item], "links": {}}))
+    assert aps.main(["contents", "b.p1", "urn:f1", "--format", "json"], client=client()) == 0
+    assert json.loads(capsys.readouterr().out)[0]["displayName"] == "arch.rvt"
+    version = {
+        "id": "urn:v2",
+        "type": "versions",
+        "attributes": {"versionNumber": 2, "displayName": "arch.rvt"},
+        "relationships": {"derivatives": {"data": {"id": "dXJuOnYy"}}},
+    }
+    server.on(
+        "GET", "/data/v1/projects/b.p1/items/urn%3Aitem/versions", (200, {"data": [version], "links": {}})
+    )
+    assert aps.main(["versions", "b.p1", "urn:item", "--format", "json"], client=client()) == 0
+    row = json.loads(capsys.readouterr().out)[0]
+    assert row["versionNumber"] == 2 and row["urn"] == "dXJuOnYy"
 
 
 def test_manifest_failed_exits_1(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
@@ -283,6 +362,19 @@ def test_graphql_region_header_and_errors(server: FakeAps, tmp_path: Path) -> No
     sent = server.sent("POST", "/aec/graphql")[0]
     assert sent.headers["Region"] == "AUS"
     assert json.loads(sent.data)["variables"] == {"id": "EG1"}
+
+
+def test_graphql_variables_keep_json_types(server: FakeAps, tmp_path: Path) -> None:
+    """Regression: --var limit=100 used to send the string "100" to an Int argument."""
+    server.on("POST", "/aec/graphql", (200, {"data": {}}))
+    extra = tmp_path / "vars.json"
+    extra.write_text('{"filter": {"name": "Walls"}}', encoding="utf-8")
+    c = aps.Client(token="USER", sleep=lambda s: None)
+    argv = ["graphql", "query { x }", "--var", "limit=100", "--var", "flag=true", "--var", "id=EG1"]
+    assert aps.main([*argv, "--vars-json", str(extra)], client=c) == 0
+    variables = json.loads(server.sent("POST", "/aec/graphql")[0].data)["variables"]
+    assert variables == {"limit": 100, "flag": True, "id": "EG1", "filter": {"name": "Walls"}}
+    assert aps.main(["graphql", "query { x }", "--var", "novalue"], client=c) == 2
 
 
 def test_graphql_long_inline_query(server: FakeAps) -> None:

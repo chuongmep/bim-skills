@@ -1,0 +1,76 @@
+# Build, test and release a Revit add-in for several Revit versions.
+# Copy to .github/workflows/build-addin.yml and adjust the names marked TODO.
+# Assumes a Nice3point.Revit.Sdk project where the configuration name sets the Revit
+# version (see the revit-api skill, scaffold reference).
+# Pin every third-party action to a full commit SHA before use (tags shown for reading).
+name: build-addin
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - revit: "2024"            # net48
+            configuration: Release.R24
+          - revit: "2025"            # net8.0-windows
+            configuration: Release.R25
+          - revit: "2026"            # net8.0-windows
+            configuration: Release.R26
+          - revit: "2027"            # net10.0-windows
+            configuration: Release.R27
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Restore
+        run: dotnet restore
+      - name: Build
+        run: dotnet build --no-restore -c ${{ matrix.configuration }} -p:Version=${{ github.ref_type == 'tag' && github.ref_name || '0.0.0' }}
+      - name: Unit tests (no Revit needed)
+        run: dotnet test --no-build -c ${{ matrix.configuration }} --filter "Category!=Revit"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: addin-revit-${{ matrix.revit }}
+          path: "**/bin/${{ matrix.configuration }}/**"   # TODO: your output or publish folder
+          retention-days: 14
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: windows-latest
+    environment: production           # named approver required in repo settings
+    permissions:
+      contents: write
+      id-token: write                 # OIDC to Azure, no stored client secret
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # TODO: sign DLLs and the installer with your signing service. For Microsoft
+      # Artifact Signing (formerly Trusted Signing) use its GitHub action; check the
+      # action's current name and inputs after the rename.
+      - name: Package
+        run: Compress-Archive -Path dist/* -DestinationPath addin-${{ github.ref_name }}.zip
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create ${{ github.ref_name }} addin-${{ github.ref_name }}.zip --repo ${{ github.repository }} --generate-notes

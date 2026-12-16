@@ -1,6 +1,6 @@
 ---
 name: naming-convention-check
-description: Checks names in IFC models against project naming rules - element, type, storey and space names by IFC class with regular expressions, uniqueness, and the ISO 19650 information-container file name - and reports violations as a table, JSON or bim-skills issues JSON. Use when the user asks to check naming conventions, BEP naming compliance, file naming, type naming, or room/level names in an .ifc model.
+description: Checks names in IFC models against project naming rules - element, type, storey and space names by IFC class with regular expressions, uniqueness, and the ISO 19650 information-container file name - and reports violations as a table, JSON or bim-skills issues JSON. Use when the user asks to check naming conventions, BEP naming compliance, file naming, type naming, or room/level names in an .ifc model. Not for defining or generating ISO 19650 container names and field codes (naming-convention).
 ---
 
 # Naming convention check
@@ -65,5 +65,10 @@ checked; `--report-unmatched` lists their classes so gaps in the rules are visib
   Revit exports `Family:Type:ID` as Name). Report the pattern, not 500 rows.
 - Revit's default IFC Name is `Family Name:Type Name:Element ID`; if the BEP expects
   a different name, the exporter needs a parameter mapping or `IfcName` parameter.
+- Spaces: Revit exports the Room Number to `IfcSpace.Name` and the Room Name to
+  `LongName`, so a rule like `^\d{3}$` on `IfcSpace` checks room numbers. This script checks `Name` only; check room names
+  (`LongName`) with an IDS attribute facet (`ids-validation`) if the BEP needs it.
+- The template's file-name pattern uses the UK NA field lengths (originator 3-6
+  characters) owned by the `naming-convention` skill; change both together.
 - Duplicate names of instances are often acceptable (e.g. many identical doors). Use
   `unique` only where the BEP demands it (rooms, columns with grid marks, equipment tags).

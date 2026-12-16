@@ -1,6 +1,6 @@
 ---
 name: tekla-structures
-description: Models steel and concrete structures in Tekla Structures for detailing and fabrication - model set-up and environment, grids and phases, parts and assemblies, cast units, components and connections, numbering, drawings (general arrangement, assembly, single-part, cast-unit), reports and NC/DSTV files, Organizer and multi-user or Tekla Model Sharing, and IFC exchange with design models. Use when the user models, details or issues steel or precast/cast-in-place concrete in Tekla, sets up numbering or drawings, or exchanges Tekla models through IFC. Not for structural analysis exchange (analysis plugin) or the Tekla Open API (programming plugin).
+description: Models steel and concrete structures in Tekla Structures for detailing and fabrication - model set-up and environment, grids and phases, parts and assemblies, cast units, components and connections, numbering, drawings (general arrangement, assembly, single-part, cast-unit), reports and NC/DSTV files, Organizer and multi-user or Tekla Model Sharing, and IFC exchange with design models. Use when the user models, details or issues steel or precast/cast-in-place concrete in Tekla, sets up numbering or drawings, or exchanges Tekla models through IFC. Not for structural analysis exchange (structural-analysis-exchange) or IFC export mapping in general (ifc). Tekla Open API code has no skill here yet; the official examples are listed in references/resources.md.
 ---
 
 # Tekla Structures
@@ -12,6 +12,9 @@ description: Models steel and concrete structures in Tekla Structures for detail
   version control.
 * Set grids and work planes first, and agree the origin and coordinates with the design
   team (`shared-coordinates`).
+* Vietnam: check the profile and material catalogues hold the sections the project
+  specifies (TCVN, JIS or Chinese GB sections are common); add missing ones to the
+  firm folder catalogue, not per model. Local standards: `vietnam-bim`.
 * **Phases:** use them for erection or delivery sequence. Each part gets a phase, and
   drawings and reports can be filtered by phase.
 
@@ -50,15 +53,22 @@ description: Models steel and concrete structures in Tekla Structures for detail
 
 * Use multi-user mode or **Tekla Model Sharing** for teams. Write out and read in often.
 * Use **IFC** to and from design models: reference the architectural and structural
-  design IFC. Export with property mapping to the coordination plugin's checks.
+  design IFC as reference models.
+* IFC export (*File > Export > IFC*):
+  * IFC4 *Reference view* for coordination, *Design transfer view* only when the receiver
+    edits geometry;
+  * property sets from the property set definition files (`.xml`, *Additional property
+    sets*), mapping UDAs to `Pset_*` names;
+  * *Location by*: model origin, work plane or a named base point; use the same base
+    point as `shared-coordinates` on every export.
+  Details: `ifc`, references/export-mapping.md.
 * Use **Organizer** for categories, property reports and model quantity checks before
   issue.
 
 ## Units
 
 * Tekla works in mm. When inserting reference models (DWG, IFC, DGN) set the scale or unit
-  on insert and check a known dimension; IFC from Tekla is normally in mm.
-* General unit checks: `cad-interop`.
+  on insert; IFC from Tekla is normally in mm. Unit checks: `cad-interop`.
 
 ## Resources
 

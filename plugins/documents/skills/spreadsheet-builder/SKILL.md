@@ -1,6 +1,6 @@
 ---
 name: spreadsheet-builder
-description: Designs, builds and checks Excel workbooks (.xlsx) that others can trust and maintain - organisation template first, separate input, calculation and output areas, formulas instead of typed numbers, named ranges and data validation, consistent number formats and units, and a check for error values, broken or external references, overwritten formulas and inconsistent formulas. Use when the user asks for a spreadsheet, calculation sheet, tracker, register, budget or Excel template, or wants an existing workbook reviewed. Not for analysing large datasets (use a database or BI tool).
+description: Designs, builds and checks Excel workbooks (.xlsx) that others can trust and maintain - organisation template first, separate input, calculation and output areas, formulas instead of typed numbers, named ranges and data validation, consistent number formats and units, and a check for error values, broken or external references, overwritten formulas, inconsistent formulas and constants hidden in formulas. Use when the user asks for a spreadsheet, calculation sheet, tracker, register, budget or Excel template, or wants an existing workbook reviewed. Not for analysing large datasets (use a database or BI tool).
 ---
 
 # Spreadsheet builder
@@ -35,8 +35,8 @@ description: Designs, builds and checks Excel workbooks (.xlsx) that others can 
 ## Step 2: build
 
 Create or edit the file with Anthropic's **xlsx** skill
-(`/plugin install document-skills@anthropic-agent-skills`), which writes formulas and
-recalculates. Without it, use openpyxl: write formulas as strings (`"=SUM(C2:C20)"`), then
+(`/plugin install document-skills@anthropic-agent-skills` after
+`/plugin marketplace add anthropics/skills`), which writes formulas and recalculates. Without it, use openpyxl: write formulas as strings (`"=SUM(C2:C20)"`), then
 open the file in Excel or LibreOffice once so the cached values are calculated.
 
 ## Step 3: check
@@ -52,7 +52,8 @@ The script reports:
 * formulas with `#REF!`;
 * links to other workbooks;
 * typed numbers inside a formula column (overwritten formulas);
-* formulas that break their column's pattern.
+* formulas that break their column's pattern;
+* constants other than 0 and 1 used in arithmetic inside a formula (`=A2*1.1`).
 
 Error values are visible only after a recalculation.
 

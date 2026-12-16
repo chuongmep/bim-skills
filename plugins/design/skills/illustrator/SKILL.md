@@ -13,7 +13,7 @@ Workflow position: drawings from `rhino-modeling`, `autocad` or `revit-documenta
 | Source | Method | Set |
 |---|---|---|
 | DWG/DXF | *File > Open* or *Place* | Scale (e.g. 1 unit = 1 mm at 1:100 → "1 mm = 100 mm"), *Scale lineweights*, artboard fit off |
-| PDF from Revit/AutoCAD | *File > Open* (choose the page) | Print the PDF to scale first; check one known dimension |
+| PDF from Revit/AutoCAD | *File > Open* (choose the page) | Export the PDF from Revit/AutoCAD at a known scale and sheet size (e.g. 1:100 on A1), open it at 100 %, then measure one known dimension |
 | Rhino Make2D | Export AI or DWG from Rhino, layers preserved | See `rhino-modeling` for layers and scale |
 
 * Check scale immediately: measure a known dimension with the Measure tool and note it on a
@@ -27,7 +27,8 @@ Workflow position: drawings from `rhino-modeling`, `autocad` or `revit-documenta
 * *Select > Same > Stroke weight / Stroke colour* to regroup by meaning, then move to layers.
 * Join open wall outlines (Ctrl+J) and close room fills; delete duplicate and zero-length paths.
 * Expand hatches only if needed; prefer redrawing them as pattern swatches.
-* Flatten text into the office font or delete CAD text and re-annotate.
+* Replace CAD fonts with the office font (*Type > Find Font*), or delete the CAD text and
+  re-annotate in Illustrator.
 
 ## 3. Layers, colour and lineweight
 

@@ -23,7 +23,7 @@ Write it into the BEP or the survey brief; most disputes come from an unwritten 
 
 * Start from the organisation template (`template-setup`) and the coordinate strategy (`shared-coordinates`).
 * **Revit:** link RCP/RCS with *Insert > Point Cloud*, positioned *By Shared Coordinates* or origin to origin as agreed; pin it. See `revit-modeling` for links and worksets.
-* **Archicad:** import E57 or XYZ as a point cloud object, placed at the project origin or survey point.
+* **Archicad:** bring E57 or XYZ in as a point cloud object (*File > Interoperability > Merge*, unverified per version), placed at the project origin or survey point.
 * Put each cloud on its own workset or layer, so users can unload it.
 * Check the cloud against the control markers before the first wall.
 
@@ -49,7 +49,15 @@ Write it into the BEP or the survey brief; most disputes come from an unwritten 
 
 * Idealised: model straight and plumb if the deviation is within the agreed threshold; record where it is not.
 * As-is: follow the cloud (in-place or shape-edited elements) where it matters, for example a leaning wall next to new work.
-* Deviation analysis: compare model against cloud (Revit add-ins, Navisworks, CloudCompare cloud-to-mesh, vendor tools; check current offerings). Produce heat maps by element with the threshold colours agreed.
+* Deviation analysis: compare model against cloud (Revit add-ins, Navisworks, CloudCompare, vendor tools; check current offerings). In CloudCompare: export the model as a mesh (Revit: FBX or OBJ from a 3D view, same coordinates as the cloud), load both, then *Tools > Distances > Cloud/Mesh Dist* (command line: `CloudCompare -SILENT -O cloud.e57 -O model.obj -C2M_DIST`). Produce heat maps by element with the threshold colours agreed.
+
+Example colour bands, tied to the represented LOA in the scope (USIBD ranges at 95 %; agree the real ones in the scope):
+
+| Represented LOA | Green | Yellow | Red |
+|---|---|---|---|
+| LOA20 (15-50 mm) | ≤ 15 mm | 15-50 mm | > 50 mm |
+| LOA30 (5-15 mm) | ≤ 5 mm | 5-15 mm | > 15 mm |
+| LOA40 (1-5 mm) | ≤ 1 mm | 1-5 mm | > 5 mm |
 * Elements beyond threshold: fix, or flag with a parameter (for example `Deviation_Note`) and list them in the report.
 
 ## 6. QA and sign-off
@@ -71,7 +79,7 @@ Write it into the BEP or the survey brief; most disputes come from an unwritten 
 
 ## Units
 
-* The cloud (E57/LAS) is in metres, Revit internal units are feet and the project shows mm; check one known dimension after linking.
+* E57 is in metres; LAS/LAZ use the unit of their CRS (can be feet; see `point-cloud-processing`). Revit internal units are feet and the project shows mm; check one known dimension after linking.
 * Thresholds in the scope (mm) must match the units in the deviation tool.
 * General unit checks: `cad-interop`.
 

@@ -16,11 +16,17 @@ Subcommands::
 
 Examples::
 
-    uv run scripts/bcf_tool.py from-issues clashes.json -o clashes.bcf --author "coordinator@example.com"
+    uv run scripts/bcf_tool.py from-issues triaged.json -o round-03.bcf --project P001 \\
+        --author "coordinator@example.com"
     uv run scripts/bcf_tool.py list clashes.bcf
     uv run scripts/bcf_tool.py to-issues returned.bcf -o returned.json
 
-Exit codes: 0 success, 2 bad input (missing or unreadable file, duplicate issue ids).
+Topic GUIDs are UUID5 of (project, issue key). The key is ``data.key`` (stable across
+runs, written by clash-detection, clash-triage and qaqc-report); without it the tool falls
+back to ``source:id`` and warns, because ids such as ``CL-0001`` are renumbered every run.
+
+Exit codes: 0 success, 2 bad input (missing or unreadable file, not issues JSON, two issues
+with the same key).
 """
 
 from __future__ import annotations
@@ -66,14 +72,38 @@ def _xml(root: ET.Element) -> bytes:
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def _guid(issue_id: str | None) -> str:
-    """Stable topic GUID per issue id: re-exporting the same issues updates topics, not duplicates."""
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"bim-skills:{issue_id}")) if issue_id else str(uuid.uuid4())
+CAMERA_OFFSET = (-4.0, -4.0, 3.0)  # eye relative to the issue location, metres
+CAMERA_DISTANCE = math.sqrt(sum(o * o for o in CAMERA_OFFSET))
+KEY_LINE = re.compile(r"\n*key: (\S+)\s*$")
+
+
+def issue_key(issue: dict, source: str) -> tuple[str | None, bool]:
+    """(key, stable). ``data.key`` is stable across runs; ``source:id`` is not."""
+    key = (issue.get("data") or {}).get("key")
+    if key:
+        return str(key), True
+    if issue.get("id"):
+        return f"{source}:{issue['id']}", False
+    return None, False
+
+
+def topic_guid(project: str, key: str | None) -> str:
+    """Same project and key -> same topic GUID, so a re-export updates the topic."""
+    if not key:
+        return str(uuid.uuid4())
+    namespace = uuid.uuid5(uuid.NAMESPACE_URL, f"bim-skills:project:{project}")
+    return str(uuid.uuid5(namespace, key))
 
 
 # --------------------------------------------------------------------------- writing
 def markup_xml(
-    issue: dict, index: int, author: str, models: list[str], topic_guid: str, viewpoint_guid: str
+    issue: dict,
+    index: int,
+    author: str,
+    models: list[str],
+    topic_guid: str,
+    viewpoint_guid: str,
+    key: str | None = None,
 ) -> bytes:
     markup = ET.Element("Markup", {"xmlns:xsi": XSI})
     header = _sub(markup, "Header")
@@ -100,6 +130,8 @@ def markup_xml(
     description = issue.get("description") or ""
     if issue.get("id"):
         description = f"[{issue['id']}] {description}".strip()
+    if key:  # lets to-issues recover the key, so a returned BCF matches the tracker
+        description = f"{description}\n\nkey: {key}".strip()
     _sub(topic, "Description", description)
     viewpoints = _sub(markup, "Viewpoints", Guid=viewpoint_guid)
     _sub(viewpoints, "Viewpoint", "viewpoint.bcfv")
@@ -117,11 +149,9 @@ def viewpoint_xml(issue: dict, viewpoint_guid: str) -> bytes:
     _sub(components, "Visibility", DefaultVisibility="true")
     location = issue.get("location")
     if location and len(location) == 3:
-        # Look at the issue from 6 m away, from above and to the south-west.
-        offset = (-4.0, -4.0, 3.0)
-        eye = [location[i] + offset[i] for i in range(3)]
-        norm = math.sqrt(sum(o * o for o in offset))
-        direction = [-o / norm for o in offset]
+        # Look at the issue from 6.4 m away, from above and to the south-west.
+        eye = [location[i] + CAMERA_OFFSET[i] for i in range(3)]
+        direction = [-o / CAMERA_DISTANCE for o in CAMERA_OFFSET]
         camera = _sub(info, "PerspectiveCamera")
         for tag, vec in (
             ("CameraViewPoint", eye),
@@ -135,29 +165,42 @@ def viewpoint_xml(issue: dict, viewpoint_guid: str) -> bytes:
     return _xml(info)
 
 
-def from_issues(document: dict, output: Path, author: str) -> int:
+def from_issues(document: dict, output: Path, author: str, project_code: str = "") -> int:
+    if not isinstance(document, dict) or document.get("schema") != "bim-skills/issues@1":
+        raise ValueError("input is not bim-skills/issues@1 JSON (see docs/conventions.md)")
     issues = document.get("issues", [])
     models = document.get("models", [])
-    ids = [str(issue["id"]) for issue in issues if issue.get("id")]
-    duplicates = sorted({i for i in ids if ids.count(i) > 1})
+    source = str(document.get("source") or "bim-skills")
+    keyed = [(issue, *issue_key(issue, source)) for issue in issues]
+    keys = [k for _, k, _ in keyed if k]
+    duplicates = sorted({k for k in keys if keys.count(k) > 1})
     if duplicates:
-        # Equal ids map to the same topic GUID (folder), so one topic would silently replace the other.
-        raise ValueError(f"duplicate issue id(s): {', '.join(map(str, duplicates))}")
+        # Equal keys map to the same topic GUID (folder), so one topic would silently replace the other.
+        raise ValueError(f"duplicate issue key(s): {', '.join(map(str, duplicates))}")
+    unstable = [str(issue.get("id")) for issue, k, stable in keyed if k and not stable]
+    if unstable:
+        print(
+            f"warning: {len(unstable)} issue(s) have no data.key (e.g. {unstable[0]}); their topic "
+            "GUIDs come from source and id, which are renumbered every run, so a later round can "
+            "overwrite an unrelated topic",
+            file=sys.stderr,
+        )
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as bcf:
         version = ET.Element("Version", {"VersionId": "2.1", "xmlns:xsi": XSI})
         _sub(version, "DetailedVersion", "2.1")
         bcf.writestr("bcf.version", _xml(version))
         project = ET.Element("ProjectExtension", {"xmlns:xsi": XSI})
-        project_el = _sub(project, "Project", ProjectId=str(uuid.uuid5(uuid.NAMESPACE_URL, ";".join(models))))
-        _sub(project_el, "Name", document.get("source", "bim-skills"))
+        project_seed = f"bim-skills:project:{project_code}" if project_code else ";".join(models)
+        project_el = _sub(project, "Project", ProjectId=str(uuid.uuid5(uuid.NAMESPACE_URL, project_seed)))
+        _sub(project_el, "Name", project_code or document.get("source", "bim-skills"))
         _sub(project, "ExtensionSchema", "")
         bcf.writestr("project.bcfp", _xml(project))
-        for index, issue in enumerate(issues, start=1):
-            topic_guid = _guid(issue.get("id"))
-            viewpoint_guid = str(uuid.uuid5(uuid.NAMESPACE_URL, topic_guid + ":vp"))
-            markup = markup_xml(issue, index, author, models, topic_guid, viewpoint_guid)
-            bcf.writestr(f"{topic_guid}/markup.bcf", markup)
-            bcf.writestr(f"{topic_guid}/viewpoint.bcfv", viewpoint_xml(issue, viewpoint_guid))
+        for index, (issue, key, stable) in enumerate(keyed, start=1):
+            guid = topic_guid(project_code, key)
+            viewpoint_guid = str(uuid.uuid5(uuid.NAMESPACE_URL, guid + ":vp"))
+            markup = markup_xml(issue, index, author, models, guid, viewpoint_guid, key if stable else None)
+            bcf.writestr(f"{guid}/markup.bcf", markup)
+            bcf.writestr(f"{guid}/viewpoint.bcfv", viewpoint_xml(issue, viewpoint_guid))
     return len(issues)
 
 
@@ -194,6 +237,7 @@ def read_topics(path: Path) -> list[dict]:
                 if c.text and c.text.strip()
             ]
             guids: list[str] = []
+            location = None
             for vp_name in (n for n in names if n.startswith(folder + "/") and n.endswith(".bcfv")):
                 viewpoint = ET.fromstring(bcf.read(vp_name))
                 guids += [
@@ -201,6 +245,7 @@ def read_topics(path: Path) -> list[dict]:
                     for c in viewpoint.iter()
                     if _local(c.tag) == "Component" and c.get("IfcGuid")
                 ]
+                location = location or camera_target(viewpoint)
             comments = [
                 {"author": _text(c, "Author"), "date": _text(c, "Date"), "text": _text(c, "Comment")}
                 for c in markup.iter()
@@ -220,11 +265,30 @@ def read_topics(path: Path) -> list[dict]:
                     "author": _text(topic, "CreationAuthor"),
                     "description": _text(topic, "Description"),
                     "elements": sorted(set(guids)),
+                    "location": location,
                     "comments": comments,
                 }
             )
     topics.sort(key=lambda t: (int(t["index"]) if (t["index"] or "").isdigit() else 10**9, t["title"] or ""))
     return topics
+
+
+def camera_target(viewpoint: ET.Element) -> list[float] | None:
+    """The point a perspective camera looks at, CAMERA_DISTANCE ahead of the eye.
+
+    Exact for viewpoints this tool wrote; for others it is only a point in front of the
+    camera, which is still a useful location to zoom to.
+    """
+    camera = next((c for c in viewpoint.iter() if _local(c.tag) == "PerspectiveCamera"), None)
+    if camera is None:
+        return None
+    try:
+        eye = [float(_text(_find(camera, "CameraViewPoint"), a) or "") for a in "XYZ"]
+        look = [float(_text(_find(camera, "CameraDirection"), a) or "") for a in "XYZ"]
+    except ValueError:
+        return None
+    norm = math.sqrt(sum(v * v for v in look)) or 1.0
+    return [round(e + CAMERA_DISTANCE * v / norm, 4) for e, v in zip(eye, look, strict=True)]
 
 
 ID_PREFIX = re.compile(r"^\[([^\]]+)\]\s*")
@@ -237,7 +301,13 @@ def to_issues(topics: list[dict], source: Path) -> dict:
     for topic in topics:
         category = next((label for label in topic["labels"] if label in CATEGORY_TO_TYPE), None)
         description = topic["description"] or ""
+        key_match = KEY_LINE.search(description)  # from-issues appends "key: <key>"
+        if key_match:
+            description = description[: key_match.start()]
         match = ID_PREFIX.match(description)  # from-issues stores the original id as "[ID] ..."
+        data = {"bcf_guid": topic["guid"], "bcf_status": topic["status"], "comments": topic["comments"]}
+        if key_match:
+            data["key"] = key_match.group(1)
         issues.append(
             {
                 "id": match.group(1) if match else topic["guid"],
@@ -246,14 +316,11 @@ def to_issues(topics: list[dict], source: Path) -> dict:
                 "category": category or ("clash" if (topic["type"] or "").lower() == "clash" else "other"),
                 "severity": priority_back.get((topic["priority"] or "").lower(), "minor"),
                 "status": status_back.get((topic["status"] or "").lower(), "open"),
+                "location": topic.get("location"),
                 "elements": [{"guid": g} for g in topic["elements"]],
                 "labels": [label for label in topic["labels"] if label != category],
                 "assigned_to": topic["assigned_to"],
-                "data": {
-                    "bcf_guid": topic["guid"],
-                    "bcf_status": topic["status"],
-                    "comments": topic["comments"],
-                },
+                "data": data,
             }
         )
     return {
@@ -274,6 +341,11 @@ def main(argv: list[str] | None = None) -> int:
     p_from.add_argument(
         "--author", default="bim-skills", help="CreationAuthor (an e-mail address is customary)"
     )
+    p_from.add_argument(
+        "--project",
+        default="",
+        help="project code mixed into every topic GUID, so equal keys in two projects never collide",
+    )
     p_list = sub.add_parser("list", help="list the topics of a BCF file")
     p_list.add_argument("bcf", type=Path)
     p_list.add_argument("--format", choices=["table", "json"], default="table")
@@ -281,6 +353,8 @@ def main(argv: list[str] | None = None) -> int:
     p_to.add_argument("bcf", type=Path)
     p_to.add_argument("-o", "--output", type=Path)
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     source = args.issues if args.command == "from-issues" else args.bcf
     if not source.is_file():
@@ -288,7 +362,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         if args.command == "from-issues":
-            count = from_issues(json.loads(source.read_text(encoding="utf-8")), args.output, args.author)
+            document = json.loads(source.read_text(encoding="utf-8"))
+            count = from_issues(document, args.output, args.author, args.project)
             print(f"wrote {args.output}: {count} topic(s), BCF 2.1", file=sys.stderr)
             return 0
         topics = read_topics(source)

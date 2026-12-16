@@ -73,6 +73,21 @@ def test_xlsx_sheet_and_defined_names_are_not_cells(
     }
 
 
+def test_xlsx_hardcoded_constant(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    wb = Workbook()
+    ws = wb.active
+    ws["A1"] = 5
+    ws["B1"] = "=A1*1.1"  # assumption inside a formula
+    ws["B2"] = "=ROUND(A1,2)"  # function argument: fine
+    ws["B3"] = '=IF(A1>0,"Rate 5",A1-1)'  # 0, 1 and text: fine
+    ws["B4"] = "=SUM(A1:A3)/12"
+    path = tmp_path / "constants.xlsx"
+    wb.save(path)
+    assert xlsx.main([str(path), "--format", "json"]) == 1
+    found = {(f["rule"], f["cell"]) for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert found == {("hardcoded-constant", "B1"), ("hardcoded-constant", "B4")}
+
+
 def test_xlsx_bad_input(tmp_path: Path) -> None:
     assert xlsx.main([str(tmp_path / "missing.xlsx")]) == 2
     bad = tmp_path / "bad.xlsx"
@@ -83,9 +98,9 @@ def test_xlsx_bad_input(tmp_path: Path) -> None:
 def write_glossary(path: Path) -> Path:
     path.write_text(
         "term,translation,avoid\n"
-        "bản vẽ thi công,shop drawing,construction drawing\n"
-        "chủ đầu tư,client,investor;owner\n"
-        "nhà thầu,contractor,\n",
+        "báo cáo tài chính,financial statements,financial report\n"
+        "phòng nhân sự,HR department,personnel room\n"
+        "hợp đồng,contract,\n",
         encoding="utf-8",
     )
     return path
@@ -94,17 +109,17 @@ def write_glossary(path: Path) -> Path:
 def test_glossary_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     terms = write_glossary(tmp_path / "glossary.csv")
     source = tmp_path / "source.md"
-    source.write_text("Chủ đầu tư phê duyệt bản vẽ thi công. Nhà thầu nộp hồ sơ.", encoding="utf-8")
+    source.write_text("Phòng nhân sự gửi báo cáo tài chính. Hợp đồng đã ký.", encoding="utf-8")
     doc = Document()
-    doc.add_paragraph("The investor approves the shop drawings.")
+    doc.add_paragraph("The personnel room sends the financial statements.")
     target = tmp_path / "target.docx"
     doc.save(target)
     args = [str(target), "--glossary", str(terms), "--source", str(source), "--format", "json"]
     assert glossary.main(args) == 1
     found = {(f["rule"], f["term"]) for f in json.loads(capsys.readouterr().out)["findings"]}
-    assert ("avoided-term", "investor") in found
-    assert ("missing-translation", "contractor") in found
-    assert not any(term == "shop drawing" for _, term in found)
+    assert ("avoided-term", "personnel room") in found
+    assert ("missing-translation", "contract") in found
+    assert not any(term == "financial statements" for _, term in found)
 
 
 def test_glossary_avoided_term_inside_approved_translation(tmp_path: Path) -> None:
@@ -124,9 +139,44 @@ def test_glossary_avoided_term_inside_approved_translation(tmp_path: Path) -> No
 def test_glossary_clean_and_bad_input(tmp_path: Path) -> None:
     terms = write_glossary(tmp_path / "glossary.csv")
     target = tmp_path / "target.txt"
-    target.write_text("The client and the contractor signed.", encoding="utf-8")
+    target.write_text("The HR department signed the contract.", encoding="utf-8")
     assert glossary.main([str(target), "--glossary", str(terms)]) == 0
     assert glossary.main([str(tmp_path / "none.docx"), "--glossary", str(terms)]) == 2
     bad = tmp_path / "bad.csv"
     bad.write_text("wrong,headers\n", encoding="utf-8")
     assert glossary.main([str(target), "--glossary", str(bad)]) == 2
+
+
+def test_glossary_reads_hidden_text(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Grouped shapes, first-page headers and workbook text cells are checked too."""
+    from pptx import Presentation
+    from pptx.util import Cm
+
+    terms = write_glossary(tmp_path / "glossary.csv")
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    group = slide.shapes.add_group_shape()
+    group.shapes.add_textbox(Cm(1), Cm(1), Cm(5), Cm(1)).text_frame.text = "Ask the personnel room"
+    deck = tmp_path / "deck.pptx"
+    prs.save(deck)
+    assert glossary.main([str(deck), "--glossary", str(terms)]) == 1
+
+    doc = Document()
+    doc.add_paragraph("Body text.")
+    section = doc.sections[0]
+    section.different_first_page_header_footer = True
+    section.first_page_header.paragraphs[0].text = "Financial report"
+    report = tmp_path / "report.docx"
+    doc.save(report)
+    assert glossary.main([str(report), "--glossary", str(terms)]) == 1
+
+    wb = Workbook()
+    ws = wb.active
+    ws["A1"] = "Financial report"
+    ws["A2"] = '="personnel room"'  # formula text is not read
+    book = tmp_path / "book.xlsx"
+    wb.save(book)
+    capsys.readouterr()
+    assert glossary.main([str(book), "--glossary", str(terms), "--format", "json"]) == 1
+    found = [f["term"] for f in json.loads(capsys.readouterr().out)["findings"]]
+    assert found == ["financial report"]

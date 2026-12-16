@@ -1,13 +1,13 @@
 ---
 name: bonsai-blenderbim
-description: Guides native IFC authoring and editing in Bonsai (formerly BlenderBIM, the IfcOpenShell add-on for Blender) - installing, opening and saving IFC directly, spatial tree, types and classes, property sets, drawings and sheets, clash, IDS and BCF panels, and scripting Bonsai with Python. Use when the user works in Blender or Bonsai, wants a free/open-source IFC authoring tool, or asks how to do an IFC task in Bonsai.
+description: Guides native IFC authoring and editing in Bonsai (formerly BlenderBIM, the IfcOpenShell add-on for Blender) - installing, opening and saving IFC directly, spatial tree, types and classes, property sets, drawings and sheets, clash, IDS and BCF panels, and scripting Bonsai with Python. Use when the user works in Blender or Bonsai, wants a free/open-source IFC authoring tool, or asks how to do an IFC task in Bonsai. Not for rendering and visualisation in Blender (blender), IfcOpenShell scripts outside Blender (ifc) or FreeCAD's BIM workbench (freecad).
 ---
 
 # Bonsai (BlenderBIM)
 
 Bonsai edits **IFC natively**: the `.ifc` file is the document, there is no import or
 export step. Everything you change is an IfcOpenShell API call, so scripts written for
-the `ifc` skill works inside Bonsai too.
+the `ifc` skill work inside Bonsai too.
 
 ## Install
 
@@ -25,7 +25,7 @@ Blender 4.2+ : *Edit > Preferences > Get Extensions*, search **Bonsai**, install
 | Element class, predefined type, attributes | Object Information tab > IFC Class, Attributes |
 | Property sets and quantities | Object Information tab > Property Sets / Quantity Sets |
 | Types (create, assign, edit) | Type Manager (toolbar) / Object Information > Type |
-| Materials, layer sets, profiles | Object Information > Materials, Project Overview > Profiles |
+| Materials, layer sets, profiles | Geometry and Materials tab > Materials, Profiles (in 0.8.x; older builds: Object Information) |
 | Classification | Project Overview > Classifications |
 | Drawings, sheets, schedules | Drawings & Documents tab |
 | Clash detection | Quality & Coordination tab > Clash Detection (IfcClash) |
@@ -35,17 +35,23 @@ Blender 4.2+ : *Edit > Preferences > Get Extensions*, search **Bonsai**, install
 | Costing, scheduling (5D, 4D) | Facility Management / Construction tabs |
 
 Use the *Tool* shelf (wall, slab, door, window, column, beam tools) instead of plain
-Blender meshes: plain meshes become `IfcBuildingElementProxy` with mesh geometry.
+Blender meshes. A plain mesh is not in the IFC until you *Assign Class*, and you choose
+the class then; assigning everything as `IfcBuildingElementProxy` is the common mistake.
 
 ## Scripting inside Bonsai
 
 ```python
 import bonsai.tool as tool
-import ifcopenshell.api.pset, ifcopenshell.util.selector as S
+import ifcopenshell.api.pset, ifcopenshell.util.element as E, ifcopenshell.util.selector as S
 
 model = tool.Ifc.get()                      # the open IFC file
 for wall in S.filter_elements(model, "IfcWall, Pset_WallCommon.FireRating=NULL"):
-    pset = ifcopenshell.api.pset.add_pset(model, product=wall, name="Pset_WallCommon")
+    # reuse the wall's own Pset_WallCommon if it has one: add_pset would create a duplicate
+    existing = E.get_psets(wall, should_inherit=False).get("Pset_WallCommon")
+    if existing:
+        pset = model.by_id(existing["id"])
+    else:
+        pset = ifcopenshell.api.pset.add_pset(model, product=wall, name="Pset_WallCommon")
     ifcopenshell.api.pset.edit_pset(model, pset=pset, properties={"FireRating": "REI 60"})
 obj = tool.Ifc.get_object(model.by_type("IfcWall")[0])   # IFC element -> Blender object
 element = tool.Ifc.get_entity(obj)                        # Blender object -> IFC element

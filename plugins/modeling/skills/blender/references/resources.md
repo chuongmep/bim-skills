@@ -18,6 +18,7 @@ maintained and matches your software version and license needs before depending 
 |---|---|
 | [hlorus/CAD_Sketcher](https://github.com/hlorus/CAD_Sketcher) | Constraint-based CAD sketcher for Blender |
 | [carson-katri/geometry-script](https://github.com/carson-katri/geometry-script) | Script Blender Geometry Nodes in Python |
+| [agmmnn/awesome-blender](https://github.com/agmmnn/awesome-blender) | Curated list of add-ons, tools, tutorials and asset libraries; check each add-on's Blender version and licence |
 
 ## New projects (2026)
 

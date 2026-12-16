@@ -22,6 +22,9 @@ An answer that changes scope, cost or time is a change, whatever the RFI says.
 
 ## 2. Structure
 
+Start from [templates/rfi.md](templates/rfi.md); log it in
+[templates/rfi-log.csv](templates/rfi-log.csv).
+
 | Field | Content |
 |---|---|
 | ID | Project prefix + sequential number (`PRJ-RFI-0042`); never reused |
@@ -50,7 +53,8 @@ An answer that changes scope, cost or time is a change, whatever the RFI says.
 
 Fields: ID, title, discipline, raised by, addressed to, date raised, required by, date
 answered, days open, status, answer summary, impact (cost/time Y/N), linked documents
-(revisions, BCF, change request), closed by.
+(revisions, BCF, change request), closed by. Dates are ISO (`YYYY-MM-DD`). In Excel,
+days open is `=IF(H2="",TODAY(),H2)-F2` (date answered in H, date raised in F).
 
 | Status | Meaning |
 |---|---|
@@ -77,7 +81,14 @@ average response time weekly. Review the overdue list at each coordination meeti
 
 RFIs can carry contractual weight: response periods, notice of delay, deemed
 instructions. Whether an RFI counts as notice depends on the contract; **check your
-contract** and send a separate formal notice when it requires one. Late answers that
+contract** and send a separate formal notice when it requires one. Examples:
+
+* FIDIC 2017 (Red and Yellow Books): Sub-Clause 1.9 *Delayed Drawings or Instructions*
+  needs a separate Notice when late drawings or instructions will cause delay or cost;
+  an RFI alone is not that Notice.
+* Vietnam: construction contracts follow Decree 37/2015/NĐ-CP as amended by Decree
+  50/2021/NĐ-CP; response periods for information come from the contract's own terms
+  (unverified: check the article your contract cites). Late answers that
 delay work feed `delay-analysis` (planning); keep dates exact.
 
 ## 7. Common bad RFIs

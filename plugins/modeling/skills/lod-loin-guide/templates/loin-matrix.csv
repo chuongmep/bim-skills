@@ -1,0 +1,4 @@
+Element,Classification,Stage,LOD,Property sets and properties,Documents,Supplier (actor),Receiver (actor),Purpose,IDS file
+External wall,Uniclass EF_25_10,Concept,200,Pset_WallCommon.IsExternal,-,Architect,Lead appointed party,Area and massing,
+External wall,Uniclass EF_25_10,Technical design,300,"Pset_WallCommon.FireRating, Pset_WallCommon.ThermalTransmittance, Pset_WallCommon.AcousticRating",Wall type sheet,Architect,Lead appointed party,Compliance and cost,walls-technical.ids
+Door,Uniclass EF_25_30,Handover,300,"Pset_ManufacturerTypeInformation.Manufacturer, Pset_ManufacturerTypeInformation.ModelLabel, Pset_DoorCommon.FireRating",Datasheet; warranty,Contractor,Appointing party,FM and COBie,doors-handover.ids

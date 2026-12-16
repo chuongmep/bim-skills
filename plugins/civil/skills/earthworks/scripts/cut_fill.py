@@ -8,12 +8,19 @@ height difference times the cell area is added to cut (design below existing) or
 (design above existing). Smaller cells give more precise results; compare with the
 TIN-to-TIN volume of your civil software. Optional factors convert bank volumes:
 ``--swell`` (loose volume of cut to haul) and ``--fill-factor`` (bank volume needed per
-compacted fill volume).
+compacted fill volume). ``--boundary`` limits the computation to a polygon (contract or
+stage limit) given as a CSV of ``easting,northing`` vertices; ``--grid-csv`` writes every
+sampled cell (easting, northing, dz) for a heatmap. Volumes are in the cube of the file's
+linear unit, read from the LandXML ``Units`` element and reported.
+
+The grid has (width / cell) x (height / cell) cells and runs in pure Python: about a
+million cells take tens of seconds. Use a coarser cell or a boundary for large sites.
 
 Examples::
 
     uv run scripts/cut_fill.py existing.xml design.xml --cell 1.0
     uv run scripts/cut_fill.py site.xml site.xml --existing-surface EG --design-surface FG --swell 1.25
+    uv run scripts/cut_fill.py eg.xml fg.xml --boundary stage1.csv --grid-csv cells.csv
 
 Exit codes: 0 computed, 1 the surfaces do not overlap, 2 usage or read error.
 Standard library only.
@@ -22,6 +29,7 @@ Standard library only.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import sys
@@ -40,8 +48,11 @@ class Tin:
         xs = [p[0] for p in points.values()]
         ys = [p[1] for p in points.values()]
         self.bbox = (min(xs), min(ys), max(xs), max(ys))
-        span = max(self.bbox[2] - self.bbox[0], self.bbox[3] - self.bbox[1]) or 1.0
-        self.bucket = span / max(1, int(math.sqrt(len(self.tris)) or 1))
+        # Square buckets about the size of an average triangle, so long narrow corridor
+        # surfaces do not put thousands of triangles in one bucket.
+        w, h = self.bbox[2] - self.bbox[0], self.bbox[3] - self.bbox[1]
+        n = max(1, len(self.tris))
+        self.bucket = math.sqrt(w * h / n) if w * h > 0 else (max(w, h) or 1.0) / n
         self.index: dict[tuple[int, int], list[int]] = defaultdict(list)
         for i, (p, q, r) in enumerate(self.tris):
             x0, x1 = min(p[0], q[0], r[0]), max(p[0], q[0], r[0])
@@ -67,7 +78,14 @@ class Tin:
         return None
 
 
-def load_surface(path: Path, name: str | None) -> tuple[str, Tin]:
+def linear_unit(root: ET.Element) -> str | None:
+    units = next((u for u in root if local(u.tag) == "Units"), None)
+    for system in list(units) if units is not None else []:
+        return system.get("linearUnit")
+    return None
+
+
+def load_surface(path: Path, name: str | None) -> tuple[str, Tin, str | None]:
     root = ET.parse(path).getroot()
     if local(root.tag) != "LandXML":
         raise ValueError(f"{path}: root element is not LandXML")
@@ -89,12 +107,41 @@ def load_surface(path: Path, name: str | None) -> tuple[str, Tin]:
                 faces.append(tuple(ids))
     if not faces:
         raise ValueError(f"{path}: surface {s.get('name')} has no faces")
-    return s.get("name") or "(unnamed)", Tin(points, faces)
+    return s.get("name") or "(unnamed)", Tin(points, faces), linear_unit(root)
 
 
-def volumes(eg: Tin, fg: Tin, cell: float) -> dict:
+def load_boundary(path: Path) -> list[tuple[float, float]]:
+    """Polygon vertices from a CSV of easting,northing rows (a header row is skipped)."""
+    poly = []
+    with path.open(newline="", encoding="utf-8-sig") as fh:
+        for row in csv.reader(fh):
+            if len(row) < 2 or not row[0].strip():
+                continue
+            try:
+                poly.append((float(row[0]), float(row[1])))
+            except ValueError:
+                if poly:
+                    raise ValueError(f"{path}: bad boundary row {row}") from None
+    if len(poly) < 3:
+        raise ValueError(f"{path}: a boundary needs at least 3 vertices")
+    return poly
+
+
+def inside(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
+    """Even-odd ray casting."""
+    result = False
+    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1], strict=True):
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            result = not result
+    return result
+
+
+def volumes(eg: Tin, fg: Tin, cell: float, boundary=None, cells: list | None = None) -> dict:
     x0, y0 = max(eg.bbox[0], fg.bbox[0]), max(eg.bbox[1], fg.bbox[1])
     x1, y1 = min(eg.bbox[2], fg.bbox[2]), min(eg.bbox[3], fg.bbox[3])
+    if boundary:
+        x0, y0 = max(x0, min(p[0] for p in boundary)), max(y0, min(p[1] for p in boundary))
+        x1, y1 = min(x1, max(p[0] for p in boundary)), min(y1, max(p[1] for p in boundary))
     cut = fill = area = 0.0
     if x1 <= x0 or y1 <= y0:
         return {"cut": 0.0, "fill": 0.0, "area": 0.0}
@@ -104,10 +151,15 @@ def volumes(eg: Tin, fg: Tin, cell: float) -> dict:
         x = x0 + (i + 0.5) * dx
         for j in range(ny):
             y = y0 + (j + 0.5) * dy
+            if boundary and not inside(x, y, boundary):
+                continue
             z_eg, z_fg = eg.z(x, y), fg.z(x, y)
             if z_eg is None or z_fg is None:
                 continue
-            d = (z_fg - z_eg) * dx * dy
+            dz = z_fg - z_eg
+            if cells is not None:
+                cells.append((x, y, dz))
+            d = dz * dx * dy
             area += dx * dy
             if d > 0:
                 fill += d
@@ -127,26 +179,45 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--fill-factor", type=float, default=1.0, help="bank volume per compacted fill (e.g. 1.1)"
     )
+    parser.add_argument("--boundary", type=Path, help="CSV of easting,northing polygon vertices")
+    parser.add_argument("--grid-csv", type=Path, help="write easting,northing,dz per sampled cell")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if args.cell <= 0:
         print("error: --cell must be positive", file=sys.stderr)
         return 2
     try:
-        eg_name, eg = load_surface(args.existing, args.existing_surface)
-        fg_name, fg = load_surface(args.design, args.design_surface)
+        eg_name, eg, eg_unit = load_surface(args.existing, args.existing_surface)
+        fg_name, fg, fg_unit = load_surface(args.design, args.design_surface)
+        boundary = load_boundary(args.boundary) if args.boundary else None
     except (OSError, ET.ParseError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    v = volumes(eg, fg, args.cell)
+    if eg_unit and fg_unit and eg_unit != fg_unit:
+        print(f"error: linear units differ ({eg_unit} vs {fg_unit}); convert one surface", file=sys.stderr)
+        return 2
+    unit = eg_unit or fg_unit
+    if not unit:
+        print("warning: no Units element; volumes are in cubic file units", file=sys.stderr)
+    cells: list | None = [] if args.grid_csv else None
+    v = volumes(eg, fg, args.cell, boundary, cells)
+    if args.grid_csv:
+        with args.grid_csv.open("w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["easting", "northing", "dz"])
+            w.writerows((round(x, 3), round(y, 3), round(dz, 4)) for x, y, dz in cells)
     result = {
         "existing": eg_name,
         "design": fg_name,
+        "linear_unit": unit,
         "cell": args.cell,
+        "boundary": str(args.boundary) if args.boundary else None,
         "area": round(v["area"], 3),
         "cut_bank": round(v["cut"], 3),
         "fill_compacted": round(v["fill"], 3),
-        "net": round(v["fill"] - v["cut"], 3),
+        "fill_minus_cut": round(v["fill"] - v["cut"], 3),
         "cut_loose": round(v["cut"] * args.swell, 3),
         "fill_bank_needed": round(v["fill"] * args.fill_factor, 3),
     }
@@ -154,7 +225,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:
-        print(f"{eg_name} -> {fg_name}, cell {args.cell}, compared area {result['area']}")
+        print(
+            f"{eg_name} -> {fg_name}, cell {args.cell}, compared area {result['area']} (unit: {unit or '?'})"
+        )
         print(f"  cut (bank)          {result['cut_bank']:>14,.3f}")
         print(f"  fill (compacted)    {result['fill_compacted']:>14,.3f}")
         print(f"  cut (loose, haul)   {result['cut_loose']:>14,.3f}")

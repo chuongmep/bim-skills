@@ -1,6 +1,6 @@
 ---
 name: allplan
-description: Models and documents in Nemetschek Allplan - project set-up and office standards, the building structure and drawing files, plane model (storey planes), layers, architectural components, reinforcement modelling (bar and mesh placement, bending schedules) and precast, attributes and IFC object types, IFC export with mapping, and collaboration in Bimplus with issues and BCF. Use when the user sets up an Allplan project, models architecture or reinforced concrete in Allplan, maps attributes for IFC, or shares an Allplan model through Bimplus. Not for Tekla detailing (tekla-structures), Archicad (archicad) or IFC checks after export (data and coordination plugins).
+description: Models and documents in Nemetschek Allplan - project set-up and office standards, the building structure and drawing files, plane model (storey planes), layers, architectural components, reinforcement modelling (bar and mesh placement, bending schedules) and precast, attributes and IFC object types, IFC export with mapping, automation (PythonParts, Visual Scripting, Bimplus API), and collaboration in Bimplus with issues and BCF. Use when the user sets up an Allplan project, models architecture or reinforced concrete in Allplan, maps attributes for IFC, or shares an Allplan model through Bimplus. Not for Tekla detailing (tekla-structures), Archicad (archicad) or IFC checks after export (data and coordination plugins).
 ---
 
 # Allplan
@@ -55,11 +55,24 @@ and feature names vary by version and region - check the current version.
 
 ## IFC export
 
-1. Choose the IFC version (IFC2x3 or IFC4) and the export theme/mapping for the
-   receiver's purpose (coordination, quantities, handover).
-2. Export from the building structure (selected storeys), not from loose drawing files.
-3. Include georeferencing and base quantities as agreed.
-4. Check the file with the data and coordination plugins before sharing.
+1. Choose the IFC version (IFC2x3, IFC4, or IFC 4.3 for infrastructure where your
+   release offers it: unverified per release) and, for IFC4, *Reference View* for
+   coordination or *Design Transfer View* only when the receiver edits geometry.
+2. Use the office attribute mapping file (Allplan attributes to `Pset_*` properties) and
+   the export theme for the receiver's purpose (coordination, quantities, handover).
+   General mapping rules: `ifc`, references/export-mapping.md.
+3. Export from the building structure (selected storeys), not from loose drawing files.
+4. Include georeferencing and base quantities as agreed.
+5. Check the file with the data and coordination plugins before sharing.
+
+## Automation
+
+* **PythonParts** (Allplan Python API): parametric objects and scripted tools; start from
+  the official examples for your release (references/resources.md).
+* **Visual Scripting:** node-based scripts for parametric objects and repeated tasks,
+  without code.
+* **Bimplus API:** REST access to Bimplus projects, models, attributes and issues for
+  reports and integrations.
 
 ## Bimplus collaboration
 
@@ -72,6 +85,9 @@ and feature names vary by version and region - check the current version.
 
 ## Units
 
-* Check the length and angle units in the options and in the IFC export settings; verify a
-  known dimension after export.
-* General unit checks: `cad-interop`.
+* Check the length and angle units in the options and in the IFC export settings; they
+  can differ. Unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

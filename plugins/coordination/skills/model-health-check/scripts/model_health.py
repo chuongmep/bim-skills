@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["ifcopenshell>=0.8.4"]
+# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
 # ///
 """Run a model health check on an IFC file.
 
@@ -93,6 +93,43 @@ def is_contained(e: ifcopenshell.entity_instance) -> bool:
     return False
 
 
+def is_container_only(e: ifcopenshell.entity_instance) -> bool:
+    """True for an aggregate whose parts carry the geometry (assembly, curtain wall, stair)."""
+    parts = uel.get_parts(e) if hasattr(uel, "get_parts") else []
+    return bool(parts) and any(getattr(p, "Representation", None) for p in parts)
+
+
+def duplicate_groups(elements, boxes: dict, tolerance: float) -> list[list]:
+    """Same-class elements whose bounding boxes match within ``tolerance`` on every coordinate.
+
+    Compares distances (sorted sweep on min x), so two boxes 1 mm apart are matched even
+    when they fall on both sides of a rounding boundary.
+    """
+    items = sorted(((boxes[e.id()], e) for e in elements if e.id() in boxes), key=lambda t: t[0][0][0])
+    parent = {e.id(): e.id() for _, e in items}
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for n, (box_a, a) in enumerate(items):
+        for box_b, b in items[n + 1 :]:
+            if box_b[0][0] - box_a[0][0] > tolerance:
+                break
+            if a.is_a() != b.is_a():
+                continue
+            if all(
+                abs(p - q) <= tolerance for p, q in zip(box_a[0] + box_a[1], box_b[0] + box_b[1], strict=True)
+            ):
+                parent[root(a.id())] = root(b.id())
+    groups: dict[int, list] = defaultdict(list)
+    for _, e in items:
+        groups[root(e.id())].append(e)
+    return [g for g in groups.values() if len(g) > 1]
+
+
 def bounding_boxes(model: ifcopenshell.file, elements: list[ifcopenshell.entity_instance]):
     """Return {step_id: (min_xyz, max_xyz)} in world coordinates (metres)."""
     import ifcopenshell.geom
@@ -131,13 +168,29 @@ def run_checks(path: Path, use_geometry: bool = True, tolerance: float = 0.01) -
     if not length_units:
         findings["H01"].append({"title": "No length unit assigned to the project", "elements": []})
 
-    # H02 georeference
-    has_map = bool(model.schema != "IFC2X3" and model.by_type("IfcMapConversion"))
-    has_latlong = any(getattr(s, "RefLatitude", None) for s in model.by_type("IfcSite"))
-    if not (has_map or has_latlong):
-        findings["H02"].append(
-            {"title": "No IfcMapConversion and no IfcSite RefLatitude/RefLongitude", "elements": []}
-        )
+    # H02 georeference: map conversion to a projected CRS passes; lat/long only is
+    # approximate (Revit always writes the project location); 0,0 or nothing fails.
+    has_map = model.schema != "IFC2X3" and any(
+        m.TargetCRS is not None and m.TargetCRS.is_a("IfcProjectedCRS")
+        for m in model.by_type("IfcMapConversion")
+    )
+    sites = model.by_type("IfcSite")
+    latlong = [(s.RefLatitude, s.RefLongitude) for s in sites if s.RefLatitude and s.RefLongitude]
+    if not has_map:
+        if latlong and any(any(lat) or any(lon) for lat, lon in latlong):
+            findings["H02"].append(
+                {
+                    "title": "Only IfcSite RefLatitude/RefLongitude: approximate location, no projected CRS",
+                    "elements": [],
+                    "severity": "info",
+                }
+            )
+        elif latlong:
+            findings["H02"].append({"title": "IfcSite RefLatitude/RefLongitude is 0,0", "elements": []})
+        else:
+            findings["H02"].append(
+                {"title": "No IfcMapConversion and no IfcSite RefLatitude/RefLongitude", "elements": []}
+            )
 
     # H03 duplicate GlobalIds
     guids = Counter(r.GlobalId for r in model.by_type("IfcRoot"))
@@ -165,30 +218,25 @@ def run_checks(path: Path, use_geometry: bool = True, tolerance: float = 0.01) -
             boxes = bounding_boxes(model, elements)
         except Exception as exc:  # geometry kernels fail on broken models; keep the other checks
             notes["H05"] = f"geometry processing failed: {exc}"
-        groups: dict[tuple, list] = defaultdict(list)
-        for e in elements:
-            box = boxes.get(e.id())
-            if box is None:
-                continue
-            key = (e.is_a(),) + tuple(round(v / tolerance) for v in box[0] + box[1])
-            groups[key].append(e)
-        for group in groups.values():
-            if len(group) > 1:
-                findings["H05"].append(
-                    {
-                        "title": f"{len(group)} x {group[0].is_a()} at the same location "
-                        f"({', '.join(sorted({str(g.Name) for g in group}))})",
-                        "elements": group,
-                    }
-                )
+        for group in duplicate_groups(elements, boxes, tolerance):
+            findings["H05"].append(
+                {
+                    "title": f"{len(group)} x {group[0].is_a()} at the same location "
+                    f"({', '.join(sorted({str(g.Name) for g in group}))})",
+                    "elements": group,
+                }
+            )
     else:
         notes["H05"] = "skipped (--no-geometry)"
 
     # H06-H09 per element
     for e in elements:
-        if e.Representation is None:
+        # Assemblies (IfcElementAssembly, curtain walls, stairs made of parts) carry geometry
+        # and types on their parts by design.
+        container_only = is_container_only(e)
+        if e.Representation is None and not container_only:
             findings["H06"].append({"title": f"{e.is_a()} '{e.Name}' has no geometry", "elements": [e]})
-        if uel.get_type(e) is None:
+        if uel.get_type(e) is None and not container_only:
             findings["H07"].append({"title": f"{e.is_a()} '{e.Name}' has no type", "elements": [e]})
         if e.is_a("IfcBuildingElementProxy"):
             findings["H08"].append({"title": f"Proxy element '{e.Name}'", "elements": [e]})
@@ -233,9 +281,7 @@ def run_checks(path: Path, use_geometry: bool = True, tolerance: float = 0.01) -
                 "key": meta["key"],
                 "title": meta["title"],
                 "severity": meta["severity"],
-                "status": "skipped"
-                if cid in notes and not findings.get(cid)
-                else ("fail" if findings.get(cid) else "pass"),
+                "status": check_status(findings.get(cid, []), meta["severity"], cid in notes),
                 "count": len(findings.get(cid, [])),
                 "note": notes.get(cid),
                 "findings": findings.get(cid, []),
@@ -243,6 +289,14 @@ def run_checks(path: Path, use_geometry: bool = True, tolerance: float = 0.01) -
             for cid, meta in CHECKS.items()
         ],
     }
+
+
+def check_status(items: list[dict[str, Any]], severity: str, has_note: bool) -> str:
+    if not items:
+        return "skipped" if has_note else "pass"
+    if all(item.get("severity", severity) == "info" for item in items):
+        return "info"
+    return "fail"
 
 
 def to_issues(result: dict[str, Any]) -> dict[str, Any]:
@@ -255,7 +309,7 @@ def to_issues(result: dict[str, Any]) -> dict[str, Any]:
                     "title": item["title"],
                     "description": f"{check['id']} {check['title']}",
                     "category": "geometry" if check["key"] == "duplicates" else "model-health",
-                    "severity": check["severity"],
+                    "severity": item.get("severity", check["severity"]),
                     "status": "open",
                     "location": item.get("location"),
                     "elements": item["elements"],
@@ -306,6 +360,8 @@ def main(argv: list[str] | None = None) -> int:
         "--tolerance", type=float, default=0.01, help="duplicate-location tolerance in metres (default 0.01)"
     )
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if not args.model.is_file():
         print(f"error: {args.model} not found", file=sys.stderr)

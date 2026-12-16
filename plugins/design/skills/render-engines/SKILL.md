@@ -30,8 +30,8 @@ Check GPU requirements (VRAM) before choosing a real-time engine.
 
 * Use **PBR** maps: base colour (albedo), roughness, metallic, normal, optional
   displacement and opacity. Keep albedo within physical ranges (no pure white or black).
-* **Real-world scale:** set texture size in metres/mm (brick 215 mm module, tiles at real
-  size); check visible repetition from the main cameras.
+* **Real-world scale:** set texture size in metres/mm (the local brick, e.g. 215 mm long in the UK or
+  220 mm in Vietnam; tiles at real size); check visible repetition from the main cameras.
 * Map materials by **host material or layer name** so updates from the live link keep them.
   Name them as the finish schedule.
 * Glass: thin single-surface or thickness as the engine expects; correct IOR and no back faces.
@@ -65,6 +65,9 @@ Check GPU requirements (VRAM) before choosing a real-time engine.
 | Denoiser | On | On, but check for smeared textures |
 | Passes | None | Masks, AO, reflections, Z-depth, alpha for `photoshop` |
 | Assets | Proxies, low LOD | Full detail near camera |
+
+Setting names and starting values per engine (V-Ray, Corona, Enscape, Twinmotion, Lumion,
+D5): [references/engines.md](references/engines.md).
 
 ## 6. Animation, panoramas, VR
 

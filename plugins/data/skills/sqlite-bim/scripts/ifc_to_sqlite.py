@@ -1,12 +1,14 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["ifcopenshell>=0.8.4"]
+# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
 # ///
 """Flatten one or more IFC models into a SQLite database (and optional CSV files) for analysis.
 
 Tables: models, elements, properties, quantities, materials (one row per value, long
-format) plus views v_counts and v_props. Power BI, Databricks, pandas and any SQL tool
-can read the result.
+format) plus views v_counts and v_props. Quantities are stored in SI (m, m2, m3, kg, s),
+each converted with the file's own unit for its kind (LENGTHUNIT, AREAUNIT, VOLUMEUNIT,
+MASSUNIT, TIMEUNIT); the raw value and the factor are kept. Power BI, Databricks, pandas
+and any SQL tool can read the result.
 
 Examples::
 
@@ -24,13 +26,15 @@ from pathlib import Path
 
 SCHEMA = """
 CREATE TABLE models (model TEXT PRIMARY KEY, file TEXT, schema TEXT, length_unit_m REAL,
+                     area_unit_m2 REAL, volume_unit_m3 REAL, mass_unit_kg REAL,
                      exported_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE elements (model TEXT, guid TEXT, ifc_class TEXT, name TEXT, object_type TEXT,
                        predefined_type TEXT, type_name TEXT, storey TEXT, storey_elevation REAL,
-                       PRIMARY KEY (model, guid));
+                       container TEXT, PRIMARY KEY (model, guid));
 CREATE TABLE properties (model TEXT, guid TEXT, pset TEXT, name TEXT, value TEXT, num REAL,
                          source TEXT);
-CREATE TABLE quantities (model TEXT, guid TEXT, qset TEXT, name TEXT, value REAL);
+CREATE TABLE quantities (model TEXT, guid TEXT, qset TEXT, name TEXT, value REAL, kind TEXT,
+                         unit TEXT, raw_value REAL, factor REAL);
 CREATE TABLE materials (model TEXT, guid TEXT, material TEXT);
 CREATE INDEX ix_props ON properties (pset, name);
 CREATE INDEX ix_props_guid ON properties (model, guid);
@@ -52,25 +56,119 @@ def as_number(value) -> float | None:
     return None
 
 
+# IfcQuantity* class -> (kind, IfcUnitEnum, SI unit stored in quantities.unit)
+QUANTITY_KINDS = {
+    "IfcQuantityLength": ("length", "LENGTHUNIT", "m"),
+    "IfcQuantityArea": ("area", "AREAUNIT", "m2"),
+    "IfcQuantityVolume": ("volume", "VOLUMEUNIT", "m3"),
+    "IfcQuantityWeight": ("mass", "MASSUNIT", "kg"),
+    "IfcQuantityTime": ("time", "TIMEUNIT", "s"),
+    "IfcQuantityCount": ("count", None, None),
+    "IfcQuantityNumber": ("count", None, None),
+}
+
+
+def unit_factor(unit) -> float:
+    """SI factor of one IfcNamedUnit (prefix and conversion factors applied).
+
+    The SI prefix applies to the metre before the exponent: MILLI SQUARE_METRE is mm2 (1e-6 m2).
+    """
+    import ifcopenshell.util.unit as uu
+
+    factor = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        component = unit.ConversionFactor
+        factor *= component.ValueComponent.wrappedValue
+        unit = component.UnitComponent
+    if unit is not None and unit.is_a("IfcSIUnit"):
+        power = {"SQUARE_METRE": 2, "CUBIC_METRE": 3}.get(unit.Name, 1)
+        factor *= uu.get_prefix_multiplier(unit.Prefix) ** power
+        if unit.Name == "GRAM":  # SI base for mass is the kilogram
+            factor /= 1000.0
+    return factor
+
+
+def project_factors(ifc) -> dict[str, float]:
+    """SI factor per unit type from the project's unit assignment (1.0 when not assigned)."""
+    factors = {"LENGTHUNIT": 1.0, "AREAUNIT": 1.0, "VOLUMEUNIT": 1.0, "MASSUNIT": 1.0, "TIMEUNIT": 1.0}
+    projects = ifc.by_type("IfcProject")
+    units = projects[0].UnitsInContext if projects else None
+    for unit in getattr(units, "Units", None) or []:
+        unit_type = getattr(unit, "UnitType", None)
+        if unit_type in factors:
+            factors[unit_type] = unit_factor(unit)
+    return factors
+
+
+def find_storey(el):
+    """The IfcBuildingStorey above an element, through spaces and assemblies."""
+    import ifcopenshell.util.element as eu
+
+    node = el
+    for _ in range(32):  # guard against cyclic decomposition
+        parent = eu.get_container(node) if node.is_a("IfcElement") else None
+        if parent is None:
+            parent = eu.get_aggregate(node) or (eu.get_nest(node) if hasattr(eu, "get_nest") else None)
+        if parent is None:
+            return None
+        if parent.is_a("IfcBuildingStorey"):
+            return parent
+        node = parent
+    return None
+
+
+def quantity_rows(owner, factors: dict[str, float]) -> dict[tuple[str, str], tuple]:
+    """(qset, name) -> (si_value, kind, unit, raw_value, factor) for one element or type."""
+    import ifcopenshell.util.element as eu
+
+    rows: dict[tuple[str, str], tuple] = {}
+    for qset_name, qtos in eu.get_psets(owner, qtos_only=True, should_inherit=False).items():
+        qset = owner.wrapped_data.file.by_id(qtos["id"]) if "id" in qtos else None
+        for q in getattr(qset, "Quantities", None) or []:
+            raw = q[3] if len(q) > 3 else None
+            if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+                continue  # complex quantities and empty values
+            kind, unit_type, si_unit = QUANTITY_KINDS.get(q.is_a(), ("other", None, None))
+            if getattr(q, "Unit", None) is not None:
+                factor = unit_factor(q.Unit)
+            else:
+                factor = factors.get(unit_type, 1.0) if unit_type else 1.0
+            rows[(qset_name, q.Name)] = (float(raw) * factor, kind, si_unit, float(raw), factor)
+    return rows
+
+
 def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
     import ifcopenshell
     import ifcopenshell.util.element as eu
     import ifcopenshell.util.unit as uu
 
     ifc = ifcopenshell.open(str(path))
+    factors = project_factors(ifc)
     con.execute(
-        "INSERT INTO models (model, file, schema, length_unit_m) VALUES (?,?,?,?)",
-        (model_name, path.name, ifc.schema, uu.calculate_unit_scale(ifc)),
+        "INSERT INTO models (model, file, schema, length_unit_m, area_unit_m2, volume_unit_m3, "
+        "mass_unit_kg) VALUES (?,?,?,?,?,?,?)",
+        (
+            model_name,
+            path.name,
+            ifc.schema,
+            uu.calculate_unit_scale(ifc, "LENGTHUNIT"),
+            factors["AREAUNIT"],
+            factors["VOLUMEUNIT"],
+            factors["MASSUNIT"],
+        ),
     )
     spatial = "IfcSpatialStructureElement" if ifc.schema == "IFC2X3" else "IfcSpatialElement"
     products = list(ifc.by_type("IfcElement")) + list(ifc.by_type(spatial))
     for el in products:
         guid = el.GlobalId
-        storey = eu.get_container(el)
+        container = eu.get_container(el) if el.is_a("IfcElement") else None
+        storey = find_storey(el)
         el_type = eu.get_type(el)
         elevation = getattr(storey, "Elevation", None) if storey is not None else None
+        if elevation is not None:
+            elevation = float(elevation) * factors["LENGTHUNIT"]
         con.execute(
-            "INSERT OR IGNORE INTO elements VALUES (?,?,?,?,?,?,?,?,?)",
+            "INSERT OR IGNORE INTO elements VALUES (?,?,?,?,?,?,?,?,?,?)",
             (
                 model_name,
                 guid,
@@ -81,12 +179,13 @@ def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
                 el_type.Name if el_type else None,
                 storey.Name if storey is not None else None,
                 elevation,
+                container.Name if container is not None else None,
             ),
         )
         # Instance values override type values with the same pset/qset and name. Read
         # each owner without inheritance so type values are counted (and labelled) once.
         rows: dict[tuple[str, str], tuple[str, str]] = {}
-        qtys: dict[tuple[str, str], float] = {}
+        qtys: dict[tuple[str, str], tuple] = {}
         for source, owner in (("type", el_type), ("instance", el)):
             if owner is None:
                 continue
@@ -94,13 +193,10 @@ def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
                 for name, value in props.items():
                     if name != "id":
                         rows[(pset, name)] = (value, source)
-            for qset, qtos in eu.get_psets(owner, qtos_only=True, should_inherit=False).items():
-                for name, value in qtos.items():
-                    if name != "id" and as_number(value) is not None:
-                        qtys[(qset, name)] = float(value)
+            qtys.update(quantity_rows(owner, factors))
         con.executemany(
-            "INSERT INTO quantities VALUES (?,?,?,?,?)",
-            [(model_name, guid, qset, name, v) for (qset, name), v in qtys.items()],
+            "INSERT INTO quantities VALUES (?,?,?,?,?,?,?,?,?)",
+            [(model_name, guid, qset, name, *v) for (qset, name), v in qtys.items()],
         )
         con.executemany(
             "INSERT INTO properties VALUES (?,?,?,?,?,?,?)",
@@ -132,6 +228,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--csv", type=Path, metavar="DIR", help="also write one CSV per table")
     parser.add_argument("--overwrite", action="store_true", help="replace an existing output file")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     for path in args.models:
         if not path.is_file():

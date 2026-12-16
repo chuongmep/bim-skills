@@ -17,6 +17,7 @@ import ast
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 import yaml
@@ -106,6 +107,8 @@ def check_skill(skill_dir: Path, report: Report) -> str | None:
             )
         if "use when" not in description.lower():
             report.warn(skill_md, "description should say when to use the skill ('Use when ...')")
+        if "not for" not in description.lower():
+            report.warn(skill_md, "description should end with 'Not for X (see Y)'")
     extra = set(meta) - {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
     if extra:
         report.warn(skill_md, f"unknown frontmatter keys: {sorted(extra)}")
@@ -128,6 +131,12 @@ def check_skill(skill_dir: Path, report: Report) -> str | None:
             report.error(script, "missing PEP 723 header ('# /// script' on the first line)")
         if not any(isinstance(n, ast.FunctionDef) and n.name == "main" for n in tree.body):
             report.error(script, "must define main(argv=None) so tests can call it")
+        header = source.split("# ///", 2)[1] if source.count("# ///") >= 2 else ""
+        for dep in re.findall(r'"(ifcopenshell|ifctester)([^"]*)"', header):
+            if "<0.9" not in dep[1]:
+                report.error(script, f"pin {dep[0]} below 0.9 ('{dep[0]}>=0.8.4,<0.9'): 0.9 changed the API")
+        if "print(" in source and "reconfigure(" not in source:
+            report.warn(script, "call sys.stdout.reconfigure(encoding='utf-8') in main() (cp1252 pipes)")
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level > 0:
                 report.error(script, "relative imports are not allowed: skills must be self-contained")
@@ -152,6 +161,39 @@ def check_markdown_entries(folder: Path, required: tuple[str, ...], report: Repo
                 report.error(path, f"frontmatter needs '{key}'")
         if "name" in required and meta.get("name") and meta["name"] != path.stem:
             report.error(path, f"name {meta['name']!r} must equal the file name {path.stem!r}")
+
+
+NOT_FOR = re.compile(r"not for (.*)$", re.IGNORECASE | re.DOTALL)
+NAMED = re.compile(r"\(([a-z0-9][a-z0-9, -]*)\)|`([a-z0-9-]+)`")
+VERIFIED = re.compile(r"^Last verified: (\d{4})-(\d{2})", re.MULTILINE)
+STALE_MONTHS = 12
+
+
+def check_cross_references(skills: dict[str, Path], plugins: set[str], report: Report) -> None:
+    """Skill names given in a description's "Not for ... (name)" part must exist."""
+    known = set(skills) | plugins
+    for name, skill_dir in skills.items():
+        text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+        description = str((yaml.safe_load(text.split("---", 2)[1]) or {}).get("description", ""))
+        match = NOT_FOR.search(description)
+        if not match:
+            continue
+        for group in NAMED.findall(match.group(1)):
+            for token in re.split(r"[, ]+", group[0] or group[1]):
+                if "-" in token and token not in known and token != name:
+                    report.warn(skill_dir / "SKILL.md", f"'Not for' names unknown skill {token!r}")
+
+
+def check_freshness(skills: dict[str, Path], report: Report, today: date | None = None) -> None:
+    """Files that say "Last verified: YYYY-MM" warn once that date is a year old."""
+    today = today or date.today()
+    for skill_dir in skills.values():
+        for md in sorted(skill_dir.rglob("*.md")):
+            match = VERIFIED.search(md.read_text(encoding="utf-8"))
+            if match:
+                months = (today.year - int(match.group(1))) * 12 + today.month - int(match.group(2))
+                if months >= STALE_MONTHS:
+                    report.warn(md, f"last verified {match.group(1)}-{match.group(2)}; check the facts again")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -213,6 +255,9 @@ def main(argv: list[str] | None = None) -> int:
                 skill_names[skill] = skill_dir
         check_markdown_entries(source / "commands", ("description",), report)
         check_markdown_entries(source / "agents", ("name", "description"), report)
+
+    check_cross_references(skill_names, seen_plugins, report)
+    check_freshness(skill_names, report)
 
     for plugin_dir in sorted((ROOT / "plugins").iterdir()):
         if plugin_dir.is_dir() and plugin_dir.resolve() not in listed:

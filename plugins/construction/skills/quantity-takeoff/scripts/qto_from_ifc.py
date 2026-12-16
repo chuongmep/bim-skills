@@ -2,16 +2,25 @@
 # requires-python = ">=3.10"
 # dependencies = ["ifcopenshell>=0.8.4,<0.9"]
 # ///
-"""Take off quantities from an IFC model, grouped by class, type and storey.
+"""Take off quantities from an IFC model, grouped by class, type and storey, in SI units.
 
 Sums the additive quantities in the elements' quantity sets (Qto_*BaseQuantities and
 custom sets) and counts elements, so each total can be traced to the model. Additive means
 areas, volumes, weights, counts and the lengths Length, Perimeter, GrossPerimeter and
 NetPerimeter; dimensions such as Width, Height or Thickness are not summed. A quantity name
 is taken once per element: from a standard Qto_* set if one has it, else from the first other
-set in name order (so BaseQuantities does not double a Qto_* value). Elements without any
-quantity set are reported as ``missing-quantities``: export the IFC with base quantities,
-or compute them, before you trust the totals.
+set in name order (so BaseQuantities does not double a Qto_* value).
+
+Units: every value is converted to SI with the unit of its own kind (LENGTHUNIT, AREAUNIT,
+VOLUMEUNIT, MASSUNIT of the project, or the quantity's own Unit when it has one), never with
+the length scale squared or cubed. Columns carry the unit: Length_m, NetArea_m2,
+NetVolume_m3, NetWeight_kg; counts have no suffix.
+
+Aggregates: an element whose parts (IfcRelAggregates, e.g. a curtain wall and its plates,
+a stair and its flights, an IfcElementAssembly) are also selected is left out, so quantities
+are only counted on the leaf parts. Parts without a storey take the storey of their
+aggregate. Elements without any quantity set are reported as ``missing-quantities``: export
+the IFC with base quantities, or compute them, before you trust the totals.
 
 Examples::
 
@@ -37,13 +46,69 @@ SKIP = ("IfcFeatureElement", "IfcVirtualElement")
 # are dimensions of one element: summing them over a group means nothing, so they are left out.
 ADDITIVE_CLASSES = ("IfcQuantityArea", "IfcQuantityVolume", "IfcQuantityWeight", "IfcQuantityCount")
 ADDITIVE_LENGTHS = {"Length", "Perimeter", "GrossPerimeter", "NetPerimeter"}
+# quantity class -> (IfcUnitEnum, column suffix)
+UNIT_OF = {
+    "IfcQuantityLength": ("LENGTHUNIT", "_m"),
+    "IfcQuantityArea": ("AREAUNIT", "_m2"),
+    "IfcQuantityVolume": ("VOLUMEUNIT", "_m3"),
+    "IfcQuantityWeight": ("MASSUNIT", "_kg"),
+    "IfcQuantityCount": (None, ""),
+}
+
+
+def unit_to_si(unit) -> float:
+    """Factor from a named unit to SI (m, m2, m3, kg).
+
+    Like ifcopenshell.util.unit.calculate_unit_scale (prefix and conversion factors), except
+    that a prefix on SQUARE_METRE / CUBIC_METRE is squared / cubed (MILLI SQUARE_METRE = mm2)
+    and mass is returned in kilograms (the SI mass unit is GRAM with prefix KILO).
+    """
+    import ifcopenshell.util.unit as uu
+
+    scale = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        factor = unit.ConversionFactor
+        scale *= factor.ValueComponent.wrappedValue
+        unit = factor.UnitComponent
+    if unit is not None and unit.is_a("IfcSIUnit"):
+        # An SI prefix applies to the metre before the exponent: MILLI SQUARE_METRE is mm2 (1e-6 m2).
+        power = {"SQUARE_METRE": 2, "CUBIC_METRE": 3}.get(unit.Name, 1)
+        scale *= uu.get_prefix_multiplier(unit.Prefix) ** power
+        if unit.Name == "GRAM":
+            scale /= 1000.0
+    return scale
+
+
+def project_scales(model) -> dict[str, float]:
+    """SI factor per unit type from IfcProject.UnitsInContext (1.0 when a type is not declared)."""
+    scales = {"LENGTHUNIT": 1.0, "AREAUNIT": 1.0, "VOLUMEUNIT": 1.0, "MASSUNIT": 1.0}
+    projects = model.by_type("IfcProject")
+    units = projects[0].UnitsInContext if projects else None
+    for unit in getattr(units, "Units", None) or []:
+        unit_type = getattr(unit, "UnitType", None)
+        if unit_type in scales:
+            scales[unit_type] = unit_to_si(unit)
+    return scales
+
+
+def storey_of(element) -> object | None:
+    """The spatial container of the element, or of the aggregate it is part of."""
+    import ifcopenshell.util.element as ue
+
+    current = element
+    while current is not None:
+        container = ue.get_container(current)
+        if container is not None:
+            return container
+        current = ue.get_aggregate(current)
+    return None
 
 
 def element_keys(element) -> dict:
     import ifcopenshell.util.element as ue
 
     etype = ue.get_type(element)
-    storey = ue.get_container(element)
+    storey = storey_of(element)
     return {
         "class": element.is_a(),
         "type": (etype.Name if etype else None) or "(no type)",
@@ -57,33 +122,53 @@ def additive(quantity) -> bool:
     return quantity.is_a() in ADDITIVE_CLASSES
 
 
-def element_quantities(model, qtos: dict) -> dict[str, float]:
-    """One value per quantity name for an element, from the first set that has it.
+def element_quantities(model, qtos: dict, scales: dict[str, float]) -> dict[str, float]:
+    """One SI value per quantity name for an element, from the first set that has it.
 
     Standard Qto_* sets come first, then other sets, each in name order, so a quantity
     exported in both Qto_WallBaseQuantities and BaseQuantities is counted once. Only
-    additive quantities are kept (see ADDITIVE_CLASSES and ADDITIVE_LENGTHS).
+    additive quantities are kept (see ADDITIVE_CLASSES and ADDITIVE_LENGTHS). Keys carry
+    the SI unit suffix (NetVolume_m3).
     """
     values: dict[str, float] = {}
+    seen: set[str] = set()
     for set_name in sorted(qtos, key=lambda n: (not n.startswith("Qto_"), n)):
         for quantity in getattr(model.by_id(qtos[set_name]["id"]), "Quantities", None) or []:
-            if quantity.Name in values or not quantity.is_a("IfcPhysicalSimpleQuantity"):
+            if quantity.Name in seen or not quantity.is_a("IfcPhysicalSimpleQuantity"):
                 continue
             value = quantity[3]
-            if additive(quantity) and isinstance(value, (int, float)) and not isinstance(value, bool):
-                values[quantity.Name] = value
+            if not (additive(quantity) and isinstance(value, (int, float)) and not isinstance(value, bool)):
+                continue
+            seen.add(quantity.Name)
+            unit_type, suffix = UNIT_OF.get(quantity.is_a(), (None, ""))
+            if getattr(quantity, "Unit", None) is not None:
+                scale = unit_to_si(quantity.Unit)
+            else:
+                scale = scales.get(unit_type, 1.0) if unit_type else 1.0
+            values[quantity.Name + suffix] = value * scale
     return values
+
+
+def has_selected_parts(element, selected: set[int]) -> bool:
+    for rel in getattr(element, "IsDecomposedBy", None) or []:
+        if any(part.id() in selected for part in rel.RelatedObjects):
+            return True
+    return False
 
 
 def take_off(path: Path, classes: list[str], group_by: list[str]) -> dict:
     import ifcopenshell
     import ifcopenshell.util.element as ue
-    import ifcopenshell.util.unit as uu
 
     model = ifcopenshell.open(str(path))
     roots = classes or ["IfcElement"]
-    elements = {e.id(): e for c in roots for e in model.by_type(c)}
-    elements = [e for e in elements.values() if not any(e.is_a(s) for s in SKIP)]
+    found = {e.id(): e for c in roots for e in model.by_type(c)}
+    found = {i: e for i, e in found.items() if not any(e.is_a(s) for s in SKIP)}
+    selected = set(found)
+    aggregates = [e for e in found.values() if has_selected_parts(e, selected)]
+    skipped = {e.id() for e in aggregates}
+    elements = [e for i, e in found.items() if i not in skipped]
+    scales = project_scales(model)
 
     groups: dict[tuple, dict] = defaultdict(lambda: {"count": 0, "quantities": defaultdict(float)})
     missing = []
@@ -96,7 +181,7 @@ def take_off(path: Path, classes: list[str], group_by: list[str]) -> dict:
         keys["qto"] = ", ".join(qto_names)
         group = groups[tuple(keys[k] for k in group_by)]
         group["count"] += 1
-        for name, value in element_quantities(model, qtos).items():
+        for name, value in element_quantities(model, qtos, scales).items():
             group["quantities"][name] += value
 
     rows = []
@@ -108,8 +193,9 @@ def take_off(path: Path, classes: list[str], group_by: list[str]) -> dict:
     return {
         "file": str(path),
         "schema": model.schema,
-        "length_unit_in_metres": uu.calculate_unit_scale(model),
+        "si_factors": scales,
         "elements": len(elements),
+        "aggregates_skipped": [{"id": e.GlobalId, "class": e.is_a(), "name": e.Name} for e in aggregates],
         "rows": rows,
         "missing_quantities": missing,
     }
@@ -131,6 +217,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--csv", type=Path, help="also write the grouped table to this CSV file")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     group_by = [k.strip() for k in args.group_by.split(",") if k.strip()]
     if not group_by or any(k not in GROUP_KEYS for k in group_by):
         print(f"error: --group-by takes {', '.join(GROUP_KEYS)}", file=sys.stderr)
@@ -143,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # unreadable IFC, unknown class
         print(f"error: cannot take off {args.ifc}: {exc}", file=sys.stderr)
         return 2
+    if not result["elements"]:
+        print("warning: no elements matched the selected classes", file=sys.stderr)
 
     columns = (
         group_by + ["count"] + sorted({k for r in result["rows"] for k in r} - set(group_by) - {"count"})
@@ -155,13 +245,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:
-        print(
-            f"{result['file']} ({result['schema']}), length unit = {result['length_unit_in_metres']} m, "
-            f"{result['elements']} element(s)"
-        )
+        print(f"{result['file']} ({result['schema']}), {result['elements']} element(s), values in SI")
         print(" | ".join(columns))
         for row in result["rows"]:
             print(" | ".join(str(row.get(c, "")) for c in columns))
+        if result["aggregates_skipped"]:
+            print(
+                f"[aggregates] {len(result['aggregates_skipped'])} parent element(s) counted by their parts"
+            )
         if result["missing_quantities"]:
             print(
                 f"[missing-quantities] {len(result['missing_quantities'])} element(s) without quantity sets"

@@ -126,3 +126,65 @@ def test_rejects_wrong_input(tmp_path: Path) -> None:
     broken = tmp_path / "broken.docx"
     broken.write_text("not a zip", encoding="utf-8")
     assert tool.main(["check", str(broken)]) == 2
+
+
+def test_citations_in_brackets_are_not_placeholders(tmp_path: Path, capsys) -> None:
+    doc = Document()
+    doc.core_properties.title = "Quality plan"
+    doc.add_paragraph("Certified to [ISO 9001]. [Note] See the annex.")
+    doc.add_paragraph("Prepared for [CLIENT NAME] on [Insert date].")
+    path = tmp_path / "cited.docx"
+    doc.save(path)
+    assert tool.main(["check", str(path), "--format", "json"]) == 1
+    details = sorted(f["detail"] for f in json.loads(capsys.readouterr().out)["findings"])
+    assert details == ["body: [CLIENT NAME]", "body: [Insert date]"]
+    args = ["check", str(path), "--ignore-pattern", "CLIENT", "--ignore-pattern", "date"]
+    assert tool.main(args) == 0
+    assert tool.main(["check", str(path), "--ignore-pattern", "("]) == 2
+
+
+# --- test-documentation: traceability ------------------------------------------------
+
+trace = load_script("plugins/documents/skills/test-documentation/scripts/traceability_check.py")
+TEMPLATES = Path(__file__).resolve().parents[1] / "plugins/documents/skills/test-documentation/templates"
+
+
+def test_traceability_templates_are_consistent() -> None:
+    args = [str(TEMPLATES / "test-cases.csv"), "--requirements", str(TEMPLATES / "traceability.csv")]
+    assert trace.main(args) == 0
+
+
+def test_traceability_gaps(tmp_path: Path, capsys) -> None:
+    reqs = tmp_path / "reqs.csv"
+    reqs.write_text("requirement_id,requirement\nREQ-1,a\nREQ-2,b\nREQ-3,c\nREQ-3,dup\n", encoding="utf-8")
+    cases = tmp_path / "cases.csv"
+    cases.write_text(
+        "id,title,requirement,result\n"
+        "TC-1,ok,REQ-1,pass\n"
+        "TC-2,two,REQ-1;REQ-9,fail\n"
+        "TC-3,none,,\n"
+        "TC-4,c,REQ-3,\n",
+        encoding="utf-8",
+    )
+    matrix = tmp_path / "matrix.csv"
+    args = [str(cases), "--requirements", str(reqs), "--matrix", str(matrix), "--format", "json"]
+    assert trace.main(args) == 1
+    found = {(f["rule"], f["id"]) for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert found == {
+        ("requirement-not-tested", "REQ-2"),
+        ("unknown-requirement", "TC-2"),
+        ("test-without-requirement", "TC-3"),
+        ("duplicate-id", "REQ-3"),
+    }
+    rows = matrix.read_text(encoding="utf-8").splitlines()
+    assert rows[1] == "REQ-1,TC-1;TC-2,pass;fail,failing"
+    assert rows[2] == "REQ-2,,,not covered"
+
+
+def test_traceability_bad_input(tmp_path: Path) -> None:
+    reqs = tmp_path / "reqs.csv"
+    reqs.write_text("name\nx\n", encoding="utf-8")
+    cases = tmp_path / "cases.csv"
+    cases.write_text("id,requirement\nTC-1,REQ-1\n", encoding="utf-8")
+    assert trace.main([str(cases), "--requirements", str(reqs)]) == 2
+    assert trace.main([str(tmp_path / "none.csv"), "--requirements", str(reqs)]) == 2

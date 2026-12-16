@@ -30,9 +30,17 @@ checked automatically (`ids-authoring` in the data plugin).
 
 Register what is **maintained, inspected or replaced**: plant, terminal devices with
 moving parts or filters, lifts, fire and life-safety devices, meters, control devices,
-and anything the operator asks for. Do not register every pipe fitting. Give each asset
-type a **criticality** (impact of failure on safety, operation, cost); it drives
-maintenance and spare-parts decisions.
+and anything the operator asks for. Give each asset type a **criticality** (impact of
+failure on safety, operation, cost); it drives maintenance and spare-parts decisions.
+
+This skill owns the default list of maintainable IFC classes; `asset_register.py` here
+and `cobie_extract.py` in `cobie-handover` use it:
+
+| Maintainable by default | Never an asset |
+|---|---|
+| `IfcEnergyConversionDevice`, `IfcFlowController`, `IfcFlowMovingDevice`, `IfcFlowStorageDevice`, `IfcFlowTerminal`, `IfcFlowTreatmentDevice`, `IfcDistributionControlElement`, `IfcTransportElement` (COBie adds `IfcDoor`, `IfcWindow`, `IfcFurnishingElement`) | `IfcFlowSegment`, `IfcFlowFitting` (pipe, duct, cable runs and fittings), `IfcDistributionPort` |
+
+Walls, slabs and structure are not maintainable assets unless the AIR names them.
 
 ## 4. Tagging
 
@@ -52,12 +60,14 @@ uv run scripts/asset_register.py model.ifc --csv assets.csv \
 ```
 
 One row per asset with tag, class, type, storey, space and systems plus the required
-properties. Findings: missing values, duplicate tags, assets without a tag or location
-(exit code 1). Use `--class` to set the asset classes from your AIR; the default is the
-usual maintainable distribution and transport elements.
+properties. The location is the containing space or storey, else a space the element is
+referenced in (`IfcRelReferencedInSpatialStructure`). Findings: missing values, duplicate
+tags, assets without a tag or location (exit code 1). The output also gives the
+percentage complete per field (`completeness` in JSON, one line in the table). Use
+`--class` to set the asset classes from your AIR; the default is the list in §3.
 
-Run it at each information exchange (design stages, construction, handover), and track
-the percentage complete per field and per contractor.
+Run it at each information exchange (design stages, construction, handover) and track
+the completeness per field and per contractor (run it on each contractor's model).
 
 ## 6. Load into the CMMS
 

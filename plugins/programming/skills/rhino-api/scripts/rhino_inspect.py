@@ -5,9 +5,10 @@
 """Inspect a Rhino .3dm file without Rhino: units, tolerance, layers, objects, blocks, user text.
 
 Uses rhino3dm (openNURBS), so it runs on any machine. Use it to check a model before
-handing it to Revit, IFC or Speckle: units and tolerance, unnamed objects, empty or
-locked layers, objects on the default layer, very large coordinates, and (with
-``--require-key``) objects missing user text such as ``IfcClass``.
+handing it to Revit, IFC or Speckle. Findings: model units missing or custom, objects far
+from the origin (X, Y or Z), objects on the default layer, empty leaf layers, and (with
+``--require-key``) objects missing user text such as ``IfcClass``. Unnamed objects and
+hidden or locked layers are reported for information only.
 
 Examples::
 
@@ -28,13 +29,29 @@ from pathlib import Path
 
 # Coordinates further than this from the origin (in metres) lose precision in many tools.
 FAR_FROM_ORIGIN_M = 10_000.0
+# Real-world units (rhino3dm.UnitSystem names). None, Unset and CustomUnits are findings.
 METRES_PER_UNIT = {
+    "Angstroms": 1e-10,
+    "Nanometers": 1e-9,
+    "Microns": 1e-6,
     "Millimeters": 0.001,
     "Centimeters": 0.01,
+    "Decimeters": 0.1,
     "Meters": 1.0,
+    "Dekameters": 10.0,
+    "Hectometers": 100.0,
     "Kilometers": 1000.0,
+    "Megameters": 1e6,
+    "Gigameters": 1e9,
+    "Microinches": 0.0254e-6,
+    "Mils": 0.0254e-3,
     "Inches": 0.0254,
     "Feet": 0.3048,
+    "Yards": 0.9144,
+    "Miles": 1609.344,
+    "NauticalMiles": 1852.0,
+    "PrinterPoints": 0.0254 / 72,
+    "PrinterPicas": 0.0254 / 6,
 }
 
 
@@ -81,7 +98,8 @@ def inspect(path: Path, required_keys: list[str]) -> dict:
         box = geometry.GetBoundingBox(True)
         if box.IsValid:
             if scale:
-                extent = max(abs(v) for v in (box.Min.X, box.Min.Y, box.Max.X, box.Max.Y)) * scale
+                corners = (box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z)
+                extent = max(abs(v) for v in corners) * scale
                 far += extent > FAR_FROM_ORIGIN_M
             if bbox is None:
                 bbox = [box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z]
@@ -100,7 +118,12 @@ def inspect(path: Path, required_keys: list[str]) -> dict:
     total = sum(per_type.values())
     findings = []
     if scale is None:
-        findings.append({"rule": "units", "detail": f"model units are {units}; set metric or imperial units"})
+        findings.append(
+            {
+                "rule": "units",
+                "detail": f"model units are {units}; set real-world model units (e.g. Millimeters)",
+            }
+        )
     if far:
         findings.append(
             {
@@ -184,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not args.model.is_file() or args.model.suffix.lower() != ".3dm":
         print(f"error: {args.model} is not an existing .3dm file", file=sys.stderr)
         return 2

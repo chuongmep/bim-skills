@@ -1,6 +1,6 @@
 ---
 name: midp-tidp
-description: Plans and checks ISO 19650 information delivery - task information delivery plans (TIDP) per task team and the master information delivery plan (MIDP) for the delivery team. Includes a CSV template and a script that merges TIDPs into an MIDP and flags invalid container names, missing fields, bad dates, duplicates, unknown predecessors and late or overdue deliverables. Use when the user asks for a MIDP, TIDP, information delivery plan, deliverables register, document register or drawing register, or wants to know which deliverables are late.
+description: Plans and checks ISO 19650 information delivery - task information delivery plans (TIDP) per task team and the master information delivery plan (MIDP) for the delivery team. Includes a CSV template and a script that merges TIDPs into an MIDP and flags invalid container names, missing fields, bad dates, duplicates, unknown, late or circular predecessors, production starts after delivery, missing milestones and late or overdue deliverables. Use when the user asks for a MIDP, TIDP, information delivery plan, deliverables register, document register or drawing register, or wants to know which deliverables are late. Not for issuing or logging a transmittal (see transmittal) or validating container names in detail (see naming-convention).
 ---
 
 # MIDP and TIDP
@@ -28,6 +28,7 @@ Copy [templates/tidp-template.csv](templates/tidp-template.csv), one file per ta
 | `information_type` | | Type code (DR, M3, SP ...) |
 | `loin_ref` | | Reference to the level-of-information-need definition or IDS |
 | `suitability` | | Target status code at delivery (S2, S4, A1 ...) |
+| `production_start` | | Start of production, `YYYY-MM-DD` (the production duration runs to `planned_date`) |
 | `actual_date` | | Date actually delivered |
 | `predecessor` | | Container(s) this one depends on, separated by `;` |
 | `notes` | | Free text |
@@ -54,8 +55,11 @@ Exit code 1 means issues were found (useful in CI or a scheduled check). The CSV
 adds `source_tidp` and an `issues` column per row.
 
 Checks: required columns filled, container name pattern, ISO dates, duplicates across
-TIDPs, predecessors exist, **late** (planned date passed with no actual date) and
-**delivered late** (actual after planned).
+TIDPs, `production_start` not after `planned_date`, predecessors exist, are planned no
+later than their successor and form no cycle, every row has a `stage` when the TIDPs use
+that column, **late** (planned date passed with no actual date) and **delivered late**
+(actual after planned). A CSV that already has a `source_tidp` column (an MIDP written
+by the script) is skipped, so writing `--output` into the TIDP folder is safe.
 
 ## Workflow
 

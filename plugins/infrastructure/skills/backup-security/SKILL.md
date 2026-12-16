@@ -1,6 +1,6 @@
 ---
 name: backup-security
-description: Protects project data in an AEC office - 3-2-1 backup, versioning vs backup, restore tests, retention, ransomware readiness (immutable and offline copies, MFA, least privilege, patching, EDR), incident response steps, protecting central models and CDE data, and a security checklist for the office. Use when the user designs or reviews backups, plans restore tests, prepares for ransomware, responds to a security incident, or audits office security. Not for building systems and OT networks (iot-integration) or CDE permissions in detail (cde-administration).
+description: Protects project data in an AEC office - backups (3-2-1, versioning vs backup, Microsoft 365 and CDE backup, restore tests, retention), ransomware readiness (immutable and offline copies, MFA, least privilege, patching, EDR), incident response with legal breach-notification deadlines (GDPR, Vietnam, NIS2), protecting central models and CDE data, and an office security baseline. Use when the user designs or reviews backups, plans restore tests, prepares for ransomware, responds to a security incident or data breach, or checks the office's technical security baseline. Not for policies, framework mapping and audits (it-governance), AI-specific controls (ai-security), building systems and OT networks (iot-integration) or CDE permissions in detail (cde-administration).
 ---
 
 # Backup and security
@@ -13,7 +13,7 @@ description: Protects project data in an AEC office - 3-2-1 backup, versioning v
 |---|---|---|
 | File servers / NAS (models, drawings) | On-premises | Snapshots + backup to a separate system + immutable cloud or offline copy |
 | Cloud CDE (ACC, Trimble Connect, ProjectWise cloud) | Vendor cloud | Scheduled export or third-party backup of project data; vendor recycle bin is not a backup |
-| Microsoft 365 / SharePoint / email | Microsoft cloud | Third-party M365 backup (retention policies are not a backup) |
+| Microsoft 365 / SharePoint / email | Microsoft cloud | Microsoft 365 Backup (native, pay-as-you-go, GA since 2024) or a third-party M365 backup; retention policies and the recycle bin are not a backup. Check what each covers (Exchange, OneDrive, SharePoint; Teams chat may not be included) and how long restore points are kept |
 | Servers, licence servers, databases | VMs | Image-level backup; documented rebuild |
 | Source code | Git host | Mirror or backup of repositories (`devops-ci-cd`) |
 
@@ -57,19 +57,22 @@ Set by contract, law and insurance (design liability can last years after comple
 1. **Detect and report**: one number/channel; staff report, do not investigate.
 2. **Contain**: isolate affected machines from the network (do not power off if forensics may be needed); disable compromised accounts; stop sync clients spreading encrypted files.
 3. **Assess**: scope, data affected, whether personal or client data is involved.
-4. **Notify**: management, insurer, legal; regulators and clients within legal and contractual deadlines.
+4. **Notify**: management, insurer, legal; regulators, affected people and clients within legal and contractual deadlines. The clock often starts when you become aware: see [references/breach-notification.md](references/breach-notification.md) (GDPR 72 h, Vietnam 72 h, NIS2 24 h early warning).
 5. **Eradicate and recover**: rebuild from known-good images; restore from clean backups (verify before restoring); reset credentials.
 6. **Review**: root cause, lessons, control changes. Keep a written log from step 1.
 
 Prepare a printed runbook and contacts (IT, MSP, insurer, incident response firm, legal) that work when systems are down.
 
-## 8. Office security checklist
+## 8. Office security baseline
+
+Technical controls only. Policies, framework mapping (ISO/IEC 27001, CIS Controls,
+national schemes) and audits live in `it-governance`.
 
 - [ ] Asset inventory of devices and software
 - [ ] MFA everywhere; password manager; SSO for CDE and vendor portals
 - [ ] Disk encryption on laptops; remote wipe
-- [ ] Leaver process removes all access same day (including CDE and vendor portals)
+- [ ] Joiner/mover/leaver access changes follow the one checklist in `help-desk` (leavers same day, including CDE and vendor portals)
 - [ ] External sharing of project data only via the CDE, not personal file sharing
 - [ ] Admin and audit logs retained and reviewed
 - [ ] Vendor and MSP access limited, logged, and time-bound
-- [ ] Annual review against a recognised framework (e.g. national cyber essentials schemes, ISO/IEC 27001, CIS Controls)
+- [ ] Baseline reviewed yearly as part of the `it-governance` audit

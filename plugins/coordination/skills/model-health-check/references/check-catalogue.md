@@ -16,12 +16,19 @@ Viewers guess (often millimetres) and federated models end up 1000x apart.
 uses `IfcMapConversion` + `IfcProjectedCRS`; IFC2X3 can only carry
 `IfcSite.RefLatitude/RefLongitude/RefElevation` (or the ePSet_MapConversion workaround).
 
+**Levels:** `IfcMapConversion` with an `IfcProjectedCRS` passes. Site latitude/longitude
+alone is reported as `info` ("approximate only"): Revit writes it from the project
+location in every export, so it proves little. Latitude/longitude of 0,0, or nothing at
+all, fails.
+
 **False positives:** early design models with an agreed local origin; the BEP may
 waive it.
 
 **Fix:**
 - Revit: set the Survey Point/Project Base Point, then in the IFC exporter choose
-  *Coordinate Base = Shared Coordinates* and (2023+) fill *IFC Georeference*.
+  *Coordinate Base = Shared Coordinates* and fill the exporter's georeference
+  settings (projected CRS, EPSG code) where your exporter version offers them
+  (unverified: the dialog name and the first version vary).
 - Archicad: *Survey Point* + *Geo-location* in the IFC translator.
 - Tekla: *Base point* with coordinate system, export with "Base point" location.
 
@@ -54,8 +61,8 @@ under `IfcSite` *is* contained - not reported).
 **Why:** duplicates double quantities and cost, create phantom clashes and confuse
 contractors.
 
-**Method:** same IFC class and identical world bounding box (rounded to
-`--tolerance`, default 10 mm).
+**Method:** same IFC class and world bounding boxes whose corners all lie within
+`--tolerance` (default 10 mm) of each other, compared by distance, not by rounding.
 
 **False positives:** symmetrical stacked elements of exactly identical size placed
 in the same spot are by definition duplicates; but two disciplines modelling the
@@ -69,7 +76,9 @@ Select* by position; delete the copy, keep the one with the richer data.
 
 **Why:** elements without a representation cannot be seen, clashed or measured.
 
-**False positives:** analytical-only or schedule-only elements by design.
+**False positives:** analytical-only or schedule-only elements by design. Assemblies
+(`IfcElementAssembly`, curtain walls, stairs) whose parts carry the geometry are not
+reported.
 
 ## H07 - Elements have a type (minor)
 

@@ -25,7 +25,7 @@ in the BIM Execution Plan.
 | PLU | IfcPipeSegment, IfcPipeFitting, IfcValve, IfcPump, IfcSanitaryTerminal (by system: domestic water) |
 | DRN | IfcPipeSegment, IfcPipeFitting (by system: drainage, soil, waste, storm) |
 | FP | IfcPipeSegment (sprinkler system), IfcFireSuppressionTerminal |
-| ELE | IfcCableCarrierSegment, IfcCableCarrierFitting, IfcLightFixture, IfcDistributionBoard |
+| ELE | IfcCableCarrierSegment, IfcCableCarrierFitting, IfcLightFixture, IfcElectricDistributionBoard |
 
 Pipes of different systems share one class. Split them by system with a property filter
 (`Pset_PipeSegmentTypeCommon.Reference`, a system name property, or the `IfcSystem`

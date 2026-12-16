@@ -36,6 +36,13 @@ def sample_ifc(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return builder.build(tmp_path_factory.mktemp("models") / "sample-model.ifc")
 
 
+@pytest.fixture(scope="session")
+def sample_ifc_mm(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A Revit-like model in millimetres with Qto sets (see build_mm in the sample builder)."""
+    builder = load_script("examples/build_sample_model.py")
+    return builder.build_mm(tmp_path_factory.mktemp("models-mm") / "sample-model-mm.ifc")
+
+
 @pytest.fixture()
 def sample_ifc_copy(sample_ifc: Path, tmp_path: Path) -> Path:
     """A per-test writable copy of the sample model."""

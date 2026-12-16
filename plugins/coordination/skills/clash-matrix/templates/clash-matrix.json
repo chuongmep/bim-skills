@@ -1,6 +1,6 @@
 {
   "schema": "bim-skills/clash-config@1",
-  "description": "Starter clash matrix for a building project. Copy it, then adjust the model globs ('models') to your file names and the tolerances to your BEP. Runs as-is with ifc_clash.py --config. Tests whose 'models' globs match no loaded file are skipped automatically.",
+  "description": "Starter clash matrix for a building project. Runs as-is with ifc_clash.py --config, and then every test runs on every loaded file. With one file per discipline, restrict each set to its model, e.g. \"a\": {\"query\": \"IfcBeam, IfcColumn\", \"models\": [\"*STR*\"]}, and set the tolerances from your BEP. A test whose 'models' globs match no loaded file is skipped (logged on stderr). Run test 10 (duplicates) per model, not on a large federation. 'severity' is a starting value; clash-triage recomputes it.",
   "defaults": {
     "tolerance": 0.01,
     "clearance": 0.05
