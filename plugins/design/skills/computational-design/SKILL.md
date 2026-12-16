@@ -37,7 +37,16 @@ values. Agree the weighting with the user. Do not invent it.
 | Manual sweep (sliders, a few options) | Few parameters, and the team wants to see each option |
 | Full factorial or random sampling of the design space, recorded to a table | You need to understand trade-offs and sensitivities |
 | Galapagos (built-in, single objective) | One metric, plus constraints written as penalties |
-| Multi-objective solvers (Grasshopper plug-ins from Food4Rhino) | Two or more competing metrics. They return a Pareto front, not one answer |
+| Multi-objective solvers (Grasshopper plug-ins) | Two or more competing metrics. They return a Pareto front, not one answer |
+
+| Solver | Method | Pick it for |
+|---|---|---|
+| Wallacei | Evolutionary, NSGA-II | Multi-objective runs with built-in analytics and clustering of the results |
+| Octopus | Evolutionary, SPEA-2 / HypE | Multi-objective, with a live Pareto view |
+| Opossum | Model-based (RBFOpt surrogate) | Slow analyses (daylight, CFD): fewer evaluations to a good result |
+| Tunny | Optuna (TPE, NSGA-II, CMA-ES and more) | Choice of samplers, studies saved to a database and resumable |
+
+Check each plug-in's Rhino version and licence on its download page before a project.
 
 * Record **every** run: the parameters, the metrics, a screenshot or a geometry
   reference, in CSV or Excel, or in Speckle (one commit per option).
@@ -49,19 +58,24 @@ values. Agree the weighting with the user. Do not invent it.
 
 For facades and free-form surfaces:
 
-* **Panelisation:** count the unique panel types, grouping panels within a tolerance,
-  and report the count with a histogram of the deviations.
-* **Planarity:** measure the deviation of each quad panel from flat, and compare it
-  with what the fabricator accepts (for example glass cold-bending limits). Planarise,
-  or split into triangles.
+* **Panelisation:** count the unique panel types. Two panels are the same type when
+  their sorted edge lengths and both diagonals match within the fabrication tolerance
+  (for example ±2 mm); compare in a fixed order so mirrored panels are counted as the
+  manufacturer counts them. Report the count with a histogram of the deviations.
+* **Planarity:** for a quad, measure the distance between the two diagonals (shortest
+  line between them), or the distance of the fourth corner from the plane through the
+  other three; report both the value and the panel size. In Grasshopper: *Plane Fit* of
+  the corners, then *Plane Closest Point* for each corner's distance; *Is Planar* only
+  gives yes/no. Take the limit from the fabricator (for example glass cold-bending), not
+  from a rule of thumb. Planarise, or split into triangles.
 * **Curvature:** check the minimum radius against what the material can bend to.
 * **Repetition:** report the share of the area covered by the 10 most common types.
 
 ## 5. Hand over
 
 * Store the chosen option's parameter set with a name and a date, beside the definition.
-* Bake it with layers and user text, then check it with `rhino_inspect.py` (the
-  `rhino-api` skill). Send it to Revit (`rhino-inside-revit`), IFC or Speckle.
+* Bake it and hand it over with the checklist in `rhino-api` (Handover to BIM). Send it
+  to Revit (`rhino-inside-revit`), IFC or Speckle.
 * Write a short study report with the `document-writer` skill, or a deck with
   `presentation-deck`. Include the question, the method, the options and metrics, and
   the recommendation.

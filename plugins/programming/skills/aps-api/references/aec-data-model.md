@@ -7,7 +7,8 @@ relationships, without downloading or translating files.
 
 * Endpoint: `POST https://developer.api.autodesk.com/aec/graphql`, body
   `{"query": "...", "variables": {...}}`.
-* Token: **3-legged or SSA** (user context); 2-legged tokens are refused.
+* Token: **3-legged or SSA** (user context). Plain 2-legged tokens are not documented as
+  supported and fail in practice (unverified: the AEC Data Model FAQ does not say).
 * Region header for non-US data (`US` default; `EMEA`, `AUS` and more as the endpoint page
   lists). Australian data fails without it.
 * Data comes from Revit 2024 and later models published to a hub where the AEC Data Model

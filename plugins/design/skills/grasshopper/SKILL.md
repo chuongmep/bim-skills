@@ -92,18 +92,35 @@ if __name__ == "__main__":
 Install with `pip install ghhops-server flask` and run it with `python app.py`, then set the Hops component's URL to
 `http://127.0.0.1:5000/pointat`. Use this to call numpy, pandas or ML models from Grasshopper.
 
+**Running Rhino.Compute:**
+
+* Locally, Hops starts its own Rhino.Compute child processes when Grasshopper launches;
+  nothing to install beyond Hops. Settings: Grasshopper *File > Preferences > Solver*
+  (Hops section): *Hops-Compute server URL* for remote servers, *Max concurrent
+  requests*, *Child process count* (about the number of CPU cores), *Launch Local
+  Rhino.Compute at Start*.
+* A self-built `rhino.compute` (from the `mcneel/compute.rhino3d` branch matching your
+  Rhino, 8.x for Rhino 8) serves `http://localhost:6500`; check it with
+  `http://localhost:6500/healthcheck` and `/version`, then put that URL in
+  *Hops-Compute server URL*.
+* Point a Hops component at a `.gh` file path or URL to run that definition on the server.
+
 **Rhino.Compute licensing:** on Windows Server, Rhino.Compute is billed per core-hour
 (US$0.10 per core per hour, based on uptime) through a service account. Check the
 current McNeel terms before you deploy a server.
 
-Sources: developer.rhino3d.com (Compute and Hops guides, core-hour billing), ghhops-server
-README (PyPI 1.5.5), read December 2026.
+Sources: developer.rhino3d.com (Compute development guide, Hops component guide,
+core-hour billing), ghhops-server README (PyPI 1.5.5), read December 2026.
 
 ## Units
 
 * Grasshopper uses the Rhino document units and tolerance; hard-coded numbers in scripts
-  break when the file is mm instead of m. Read `RhinoDoc.ModelUnitSystem` or set units
-  explicitly in shared definitions.
+  break when the file is mm instead of m. In a script component, scale input values:
+  `Rhino.RhinoMath.UnitScale(Rhino.UnitSystem.Meters, Rhino.RhinoDoc.ActiveDoc.ModelUnitSystem)`
+  converts metres to model units; read tolerances from
+  `RhinoDoc.ActiveDoc.ModelAbsoluteTolerance`. State the expected units in the
+  definition's input group name (for example `Inputs [m]`), and check them with a panel
+  showing `ModelUnitSystem` at the top of shared definitions.
 * General unit checks: `cad-interop`.
 
 ## Resources

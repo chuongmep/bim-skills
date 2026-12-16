@@ -15,7 +15,7 @@ Design and presentation: Grasshopper, Rhino.Inside.Revit, computational design, 
 | [rhino-modeling](skills/rhino-modeling/SKILL.md) | Models architecture in Rhino as a design tool (not code) | – |
 | [ui-ux-design](skills/ui-ux-design/SKILL.md) | Designs usable interfaces for web apps, dashboards, add-ins and AI tools | – |
 | [web-ui-components](skills/web-ui-components/SKILL.md) | Builds web UIs from component libraries, motion and canvas graphics | – |
-| [area-calculation](skills/area-calculation/SKILL.md) | Gross, net and saleable areas to measurement standards; Revit area schemes | – |
+| [area-calculation](skills/area-calculation/SKILL.md) | Gross, net and saleable areas to measurement standards; Revit area schemes; IfcSpace area totals and checks | `area_check.py` |
 | [building-codes](skills/building-codes/SKILL.md) | Code analysis sheets and turning code rules into model checks | – |
 
 Install: `/plugin install design@bim-skills`.

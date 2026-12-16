@@ -1,7 +1,9 @@
 # pyRevit extension features beyond a pushbutton
 
-Names and options change between pyRevit versions. Anything marked "check" should be
-confirmed in [docs.pyrevitlabs.io](https://docs.pyrevitlabs.io/) for your version.
+Checked against the pyRevit source (`pyrevitlib/pyrevit/extensions/__init__.py`,
+`script.py`) and docs on the develop branch, latest release 7.1 (December 2026). Names and
+options change between versions: confirm in [docs.pyrevitlabs.io](https://docs.pyrevitlabs.io/)
+for yours.
 
 ## Bundle types
 
@@ -12,9 +14,9 @@ confirmed in [docs.pyrevitlabs.io](https://docs.pyrevitlabs.io/) for your versio
 | `.stack` | Two or three small buttons stacked | child buttons |
 | `.smartbutton` | Button that sets itself up at load time | `__selfinit__` in `script.py` |
 | `.urlbutton` | Opens a web page | `hyperlink:` |
-| `.invokebutton` | Runs an `IExternalCommand` from a DLL | `assembly:`, `command_class:` (check) |
-| `.linkbutton` | Runs a command from another loaded add-in | `assembly:`, `command_class:` (check) |
-| `.content` | Loads or places a family | `.rfa` file in the folder (check) |
+| `.invokebutton` | Runs an `IExternalCommand` from a DLL without loading it into Revit (the DLL can be rebuilt while Revit runs) | `assembly:`, `command_class:` (optional when the DLL has one command) |
+| `.linkbutton` | Runs a command from another add-in that is already loaded | `assembly:`, `command_class:`, optional `availability_class:` |
+| `.content` | Loads or places a family | `content.rfa` (or `content_2026.rfa` per Revit year); `other.rfa` for the alternate click |
 
 Smart button:
 
@@ -24,19 +26,24 @@ def __selfinit__(script_cmp, ui_button_cmp, __rvt__):
     return True
 ```
 
-With `script.toggle_icon(state)`, a smart button can show on and off icons
-(`on.png`, `off.png`; check the file names).
+With `script.toggle_icon(state)`, a smart button switches between `on.png` and
+`off.png` in its folder.
 
 ## Script-level options
 
 * `context: selection` in `bundle.yaml`, or `__context__ = "selection"` in the script,
-  enables the button only while something is selected. Categories also work, for
-  example `doors` (check the accepted values).
+  enables the button only while something is selected. Other values: `zero-doc`,
+  `doc-project`, `doc-family`, `doc-workshared`, `doc-cloud`, or a category. Use
+  `OST_Doors` rather than `Doors`: built-in category names work in every Revit language.
+  `context: {exact: [OST_Walls]}` requires a selection of walls only.
 * `__shiftclick__` is `True` when the user Shift+clicks; `config.py` runs instead when
   it exists.
 * Files next to the script: `script.get_bundle_file("template.xlsx")`.
 * Per-user data files: `script.get_data_file("cache", "json")`, or
-  `script.store_data(...)` and `script.load_data(...)` (check).
+  `script.store_data(slot_name, data)` and `script.load_data(slot_name)` (per project by
+  default, `this_project=False` for all projects).
+* `min_revit_version` / `max_revit_version` in `bundle.yaml` hide a button on Revit years
+  it does not support.
 
 ## Selection and queries
 
@@ -52,8 +59,9 @@ doors = (DB.FilteredElementCollector(revit.doc)
 ```
 
 `revit.query` holds helpers for common lookups, such as getting elements by category or
-type. List them with `lookup_pyrevit_api` or the pyRevit API reference (check names).
-A plain `FilteredElementCollector` always works.
+type; their names change between versions, so look them up in the pyRevit API reference
+(or with `lookup_pyrevit_api` in the Agent Runtime). A plain `FilteredElementCollector`
+always works.
 
 ## Custom WPF window
 
@@ -89,7 +97,8 @@ change the model. Modeless windows need an `ExternalEvent` to edit the model.
 
 * Put event hooks in a `hooks/` folder in the extension root. Name each file after the
   event, for example `doc-opened.py`, `doc-saving.py`,
-  `command-before-exec[ID_INPLACE_COMPONENT].py` (check the event list for your version).
+  `command-before-exec[ID_INPLACE_COMPONENT].py` (full list: the pyRevit "hooks" docs page).
+  One hook file per event per extension.
 * In a hook, `from pyrevit import EXEC_PARAMS` and read `EXEC_PARAMS.event_args`. Some
   events can be cancelled through the event args.
 * `startup.py` in the extension root runs once when pyRevit loads.
@@ -103,15 +112,21 @@ from pyrevit import routes, DB
 
 api = routes.API("bim-tools")
 
+def id_value(element_id):
+    """64-bit id on Revit 2024+ (`Value`); `IntegerValue` only exists up to Revit 2025."""
+    value = getattr(element_id, "Value", None)
+    return value if value is not None else element_id.IntegerValue
+
 @api.route("/doors/", methods=["GET"])
 def list_doors(doc, request):
-    ids = [d.Id.IntegerValue for d in DB.FilteredElementCollector(doc)
+    ids = [id_value(d.Id) for d in DB.FilteredElementCollector(doc)
            .OfCategory(DB.BuiltInCategory.OST_Doors).WhereElementIsNotElementType()]
     return routes.make_response(data={"count": len(ids), "ids": ids})
 ```
 
-* Turn the Routes server on in pyRevit Settings; the default port is `48884` (check).
-  The route above is then served at `http://<machine>:48884/bim-tools/doors/`.
+* Turn the Routes server on in pyRevit Settings; the default port is `48884`, and each
+  further Revit instance takes the next port (`48885`, ...). The route above is then served
+  at `http://<machine>:48884/bim-tools/doors/`.
 * The Routes server has **no authentication** and can bind every network interface. The
   pyRevit Agent Runtime docs call this out. Use it on trusted networks only, and never for
   model changes from outside. For AI agents, use the Agent Runtime
@@ -119,14 +134,14 @@ def list_doors(doc, request):
 
 ## CLI for admins and batch work
 
-| Task | Command (check with `pyrevit --help`) |
+| Task | Command (`pyrevit --help` lists the options of your version) |
 |---|---|
 | Installed clones | `pyrevit clones` |
 | Attach a clone to Revit | `pyrevit attach <clone> default --installed` |
 | Environment report | `pyrevit env` |
 | Clear caches after odd load errors | `pyrevit caches clear --all` |
 | Run a script on model files without the UI | `pyrevit run script.py model.rvt --revit=2025` |
-| Register / update an extension | `pyrevit extend ui ...`, `pyrevit extensions update` |
+| Register / update an extension | `pyrevit extend ui <name> <git-url> --dest=<folder>`, `pyrevit extensions update <name>` or `--all` |
 
 `pyrevit run` opens each model in a Revit instance it starts. Script it with the same
 safety rules as a button: work on copies and log every file it changes.

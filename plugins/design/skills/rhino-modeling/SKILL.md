@@ -25,7 +25,9 @@ description: Models architecture in Rhino as a design tool (not code) - units an
   `L-TOPO`, `X-CONTEXT`, `Z-REF` (imports, locked).
 * Layer colour and print width follow the drawing convention used for Make2D and Illustrator.
 * Assign render materials **by layer**, so renderers and exports map cleanly.
-* Name important objects and add user text (`Level`, `Zone`, `Type`) for later export to BIM.
+* Name important objects and add user text for later export to BIM; the keys and the
+  rest of the handover checklist live in `rhino-api` (Handover to BIM), checked with its
+  `rhino_inspect.py`.
 
 ## 3. Geometry type
 
@@ -69,7 +71,7 @@ description: Models architecture in Rhino as a design tool (not code) - units an
 | AutoCAD | DWG with an export scheme (units, layers) | See `cad-interop` |
 | Renderers | Live link plug-in or FBX/OBJ by layer | Settings in `render-engines` |
 | Revit / BIM | Rhino.Inside.Revit, or DirectShape/SAT/3DM import | Live mapping in `rhino-inside-revit`; scripting in `rhino-api` |
-| IFC | Built-in IFC export or plug-in; check your version | Requires user text or classification per object |
+| IFC | A plug-in: Rhino 8 has no built-in IFC import or export (McNeel import/export index, read December 2026). VisualARQ, BEAM IFC or GeometryGym | Classes and properties per object, set as in `rhino-api` (Handover to BIM) |
 
 ## Units
 

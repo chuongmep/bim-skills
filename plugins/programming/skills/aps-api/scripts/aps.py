@@ -39,6 +39,8 @@ PART_SIZE = 100 * 1024 * 1024  # bytes per signed S3 part (minimum 5 MB except t
 URL_BATCH = 25  # most signed part URLs OSS hands out per signeds3upload request
 RETRIES = 5
 DONE = {"success", "failed", "timeout"}
+# Values of the Model Derivative `region` header (job POST reference, read December 2026)
+MD_REGIONS = {"US", "EMEA", "AUS", "CAN", "DEU", "IND", "JPN", "GBR"}
 
 
 class ApsError(Exception):
@@ -143,7 +145,15 @@ class Client:
 
     def call(self, method: str, url: str, **kwargs: Any) -> Any:
         status, _, body = self.raw(method, url, **kwargs)
-        return json.loads(body) if body else {"status": status}
+        if not body:
+            return {"status": status}
+        try:
+            return json.loads(body)
+        except (json.JSONDecodeError, UnicodeDecodeError) as err:
+            detail = body.decode(errors="replace")[:200]
+            raise ApsError(
+                f"{method} {url.split('?')[0]} -> HTTP {status}, not JSON ({err}): {detail}"
+            ) from err
 
     def pages(self, url: str, scopes: str = "data:read") -> Iterator[dict]:
         """Data Management paging: follow links.next.href."""
@@ -154,12 +164,17 @@ class Client:
 
     # regional routes ---------------------------------------------------
     def md(self, path: str) -> str:
-        prefix = (
-            "/modelderivative/v2/regions/eu/designdata"
-            if self.region == "EMEA"
-            else "/modelderivative/v2/designdata"
-        )
-        return prefix + path
+        """Model Derivative URL; pair it with md_headers() so the region is never dropped."""
+        if self.region not in MD_REGIONS:
+            raise ApsError(
+                f"region {self.region} is not supported by Model Derivative in this script "
+                f"(use one of {', '.join(sorted(MD_REGIONS))})"
+            )
+        return "/modelderivative/v2/designdata" + path
+
+    def md_headers(self) -> dict[str, str]:
+        """The `region` header on every Model Derivative call (job, manifest, metadata, properties)."""
+        return {"region": self.region} if self.region != "US" else {}
 
 
 # ---------------------------------------------------------------- commands
@@ -283,7 +298,9 @@ def cmd_translate(client: Client, args: argparse.Namespace) -> Any:
     }
     if args.root:
         job["input"].update(compressedUrn=True, rootFilename=args.root)
-    headers = {"x-ads-force": "true"} if args.force else {}
+    headers = client.md_headers()
+    if args.force:
+        headers["x-ads-force"] = "true"
     result = client.call(
         "POST", client.md("/job"), scopes="data:read data:write data:create", json_body=job, headers=headers
     )
@@ -295,7 +312,9 @@ def cmd_translate(client: Client, args: argparse.Namespace) -> Any:
 def _wait(client: Client, urn: str, timeout: float) -> dict:
     deadline, delay = time.monotonic() + timeout, 5.0
     while True:
-        manifest = client.call("GET", client.md(f"/{urn}/manifest"), scopes="data:read")
+        manifest = client.call(
+            "GET", client.md(f"/{urn}/manifest"), scopes="data:read", headers=client.md_headers()
+        )
         status = manifest.get("status")
         print(f"manifest: {status} {manifest.get('progress', '')}", file=sys.stderr)
         if status in DONE or time.monotonic() > deadline:
@@ -307,7 +326,9 @@ def _wait(client: Client, urn: str, timeout: float) -> dict:
 def cmd_manifest(client: Client, args: argparse.Namespace) -> Any:
     if args.wait:
         return _wait(client, args.urn, args.timeout)
-    return client.call("GET", client.md(f"/{args.urn}/manifest"), scopes="data:read")
+    return client.call(
+        "GET", client.md(f"/{args.urn}/manifest"), scopes="data:read", headers=client.md_headers()
+    )
 
 
 def _messages(manifest: dict) -> list[str]:
@@ -322,21 +343,27 @@ def _messages(manifest: dict) -> list[str]:
 def cmd_properties(client: Client, args: argparse.Namespace) -> Any:
     guid = args.guid
     if not guid:
-        views = client.call("GET", client.md(f"/{args.urn}/metadata"), scopes="data:read")["data"]["metadata"]
+        views = client.call(
+            "GET", client.md(f"/{args.urn}/metadata"), scopes="data:read", headers=client.md_headers()
+        )["data"]["metadata"]
         if not views:
             raise ApsError("no viewables: translate the model first (aps.py translate URN --wait)")
         guid = next((v["guid"] for v in views if v.get("role") == "3d"), views[0]["guid"])
     url = client.md(f"/{args.urn}/metadata/{guid}/properties") + ("?forceget=true" if args.forceget else "")
     for _ in range(30):
-        status, _, body = client.raw("GET", url, scopes="data:read")
+        status, _, body = client.raw("GET", url, scopes="data:read", headers=client.md_headers())
         if status != 202:
             break
         print("properties are being prepared, waiting...", file=sys.stderr)
         client.sleep(10)
     else:
         raise ApsError("properties still not ready; try again later")
+    try:
+        collection = json.loads(body)["data"]["collection"]
+    except (json.JSONDecodeError, UnicodeDecodeError, KeyError, TypeError) as err:
+        raise ApsError(f"unexpected properties response: {body.decode(errors='replace')[:200]}") from err
     rows = []
-    for obj in json.loads(body)["data"]["collection"]:
+    for obj in collection:
         row = {"objectid": obj.get("objectid"), "name": obj.get("name"), "externalId": obj.get("externalId")}
         for group, props in (obj.get("properties") or {}).items():
             if isinstance(props, dict):
@@ -362,7 +389,8 @@ def cmd_issues(client: Client, args: argparse.Namespace) -> Any:
                     "displayId": issue.get("displayId"),
                     "title": issue.get("title"),
                     "status": issue.get("status"),
-                    "assignedTo": issue.get("assignedTo"),
+                    "assignedTo": issue.get("assignedTo"),  # an id, not a name
+                    "assignedToType": issue.get("assignedToType"),  # user, company or role
                     "dueDate": issue.get("dueDate"),
                     "id": issue.get("id"),
                 }
@@ -381,8 +409,18 @@ def cmd_graphql(client: Client, args: argparse.Namespace) -> Any:
     query = Path(args.query).read_text(encoding="utf-8") if is_file else args.query
     variables: dict[str, Any] = {}
     for pair in args.var or []:
-        name, _, value = pair.partition("=")
-        variables[name] = value
+        name, sep, value = pair.partition("=")
+        if not sep or not name:
+            raise ApsError(f"--var expects NAME=VALUE, got {pair!r}")
+        try:  # numbers, booleans, null, lists and objects as JSON; anything else as a string
+            variables[name] = json.loads(value)
+        except json.JSONDecodeError:
+            variables[name] = value
+    if args.vars_json:
+        try:
+            variables.update(json.loads(Path(args.vars_json).read_text(encoding="utf-8")))
+        except json.JSONDecodeError as err:
+            raise ApsError(f"--vars-json {args.vars_json}: not valid JSON ({err})") from err
     headers = {"Region": client.region} if client.region != "US" else {}
     result = client.call(
         "POST",
@@ -446,7 +484,9 @@ def _common(parser: argparse.ArgumentParser, top: bool) -> None:
         "--token", default=default(None), help="access token (default: APS_TOKEN, else 2-legged)"
     )
     parser.add_argument(
-        "--region", default=default(os.environ.get("APS_REGION", "US")), help="US (default), EMEA, AUS, ..."
+        "--region",
+        default=default(os.environ.get("APS_REGION", "US")),
+        help="data region: US (default), EMEA, AUS, CAN, DEU, IND, JPN, GBR",
     )
     parser.add_argument("--format", choices=["table", "json", "csv"], default=default("table"))
     parser.add_argument("--output", default=default(None), help="write the result to this file")
@@ -522,18 +562,26 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("issues", help="Forma/ACC issues of a project")
     p.add_argument("project", help="project id (with or without b.)")
-    p.add_argument("--status", help="open, pending, in_review, closed, ...")
+    p.add_argument("--status", help="draft, open, pending, in_progress, in_review, completed, closed, ...")
     p.set_defaults(func=cmd_issues)
 
     p = sub.add_parser("graphql", help="AEC Data Model GraphQL query (3-legged token)")
     p.add_argument("query", help="a .graphql file or the query text")
-    p.add_argument("--var", action="append", metavar="NAME=VALUE", help="query variable (repeatable)")
+    p.add_argument(
+        "--var",
+        action="append",
+        metavar="NAME=VALUE",
+        help='query variable (repeatable); VALUE is parsed as JSON when it can be (100, true, "[1,2]")',
+    )
+    p.add_argument("--vars-json", metavar="FILE", help="JSON file with an object of query variables")
     p.set_defaults(func=cmd_graphql)
     return parser
 
 
 def main(argv: list[str] | None = None, client: Client | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     client = client or Client(
         token=args.token or os.environ.get("APS_TOKEN"),
         client_id=os.environ.get("APS_CLIENT_ID"),

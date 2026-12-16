@@ -1,6 +1,6 @@
 ---
 name: ui-ux-design
-description: Designs usable interfaces for web apps, dashboards, add-ins and AI tools - understanding users and tasks, information architecture and user flows, wireframes to high-fidelity in Figma, layout, typography, colour and spacing systems, design tokens and a small design system, states (empty, loading, error, success), forms and data tables, dashboards, AI and chat interfaces, accessibility (WCAG contrast, keyboard, focus, labels), usability testing, and handoff to developers. Use when the user designs or reviews a screen, app, dashboard, plugin dialog or AI interface, builds a design system, or wants an interface that does not look generic. Not for choosing and coding UI libraries and animation (web-ui-components), print and presentation graphics (illustrator, indesign) or marketing content (marketing plugin).
+description: Designs usable interfaces for web apps, dashboards, add-ins and AI tools - understanding users and tasks, information architecture and user flows, wireframes to high-fidelity in Figma, layout, typography, colour and spacing systems, design tokens and a small design system, states (empty, loading, error, success), forms and data tables, dashboards, AI and chat interfaces, accessibility (WCAG contrast, keyboard, focus, labels), usability testing, and handoff to developers. Use when the user designs or reviews a screen, app, dashboard, plugin dialog or AI interface, builds a design system, or wants an interface that does not look generic. Not for choosing and coding UI libraries and animation (web-ui-components), slide decks (presentation-deck), diagrams and flowcharts as graphics (diagrams), print graphics (illustrator, indesign) or marketing content (marketing plugin).
 ---
 
 # UI/UX design
@@ -31,8 +31,9 @@ description: Designs usable interfaces for web apps, dashboards, add-ins and AI 
   warning, error, info; define light and dark from tokens.
 * **Tokens:** name by role (`color.bg.surface`, `color.text.muted`, `space.4`), not by value,
   so themes and code share one source.
-* **Distinctive, not generic:** a clear point of view in type, colour and one signature
-  detail (motion, illustration, data style) beats default component styling.
+* **Not generic:** change the library defaults (radius, font, accent colour) through the
+  tokens, and pick one signature element (a type pairing, an illustration or chart
+  style) used on every screen; keep everything else plain.
 
 ## 4. Every state
 
@@ -57,7 +58,28 @@ use with visible focus, labels on every input and icon button, no meaning by col
 alone, respect reduced motion, text resizable to 200 %. Check with an automated checker
 (axe in Playwright tests, see `web-ui-components`) and a keyboard-only pass.
 
-## 7. Test and hand off
+## 7. Review procedure (existing screens)
+
+1. **Capture** each key screen at 2-3 widths (for example 375, 1280, 1920 px), light and
+   dark, with real-length data.
+2. **States:** for each screen, find or force empty, loading, error, success, disabled
+   and permission-denied (§4). A missing state is a finding.
+3. **Contrast:** check text and UI parts against §6 with a checker (axe or the browser
+   DevTools contrast picker); record the measured ratio.
+4. **Keyboard pass:** Tab through each key task with no mouse; note lost focus, traps,
+   invisible focus and unlabeled controls.
+5. **Task walk-through:** do each key task from §1; count steps and note where a user
+   would hesitate.
+6. **Report** by severity, one row per finding:
+
+| # | Screen / state | Finding | Rule (§ or WCAG criterion) | Severity | Fix |
+|---|---|---|---|---|---|
+| 1 | Settings, error | Error text 2.9:1 on red | WCAG 1.4.3 | Major | Darken text token `color.text.error` |
+
+Severity: **critical** blocks a task or excludes keyboard/screen-reader users; **major**
+slows or confuses most users; **minor** polish. Fix critical and major before release.
+
+## 8. Test and hand off
 
 * Usability test with 5 users per round on the key tasks; note where they hesitate.
 * Hand off: components and tokens named as in code, specs for states and breakpoints,

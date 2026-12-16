@@ -38,8 +38,11 @@ uv run scripts/aps.py graphql query.graphql --token "$APS_TOKEN"   # AEC Data Mo
 
 `--token` (or `APS_TOKEN`) uses a token you already have, for example a 3-legged one from
 your web app; otherwise the script gets a 2-legged token with the scopes the command
-needs. Add `--region EMEA` for European data. `--help` on any command lists its options.
-Output is a table by default, `--format json` for the raw API response.
+needs. Add `--region EMEA` (or `AUS`, `CAN`, `DEU`, `IND`, `JPN`, `GBR`) for data stored
+outside the US: `upload` creates the bucket there and every Model Derivative call sends the
+same `region` header; an unknown region stops with exit 2. `graphql --var limit=100` sends
+JSON types (a number here); `--vars-json vars.json` for objects. `--help` on any command
+lists its options. Output is a table by default, `--format json` for the raw API response.
 
 ## Rules
 
@@ -66,9 +69,10 @@ Output is a table by default, `--format json` for the raw API response.
 * **Handle 429.** Wait the `Retry-After` seconds, then retry with exponential backoff;
   cache data that rarely changes (hubs, projects, folder trees); use the largest page
   size and follow `links.next`.
-* **Region is part of the address.** Data in EMEA or Australia stays there: send the
-  region header or use the regional route the API documents, and keep storage and
-  translation in the same region.
+* **Region is part of the address.** Data outside the US stays there: create the bucket
+  with `x-ads-region`, send the Model Derivative `region` header on the job *and* on every
+  manifest, metadata and properties call, and keep storage and translation in the same
+  region.
 * **Prefer the official SDKs in apps** (`@aps_sdk/*` for Node.js, `Autodesk.*` NuGet
   packages for .NET; Python has no official SDK, use `requests`/`httpx` or `aps.py` as a
   pattern). They handle paging, retries and token refresh.
@@ -92,10 +96,11 @@ Output is a table by default, `--format json` for the raw API response.
    returns objects with the parameters you expect.
 3. Write calls (issues, uploads, Design Automation) are tried in a test project first.
 
-Sources: aps.autodesk.com documentation (OAuth v2, Data Management, Model Derivative,
-Viewer, ACC, AEC Data Model, Design Automation, SSA). APS changes often and the ACC to
-Forma rename (March 2026) is still reaching the docs: check the reference page of each
-endpoint before relying on details here.
+Sources (read December 2026): aps.autodesk.com documentation (OAuth v2, Data Management,
+Model Derivative job POST `region` header, Viewer, ACC issues, AEC Data Model, Design
+Automation, SSA); the ACC to Forma rename (24 March 2026) is announced on the APS blog
+("Get to know the new Autodesk Forma industry cloud"). APS changes often: check the
+reference page of each endpoint before relying on details here.
 
 ## Resources
 

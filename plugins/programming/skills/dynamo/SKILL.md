@@ -1,21 +1,22 @@
 ---
 name: dynamo
-description: Dynamo for Revit visual programming (with notes for Dynamo Sandbox and Civil 3D) - graph structure and naming groups, inputs for Dynamo Player, list levels and lacing (@L1, @L2, shortest, longest, cross product), replication, Python nodes (CPython3 vs IronPython2) with RevitAPI boilerplate, transactions and UnwrapElement, units, packages and version pinning, element binding, performance with Freeze, common errors and debugging, and when to move to pyRevit or C#. Use when the user builds, reviews, debugs or hands over a Dynamo graph or a Python node inside Dynamo. Not for pyRevit buttons (pyrevit), compiled add-ins (revit-api) or Grasshopper (grasshopper).
+description: Dynamo for Revit visual programming - graph structure and naming groups, inputs for Dynamo Player, list levels and lacing (@L1, @L2, shortest, longest, cross product), replication, Python nodes (PythonNet3, CPython3, IronPython) with the engine per Revit/Dynamo version and RevitAPI boilerplate, creating elements from Python, transactions and UnwrapElement, units, packages and version pinning, element binding, performance with Freeze, common errors and debugging, and when to move to pyRevit or C#. Use when the user builds, reviews, debugs or hands over a Dynamo graph or a Python node inside Dynamo. Not for pyRevit buttons (pyrevit), compiled add-ins (revit-api), Dynamo for Civil 3D nodes and API (civil3d-api) or Grasshopper (grasshopper).
 ---
 
 # Dynamo
 
-Dynamo ships with Revit (Manage > Dynamo) and Civil 3D; **Dynamo Sandbox** runs without a
-host. Node libraries differ per host. Check the Dynamo version (Help > About) first: it
-decides the Python engine and package compatibility.
+Dynamo ships with Revit (Manage > Dynamo); **Dynamo Sandbox** runs without a host and
+has no Revit nodes. Dynamo for Civil 3D: see `civil3d-api`. Check the Dynamo version
+(Help > About) first: it decides the Python engine and package compatibility.
 
 ## Graph structure
 
 * Left to right: **Inputs > Collect > Process > Write > Report**, one titled group each.
 * Mark nodes **Is Input** / **Is Output** (right-click) with clear names so they appear
   in **Dynamo Player**, the runner for end users.
-* **Data.Remember** (recent versions; check yours) keeps a value (a selection, a read
-  file) between Player runs.
+* **Remember** (`Data.Remember`) keeps a value (a selection, a read file) cached in the
+  `.dyn` between runs. It is in the core library from the Dynamo 3.x that ships with
+  Revit 2025 (Revit 2025 What's New); earlier it came with the Generative Design package.
 * No hard-coded ids, paths or level names; expose them as inputs. Note the Revit, Dynamo
   and package versions with the `.dyn`.
 
@@ -33,33 +34,52 @@ bugs are lacing or level bugs; check `List.Count` and Watch nodes on a small tes
 
 ## Python nodes
 
-Engines: **CPython3** is the default in current Dynamo, **IronPython2** a legacy package;
-newer versions may add others (PythonNet3). Check your version; pick it in the node.
+Default engine for new nodes: **CPython3** in Dynamo 2.13-3.6 (Revit 2023-2026),
+**PythonNet3** in Dynamo 4.0 (Revit and Civil 3D 2027). IronPython2/3 are packages.
+Existing nodes keep their engine. Table per host version and the CPython3 → PythonNet3
+migration (lists, enums, `List[ElementId]`): [references/python-engines.md](references/python-engines.md).
 
 ```python
 import clr
 clr.AddReference('RevitAPI')
-from Autodesk.Revit.DB import *
+from Autodesk.Revit.DB import BuiltInParameter
 clr.AddReference('RevitServices')
 from RevitServices.Persistence import DocumentManager
 from RevitServices.Transactions import TransactionManager
 
 doc = DocumentManager.Instance.CurrentDBDocument
-walls, mark = UnwrapElement(IN[0]), IN[1]   # Dynamo wrappers -> Revit API elements
+items = IN[0] if isinstance(IN[0], list) else [IN[0]]   # one wall or a list
+walls, mark = UnwrapElement(items), IN[1]                # Dynamo wrappers -> API elements
 
+failed = []
 TransactionManager.Instance.EnsureInTransaction(doc)
 for w in walls:
-    p = w.LookupParameter("Comments")
-    if p and not p.IsReadOnly:
-        p.Set(mark)
+    p = w.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)  # not LookupParameter
+    if p is None or p.IsReadOnly or not p.Set(mark):
+        failed.append([w.Id.Value, "Comments missing, read-only or not set"])  # Revit 2024+
 TransactionManager.Instance.TransactionTaskDone()
 
-OUT = walls
+OUT = IN[0], failed   # pass the Dynamo elements on, plus a report
 ```
 
-* Accept an item or a list: `items = x if isinstance(x, list) else [x]`. Dynamo manages
-  the transaction; do not open your own `Transaction`.
-* Report failures in `OUT` (element id plus reason). Parameter rules: `revit-api`.
+* Dynamo manages the transaction; do not open your own `Transaction`.
+* Return Dynamo elements (`IN[0]`) or plain data, not raw API elements. Parameter rules
+  (built-in or GUID over names, `StorageType`, the `Set` result): `revit-api`.
+
+Create elements and return them as Dynamo elements, so downstream nodes and element
+binding work:
+
+```python
+clr.AddReference('RevitNodes')
+import Revit
+clr.ImportExtensions(Revit.Elements)            # adds .ToDSType()
+clr.ImportExtensions(Revit.GeometryConversion)  # adds .ToRevitType()
+from Autodesk.Revit.DB import Wall
+line, level = IN[0].ToRevitType(), UnwrapElement(IN[1])   # Dynamo line -> API Line (RevitNodes)
+# ... inside EnsureInTransaction / TransactionTaskDone:
+wall = Wall.Create(doc, line, level.Id, False)   # Autodesk.Revit.DB.Wall
+OUT = wall.ToDSType(False)   # False: Dynamo owns it, so element binding updates it on re-run
+```
 
 ## Packages
 
