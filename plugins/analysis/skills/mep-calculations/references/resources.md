@@ -9,3 +9,13 @@ maintained and matches your software version and license needs before depending 
 |---|---|
 | [connorferster/handcalcs](https://github.com/connorferster/handcalcs) | Render Python engineering calculations as LaTeX calc sheets |
 | [azogue/psychrochart](https://github.com/azogue/psychrochart) | Python psychrometric charts for HVAC calculations |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [vinnividivicci/hvac-loads-skill](https://github.com/vinnividivicci/hvac-loads-skill) | Agent skill for HVAC load calculations | 2026-10 |

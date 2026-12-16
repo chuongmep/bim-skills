@@ -58,3 +58,7 @@ user licences for subcontractors, and data export at the end of the project.
 Short training per role, a single page "how we use the model on site", and a weekly
 check of open issues in the site meeting. The measure of success is decisions made from
 the model on site, not the number of tablets.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

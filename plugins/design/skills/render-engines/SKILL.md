@@ -82,3 +82,7 @@ Check GPU requirements (VRAM) before choosing a real-time engine.
 * [ ] Draft reviewed and approved before final render
 * [ ] Final at the required pixel size with passes for post-production
 * [ ] Files named `<project>_<view>_<date>_<version>`
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

@@ -60,3 +60,7 @@ and date, (5) any exemption (e.g. state secrets). Then:
 Use VN-2000 (national reference system) with the project's provincial central meridian
 and zone, as required by the survey; state the EPSG/CRS definition and survey point in
 the BEP. Metric units (mm for drawings and models, m for site).
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

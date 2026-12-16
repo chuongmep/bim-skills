@@ -74,3 +74,7 @@ Write it into the BEP or the survey brief; most disputes come from an unwritten 
 * The cloud (E57/LAS) is in metres, Revit internal units are feet and the project shows mm; check one known dimension after linking.
 * Thresholds in the scope (mm) must match the units in the deviation tool.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

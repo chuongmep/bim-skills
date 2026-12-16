@@ -90,3 +90,7 @@ the desktop file or XML.
 | Critical path breaks | Open ends, constraints, or *Mark on track* used instead of actuals |
 | Dates jump after assigning resources | Effort-driven task type; set Fixed Duration |
 | Progress in the future / work left in the past | Status date missing; reschedule incomplete work after status date |
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

@@ -21,3 +21,23 @@ maintained and matches your software version and license needs before depending 
 | [vpenades/SharpGLTF](https://github.com/vpenades/SharpGLTF) | .NET glTF reader-writer for model export pipelines |
 | [ixmilia/dxf](https://github.com/ixmilia/dxf) | .NET library for reading and writing DXF |
 | [paireks/dotbim](https://github.com/paireks/dotbim) | Minimalist open BIM file format with libraries |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Core
+
+| Repository | Use | Created |
+|---|---|---|
+| [ingelibre/ingecad](https://github.com/ingelibre/ingecad) | Free Linux 2D DWG/DXF CAD with faithful DWG round-trip | 2026-07 |
+| [daugf2527/maiyulao-cad](https://github.com/daugf2527/maiyulao-cad) | Rust DWG/DXF MCP server and CLI for drawing edit/measure | 2026-12 |
+| [OpenAEC-Foundation/ifccad](https://github.com/OpenAEC-Foundation/ifccad) | Open CAD drawing model with DXF/DWG conversion | 2026-08 |
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [NewbimAI/NewbimAI-CADViewer](https://github.com/NewbimAI/NewbimAI-CADViewer) | Local DWG/DXF WebGL viewer with entity statistics | 2026-10 |
+| [aileron-tech/dwg2png](https://github.com/aileron-tech/dwg2png) | DWG/DXF ingestion to PNG/SVG for AI pipelines; no clear license | 2026-06 |
+| [TNYCL/cadkit](https://github.com/TNYCL/cadkit) | Pure Rust DWG/DGN/DXF/CityGML reader and writer | 2026-10 |

@@ -64,3 +64,7 @@ Issue the quantities with:
 
 Hand the table to `cost-estimation`. Keep the CSV and the command used, so the takeoff
 can be rerun on the next model revision and compared.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

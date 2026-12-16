@@ -60,3 +60,7 @@ documents change; cite the document number and date you used, and mark any rate 
 
 Do not give investment or financing advice; the estimate is input for the people who
 decide.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

@@ -18,3 +18,22 @@ maintained and matches your software version and license needs before depending 
 |---|---|
 | [hlorus/CAD_Sketcher](https://github.com/hlorus/CAD_Sketcher) | Constraint-based CAD sketcher for Blender |
 | [carson-katri/geometry-script](https://github.com/carson-katri/geometry-script) | Script Blender Geometry Nodes in Python |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Core
+
+| Repository | Use | Created |
+|---|---|---|
+| [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) | Large Blender agent-skill library for Claude Code workflows | 2026-10 |
+| [EL4CTEO/rust-blender-mcp](https://github.com/EL4CTEO/rust-blender-mcp) | Fast Blender MCP server for agent-driven modelling | 2026-12 |
+| [mifsopo1/MifBlender](https://github.com/mifsopo1/MifBlender) | Blender MCP server and add-on with 741 typed tools; no clear license | 2026-11 |
+| [bpy-dev/blender-mcp](https://github.com/bpy-dev/blender-mcp) | Enhanced Blender MCP with standalone bpy and API docs | 2026-09 |
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [robDL89/Bilocus](https://github.com/robDL89/Bilocus) | Live link between Revit and Blender, bake DirectShape; no clear license | 2026-09 |

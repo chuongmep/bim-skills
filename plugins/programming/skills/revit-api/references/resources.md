@@ -25,3 +25,19 @@ maintained and matches your software version and license needs before depending 
 | [Nice3point/revit-skills](https://github.com/Nice3point/revit-skills) | Agent skills for Revit add-in development |
 | [lookup-foundation/LookupEngine](https://github.com/lookup-foundation/LookupEngine) | Reflection engine powering RevitLookup inspection |
 | [BIM-Advantage/RevitVSExtension](https://github.com/BIM-Advantage/RevitVSExtension) | Visual Studio templates for Revit add-ins 2018+ |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Core
+
+| Repository | Use | Created |
+|---|---|---|
+| [IOExtend/RvtIO](https://github.com/IOExtend/RvtIO) | Read Revit files without Revit, export IFC/JSON | 2026-10 |
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [laytonluo/RevitParameterInspector](https://github.com/laytonluo/RevitParameterInspector) | Inspect Revit elements, parameters, geometry with AI-ready exports | 2026-07 |

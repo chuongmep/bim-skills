@@ -8,3 +8,20 @@ maintained and matches your software version and license needs before depending 
 | Repository | Use |
 |---|---|
 | [moethu/SketchUpNET](https://github.com/moethu/SketchUpNET) | C# wrapper for SketchUp C API |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Core
+
+| Repository | Use | Created |
+|---|---|---|
+| [iamahsanmehmood/openskp](https://github.com/iamahsanmehmood/openskp) | Open-source .skp reader/writer exporting GLB, DXF, IFC4 | 2026-06 |
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [2ez4gcx/sketchup-mcp](https://github.com/2ez4gcx/sketchup-mcp) | SketchUp MCP server incl. quantity takeoff | 2026-10 |
+| [hew3d/skpwright](https://github.com/hew3d/skpwright) | Clean-room SketchUp .skp reader/writer and format spec | 2026-07 |

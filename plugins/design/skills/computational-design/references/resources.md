@@ -18,3 +18,13 @@ maintained and matches your software version and license needs before depending 
 | [BHoM/BHoM](https://github.com/BHoM/BHoM) | Buildings and Habitats object model for interoperable workflows |
 | [GSharker/G-Shark](https://github.com/GSharker/G-Shark) | Open-source .NET geometry library for computational designers |
 | [OpenAEC-Foundation/building-py](https://github.com/OpenAEC-Foundation/building-py) | Python library to generate buildings and export formats |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Core
+
+| Repository | Use | Created |
+|---|---|---|
+| [ChanMeng666/archlang](https://github.com/ChanMeng666/archlang) | Floor plans as code compiled to SVG/DXF/PDF | 2026-06 |

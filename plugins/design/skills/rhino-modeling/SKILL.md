@@ -85,3 +85,7 @@ description: Models architecture in Rhino as a design tool (not code) - units an
 * [ ] Repeated elements are blocks; file purged
 * [ ] Make2D output on its own layers, scale stated
 * [ ] Export settings (units, scale, layers) checked in the receiving app
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

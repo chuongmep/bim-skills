@@ -75,3 +75,7 @@ and then saving can lose IFC data.
   units; check *Scene > Units* matches the IFC project before editing, and measure a known
   element.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

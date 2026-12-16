@@ -1,0 +1,14 @@
+# Resources
+
+Open-source repositories worth knowing for this skill. Check that a project is
+maintained and matches your software version and license needs before depending on it.
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [Show2Instruct/bonsai-mcp](https://github.com/Show2Instruct/bonsai-mcp) | MCP server for live Blender + Bonsai IFC | 2026-07 |

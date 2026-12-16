@@ -21,3 +21,19 @@ maintained and matches your software version and license needs before depending 
 | [ActivistInvestor/AcMgdLib](https://github.com/ActivistInvestor/AcMgdLib) | Extension library for AutoCAD .NET development |
 | [Jsweb-Tech/AutoCAD](https://github.com/Jsweb-Tech/AutoCAD) | Python ActiveX interface library for AutoCAD |
 | [ADN-DevTech/coreconsolerunner](https://github.com/ADN-DevTech/coreconsolerunner) | Official ADN NUnit test runner via CoreConsole |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [beiming183-cloud/AutoCAD-MCP](https://github.com/beiming183-cloud/AutoCAD-MCP) | AutoCAD automation MCP with headless DXF support | 2026-07 |
+| [ed-fos/autocad-mcp](https://github.com/ed-fos/autocad-mcp) | AutoCAD 2027 in-process add-in exposing 150+ MCP tools | 2026-09 |
+| [luomufanye-cloud/draftseal](https://github.com/luomufanye-cloud/draftseal) | AI CAD skill and MCP for AutoCAD DWG and DXF revisions; no clear license | 2026-11 |
+| [andyluu98/vn-autocad-claude](https://github.com/andyluu98/vn-autocad-claude) | Vietnamese-friendly AutoCAD MCP server for Claude | 2026-06 |
+| [id0o0bi/autocad-mcp](https://github.com/id0o0bi/autocad-mcp) | CAD MCP using ezdxf with optional accoreconsole backend | 2026-10 |
+| [2ez4gcx/autocad-mcp](https://github.com/2ez4gcx/autocad-mcp) | AutoCAD MCP drafting construction drawing sets | 2026-11 |
+| [codesknight/AutoCAD-MCP](https://github.com/codesknight/AutoCAD-MCP) | MCP bridge for natural-language AutoCAD control | 2026-07 |

@@ -15,3 +15,20 @@ maintained and matches your software version and license needs before depending 
 | Repository | Use |
 |---|---|
 | [awmcc90/NwLookup](https://github.com/awmcc90/NwLookup) | Navisworks object inspector, like RevitLookup |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Core
+
+| Repository | Use | Created |
+|---|---|---|
+| [IOExtend/NwcIO](https://github.com/IOExtend/NwcIO) | .NET library reading/writing Navisworks NWC/NWD/NWF files | 2026-11 |
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [HorizunGroup/naviscoord-mcp](https://github.com/HorizunGroup/naviscoord-mcp) | Open-source Navisworks Manage MCP server | 2026-08 |
+| [pynavis/pyNavis](https://github.com/pynavis/pyNavis) | Rapid development tools for Autodesk Navisworks | 2026-09 |

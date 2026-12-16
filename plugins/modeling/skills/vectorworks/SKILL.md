@@ -76,3 +76,7 @@ version.
 * Set units in *File > Document Settings > Units*; choose the source unit explicitly when
   importing DWG/DXF and measure a known dimension.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

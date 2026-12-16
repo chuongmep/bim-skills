@@ -76,3 +76,7 @@ Always work on copies when you batch-edit, and keep a log of the files changed.
 * Insertion scale between drawings and blocks follows `INSUNITS` of each file; a block
   drawn in m inserted in a mm drawing scales by 1000. Set it before inserting.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

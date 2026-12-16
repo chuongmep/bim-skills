@@ -68,3 +68,7 @@ description: Builds and reviews Revit loadable families that flex, schedule and 
 * [ ] The family is purged, the file is a reasonable size, and it was saved in the
       library's Revit version (families cannot be opened in older versions)
 * [ ] Tested in a project: load, place, tag, schedule, then export to IFC
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

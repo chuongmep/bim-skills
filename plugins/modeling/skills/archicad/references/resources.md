@@ -16,3 +16,16 @@ maintained and matches your software version and license needs before depending 
 |---|---|
 | [GRAPHISOFT/bimcloud-api](https://github.com/GRAPHISOFT/bimcloud-api) | Official BIMcloud API reference and examples |
 | [kovacsv/dotbim-archicad](https://github.com/kovacsv/dotbim-archicad) | Archicad exporter to dotbim format |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [alesdev88/Archicad-MCP](https://github.com/alesdev88/Archicad-MCP) | MCP server for Archicad 29 with delivery checks | 2026-07 |
+| [ayoubmep/archibridge-mcp](https://github.com/ayoubmep/archibridge-mcp) | Archicad MCP server, installer and skills | 2026-11 |
+| [claudiuiancic/gdl-skill](https://github.com/claudiuiancic/gdl-skill) | Claude Code skill for writing and debugging Archicad GDL parts | 2026-09 |
+| [bleufeng/mepbridge-acaistr](https://github.com/bleufeng/mepbridge-acaistr) | Archicad MCP server letting LLMs operate Archicad | 2026-07 |

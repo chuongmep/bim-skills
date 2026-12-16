@@ -24,3 +24,13 @@ maintained and matches your software version and license needs before depending 
 | [autodesk-platform-services/aps-revit-rcw-parameters-exchange](https://github.com/autodesk-platform-services/aps-revit-rcw-parameters-exchange) | Official sample: Revit cloud model parameters via Design Automation |
 | [autodesk-platform-services/ssa-manager-sample](https://github.com/autodesk-platform-services/ssa-manager-sample) | Official sample managing APS Secure Service Accounts |
 | [autodesk-platform-services/aps-dataexchange-connector](https://github.com/autodesk-platform-services/aps-dataexchange-connector) | Official sample connector using Data Exchange SDK |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Core
+
+| Repository | Use | Created |
+|---|---|---|
+| [autodesk-platform-services/aps-mcp-auth-examples](https://github.com/autodesk-platform-services/aps-mcp-auth-examples) | Official APS reference for MCP server authentication | 2026-08 |

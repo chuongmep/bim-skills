@@ -26,3 +26,22 @@ maintained and matches your software version and license needs before depending 
 | [louistrue/ifc-flow](https://github.com/louistrue/ifc-flow) | Visual node-based IFC tool built on IfcOpenShell |
 | [QonicOpen/AtomIfc](https://github.com/QonicOpen/AtomIfc) | Open-source library for merging IFC files |
 | [jonatanjacobsson/ifcpipeline](https://github.com/jonatanjacobsson/ifcpipeline) | FastAPI service pipeline for processing IFC files |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Core
+
+| Repository | Use | Created |
+|---|---|---|
+| [Ciuntuc-BIM-Studio/lapin](https://github.com/Ciuntuc-BIM-Studio/lapin) | Open-source BIM modeller built natively on IFC | 2026-10 |
+| [BIMvoice/ifc-sheet](https://github.com/BIMvoice/ifc-sheet) | Browser IFC plans, sections, sheets to PDF/DXF | 2026-10 |
+| [sgvue/sgvue](https://github.com/sgvue/sgvue) | IFC viewer for coordination review with federation, sections | 2026-10 |
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [isaddiq/BIM2KnowledgeGraph](https://github.com/isaddiq/BIM2KnowledgeGraph) | Browser-based IFC to semantic knowledge graph conversion | 2026-11 |
+| [nbharathik/ifc-viewx](https://github.com/nbharathik/ifc-viewx) | Local in-browser IFC model viewer and inspector | 2026-08 |

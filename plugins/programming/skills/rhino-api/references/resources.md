@@ -19,3 +19,14 @@ maintained and matches your software version and license needs before depending 
 | [mcneel/RhinoAI](https://github.com/mcneel/RhinoAI) | Official McNeel AI and MCP features for Rhino |
 | [jhorikawa/GrasshopperProgrammingTutorials](https://github.com/jhorikawa/GrasshopperProgrammingTutorials) | Rhino/Grasshopper programming tutorial source files |
 | [mcneel/compute.rhino3d.appserver](https://github.com/mcneel/compute.rhino3d.appserver) | Official Node server solving Grasshopper on Rhino Compute |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [linkarkitektur/Rhino-IfcLiteImporter](https://github.com/linkarkitektur/Rhino-IfcLiteImporter) | Sample using IfcLite .NET DLL to import IFC in Rhino | 2026-06 |
+| [lucas-vitrus/rhino3dm-rs](https://github.com/lucas-vitrus/rhino3dm-rs) | Pure-Rust reader for native Rhino 3DM files | 2026-09 |

@@ -15,3 +15,14 @@ maintained and matches your software version and license needs before depending 
 |---|---|
 | [ladybug-tools/butterfly](https://github.com/ladybug-tools/butterfly) | Python API for OpenFOAM CFD building simulations |
 | [eddes/buildingphysics](https://github.com/eddes/buildingphysics) | Book code: building physics applications in Python |
+
+## New projects (second half of 2026)
+
+Young projects: check recent activity, issues and license before depending on one.
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [Bijaykars/Windflow](https://github.com/Bijaykars/Windflow) | GPU airflow simulation for architects | 2026-10 |
+| [antoine-galataud/geogen](https://github.com/antoine-galataud/geogen) | Generates OpenStudio/EnergyPlus geometry from open data; no clear license | 2026-09 |

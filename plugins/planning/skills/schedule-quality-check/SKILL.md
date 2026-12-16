@@ -51,3 +51,7 @@ reliable stored total float, so check float in Project itself.
 
 Passing every metric does not make a schedule realistic. Check durations, productivity
 and sequence with the people who will do the work.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
