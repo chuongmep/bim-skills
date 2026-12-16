@@ -1,14 +1,14 @@
 # Install bim-skills into the skills folder of one or more AI coding agents (Windows).
 #
-#   irm https://github.com/<owner>/bim-skills/releases/latest/download/install.ps1 | iex
-#   & ([scriptblock]::Create((irm https://github.com/<owner>/bim-skills/releases/latest/download/install.ps1))) -Agent codex -Plugin data,coordination
+#   irm https://github.com/chuongmep/bim-skills/releases/latest/download/install.ps1 | iex
+#   & ([scriptblock]::Create((irm https://github.com/chuongmep/bim-skills/releases/latest/download/install.ps1))) -Agent codex -Plugin data,coordination
 #   .\install.ps1 -Agent all            # from a clone: installs the skills of this checkout
 #
 # Get-Help .\install.ps1 is not supported; the parameters below are the documentation.
 param(
     # claude | codex | gemini | copilot | cursor | opencode | agents | all. Default: agents found on this machine, else claude.
     [string[]]$Agent = @(),
-    # Only skills of these plugins: modeling design planning coordination data programming documents. Default: all.
+    # Only skills of these plugins: modeling design planning management coordination data analysis construction operations civil programming infrastructure digital documents hr marketing. Default: all.
     [string[]]$Plugin = @(),
     # Install into the current folder (.claude\skills, ...) instead of the user profile.
     [switch]$Project,
@@ -17,7 +17,7 @@ param(
     # Install from a local clone or extracted bundle instead of downloading.
     [string]$Source = "",
     # GitHub repository owner/name to download from.
-    [string]$Repo = $(if ($env:BIM_SKILLS_REPO) { $env:BIM_SKILLS_REPO } else { "__REPO__" }),
+    [string]$Repo = $(if ($env:BIM_SKILLS_REPO) { $env:BIM_SKILLS_REPO } else { "chuongmep/bim-skills" }),
     # Print target folders and skills, change nothing.
     [switch]$List,
     # Remove the bim-skills skills from the target folders.
@@ -62,7 +62,6 @@ try {
         $Source = $PSScriptRoot
     }
     if (-not $Source) {
-        if ($Repo -eq "__REPO__") { throw "no repository known; pass -Repo owner/name or -Source DIR" }
         $url = if ($Version -eq "latest") {
             "https://github.com/$Repo/releases/latest/download/bim-skills.zip"
         } else {

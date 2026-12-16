@@ -7,7 +7,7 @@ repository validator (`scripts/validate_repo.py`) enforces the mechanical ones i
 
 ```
 plugins/<group>/                    # one plugin per work area: modeling, design, planning,
-                                    # coordination, data, programming, documents, innovation
+                                    # coordination, data, programming, documents, digital
 ├── .claude-plugin/plugin.json      # required
 ├── README.md                       # required: what the plugin does, skill table, examples
 ├── skills/<skill>/
@@ -31,7 +31,7 @@ reader to another skill by name ("for BCF export, see the `bcf-workflow` skill")
 
 ```markdown
 ---
-name: ifc-query
+name: ifc
 description: Query IFC models with IfcOpenShell ... Use when the user asks to ...
 ---
 ```
@@ -56,7 +56,7 @@ Body rules:
 ### One home per fact
 
 Each rule, table or how-to lives in exactly one skill. Other skills mention it in one line
-and name the skill that owns it ("units and parameters: see `revit-api-csharp`") instead of
+and name the skill that owns it ("units and parameters: see `revit-api`") instead of
 repeating it. A description ends with "Not for X (see skill Y)" when a neighbouring skill
 could match the same request. Keep SKILL.md under about 200 lines; move long tables and
 examples to `references/`, which the agent loads only when needed.

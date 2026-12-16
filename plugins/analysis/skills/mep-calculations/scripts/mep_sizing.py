@@ -1,0 +1,209 @@
+# /// script
+# requires-python = ">=3.10"
+# ///
+"""Size round ducts and water pipes by velocity and pressure-drop limits (Darcy-Weisbach).
+
+The friction factor comes from the Swamee-Jain approximation of Colebrook-White (laminar
+flow uses 64/Re). The smallest size from the size list that meets both the velocity
+limit and the pressure-drop limit is chosen. For ducts the equal-friction rectangular
+size for an aspect ratio is also given (Huebscher equivalent diameter).
+
+Defaults (override them for your project):
+  duct  air 20 C: density 1.2 kg/m3, kinematic viscosity 1.5e-5 m2/s, roughness 0.09 mm
+        (galvanised steel), sizes 100-1250 mm round
+  pipe  water 20 C: density 998 kg/m3, kinematic viscosity 1.0e-6 m2/s, roughness 0.045 mm
+        (commercial steel), sizes = internal diameters of steel pipe schedule 40 DN15-DN300
+
+Examples::
+
+    uv run scripts/mep_sizing.py duct --flow 1200 --flow-unit l/s --max-velocity 6 --max-dp 1.0
+    uv run scripts/mep_sizing.py pipe --flow 2.5 --flow-unit l/s --max-velocity 2.0 --max-dp 300
+    uv run scripts/mep_sizing.py batch rows.csv     # columns: id,system,flow,flow_unit[,max_velocity,max_dp]
+
+Exit codes: 0 all sized, 1 some flows cannot be sized within the limits, 2 usage error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import sys
+from pathlib import Path
+
+DUCT_SIZES_MM = [
+    100,
+    125,
+    150,
+    160,
+    200,
+    250,
+    315,
+    355,
+    400,
+    450,
+    500,
+    560,
+    630,
+    710,
+    800,
+    900,
+    1000,
+    1120,
+    1250,
+]
+# DN: internal diameter in mm, steel pipe schedule 40 (ASME B36.10M)
+PIPE_SIZES_MM = {
+    15: 15.8,
+    20: 20.9,
+    25: 26.6,
+    32: 35.1,
+    40: 40.9,
+    50: 52.5,
+    65: 62.7,
+    80: 77.9,
+    100: 102.3,
+    125: 128.2,
+    150: 154.1,
+    200: 202.7,
+    250: 254.5,
+    300: 303.2,
+}
+FLUIDS = {
+    "duct": {"rho": 1.2, "nu": 1.5e-5, "eps_mm": 0.09, "max_velocity": 6.0, "max_dp": 1.0},
+    "pipe": {"rho": 998.0, "nu": 1.0e-6, "eps_mm": 0.045, "max_velocity": 2.0, "max_dp": 300.0},
+}
+FLOW_TO_M3S = {"m3/s": 1.0, "l/s": 1e-3, "m3/h": 1 / 3600, "cfm": 0.000471947, "gpm": 6.30902e-5}
+
+
+def friction_factor(reynolds: float, rel_roughness: float) -> float:
+    if reynolds < 2300:
+        return 64 / reynolds
+    return 0.25 / math.log10(rel_roughness / 3.7 + 5.74 / reynolds**0.9) ** 2
+
+
+def evaluate(q_m3s: float, d_m: float, fluid: dict) -> dict:
+    area = math.pi * d_m**2 / 4
+    v = q_m3s / area
+    re = v * d_m / fluid["nu"]
+    f = friction_factor(re, fluid["eps_mm"] / 1000 / d_m)
+    dp = f / d_m * fluid["rho"] * v**2 / 2
+    return {"velocity_m_s": round(v, 3), "dp_pa_m": round(dp, 3), "reynolds": round(re)}
+
+
+def rect_for(d_eq_mm: float, aspect: float, step: int = 50) -> tuple[int, int]:
+    """Smallest a x b (b = a / aspect, both multiples of step) with Huebscher De >= d_eq."""
+    b = step
+    while True:
+        a = max(step, math.ceil(b * aspect / step) * step)
+        de = 1.30 * (a * b) ** 0.625 / (a + b) ** 0.25
+        if de >= d_eq_mm:
+            return a, b
+        b += step
+
+
+def size(
+    system: str,
+    flow: float,
+    flow_unit: str,
+    max_velocity: float | None = None,
+    max_dp: float | None = None,
+    aspect: float = 2.0,
+) -> dict:
+    fluid = FLUIDS[system]
+    vmax = max_velocity or fluid["max_velocity"]
+    dpmax = max_dp or fluid["max_dp"]
+    q = flow * FLOW_TO_M3S[flow_unit]
+    candidates = (
+        [(f"Ø{d}", d) for d in DUCT_SIZES_MM]
+        if system == "duct"
+        else [(f"DN{dn}", d) for dn, d in PIPE_SIZES_MM.items()]
+    )
+    for label, d_mm in candidates:
+        r = evaluate(q, d_mm / 1000, fluid)
+        if r["velocity_m_s"] <= vmax and r["dp_pa_m"] <= dpmax:
+            out = {
+                "system": system,
+                "flow_m3_s": round(q, 6),
+                "size": label,
+                "diameter_mm": d_mm,
+                **r,
+                "limits": {"max_velocity": vmax, "max_dp": dpmax},
+            }
+            if system == "duct":
+                a, b = rect_for(d_mm, aspect)
+                out["rectangular_mm"] = f"{a}x{b}"
+            return out
+    return {
+        "system": system,
+        "flow_m3_s": round(q, 6),
+        "size": None,
+        "limits": {"max_velocity": vmax, "max_dp": dpmax},
+        "error": "no size in the list meets the limits",
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    for name in ("duct", "pipe"):
+        p = sub.add_parser(name)
+        p.add_argument("--flow", type=float, required=True)
+        p.add_argument("--flow-unit", choices=sorted(FLOW_TO_M3S), default="l/s")
+        p.add_argument("--max-velocity", type=float, help="m/s")
+        p.add_argument("--max-dp", type=float, help="Pa/m")
+        if name == "duct":
+            p.add_argument("--aspect", type=float, default=2.0, help="rectangular width/height ratio")
+    b = sub.add_parser("batch")
+    b.add_argument("csv", type=Path)
+    for p in (*sub.choices.values(),):
+        p.add_argument("--format", choices=["table", "json"], default="table")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.cmd == "batch":
+            with args.csv.open(encoding="utf-8-sig", newline="") as fh:
+                rows = list(csv.DictReader(fh))
+            results = []
+            for row in rows:
+                r = size(
+                    row["system"].strip(),
+                    float(row["flow"]),
+                    row.get("flow_unit", "l/s").strip(),
+                    float(row["max_velocity"]) if row.get("max_velocity") else None,
+                    float(row["max_dp"]) if row.get("max_dp") else None,
+                )
+                results.append({"id": row.get("id", ""), **r})
+        else:
+            if args.flow <= 0:
+                raise ValueError("--flow must be positive")
+            results = [
+                size(
+                    args.cmd,
+                    args.flow,
+                    args.flow_unit,
+                    args.max_velocity,
+                    args.max_dp,
+                    getattr(args, "aspect", 2.0),
+                )
+            ]
+    except (OSError, KeyError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.format == "json":
+        print(json.dumps(results, indent=2, ensure_ascii=False))
+    else:
+        for r in results:
+            head = f"{r.get('id', '')} {r['system']} {r['flow_m3_s']} m3/s".strip()
+            if r["size"]:
+                rect = f", rect {r['rectangular_mm']}" if "rectangular_mm" in r else ""
+                print(f"{head}: {r['size']}{rect}, v {r['velocity_m_s']} m/s, dp {r['dp_pa_m']} Pa/m")
+            else:
+                print(f"{head}: {r['error']} {r['limits']}")
+    return 0 if all(r["size"] for r in results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

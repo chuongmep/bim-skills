@@ -18,7 +18,7 @@ PLUGINS = ROOT / "plugins"
 
 
 def load_script(relative_path: str) -> ModuleType:
-    """Import a script such as ``plugins/data/skills/ifc-query/scripts/ifc_query.py``."""
+    """Import a script such as ``plugins/data/skills/ifc/scripts/ifc_query.py``."""
     path = ROOT / relative_path
     name = "bimskills_" + "_".join(path.with_suffix("").parts[-4:]).replace("-", "_")
     spec = importlib.util.spec_from_file_location(name, path)

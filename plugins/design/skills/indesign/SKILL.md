@@ -1,0 +1,82 @@
+---
+name: indesign
+description: Lays out presentation boards, portfolios, design reports and competition panels in Adobe InDesign - document setup with bleed and slug, parent (master) pages, column and baseline grids, paragraph, character and object styles, linked images rather than embedded, live preflight, package, and PDF export presets (PDF/X-4, PDF/X-1a, screen PDF). Use when the user builds a board or portfolio template, places renders and drawings for print, checks a layout before sending to print or a competition upload, or exports a print-ready PDF. Not for editing images (photoshop), drawing graphics (illustrator) or slide decks (presentation-deck).
+---
+
+# InDesign for boards and portfolios
+
+Workflow position: `photoshop` images and `illustrator` graphics → **InDesign** (layout and
+final PDF). InDesign owns typography and layout only; fix images and graphics at the source.
+
+## 1. Document setup
+
+| Item | Board / panel | Portfolio / report |
+|---|---|---|
+| Size | As the brief (A1/A0, or competition px/mm) | A4/A3, facing pages on |
+| Bleed | 3-5 mm (printer's value) | 3 mm |
+| Slug | 10-15 mm for job name, date, panel no. (non-printing in final) | Optional |
+| Margins | Brief's safe zone; competition anonymity zones | Inside margin larger for binding |
+
+* Read the competition brief first: size, orientation, file size limit, required text, and
+  anonymity (no names or logos on anonymous entries).
+* Background images and fills run to the bleed line; text stays inside the margins.
+
+## 2. Grid
+
+* **Column grid:** e.g. 12 columns on A1 landscape, gutter equal to the baseline increment
+  multiple. Images snap to column edges.
+* **Baseline grid:** set the increment to body leading (e.g. 12 pt); align body text to it so
+  columns line up across the board and the set.
+* Define both on the **parent page**, not per page.
+
+## 3. Parent pages
+
+* `A-Board`: grid, panel number, project title, north/scale placeholders, slug info.
+* `B-Full-bleed`: same text items, no margins for image-led pages.
+* Put repeated items only on parents; use text variables for title, date and page number.
+
+## 4. Styles (no local formatting)
+
+| Style type | Examples |
+|---|---|
+| Paragraph | `Title`, `H1`, `Body`, `Caption`, `Label-drawing` (with baseline alignment) |
+| Character | `Bold`, `Area-figure`, `Superscript-m2` |
+| Object | `Image-frame` (fit, no stroke), `Caption-frame`, `Drawing-frame` (fit content proportionally) |
+| Swatches | Office palette, imported from the `illustrator` template (same names) |
+
+* A `+` after a style name means local overrides: clear them before release.
+* Load styles from the office template (*Load All Text Styles*) so every project matches.
+
+## 5. Links
+
+* **Place, never paste**: images and `.ai` files stay linked (*Links* panel); embedding bloats
+  the file and breaks updates.
+* Keep links in a project `Links/` folder with relative structure; relink after moving.
+* Check *Effective ppi* in the Links panel: at least 150 for boards, 300 for offset print.
+  Fix low resolution at the render, not by scaling up.
+
+## 6. Preflight, package, export
+
+* Turn on **live preflight** with an office profile: missing/modified links, overset text,
+  low resolution, RGB in CMYK jobs if required, missing fonts.
+* *File > Package* for handover or printer: copies fonts, links and the IDML.
+* PDF presets:
+
+| Use | Preset | Notes |
+|---|---|---|
+| Print shop, modern RIP | PDF/X-4 | Keeps transparency and RGB with profiles; use the printer's output intent |
+| Older RIP or printer demands it | PDF/X-1a | Flattens transparency, converts to CMYK |
+| Competition upload, email | Smallest/High Quality custom | Downsample images to the stated limit; check file size |
+
+* Include bleed and crop marks only when the printer asks; competition uploads usually want
+  trim size without marks.
+* Open the PDF in Acrobat, check *Output Preview* and one page at 100% before sending.
+
+## Checklist
+
+* [ ] Size, bleed, safe zone and anonymity follow the brief
+* [ ] Grid and repeated items live on parent pages
+* [ ] All text uses paragraph/character styles without overrides
+* [ ] All images linked, up to date, effective ppi sufficient
+* [ ] Preflight shows no errors; package created for handover
+* [ ] PDF exported with the right preset and checked

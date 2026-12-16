@@ -1,0 +1,67 @@
+---
+name: 3dsmax
+description: Prepares architectural visualisation scenes in Autodesk 3ds Max - system units and gamma, bringing in Revit, Rhino, SketchUp and CAD models (File Link Manager, FBX, OBJ), cleaning and optimising geometry, converting materials, proxies and xref scenes for heavy assets, cameras and composition, and a render-ready checklist. Use when the user imports a BIM or CAD model into 3ds Max, optimises a heavy scene, or prepares a scene for V-Ray, Corona or Arnold. Not for render engine settings (design plugin, render-engines) or BIM authoring (revit-modeling).
+---
+
+# 3ds Max for visualisation
+
+## Scene set-up
+
+* **System units** (*Customize > Units Setup > System Unit Setup*): set them to match the
+  source (mm or m) **before** you import, and keep the display units the same. Wrong
+  units break lighting, depth of field and physical cameras.
+* **Gamma and colour management:** use the defaults of the render engine and the
+  version (linear workflow). Do not change the gamma per file.
+* **Project folder:** use *Set Project Folder*, with relative paths for maps and proxies,
+  so the scene moves between machines. Archive with *File > Archive*.
+
+## Bringing models in
+
+| Source | Method | Notes |
+|---|---|---|
+| Revit | **File Link Manager** (`.rvt` or `.fbx`), or an FBX exported from a 3D view | Link it to update after design changes. Combine by Revit material or category to keep the object count low. Export only the 3D view you need |
+| Rhino | Import `.3dm` (or FBX/OBJ), by layer | Set the mesh quality on import. Check normals |
+| SketchUp | Import `.skp` | Check the faces (reversed faces), groups and tags |
+| AutoCAD | Link or import `.dwg` | Use it for site context. Combine by layer |
+
+## Clean and optimise
+
+* Attach objects by material where they will not move. Thousands of objects slow
+  the viewport and the render more than polygons do.
+* Use **instances** for repeated objects (chairs, trees, panels), not copies.
+* For heavy assets (trees, cars, furniture sets), use render-engine **proxies**
+  (V-Ray proxy, Corona proxy) or xref scenes.
+* Reduce the polygons of distant or hidden objects (ProOptimizer), and delete what the
+  cameras never see.
+* Check scale and normals. Fix overlapping faces (z-fighting) at the glass and floor
+  finishes.
+
+## Materials
+
+* Convert source materials to the render engine (*Scene Converter*), then replace them
+  with a library material set. Keep one material per real-world finish.
+* Use real-world map scale and consistent texture resolution. Add bump or normal maps
+  for close-up surfaces.
+* Name the materials like the finish schedule, so changes can be traced to the design.
+
+## Cameras and composition
+
+* Use physical cameras with a correct eye height (about 1.6 m for people views) and
+  vertical tilt correction. Lock the camera once the user approves it.
+* Save the camera views as named states: a camera per view, plus the render settings
+  preset.
+
+## Units
+
+* System units are what is stored; display units only change the readout. Check a known
+  dimension after every link or import.
+* General unit checks: `cad-interop`.
+
+## Render-ready checklist
+
+* [ ] Units, scale and orientation are correct, and the model link is up to date
+* [ ] The object count is reasonable, and repeated items are instanced or proxies
+* [ ] All maps resolve (*Asset Tracking* shows no missing files), with relative paths
+* [ ] Materials are converted and named, with no default grey left
+* [ ] Cameras are approved, with tilt corrected and output size set
+* [ ] A test render at low quality was reviewed before the final render

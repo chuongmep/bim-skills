@@ -64,3 +64,10 @@ description: Produces drawing sets from Revit consistently - view templates and 
 * Use print or view sets to save sheet selections.
 * Check the exported files, not only the Revit views: missing fonts, line weights, and
   images that did not export.
+
+## Units
+
+* Schedule fields format units and rounding per field; totals add unrounded values, so a
+  column of rounded areas may not add up to the total shown.
+* State the unit in every schedule header and on sheets (m², mm, m).
+* General unit checks: `cad-interop`.

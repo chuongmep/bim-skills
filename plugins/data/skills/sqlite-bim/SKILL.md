@@ -1,6 +1,6 @@
 ---
 name: sqlite-bim
-description: Turns IFC models into a SQLite database (elements, properties, quantities, materials, one row per value) and answers BIM questions with SQL - counts by class and storey, property completeness, value distributions, cross-model comparison and version-to-version change. Use when the user wants to analyse model data with SQL, build a dataset for Power BI, Databricks or pandas, or compare models or exports in tables. Not for single quick lookups in one model (ifc-query) or rule-based checking (coordination skills).
+description: Turns IFC models into a SQLite database (elements, properties, quantities, materials, one row per value) and answers BIM questions with SQL - counts by class and storey, property completeness, value distributions, cross-model comparison and version-to-version change. Use when the user wants to analyse model data with SQL, build a dataset for Power BI, Databricks or pandas, or compare models or exports in tables. Not for single quick lookups in one model (ifc) or rule-based checking (coordination skills).
 ---
 
 # SQLite for BIM data
@@ -75,3 +75,9 @@ every element look new, so check this with a known unchanged element first.
 * Report numbers with their unit and their denominator ("312 of 340 walls, 92%").
 * Large models: the export runs once, and queries are fast. For anything over a few
   million rows, move to Databricks.
+
+## Units
+
+* Never sum `quantities.value` across models without joining `models.length_unit_m` and
+  converting (area and volume by the square and cube).
+* General unit checks: `cad-interop`.

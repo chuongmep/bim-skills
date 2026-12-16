@@ -9,7 +9,7 @@ import pytest
 import rhino3dm
 from conftest import load_script
 
-tool = load_script("plugins/programming/skills/rhinocommon/scripts/rhino_inspect.py")
+tool = load_script("plugins/programming/skills/rhino-api/scripts/rhino_inspect.py")
 
 
 def build_model(path: Path, *, tagged: bool) -> Path:

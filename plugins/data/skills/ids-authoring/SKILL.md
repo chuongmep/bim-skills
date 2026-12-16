@@ -70,7 +70,7 @@ Value forms: exact string, `{"pattern": regex}`, `{"enumeration": [...]}`,
 
 * **Data types must match the model.** `FireRating` is `IfcLabel`, `IsExternal` is
   `IfcBoolean`, `ThermalTransmittance` is `IfcThermalTransmittanceMeasure`. A wrong type
-  fails every element. Use the table in the `ifc-fundamentals` skill's
+  fails every element. Use the table in the `ifc` skill's
   `references/common-psets.md`.
 * **Patterns are XML Schema regex**: implicitly anchored, no `^`/`$`, no lookarounds,
   use `[0-9]` rather than relying on `\d` across tools.
@@ -79,7 +79,7 @@ Value forms: exact string, `{"pattern": regex}`, `{"enumeration": [...]}`,
 * **Numeric values are in SI units** (metres, m²), whatever the model unit.
 * **Property sets from Revit exports** are often named after the parameter group
   (`Dimensions`, `Identity Data`) unless a mapping file was used. Require the standard
-  Pset and fix the export mapping (`ifc-export-mapping`), do not chase tool-specific names.
+  Pset and fix the export mapping (`ifc`), do not chase tool-specific names.
 * `ifc_version` must include the schema of the delivered model (`IFC2X3`, `IFC4`, `IFC4X3_ADD2`).
 
 ## Hand-editing XML
@@ -87,3 +87,11 @@ Value forms: exact string, `{"pattern": regex}`, `{"enumeration": [...]}`,
 If you must write XML directly, keep the IDS 1.0 namespace
 `http://standards.buildingsmart.org/IDS` and validate with `--check`. Reference:
 <https://github.com/buildingSMART/IDS> (schema, documentation, test cases).
+
+## Units
+
+* Write numeric values in IDS in SI units (metres, square metres), as the IDS standard
+  expects, and confirm your checker converts the model's units: otherwise a 3000 mm wall
+  fails a `3.0` length check.
+* For ranges, allow for rounding of exported values.
+* General unit checks: `cad-interop`.

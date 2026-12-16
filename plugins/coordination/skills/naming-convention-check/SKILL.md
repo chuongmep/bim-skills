@@ -57,7 +57,7 @@ checked; `--report-unmatched` lists their classes so gaps in the rules are visib
 3. Test each regex on a handful of real names before running the full check.
 4. For ISO 19650-2 container names (UK National Annex form), the template pattern is
    `Project-Originator-Volume-Level-Type-Role-Number`. Use the `naming-convention`
-   skill in `planning` for the field codes.
+   skill in `management` for the field codes.
 
 ## Interpreting results
 

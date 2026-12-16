@@ -1,6 +1,6 @@
 ---
 name: rhino-inside-revit
-description: Uses Rhino.Inside.Revit to run Rhino and Grasshopper inside Revit - install and version requirements, the Revit components (Query, Analyze, Modify, Create), element tracking modes, units and tolerances, and the three ways to bring Rhino geometry into Revit (DirectShape, loadable families with subcategories, native walls, floors, columns), plus scripting with the RhinoInside.Revit API. Use when the user wants to push Rhino or Grasshopper geometry into Revit, drive Revit elements parametrically, read Revit data into Grasshopper, or fix duplicated elements and unit problems in Rhino.Inside.Revit. Not for Revit add-in code (revit-api-csharp) or general Grasshopper practice (grasshopper).
+description: Uses Rhino.Inside.Revit to run Rhino and Grasshopper inside Revit - install and version requirements, the Revit components (Query, Analyze, Modify, Create), element tracking modes, units and tolerances, and the three ways to bring Rhino geometry into Revit (DirectShape, loadable families with subcategories, native walls, floors, columns), plus scripting with the RhinoInside.Revit API. Use when the user wants to push Rhino or Grasshopper geometry into Revit, drive Revit elements parametrically, read Revit data into Grasshopper, or fix duplicated elements and unit problems in Rhino.Inside.Revit. Not for Revit add-in code (revit-api) or general Grasshopper practice (grasshopper).
 ---
 
 # Rhino.Inside.Revit
@@ -64,7 +64,7 @@ segments under about 1 mm.
 Revit always works in feet internally. When the Rhino and Revit units differ, Rhino
 prompts to match the Revit display units. The geometry is converted correctly either way.
 Set the Rhino tolerance to suit Revit (*Tools > Options > Units*), for example 0.1 mm,
-and model close to the Revit internal origin (see `revit-api-csharp/references/coordinates.md`).
+and model close to the Revit internal origin (see `revit-api/references/coordinates.md`).
 
 ## Scripting
 
@@ -79,7 +79,7 @@ doc = Revit.ActiveDBDocument        # Autodesk.Revit.DB.Document
 # (ToBrep / ToCurve and the Revit-side converters).
 ```
 
-The Revit API rules (transactions, units, parameters) are in the `revit-api-csharp` skill.
+The Revit API rules (transactions, units, parameters) are in the `revit-api` skill.
 
 ## Checklist
 
@@ -87,7 +87,7 @@ The Revit API rules (transactions, units, parameters) are in the `revit-api-csha
 2. Tracking mode is chosen deliberately, with elements released before experiments.
 3. Heavy chains are behind a Trigger, and lists are fed in batches.
 4. After a run, check the elements in Revit: category, type, level and parameters,
-   using a schedule or the `revit-lookup` skill.
+   using a schedule or the `revit-api` skill (`references/lookup.md`).
 5. Note the Rhino.Inside.Revit and Rhino versions with the definition.
 
 Sources: rhino3d.com/inside/revit/1.0 (Getting Started, Grasshopper in Revit, Rhino to

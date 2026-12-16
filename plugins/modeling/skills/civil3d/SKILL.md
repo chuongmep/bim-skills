@@ -56,6 +56,14 @@ description: Models civil and site works in Autodesk Civil 3D - drawing set-up a
 * **Dynamo for Civil 3D:** use it for repetitive placement and checks, such as
   placing objects along alignments, or reports.
 
+## Units
+
+* *Drawing Settings > Units and Zone*: drawing units, angle units, scale and coordinate
+  system. Check them before importing points or LandXML.
+* On US projects confirm survey foot vs international foot; LandXML states its own units in
+  the `Units` element.
+* General unit checks: `cad-interop`.
+
 ## Before issue
 
 * Rebuild the surfaces and corridors and resolve any out-of-date data shortcuts.

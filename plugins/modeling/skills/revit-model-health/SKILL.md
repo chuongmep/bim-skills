@@ -21,7 +21,7 @@ description: Audits and cleans Revit models - warnings by type, file size and wh
 | Worksets and who owns them | *Worksets* dialog | Blocked edits and slow syncs |
 
 With a Revit MCP server or an add-in, collect these with the API in one pass. The rules
-are in `revit-api-csharp` (programming plugin).
+are in `revit-api` (programming plugin).
 
 ## 2. Score and prioritise
 
@@ -58,3 +58,9 @@ Report:
 * the before and after values for the fixes done.
 
 Keep the results to show the trend from one milestone to the next.
+
+## Units
+
+* Check Project Units against the standard, and look for imported CAD with wrong units
+  (huge extents, tiny or kilometre-sized geometry).
+* General unit checks: `cad-interop`.

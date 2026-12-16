@@ -1,7 +1,7 @@
 {
   "name": "design",
   "version": "0.2.0",
-  "description": "Design with Rhino and Grasshopper: Grasshopper definitions and Hops, Rhino.Inside.Revit, computational design studies.",
+  "description": "Design and presentation: Grasshopper, Rhino.Inside.Revit, computational design, Rhino modelling, render engines, AI rendering, and presentation graphics in Illustrator, Photoshop and InDesign.",
   "author": {
     "name": "bim-skills contributors"
   },
@@ -10,8 +10,15 @@
     "design",
     "grasshopper",
     "rhino",
-    "rhino-inside-revit",
-    "hops",
-    "computational-design"
+    "computational-design",
+    "rendering",
+    "enscape",
+    "twinmotion",
+    "lumion",
+    "v-ray",
+    "ai-render",
+    "illustrator",
+    "photoshop",
+    "indesign"
   ]
 }

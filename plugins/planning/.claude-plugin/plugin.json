@@ -1,19 +1,20 @@
 {
   "name": "planning",
   "version": "0.2.0",
-  "description": "Information management planning: ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming, classification and Vietnam BIM regulations.",
+  "description": "Project planning and scheduling: CPM fundamentals, Primavera P6, Microsoft Project, other scheduling tools and exchange, schedule quality checks (DCMA), updating and delay analysis.",
   "author": {
     "name": "bim-skills contributors"
   },
   "license": "MIT",
   "keywords": [
     "planning",
-    "iso-19650",
-    "bep",
-    "eir",
-    "midp",
-    "naming",
-    "uniclass",
-    "omniclass"
+    "scheduling",
+    "cpm",
+    "primavera",
+    "p6",
+    "xer",
+    "ms-project",
+    "dcma",
+    "delay-analysis"
   ]
 }

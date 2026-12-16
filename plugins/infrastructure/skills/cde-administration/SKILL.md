@@ -1,0 +1,61 @@
+---
+name: cde-administration
+description: Administers common data environment and collaboration platforms - Autodesk Construction Cloud / BIM 360, Trimble Connect, Bentley ProjectWise and iTwin, SharePoint for documents - project templates, folder structure aligned with ISO 19650 states (WIP, shared, published, archived), roles and permissions, onboarding and offboarding of external users, naming enforcement, audit logs, and archiving and export at project close. Use when the user sets up a project on a CDE, designs permissions, adds or removes partners, audits access, or closes and archives a project. Not for the ISO 19650 process itself (iso-19650) or defining the naming scheme (naming-convention).
+---
+
+# CDE administration
+
+The information process (states, suitability codes, approvals) comes from `iso-19650` and the BEP; file names from `naming-convention`. This skill sets up the platform to enforce them.
+
+## 1. Account level
+
+* Named account admins (at least two), SSO with MFA for staff, admin actions logged.
+* Company directory synced; partner companies created once with a lead contact.
+* Standard **project template** per project type: folders, permission sets, review/approval workflows, naming rules, issue types, notification defaults.
+
+## 2. Folder structure
+
+| State | Example folder | Who writes | Who reads |
+|---|---|---|---|
+| WIP | `01_WIP/<Org>/<Discipline>` | That task team only | That task team |
+| Shared | `02_SHARED/<Org>` | Via approval workflow | All project members |
+| Published | `03_PUBLISHED` | Information manager / workflow | Project members and client |
+| Archived | `04_ARCHIVE` | Information manager | Read-only |
+
+Plus `00_ADMIN` (BEP, registers) and incoming/outgoing transmittal folders if needed. Platforms differ (ACC folder permissions, ProjectWise work areas and states, SharePoint libraries with metadata): map the states to native features rather than folders alone where the platform supports it.
+
+## 3. Roles and permissions
+
+| Role | Typical rights |
+|---|---|
+| Project admin | Members, permissions, templates |
+| Information manager | Approve and publish, manage archive |
+| Task team member | Edit own WIP, view shared |
+| Reviewer / client | View published, comment, review workflows |
+| Viewer (site, external) | View published only |
+
+Grant by **role and company**, not individual. Least privilege; no shared logins; review at each stage gate.
+
+## 4. Onboarding and offboarding
+
+* Onboarding request: name, company, role, end date, NDA/appointment confirmed. Send a one-page "how we use the CDE" guide.
+* External users get project access only, with an end date where supported.
+* Offboarding: remove at contract end or when a person leaves a partner company (ask partners to notify); remove desktop sync; check for files they own in WIP.
+* Quarterly access review per project: compare members with the project directory.
+
+## 5. Naming and metadata enforcement
+
+* Use platform naming standards / attribute validation where available; required metadata on upload (status, revision, suitability).
+* Report non-compliant files weekly (see `naming-convention-check`) and send to the task team, not fix silently.
+
+## 6. Audit logs
+
+Export activity logs (uploads, downloads, permission changes, deletions) on a schedule if the platform retention is shorter than the project's needs. Investigate bulk downloads by leavers and permission changes outside admins.
+
+## 7. Project close
+
+1. Freeze: set all members to read-only; stop sync clients.
+2. Confirm final published set and registers with the information manager.
+3. Export: files with folder structure and metadata, issues/RFIs/reviews reports, models in native and IFC, audit logs. Verify the export (file counts, open samples).
+4. Store in the firm's archive with retention per contract (`backup-security`).
+5. Remove external users; downgrade or close the project to release licences/storage per the platform's terms.

@@ -56,10 +56,20 @@ description: Sets up and models Revit projects correctly - project template, lev
 Discipline rules (architecture, structure, MEP) are in
 [references/disciplines.md](references/disciplines.md).
 
+## Units
+
+* Project Units (*Manage > Project Units*) come from the template: length, area, volume,
+  angle, slope and rounding; check them before modelling.
+* The API and Dynamo work in internal units (feet, radians) whatever the display shows
+  (`revit-api` covers conversion).
+* Linking or importing DWG: set *Import units* explicitly instead of *Auto-Detect*, then
+  measure a known dimension.
+* General unit checks: `cad-interop`.
+
 ## Before sharing the model
 
 1. Purge, review warnings, check that links resolve (`revit-model-health`).
 2. Close design options that are not needed, and set the views and phases to their
    default states.
-3. Export to IFC with the project mapping (`ifc-export-mapping` in the data plugin), then
+3. Export to IFC with the project mapping (`ifc` in the data plugin), then
    check the IFC with the coordination plugin.

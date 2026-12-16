@@ -7,40 +7,77 @@
     {
       "name": "modeling",
       "source": "./plugins/modeling",
-      "description": "Model authoring for BIM: native IFC modelling in Bonsai (BlenderBIM).",
+      "description": "Model authoring across tools: Revit (modelling, families, documentation, model health), AutoCAD, Civil 3D, 3ds Max, SketchUp, Archicad, Tekla Structures, Bonsai, Blender, FreeCAD, FormIt, MicroStation/OpenRoads, Allplan, Vectorworks and BricsCAD BIM, plus shared coordinates and CAD/BIM exchange, with DXF and LandXML check scripts.",
       "version": "0.2.0",
       "category": "modeling",
       "keywords": [
         "modeling",
+        "revit",
+        "autocad",
+        "civil3d",
+        "3dsmax",
+        "sketchup",
+        "archicad",
+        "tekla",
         "bonsai",
-        "blenderbim",
-        "ifc",
-        "authoring"
+        "blender",
+        "freecad",
+        "formit",
+        "microstation",
+        "allplan",
+        "vectorworks",
+        "bricscad"
       ]
     },
     {
       "name": "design",
       "source": "./plugins/design",
-      "description": "Design with Rhino and Grasshopper: Grasshopper definitions and Hops, Rhino.Inside.Revit, computational design studies.",
+      "description": "Design and presentation: Grasshopper, Rhino.Inside.Revit, computational design, Rhino modelling, render engines, AI rendering, and presentation graphics in Illustrator, Photoshop and InDesign.",
       "version": "0.2.0",
       "category": "design",
       "keywords": [
         "design",
         "grasshopper",
         "rhino",
-        "rhino-inside-revit",
-        "hops",
-        "computational-design"
+        "computational-design",
+        "rendering",
+        "enscape",
+        "twinmotion",
+        "lumion",
+        "v-ray",
+        "ai-render",
+        "illustrator",
+        "photoshop",
+        "indesign"
       ]
     },
     {
       "name": "planning",
       "source": "./plugins/planning",
-      "description": "Information management planning: ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming, classification and Vietnam BIM regulations.",
+      "description": "Project planning and scheduling: CPM fundamentals, Primavera P6, Microsoft Project, other scheduling tools and exchange, schedule quality checks (DCMA), updating and delay analysis.",
       "version": "0.2.0",
       "category": "planning",
       "keywords": [
         "planning",
+        "scheduling",
+        "cpm",
+        "primavera",
+        "p6",
+        "xer",
+        "ms-project",
+        "dcma",
+        "delay-analysis"
+      ]
+    },
+    {
+      "name": "management",
+      "source": "./plugins/management",
+      "description": "Information management: ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming, classification and Vietnam BIM regulations.",
+      "version": "0.2.0",
+      "category": "management",
+      "keywords": [
+        "management",
+        "information-management",
         "iso-19650",
         "bep",
         "eir",
@@ -69,7 +106,7 @@
     {
       "name": "data",
       "source": "./plugins/data",
-      "description": "BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS authoring, BCF, COBie, IFC export mapping, and analytics with SQLite, Power BI and Databricks.",
+      "description": "BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS authoring, BCF, IFC export mapping, and analytics with SQLite, Power BI and Databricks.",
       "version": "0.2.0",
       "category": "data",
       "keywords": [
@@ -77,27 +114,148 @@
         "ifcopenshell",
         "ids",
         "bcf",
-        "cobie",
         "sqlite",
         "power-bi",
         "databricks"
       ]
     },
     {
+      "name": "analysis",
+      "source": "./plugins/analysis",
+      "description": "Building performance and engineering analysis from BIM: embodied carbon from IFC, energy modelling, daylight and solar studies, green certification (LEED, EDGE, LOTUS), structural analysis exchange and MEP calculations with a duct and pipe sizing script.",
+      "version": "0.2.0",
+      "category": "analysis",
+      "keywords": [
+        "analysis",
+        "embodied-carbon",
+        "lca",
+        "energy",
+        "daylight",
+        "solar",
+        "leed",
+        "edge",
+        "lotus",
+        "structural",
+        "mep"
+      ]
+    },
+    {
+      "name": "construction",
+      "source": "./plugins/construction",
+      "description": "Construction with BIM: quantity takeoff from IFC, 5D cost estimation, 4D scheduling with a task-link checker, site logistics, field BIM, progress tracking and as-built verification.",
+      "version": "0.2.0",
+      "category": "construction",
+      "keywords": [
+        "construction",
+        "quantity-takeoff",
+        "qto",
+        "5d",
+        "cost",
+        "4d",
+        "schedule",
+        "site-logistics",
+        "field-bim",
+        "progress",
+        "as-built"
+      ]
+    },
+    {
+      "name": "operations",
+      "source": "./plugins/operations",
+      "description": "Operations and facility management with BIM: COBie handover, FM asset registers from IFC, maintenance planning, digital twin architecture, IoT and BMS integration, Brick and Haystack semantic models (IFC to Brick), and space management.",
+      "version": "0.2.0",
+      "category": "operations",
+      "keywords": [
+        "operations",
+        "facility-management",
+        "cobie",
+        "asset-register",
+        "cmms",
+        "maintenance",
+        "digital-twin",
+        "iot",
+        "bms",
+        "brick",
+        "haystack",
+        "space-management"
+      ]
+    },
+    {
+      "name": "civil",
+      "source": "./plugins/civil",
+      "description": "Civil and infrastructure BIM: IFC 4.3 alignments and facilities, GIS and georeferencing, alignments and corridors, bridges and earthworks, with alignment, georeferencing and cut/fill check scripts.",
+      "version": "0.2.0",
+      "category": "civil",
+      "keywords": [
+        "civil",
+        "infrastructure",
+        "ifc4x3",
+        "alignment",
+        "landxml",
+        "gis",
+        "georeferencing",
+        "bridge",
+        "earthworks",
+        "cut-fill"
+      ]
+    },
+    {
       "name": "programming",
       "source": "./plugins/programming",
-      "description": "Programming for AEC tools: Revit add-ins (Nice3point scaffold, correct Revit API C#, RevitLookup and RevitDBExplorer, TUnit tests, installers) and Rhino (RhinoCommon, rhino3dm, Rhino MCP).",
+      "description": "Programming against BIM and CAD tools, one skill per API: Revit (add-ins, API checklist, lookup, testing, deployment), Rhino (RhinoCommon, rhino3dm, MCP), AutoCAD (.NET, AutoLISP, ezdxf), Civil 3D (.NET, Dynamo) and Navisworks (.NET, Clash API, automation).",
       "version": "0.2.0",
       "category": "programming",
       "keywords": [
         "programming",
+        "api",
         "revit-api",
-        "csharp",
-        "nice3point",
-        "revitlookup",
         "rhinocommon",
-        "rhino3dm",
-        "mcp"
+        "autocad",
+        "civil3d",
+        "navisworks",
+        "csharp",
+        "dotnet",
+        "autolisp"
+      ]
+    },
+    {
+      "name": "infrastructure",
+      "source": "./plugins/infrastructure",
+      "description": "IT infrastructure for AEC offices: DevOps and CI/CD, IT support for BIM/CAD workstations, help desk, software deployment, licence management, CDE administration, workstation standards, and backup and security.",
+      "version": "0.2.0",
+      "category": "infrastructure",
+      "keywords": [
+        "it",
+        "devops",
+        "ci-cd",
+        "it-support",
+        "help-desk",
+        "deployment",
+        "licensing",
+        "cde",
+        "workstations",
+        "backup",
+        "security"
+      ]
+    },
+    {
+      "name": "digital",
+      "source": "./plugins/digital",
+      "description": "Digital transformation in AEC: digital strategy, innovation and AI use cases, LLM agents on BIM data, innovation proposals, technology radar, technology adoption, training programmes, knowledge management and low-code automation.",
+      "version": "0.2.0",
+      "category": "digital",
+      "keywords": [
+        "digital",
+        "innovation",
+        "ai",
+        "llm",
+        "agents",
+        "digital-strategy",
+        "tech-radar",
+        "training",
+        "adoption",
+        "knowledge-management",
+        "low-code"
       ]
     },
     {
@@ -117,6 +275,41 @@
         "mermaid",
         "translation",
         "template"
+      ]
+    },
+    {
+      "name": "hr",
+      "source": "./plugins/hr",
+      "description": "Human resources for any organisation: recruitment and interviews, onboarding and offboarding, performance reviews and HR policies and letters.",
+      "version": "0.2.0",
+      "category": "hr",
+      "keywords": [
+        "hr",
+        "human-resources",
+        "recruitment",
+        "interview",
+        "onboarding",
+        "offboarding",
+        "performance-review",
+        "hr-policy"
+      ]
+    },
+    {
+      "name": "marketing",
+      "source": "./plugins/marketing",
+      "description": "Marketing for any organisation: marketing plans, content and case studies, video production, programmatic video and GIFs with code, and AI voice and audio.",
+      "version": "0.2.0",
+      "category": "marketing",
+      "keywords": [
+        "marketing",
+        "content",
+        "social-media",
+        "video",
+        "remotion",
+        "manim",
+        "tts",
+        "whisper",
+        "voice"
       ]
     }
   ],

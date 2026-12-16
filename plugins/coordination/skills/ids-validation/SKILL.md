@@ -74,4 +74,4 @@ finds the wall without `Pset_WallCommon.FireRating`.
 The same IDS file runs in other checkers. Command-line alternatives: `ifcnext validate
 model.ifc --rules requirements.ids` (ifcnext) and `ifc-lite ids model.ifc requirements.ids`
 (IFClite). Use one to cross-check an unexpected result from IfcTester; see the data
-`ifc-query` skill, `references/ifc-engines.md`.
+`ifc` skill, `references/ifc-engines.md`.

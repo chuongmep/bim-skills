@@ -1,4 +1,4 @@
-"""Tests for the planning plugin scripts."""
+"""Tests for the management plugin scripts."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import ifcopenshell
 import pytest
 from conftest import load_script
 
-SKILLS = "plugins/planning/skills"
+SKILLS = "plugins/management/skills"
 naming = load_script(f"{SKILLS}/naming-convention/scripts/iso19650_name.py")
 midp = load_script(f"{SKILLS}/midp-tidp/scripts/build_midp.py")
 classify = load_script(f"{SKILLS}/uniclass-omniclass/scripts/classify_ifc.py")

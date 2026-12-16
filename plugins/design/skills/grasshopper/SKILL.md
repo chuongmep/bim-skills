@@ -41,7 +41,7 @@ each stage.
 
 * Use the Python 3 or C# script component. Declare inputs with types and access mode
   (item, list or tree) instead of converting inside the code.
-* Write geometry rules as in the `rhinocommon` skill: use the document tolerance and
+* Write geometry rules as in the `rhino-api` skill: use the document tolerance and
   check for null results.
 * Keep scripts short. Logic that grows belongs in a cluster, a plug-in or a Hops service.
 
@@ -98,3 +98,10 @@ current McNeel terms before you deploy a server.
 
 Sources: developer.rhino3d.com (Compute and Hops guides, core-hour billing), ghhops-server
 README (PyPI 1.5.5), read December 2026.
+
+## Units
+
+* Grasshopper uses the Rhino document units and tolerance; hard-coded numbers in scripts
+  break when the file is mm instead of m. Read `RhinoDoc.ModelUnitSystem` or set units
+  explicitly in shared definitions.
+* General unit checks: `cad-interop`.

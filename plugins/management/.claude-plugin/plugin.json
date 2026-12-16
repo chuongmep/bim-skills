@@ -1,0 +1,20 @@
+{
+  "name": "management",
+  "version": "0.2.0",
+  "description": "Information management: ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming, classification and Vietnam BIM regulations.",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "management",
+    "information-management",
+    "iso-19650",
+    "bep",
+    "eir",
+    "midp",
+    "naming",
+    "uniclass",
+    "omniclass"
+  ]
+}

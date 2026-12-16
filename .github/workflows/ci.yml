@@ -60,7 +60,7 @@ jobs:
           done
       - name: Smoke-test on the sample model
         run: |
-          uv run --no-project plugins/data/skills/ifc-query/scripts/ifc_summary.py examples/sample-model.ifc
+          uv run --no-project plugins/data/skills/ifc/scripts/ifc_summary.py examples/sample-model.ifc
           uv run --no-project plugins/coordination/skills/clash-detection/scripts/ifc_clash.py examples/sample-model.ifc --help
 
   package:
@@ -99,13 +99,13 @@ jobs:
           bash -n install.sh
           export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME/.codex"
           bash install.sh                                 # auto-detects codex
-          test -f "$HOME/.agents/skills/ifc-query/SKILL.md"
+          test -f "$HOME/.agents/skills/ifc/SKILL.md"
           mkdir -p "$RUNNER_TEMP/b" && tar -xzf bundle/bim-skills.tar.gz -C "$RUNNER_TEMP/b"
           bash install.sh --source "$RUNNER_TEMP/b" --agent all --plugin data
-          test -f "$HOME/.gemini/skills/ifc-query/SKILL.md"
+          test -f "$HOME/.gemini/skills/ifc/SKILL.md"
           test ! -e "$HOME/.gemini/skills/clash-detection"
           bash install.sh --agent gemini --uninstall
-          test ! -e "$HOME/.gemini/skills/ifc-query"
+          test ! -e "$HOME/.gemini/skills/ifc"
       - name: install.ps1 from the clone and from the bundle
         if: runner.os == 'Windows'
         shell: pwsh
@@ -113,12 +113,12 @@ jobs:
           $repo = (Get-Location).Path
           $dir = Join-Path $env:RUNNER_TEMP "proj"; New-Item -ItemType Directory $dir | Out-Null; Set-Location $dir
           & "$repo\install.ps1" -Project -Agent claude,codex
-          if (-not (Test-Path ".claude\skills\ifc-query\SKILL.md")) { throw "claude install failed" }
+          if (-not (Test-Path ".claude\skills\ifc\SKILL.md")) { throw "claude install failed" }
           Expand-Archive "$repo\bundle\bim-skills.zip" "$env:RUNNER_TEMP\b"
           & "$repo\install.ps1" -Project -Agent copilot -Plugin data -Source "$env:RUNNER_TEMP\b"
-          if (-not (Test-Path ".github\skills\ifc-query\SKILL.md")) { throw "copilot install failed" }
+          if (-not (Test-Path ".github\skills\ifc\SKILL.md")) { throw "copilot install failed" }
           if (Test-Path ".github\skills\clash-detection") { throw "plugin filter failed" }
           & "$repo\install.ps1" -Project -Agent claude -Uninstall
-          if (Test-Path ".claude\skills\ifc-query") { throw "uninstall failed" }
+          if (Test-Path ".claude\skills\ifc") { throw "uninstall failed" }
           # Windows PowerShell 5.1 parses it too (irm | iex path)
           powershell -NoProfile -Command "`$null = [scriptblock]::Create((Get-Content -Raw '$repo\install.ps1'))"

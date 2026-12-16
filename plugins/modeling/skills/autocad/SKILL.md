@@ -70,3 +70,9 @@ Exit code 1 means there are findings.
   For the .NET API, see the programming plugin.
 
 Always work on copies when you batch-edit, and keep a log of the files changed.
+
+## Units
+
+* Insertion scale between drawings and blocks follows `INSUNITS` of each file; a block
+  drawn in m inserted in a mm drawing scales by 1000. Set it before inserting.
+* General unit checks: `cad-interop`.

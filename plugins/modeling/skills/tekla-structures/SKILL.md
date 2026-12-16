@@ -1,0 +1,61 @@
+---
+name: tekla-structures
+description: Models steel and concrete structures in Tekla Structures for detailing and fabrication - model set-up and environment, grids and phases, parts and assemblies, cast units, components and connections, numbering, drawings (general arrangement, assembly, single-part, cast-unit), reports and NC/DSTV files, Organizer and multi-user or Tekla Model Sharing, and IFC exchange with design models. Use when the user models, details or issues steel or precast/cast-in-place concrete in Tekla, sets up numbering or drawings, or exchanges Tekla models through IFC. Not for structural analysis exchange (analysis plugin) or the Tekla Open API (programming plugin).
+---
+
+# Tekla Structures
+
+## Set-up
+
+* Use the right **environment and role** (region and company settings). They decide the
+  profiles, materials, bolts, drawing settings and reports. Keep the firm folder under
+  version control.
+* Set grids and work planes first, and agree the origin and coordinates with the design
+  team (`shared-coordinates`).
+* **Phases:** use them for erection or delivery sequence. Each part gets a phase, and
+  drawings and reports can be filtered by phase.
+
+## Modelling
+
+* **Parts** use catalogue profiles and materials only. User-defined profiles go into
+  the profile catalogue with a clear name.
+* **Assemblies** (steel) and **cast units** (concrete): each one has one main part.
+  Check them in Organizer before numbering.
+* **Components:** use system connections and details (base plates, end plates,
+  splices) with saved attributes per project. Custom components go in the firm folder.
+* Bolts and welds come from components where possible. Every loose bolt and weld is
+  something that can be missed.
+* Run **clash check** in the model before numbering. Fix it, or document it as accepted.
+
+## Numbering
+
+* Set up the numbering series per assembly type (for example `B` beams, `C` columns,
+  `PL` plates) with start numbers that do not overlap between phases or areas.
+* Number after every modelling change that affects fabrication. Identical parts get
+  the same number, so check that "identical" means identical: same profile, material,
+  holes and welds.
+* Never renumber issued parts without a revision process.
+
+## Drawings and outputs
+
+| Output | Rule |
+|---|---|
+| General arrangement (GA) | Saved view settings per drawing type. Marks show the assembly positions |
+| Assembly / single-part / cast-unit drawings | Create them with saved drawing settings (wizards). Check the dimensions and marks before issue |
+| Revisions | Revise and issue through Document Manager. Never edit issued drawings without a revision |
+| Reports | Material lists, bolt lists and assembly lists from report templates, filtered by phase |
+| NC files | DSTV NC (and DXF) for CNC, generated per part after numbering |
+
+## Collaboration and IFC
+
+* Use multi-user mode or **Tekla Model Sharing** for teams. Write out and read in often.
+* Use **IFC** to and from design models: reference the architectural and structural
+  design IFC. Export with property mapping to the coordination plugin's checks.
+* Use **Organizer** for categories, property reports and model quantity checks before
+  issue.
+
+## Units
+
+* Tekla works in mm. When inserting reference models (DWG, IFC, DGN) set the scale or unit
+  on insert and check a known dimension; IFC from Tekla is normally in mm.
+* General unit checks: `cad-interop`.

@@ -1,0 +1,81 @@
+---
+name: rhino-api
+description: Rhino programming and automation - RhinoCommon scripts and plug-ins (Python 3 or C# in the Rhino 8 ScriptEditor, rhinoscriptsyntax, C# plug-ins), reading .3dm files without Rhino through rhino3dm, units and tolerances, layers, attributes and user text, geometry types, transforms and undo, a .3dm inspection script for BIM handover, and driving Rhino and Grasshopper from Claude through an MCP server (rhinomcp, McNeel RhinoAI). Use when the user writes or debugs Rhino scripts, processes .3dm files in Python, prepares a Rhino model for Revit, IFC or Speckle, or wants Claude to model in Rhino directly. Not for Grasshopper definitions (grasshopper) or Rhino.Inside.Revit (rhino-inside-revit).
+---
+
+# Rhino API
+
+RhinoCommon and rhino3dm code is below. To let Claude drive a running Rhino or Grasshopper
+over MCP (rhinomcp, McNeel RhinoAI and others), read [references/mcp.md](references/mcp.md).
+
+## Where the code runs
+
+| Context | Language | Use for |
+|---|---|---|
+| Rhino 8 ScriptEditor (`ScriptEditor` command) | Python 3 (CPython, via Python.NET), IronPython 2, C# | Scripts inside Rhino, with the full RhinoCommon API |
+| `rhinoscriptsyntax` (`import rhinoscriptsyntax as rs`) | Python | Quick scripts; wraps RhinoCommon and uses ids |
+| C# plug-in (`.rhp`, the Rhino templates for .NET) | C# | Commands and UI you ship to others |
+| **rhino3dm** (`pip install rhino3dm`, MIT) | Python, JS, .NET | Read and write `.3dm` **without Rhino**: servers, CI, data pipelines. Geometry and attributes only; no Rhino commands, meshing or booleans |
+| Rhino.Compute / Hops | REST | Run Rhino or Grasshopper headless (see the `grasshopper` skill) |
+
+Packages in ScriptEditor scripts: `# r: numpy` or `# requirements: numpy, requests`,
+or a PEP 723 `# /// script` block. McNeel documents this on pages marked Rhino 9; check
+that it works in your Rhino 8 service release. C# scripts use `#r "nuget: Package, version"`.
+
+## Rules for correct code
+
+1. **Units and tolerance first.** Read `doc.ModelUnitSystem`,
+   `doc.ModelAbsoluteTolerance` and `doc.ModelAngleToleranceRadians`, and pass the
+   tolerance to every geometry operation (booleans, joins, intersections, offsets).
+   Never hard-code `0.001`.
+2. **Undo.** One user action should be one undo step. In Python and C# commands Rhino
+   records the undo for you. In event handlers and other code, wrap the work in
+   `doc.BeginUndoRecord("Name")` and `doc.EndUndoRecord(sn)`.
+3. **Add objects with attributes.** Call `doc.Objects.AddBrep(brep, attrs)`, with
+   `attrs.LayerIndex`, `attrs.Name` and `attrs.SetUserString("IfcClass", "IfcWall")` set,
+   then call `doc.Views.Redraw()` once at the end, not per object.
+4. **Layers by full path.** Find a layer with `doc.Layers.FindByFullPath("Walls::External", -1)`
+   and create a missing one with a parent id. Names are not unique; full paths are.
+5. **Check results.** RhinoCommon returns `null`/`None` or an empty array on failure,
+   for example from `Brep.CreateBooleanUnion` or `Curve.Offset`. Check before using the
+   result, and report it with the input id.
+6. **Valid geometry.** Check `brep.IsValid` and `brep.IsSolid`. Naked edges and tiny
+   edges (below the tolerance) break exports to Revit and IFC.
+7. **Transforms.** Use `Transform.Translation`, `Transform.Rotation(angle, axis, centre)`
+   and `Transform.Scale`, and call `geometry.Transform(xform)` on a duplicate
+   (`DuplicateBrep()`) if the original must stay unchanged.
+8. **Block instances.** Read the definition (`InstanceDefinition`) and the
+   `InstanceXform`. Geometry in a definition is in block coordinates.
+9. **Never block the UI** with long loops. Show progress with `Rhino.UI.StatusBar` and
+   allow escape with `RhinoApp.EscapeKeyPressed`.
+
+## Inspect a .3dm (no Rhino needed)
+
+```bash
+uv run scripts/rhino_inspect.py massing.3dm
+uv run scripts/rhino_inspect.py facade.3dm --require-key IfcClass --require-key Level --format json
+```
+
+The report lists units, tolerances, object counts by type and layer, blocks, user-text
+keys and the extents. It flags:
+
+* units that are not metric or imperial;
+* objects more than 10 km from the origin, where precision is lost in Revit and IFC;
+* objects on the default layer;
+* empty leaf layers;
+* objects missing a required user-text key.
+
+Exit code 1 means there are findings.
+
+## Handover to BIM (Revit, IFC, Speckle)
+
+* One layer per category or IFC class. User text `IfcClass`, `Name`, `Level` and any
+  property the receiving model needs.
+* Closed, valid solids. Model close to the origin and record the real-world offset
+  separately.
+* Use the receiving model's units, or state the conversion.
+* Routes: Rhino.Inside.Revit (the `rhino-inside-revit` skill), Speckle connectors, or
+  IFC export. Then validate the result with the `data` and `coordination` skills.
+
+Sources: developer.rhino3d.com (scripting guides), rhino3dm on PyPI (9.2.0, MIT), read
+December 2026. Check the RhinoCommon API reference for your Rhino version.

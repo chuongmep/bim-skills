@@ -1,19 +1,21 @@
 {
   "name": "programming",
   "version": "0.2.0",
-  "description": "Programming for AEC tools: Revit add-ins (Nice3point scaffold, correct Revit API C#, RevitLookup and RevitDBExplorer, TUnit tests, installers) and Rhino (RhinoCommon, rhino3dm, Rhino MCP).",
+  "description": "Programming against BIM and CAD tools, one skill per API: Revit (add-ins, API checklist, lookup, testing, deployment), Rhino (RhinoCommon, rhino3dm, MCP), AutoCAD (.NET, AutoLISP, ezdxf), Civil 3D (.NET, Dynamo) and Navisworks (.NET, Clash API, automation).",
   "author": {
     "name": "bim-skills contributors"
   },
   "license": "MIT",
   "keywords": [
     "programming",
+    "api",
     "revit-api",
-    "csharp",
-    "nice3point",
-    "revitlookup",
     "rhinocommon",
-    "rhino3dm",
-    "mcp"
+    "autocad",
+    "civil3d",
+    "navisworks",
+    "csharp",
+    "dotnet",
+    "autolisp"
   ]
 }

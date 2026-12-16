@@ -1,6 +1,6 @@
 ---
 name: computational-design
-description: Plans computational design studies for AEC - framing the design problem as parameters, rules and metrics, parametric massing and facade panelisation, design-space exploration and optimisation (Galapagos and multi-objective solvers), rationalisation for fabrication (panel types, planarity, curvature), and recording options so the chosen design can be traced and handed to BIM. Use when the user wants to explore design options, optimise a massing or facade, rationalise a free-form surface, or set up a parametric study. Not for Grasshopper wiring and data trees (grasshopper), RhinoCommon code (rhinocommon) or pushing results into Revit (rhino-inside-revit).
+description: Plans computational design studies for AEC - framing the design problem as parameters, rules and metrics, parametric massing and facade panelisation, design-space exploration and optimisation (Galapagos and multi-objective solvers), rationalisation for fabrication (panel types, planarity, curvature), and recording options so the chosen design can be traced and handed to BIM. Use when the user wants to explore design options, optimise a massing or facade, rationalise a free-form surface, or set up a parametric study. Not for Grasshopper wiring and data trees (grasshopper), RhinoCommon code (rhino-api) or pushing results into Revit (rhino-inside-revit).
 ---
 
 # Computational design
@@ -61,7 +61,7 @@ For facades and free-form surfaces:
 
 * Store the chosen option's parameter set with a name and a date, beside the definition.
 * Bake it with layers and user text, then check it with `rhino_inspect.py` (the
-  `rhinocommon` skill). Send it to Revit (`rhino-inside-revit`), IFC or Speckle.
+  `rhino-api` skill). Send it to Revit (`rhino-inside-revit`), IFC or Speckle.
 * Write a short study report with the `document-writer` skill, or a deck with
   `presentation-deck`. Include the question, the method, the options and metrics, and
   the recommendation.

@@ -66,3 +66,9 @@ What the script writes, per issue:
   check a test topic before sending hundreds.
 * For full read/write of BCF 2.1 and 3.0 including the BCF API (OpenCDE), use the
   `bcf-client` package from IfcOpenShell (`pip install bcf-client`).
+
+## Units
+
+* BCF viewpoint camera positions are in metres in project coordinates; when a viewer jumps
+  to an empty place, check the model's units and coordinate base.
+* General unit checks: `cad-interop`.

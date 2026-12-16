@@ -7,7 +7,7 @@ description: Guides native IFC authoring and editing in Bonsai (formerly Blender
 
 Bonsai edits **IFC natively**: the `.ifc` file is the document, there is no import or
 export step. Everything you change is an IfcOpenShell API call, so scripts written for
-the `ifc-edit` / `ifc-create` skills work inside Bonsai too.
+the `ifc` skill works inside Bonsai too.
 
 ## Install
 
@@ -68,3 +68,10 @@ and then saving can lose IFC data.
 * Drawing production works but needs more set-up than Revit/Archicad.
 * The UI changes between releases. If a panel is not where this table says, check the
   documentation for the installed version.
+
+## Units
+
+* IFC units come from `IfcUnitAssignment` (for example mm), while Blender shows scene
+  units; check *Scene > Units* matches the IFC project before editing, and measure a known
+  element.
+* General unit checks: `cad-interop`.

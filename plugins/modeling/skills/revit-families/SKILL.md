@@ -49,6 +49,15 @@ description: Builds and reviews Revit loadable families that flex, schedule and 
 * Keep the family light: no imported CAD, no unused nested families or materials, and
   purge before saving. Use as few voids and arrays as possible.
 
+## Units
+
+* Give each dimension parameter the right data type (Length, Area, Angle), not Number;
+  Number has no unit and does not convert.
+* Type catalogue headers carry the unit, for example `Width##LENGTH##MILLIMETERS`; a
+  missing or wrong unit gives wrong sizes silently.
+* Test the family in a metric and an imperial project if it will be shared.
+* General unit checks: `cad-interop`.
+
 ## 5. Publish checklist
 
 * [ ] The category, hosting and origin (insertion point at the logical point) are right

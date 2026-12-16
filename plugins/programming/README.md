@@ -1,14 +1,16 @@
 # programming
 
-Programming for AEC tools: Revit add-ins (Nice3point scaffold, correct Revit API C#, RevitLookup and RevitDBExplorer, TUnit tests, installers) and Rhino (RhinoCommon, rhino3dm, Rhino MCP).
+Programming against BIM and CAD tools, one skill per API: Revit (add-ins, API checklist, lookup, testing, deployment), Rhino (RhinoCommon, rhino3dm, MCP), AutoCAD (.NET, AutoLISP, ezdxf), Civil 3D (.NET, Dynamo) and Navisworks (.NET, Clash API, automation).
 
-| Skill | What it does |
-|---|---|
-| [revit-addin-scaffold](skills/revit-addin-scaffold/SKILL.md) | Nice3point templates and SDK, multi-version builds, installers |
-| [revit-api-csharp](skills/revit-api-csharp/SKILL.md) | Checklist for correct Revit API code |
-| [revit-lookup](skills/revit-lookup/SKILL.md) | RevitLookup and RevitDBExplorer to explore the API |
-| [revit-testing](skills/revit-testing/SKILL.md) | AddInManager, Nice3point.TUnit.Revit tests, CI |
-| [rhinocommon](skills/rhinocommon/SKILL.md) | RhinoCommon and rhino3dm rules, .3dm inspection |
-| [rhino-mcp](skills/rhino-mcp/SKILL.md) | Drive Rhino and Grasshopper through an MCP server |
+Each skill keeps a short `SKILL.md` (rules and routing) and loads details from its
+`references/` only when needed.
 
-Install: `/plugin install programming@bim-skills`. Roadmap: [docs/catalog.md](../../docs/catalog.md).
+| Skill | What it covers | Script |
+|---|---|---|
+| [revit-api](skills/revit-api/SKILL.md) | Add-in scaffold (Nice3point), API checklist, RevitLookup/RevitDBExplorer, AddInManager, TUnit tests, MSI/EXE deployment | – |
+| [rhino-api](skills/rhino-api/SKILL.md) | RhinoCommon and rhino3dm code, .3dm handover check, Rhino MCP servers | `rhino_inspect.py` |
+| [autocad-api](skills/autocad-api/SKILL.md) | .NET API, AutoLISP, accoreconsole batch, autoloader bundles, ezdxf | – |
+| [civil3d-api](skills/civil3d-api/SKILL.md) | Civil 3D .NET API, station/offset and elevations, Dynamo for Civil 3D | – |
+| [navisworks-api](skills/navisworks-api/SKILL.md) | Plug-ins, model tree and Search, Clash API, automation and batch NWD | – |
+
+Install: `/plugin install programming@bim-skills`.

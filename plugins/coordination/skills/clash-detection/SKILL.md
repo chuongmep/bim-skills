@@ -88,7 +88,7 @@ matrix lives in the `clash-matrix` skill (`templates/clash-matrix.json`).
 
 ## Workflow
 
-1. Check the models first: same coordinates and units (`ifc-query`/`model-health-check`
+1. Check the models first: same coordinates and units (`ifc`/`model-health-check`
    if available). Clashes between models that are not aligned are meaningless.
 2. Start with a self-check per discipline (`--mode duplicates`), fix duplicates.
 3. Run the matrix (`--config`) with project tolerances from the BEP.
@@ -117,7 +117,7 @@ matrix lives in the `clash-matrix` skill (`templates/clash-matrix.json`).
   selections) when the ifcnext MCP server is connected.
 
 Use them to cross-check counts from this script on large federations; see the data
-`ifc-query` skill, `references/ifc-engines.md`.
+`ifc` skill, `references/ifc-engines.md`.
 
 ## Verify
 

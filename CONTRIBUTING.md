@@ -6,7 +6,7 @@ accuracy beats volume: one correct, tested skill is worth more than five plausib
 ## Set up
 
 ```bash
-git clone https://github.com/<owner>/bim-skills && cd bim-skills
+git clone https://github.com/chuongmep/bim-skills && cd bim-skills
 uv sync --group dev                    # Python env with ifcopenshell, ifctester, pytest, ruff
 uv run scripts/validate_repo.py        # structure checks
 uv run --group dev pytest              # tests

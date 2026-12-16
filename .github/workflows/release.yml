@@ -52,8 +52,8 @@ jobs:
       - name: Build release assets
         run: |
           uv run scripts/package_skills.py --bundle dist
-          sed "s|__REPO__|${GITHUB_REPOSITORY}|" install.sh > dist/install.sh
-          sed "s|__REPO__|${GITHUB_REPOSITORY}|" install.ps1 > dist/install.ps1
+          sed "s|chuongmep/bim-skills|${GITHUB_REPOSITORY}|g" install.sh > dist/install.sh
+          sed "s|chuongmep/bim-skills|${GITHUB_REPOSITORY}|g" install.ps1 > dist/install.ps1
           cp dist/skills/*.zip dist/
           cd dist && sha256sum install.sh install.ps1 bim-skills.tar.gz *.zip > SHA256SUMS.txt
 
@@ -99,9 +99,9 @@ jobs:
           export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
           curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install.sh" \
             | bash -s -- --version "$TAG" --agent all
-          test -f "$HOME/.claude/skills/ifc-query/SKILL.md"
-          test -f "$HOME/.agents/skills/ifc-query/SKILL.md"
-          test -f "$HOME/.gemini/skills/ifc-query/SKILL.md"
+          test -f "$HOME/.claude/skills/ifc/SKILL.md"
+          test -f "$HOME/.agents/skills/ifc/SKILL.md"
+          test -f "$HOME/.gemini/skills/ifc/SKILL.md"
       - name: install.ps1
         if: runner.os == 'Windows'
         shell: pwsh
@@ -110,5 +110,5 @@ jobs:
           $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/install.ps1"
           & ([scriptblock]::Create((Invoke-RestMethod $url))) -Version $env:TAG -Agent all -Project
           foreach ($p in ".claude\skills", ".agents\skills", ".gemini\skills", ".github\skills") {
-            if (-not (Test-Path (Join-Path $dir "$p\ifc-query\SKILL.md"))) { throw "missing $p" }
+            if (-not (Test-Path (Join-Path $dir "$p\ifc\SKILL.md"))) { throw "missing $p" }
           }

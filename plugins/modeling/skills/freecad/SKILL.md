@@ -1,0 +1,83 @@
+---
+name: freecad
+description: Models buildings in FreeCAD with the BIM workbench (formerly Arch) - units and document set-up, site/building/level structure, parametric walls, structures, windows and doors, spaces, NativeIFC (editing an IFC file directly) versus the classic FreeCAD document, TechDraw drawings, IFC import/export settings, and automation with the Python console, macros and headless freecadcmd. Use when the user models or documents a building in FreeCAD, chooses between NativeIFC and the classic workflow, exports FreeCAD to IFC, or scripts FreeCAD. Not for Blender-based IFC authoring (bonsai-blenderbim) or IFC checks after export (data and coordination plugins).
+---
+
+# FreeCAD (BIM workbench)
+
+FreeCAD changes quickly: the Arch and BIM workbenches were merged, and NativeIFC moved
+from an add-on into the BIM workbench. Menu names and Python modules below differ
+between releases - **check your FreeCAD version** and its wiki page before relying on them.
+
+## Set-up
+
+* Set the **unit schema** (Preferences > General > Units) to metric mm or m before
+  modelling, and the BIM defaults (wall width, height, grid) in the BIM preferences.
+* Run the **BIM Setup** / project tool (check your version) to create the Site >
+  Building > Level (BuildingPart) tree. Every element must sit in a level.
+* Model near the origin; store the georeference on the Site and the IFC export
+  settings, not by moving geometry (`shared-coordinates`).
+* IFC needs **IfcOpenShell**. Most official builds bundle it; if import/export fails,
+  check *Python console* > `import ifcopenshell`.
+
+## Parametric objects
+
+| Object | Model it from | Notes |
+|---|---|---|
+| Wall | a line, sketch or face; width/height/align | Use multi-material for build-ups; join walls with *Add* |
+| Structure | a profile or sketch; length | Columns, beams, slabs; set the IFC type (role) |
+| Window / Door | a preset or a sketch with wire/frame/panel components | Set *Hosts* to the wall so the opening is cut |
+| Space | a solid or bounding walls | Gives areas; set name and number for room schedules |
+| Stairs, Roof, Rebar | dedicated tools | Rebar comes from the Reinforcement tools |
+| Equipment / Component | any solid | Last resort; always set the IFC class |
+
+* Keep objects parametric: edit the base sketch or properties, not a converted mesh.
+* Set the **IFC type** and **IFC properties** on every object; the export uses them.
+* Use **materials and multi-materials** from the BIM material tools, not only colours.
+* Avoid Part booleans on BIM objects: use *Add/Remove* so the result stays a wall or slab.
+
+## NativeIFC or classic document
+
+| | NativeIFC | Classic (.FCStd) |
+|---|---|---|
+| Source of truth | the .ifc file itself | the FreeCAD document; IFC is an export |
+| Best for | editing an IFC received from others, round-tripping without loss | new design with full parametric history |
+| Watch | not every FreeCAD tool writes back to IFC; save often and diff | export mapping decides what IFC gets |
+
+Choose one per file and say which in the project notes. Do not import an IFC into a
+classic document, edit it, and re-export it as if it were the original: GUIDs and data
+can be lost.
+
+## Drawings (TechDraw)
+
+* Make plans and sections with **BIM Section planes** and **BIM Views/Shape2DView**,
+  then place them on TechDraw pages from a company template (SVG title block).
+* Keep the scale and line styles in the template; dimension on the page.
+* Section views update with the model; recompute before printing.
+
+## IFC import and export
+
+1. Set the import/export preferences (IFC tab): schema (IFC2X3 or IFC4), export of
+   base quantities, faceted versus extruded geometry, and whether to export the
+   parametric model. Names and defaults vary - check your version.
+2. Export the **Site/Building** object, not loose objects, so the spatial structure
+   comes through.
+3. Re-open the IFC in a viewer and check it with the data and coordination plugins.
+
+## Automation
+
+* Every GUI action echoes Python in the **Python console** (enable it in View > Panels):
+  copy those lines to build macros.
+* Store macros in the macro folder and keep them under version control.
+* Headless: `freecadcmd script.py` (or `FreeCADCmd` on Windows) runs without the GUI
+  for batch IFC export or conversion. GUI-only modules (TechDraw page export, view
+  providers) may not work headless.
+* Pattern: open document, `doc.recompute()`, then call the IFC exporter on the Site
+  object; the module path (for example `importers.exportIFC` or `exportIFC`) depends on
+  the version.
+
+## Units
+
+* FreeCAD stores lengths in mm internally whatever the unit schema shows; Python scripts
+  get mm values (or `Quantity` objects), so convert explicitly.
+* General unit checks: `cad-interop`.

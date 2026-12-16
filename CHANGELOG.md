@@ -7,11 +7,68 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ### Changed
 
+* The former `planning` plugin (ISO 19650, BEP, EIR, MIDP, naming, classification) is now
+  `management`; its command is `/management:bep`. `planning` now holds project scheduling.
+
+* data: `ifc-fundamentals`, `ifc-query`, `ifc-edit`, `ifc-create` and `ifc-export-mapping` merged
+  into one `ifc` skill (details in `references/`, all scripts in `scripts/`).
+
+* `cobie-handover` moved from data to the new operations plugin.
+
+* programming is one skill per API: `revit-addin-scaffold`, `revit-api-csharp`, `revit-lookup` and
+  `revit-testing` merged into `revit-api` (details in `references/`); `rhinocommon` and `rhino-mcp`
+  merged into `rhino-api`.
+
 * **Flat layout by work area (0.2.0):** seven plugins, `modeling`, `design`, `planning`,
   `coordination`, `data`, `programming` and `documents`, replace the earlier tool-named
   plugins. Install with `/plugin install <group>@bim-skills`. Skill names are unchanged.
 
 ### Added
+
+* documents: `technical-writing` (READMEs, guides, API reference, architecture docs, ADRs,
+  runbooks, release notes) and `test-documentation` (test plans, test cases, UAT, bug reports,
+  test summary reports).
+
+* **marketing** plugin: `marketing-plan`, `content-marketing`, `video-production`,
+  `programmatic-video` (Remotion, Motion Canvas, Manim, gifenc, ffmpeg), `ai-voice-audio`
+  (Whisper, F5-TTS, Coqui TTS, Bark, RVC, OpenVoice).
+* design: `ui-ux-design`, `web-ui-components` (shadcn/ui and animated collections, Motion,
+  anime.js, Lottie, Two.js, Konva, Lume).
+
+* **hr** plugin: `recruitment`, `onboarding-offboarding`, `performance-review`, `hr-policy`.
+* documents: `meeting-notes`. infrastructure: `ai-security`, `it-governance`.
+* Units: a shared units checklist in `cad-interop`, and a short Units section with the
+  tool-specific traps in each modelling, data, civil, analysis and design skill.
+
+* **planning** plugin (scheduling): `scheduling-fundamentals`, `primavera-p6`, `ms-project`,
+  `scheduling-tools`, `schedule-quality-check` (`schedule_check.py` for P6 XER and MS Project XML,
+  DCMA-style metrics), `schedule-updating`, `delay-analysis`.
+
+* **civil** plugin: `ifc-infrastructure` (`ifc_alignment_info.py`), `gis-bim` (`georef_check.py`),
+  `alignment-corridor` (`landxml_alignment.py`), `bridge-bim`, `earthworks` (`cut_fill.py`).
+* **infrastructure** plugin (IT): `devops-ci-cd`, `it-support`, `help-desk`, `software-deployment`,
+  `license-management`, `cde-administration`, `workstation-standards`, `backup-security`.
+* **digital** plugin: `digital-strategy`, `ai-in-aec`, `llm-bim-agents`, `innovation-proposal`,
+  `tech-radar-aec`, `technology-adoption`, `training-program`, `knowledge-management`,
+  `low-code-automation`.
+* design: `rhino-modeling`, `render-engines`, `ai-render`, `illustrator`, `photoshop`, `indesign`.
+* modeling: `blender`, `freecad`, `formit`, `microstation-openroads`, `allplan`, `vectorworks`, `bricscad-bim`.
+
+* **operations** plugin: `fm-asset-data` (`asset_register.py`), `maintenance-planning`,
+  `digital-twin-architecture`, `iot-integration`, `brick-haystack` (`ifc_to_brick.py`), `space-management`.
+
+* **analysis** plugin: `embodied-carbon` (`carbon_from_ifc.py`), `energy-modeling`, `daylight-solar`,
+  `green-certification`, `structural-analysis-exchange`, `mep-calculations` (`mep_sizing.py`).
+
+* **construction** plugin: `quantity-takeoff` (`qto_from_ifc.py`), `cost-estimation`,
+  `4d-scheduling` (`link_schedule.py`), `site-logistics`, `field-bim`, `progress-tracking`,
+  `as-built-verification`.
+
+* programming: `autocad-api`, `civil3d-api`, `navisworks-api`.
+
+* modeling: `revit-modeling`, `revit-families`, `revit-documentation`, `revit-model-health`,
+  `autocad` (`dxf_audit.py`), `civil3d` (`landxml_summary.py`), `3dsmax`, `sketchup`, `archicad`,
+  `tekla-structures`, `shared-coordinates`, `cad-interop`.
 
 * **One-line installers** `install.sh` / `install.ps1` for Claude Code, Codex, Gemini CLI,
   GitHub Copilot, Cursor and OpenCode (auto-detect, `--plugin`, `--project`, `--uninstall`).

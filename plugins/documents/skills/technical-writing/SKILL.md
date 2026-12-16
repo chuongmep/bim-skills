@@ -1,0 +1,58 @@
+---
+name: technical-writing
+description: Writes technical documentation that readers can act on - choosing the type (tutorial, how-to guide, reference, explanation), READMEs, installation and user guides, API and CLI reference, architecture and design documents, decision records (ADR), runbooks and troubleshooting guides, release notes and changelogs, with audience analysis, task-based structure, exact commands and code examples that run, diagrams, versioning, docs-as-code in Markdown and review for accuracy. Use when the user writes or improves a README, user manual, API docs, architecture or design doc, ADR, runbook, release notes or any software or system documentation. Not for business reports and procedures on a Word template (document-writer) or test plans and test reports (test-documentation).
+---
+
+# Technical writing
+
+## 1. Pick the type
+
+| Type | Reader's need | Shape |
+|---|---|---|
+| Tutorial | Learn by doing, first time | One path, every step, a working result |
+| How-to guide | Do a specific task | Goal, prerequisites, numbered steps, result check |
+| Reference | Look up exact facts | Complete, consistent entries (parameters, types, defaults, errors) |
+| Explanation | Understand why | Concepts, trade-offs, diagrams; no step lists |
+
+Keep the types apart: a reference page full of tutorials is hard to scan, a tutorial full
+of options loses the learner. Put each fact in one place and link to it.
+
+## 2. Common documents
+
+| Document | Must contain |
+|---|---|
+| README | What it is, who it is for, install, a minimal working example, where to go next, licence |
+| Installation guide | Supported platforms and versions, prerequisites, steps, verify, uninstall, common errors |
+| User guide | Tasks in the order users meet them, screenshots only where the UI is unclear |
+| API / CLI reference | Every endpoint or command: purpose, syntax, parameters (type, default, required), example, output, errors, exit codes |
+| Architecture / design doc | Context, goals and non-goals, components and data flow (`diagrams`), interfaces, alternatives considered, risks, open questions |
+| ADR | Context, decision, options, consequences, status, date; one decision per record |
+| Runbook | Trigger, impact, checks, step-by-step fix, rollback, escalation, verification |
+| Release notes | Per version: added, changed, fixed, removed, breaking changes with migration steps |
+
+## 3. Write
+
+* Start from the reader: role, prior knowledge, goal. State prerequisites up front.
+* Titles say the task: "Export a schedule to Excel", not "Export functionality".
+* One action per numbered step; put the expected result after the step that produces it.
+* Exact names in code format: commands, files, settings, UI labels as they appear.
+* Code examples are complete, minimal and tested; show the output; no `...` in commands
+  the reader must run. Mark placeholders clearly (`YOUR_PROJECT_ID`).
+* Warnings before the step they apply to, not after.
+* Present tense, active voice, second person; short sentences; define each acronym once.
+* Diagrams for structure and flow (`diagrams`); tables for comparisons and parameters.
+
+## 4. Docs as code
+
+* Markdown next to the code, reviewed in the same pull request as the change.
+* Version docs with the product; mark features with the version they appeared in.
+* Check links and run code samples in CI where possible; keep a style guide and glossary
+  (`translation-glossary` for multilingual docs).
+
+## 5. Review before publishing
+
+* [ ] Followed by someone new to it, on a clean machine, without help
+* [ ] Every command and example runs as written; versions and paths are current
+* [ ] Matches the product's actual behaviour, names and defaults
+* [ ] Prerequisites, errors and rollback covered
+* [ ] Links work; owner and last-reviewed date set

@@ -1,0 +1,92 @@
+---
+name: ms-project
+description: Builds and maintains construction schedules in Microsoft Project desktop - auto-scheduled tasks, project, task and resource calendars, summary tasks and outline as WBS, links and lags, constraints and deadlines, durations, task types and effort-driven scheduling, resources and costs, baselines, tracking against a status date, views and filters for critical path and slack, reports, MSPDI XML export for exchange and checking, differences from Project for the web and Planner, and common errors. Use when the user creates, reviews, updates or exports a schedule in MS Project (.mpp or XML). Not for CPM theory (scheduling-fundamentals), DCMA-style checks (schedule-quality-check) or Primavera (primavera-p6).
+---
+
+# Microsoft Project for construction schedules
+
+Concepts (logic, float, calendars, baselines) live in `scheduling-fundamentals`; this
+skill is how to do them well in MS Project desktop.
+
+## Set up
+
+| Setting | Do |
+|---|---|
+| Task mode | **Auto Scheduled** for every task (File > Options > Schedule: new tasks Auto). Manual tasks ignore logic and calendars; use them only for placeholders, then convert. |
+| Project calendar | Working days, hours per day and holidays of the site. Set *hours per day / week* in Options to match, or day durations convert wrongly. |
+| Task calendars | For work with different hours (night shifts, curing over weekends); tick *Scheduling ignores resource calendars* only on purpose. |
+| Resource calendars | Crew availability; they drive work when resources are assigned. |
+| Start date | Project Information: schedule from Start (not from Finish), status date set. |
+
+## Structure and logic
+
+* **Outline = WBS:** summary tasks by zone, level and trade; indent with Alt+Shift+Right.
+  Show the WBS code (or a custom outline code) and keep a stable activity ID in a text
+  field, because MS Project *ID* renumbers when rows move; *Unique ID* does not.
+* **Links on detail tasks only**, never on summary tasks. Every task has a predecessor
+  and a successor except start and finish milestones.
+* **Link types:** FS by default; SS/FF with a lag where work overlaps. Lags are in
+  working time unless typed as elapsed (`3ed`). Avoid negative lags; split the task.
+* **Constraints:** keep *As Soon As Possible* and drive dates with logic. Use a
+  **Deadline** for a contractual date (indicator when missed, affects slack) instead
+  of *Must Finish On*. Hard constraints only for fixed external dates, with a note.
+
+## Durations and resources
+
+* Durations in working days; estimated durations (`5d?`) are cleared before baseline.
+* **Task type:** Fixed Duration for most construction tasks (duration from the method,
+  not from crew size); Fixed Work / effort-driven only when crew size really changes
+  duration. Turn off *effort driven* by default to avoid surprises when assigning.
+* **Resources and costs** are worth it when you need histograms, crew levelling or cost
+  loading for an S-curve; otherwise use a text field for trade/crew and keep it light.
+  Do not level automatically; review over-allocations and fix by logic. Costs: see
+  `cost-estimation`.
+
+## Baseline and tracking
+
+* **Set Baseline** (Project > Set Baseline) once logic is checked and approved. Baseline
+  1-10 can hold revisions; record which number is the approved baseline. *Clear
+  Baseline* only for errors before approval.
+* **Status date** (Project Information) = data date. Update with *Update Project* or the
+  Tracking table: actual start, actual finish, remaining duration. Prefer actuals and
+  remaining duration over typing % complete, which recalculates remaining duration
+  from the original estimate.
+* Options > Advanced > Calculation: move completed parts after status date back,
+  move incomplete parts before status date forward, so nothing is planned in the past.
+* Update cycle and reporting: `schedule-updating`.
+
+## Views and reports
+
+| Need | How |
+|---|---|
+| Critical path | Gantt Chart Format > Critical Tasks; filter *Critical*; set *tasks are critical if slack is less than or equal to* 0 (Options > Advanced) |
+| Several critical paths | Options > Advanced > *Calculate multiple critical paths* |
+| Float | Insert *Total Slack* and *Free Slack* columns; group or sort by Total Slack |
+| Driving logic | Task Path (Format tab) highlights driving predecessors |
+| Variance | Tracking Gantt; table *Variance*; Start/Finish Variance columns |
+| Reports | Report tab (Critical Tasks, Late Tasks, Cost Overview), or export to Excel and use `spreadsheet-builder` |
+
+## Exchange and checking
+
+* **File > Save As > XML (MSPDI)** carries tasks, links, lags, calendars, constraints,
+  baselines and resources; it is the format `schedule-quality-check` reads and that
+  P6, Asta, Synchro and Navisworks import (see `scheduling-tools`).
+* Export a CSV with ID, name, start, finish for `4d-scheduling`.
+* Keep the .mpp as master; send PDF with the legend, status date and baseline named.
+
+## Desktop vs online
+
+Project for the web and Planner have fewer scheduling features (calendars, constraint
+types, baselines, XML export differ). Check current Microsoft offerings and plans
+before choosing them for a contract schedule; most contract submissions require
+the desktop file or XML.
+
+## Common errors
+
+| Symptom | Cause / fix |
+|---|---|
+| Task does not move with its predecessor | Manually scheduled, or a constraint; set Auto and ASAP |
+| Strange durations like 0.6d | Hours per day in Options does not match the calendar |
+| Critical path breaks | Open ends, constraints, or *Mark on track* used instead of actuals |
+| Dates jump after assigning resources | Effort-driven task type; set Fixed Duration |
+| Progress in the future / work left in the past | Status date missing; reschedule incomplete work after status date |

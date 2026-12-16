@@ -1,6 +1,6 @@
 ---
 name: document-writer
-description: Plans, writes and checks Word documents (.docx) on an organisation's own template - reports, proposals, procedures and SOPs, policies and manuals, memos, specifications and meeting minutes - with document control, consistent styles and headings, plain clear writing, and a final check for styles outside the template, fake headings and leftover placeholders. Use when the user asks to write, draft, restructure or review a document, report, manual, procedure, memo or proposal, especially for a company or client. Not for slides (presentation-deck).
+description: Plans, writes and checks Word documents (.docx) on an organisation's own template - reports, proposals, procedures and SOPs, policies and manuals, memos and specifications - with document control, consistent styles and headings, plain clear writing, and a final check for styles outside the template, fake headings and leftover placeholders. Use when the user asks to write, draft, restructure or review a document, report, manual, procedure, memo or proposal, especially for a company or client. Not for slides (presentation-deck), meeting minutes (meeting-notes), software and system documentation (technical-writing) or test plans and reports (test-documentation).
 ---
 
 # Document writer

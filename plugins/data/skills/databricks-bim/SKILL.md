@@ -84,3 +84,9 @@ and `guid` keys.
   SQL warehouse. Grant access per project with Unity Catalog permissions.
 * Model files can be confidential: keep them in a volume with restricted grants, and
   do not copy them to notebooks' local storage longer than needed.
+
+## Units
+
+* Normalise all length, area and volume columns to SI in the silver layer and keep the
+  source unit and factor as columns for audit.
+* General unit checks: `cad-interop`.

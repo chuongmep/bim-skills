@@ -70,3 +70,9 @@ without it.
 * Use row-level security when the report is shared across companies.
 * Publish to a workspace and schedule the refresh after the model export. Hand over
   with a short data dictionary listing each table, its source and refresh time.
+
+## Units
+
+* Convert units in the data model (Power Query) before visuals, not in individual measures,
+  so every visual uses the same SI values.
+* General unit checks: `cad-interop`.

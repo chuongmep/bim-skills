@@ -13,17 +13,17 @@ import pytest
 from conftest import load_script
 
 SKILLS = "plugins/data/skills"
-summary = load_script(f"{SKILLS}/ifc-query/scripts/ifc_summary.py")
-query = load_script(f"{SKILLS}/ifc-query/scripts/ifc_query.py")
-bulk_edit = load_script(f"{SKILLS}/ifc-edit/scripts/ifc_bulk_edit.py")
-from_spec = load_script(f"{SKILLS}/ifc-create/scripts/ifc_from_spec.py")
+summary = load_script(f"{SKILLS}/ifc/scripts/ifc_summary.py")
+query = load_script(f"{SKILLS}/ifc/scripts/ifc_query.py")
+bulk_edit = load_script(f"{SKILLS}/ifc/scripts/ifc_bulk_edit.py")
+from_spec = load_script(f"{SKILLS}/ifc/scripts/ifc_from_spec.py")
 ids_build = load_script(f"{SKILLS}/ids-authoring/scripts/ids_from_spec.py")
 bcf_tool = load_script(f"{SKILLS}/bcf-workflow/scripts/bcf_tool.py")
-cobie = load_script(f"{SKILLS}/cobie-handover/scripts/cobie_extract.py")
+cobie = load_script("plugins/operations/skills/cobie-handover/scripts/cobie_extract.py")
 ROOT = Path(__file__).resolve().parents[1]
 
 
-# --------------------------------------------------------------------------- ifc-query
+# --------------------------------------------------------------------------- ifc
 def test_summary_reports_structure(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert summary.main([str(sample_ifc), "--format", "json"]) == 0
     data = json.loads(capsys.readouterr().out)
@@ -70,7 +70,7 @@ def test_query_rejects_bad_selector(sample_ifc: Path) -> None:
     assert query.main([str(sample_ifc), "IfcWall, ===="]) == 2
 
 
-# --------------------------------------------------------------------------- ifc-edit
+# --------------------------------------------------------------------------- ifc
 def test_bulk_edit_sets_property_on_copy(sample_ifc_copy: Path, tmp_path: Path) -> None:
     out = tmp_path / "fixed.ifc"
     args = [
@@ -122,9 +122,9 @@ def test_bulk_edit_guards(sample_ifc_copy: Path) -> None:
     assert len(ifcopenshell.open(str(sample_ifc_copy)).by_type("IfcWall")) == 4
 
 
-# --------------------------------------------------------------------------- ifc-create
+# --------------------------------------------------------------------------- ifc
 def test_from_spec_builds_valid_model(tmp_path: Path) -> None:
-    spec = ROOT / SKILLS / "ifc-create/templates/building-spec.json"
+    spec = ROOT / SKILLS / "ifc/templates/building-spec.json"
     out = tmp_path / "spec.ifc"
     assert from_spec.main([str(spec), "-o", str(out)]) == 0
     model = ifcopenshell.open(str(out))

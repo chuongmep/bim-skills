@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Install bim-skills into the skills folder of one or more AI coding agents.
 #
-#   curl -fsSL https://github.com/<owner>/bim-skills/releases/latest/download/install.sh | bash
+#   curl -fsSL https://github.com/chuongmep/bim-skills/releases/latest/download/install.sh | bash
 #   curl -fsSL .../install.sh | bash -s -- --agent codex --plugin data --plugin coordination
 #   ./install.sh --agent all            # from a clone: installs the skills of this checkout
 #
 # Run with --help for every option.
 set -euo pipefail
 
-REPO="${BIM_SKILLS_REPO:-__REPO__}"   # the release workflow stamps owner/name here
+REPO="${BIM_SKILLS_REPO:-chuongmep/bim-skills}"   # a fork's release workflow stamps its own name
 VERSION="latest"
 SCOPE="user"
 SOURCE=""
@@ -23,8 +23,8 @@ Usage: install.sh [options]
 
   -a, --agent NAME    claude | codex | gemini | copilot | cursor | opencode | agents | all
                       (repeatable; default: every agent found on this machine, else claude)
-  -p, --plugin NAME   only skills of this plugin (repeatable): modeling design planning
-                      coordination data programming documents (default: all)
+  -p, --plugin NAME   only skills of this plugin (repeatable): modeling design planning management
+                      coordination data analysis construction operations civil programming infrastructure digital documents hr marketing (default: all)
       --project       install into the current folder (.claude/skills, ...) instead of $HOME
   -v, --version TAG   release tag, e.g. v0.2.0 (default: latest)
       --source DIR    install from a local clone or extracted bundle instead of downloading
@@ -90,9 +90,6 @@ if [ -z "$SOURCE" ] && [ -n "$SCRIPT_DIR" ] && [ -d "$SCRIPT_DIR/plugins" ]; the
   SOURCE="$SCRIPT_DIR"
 fi
 if [ -z "$SOURCE" ]; then
-  if [ "$REPO" = "__REPO__" ]; then
-    echo "error: no repository known; pass --repo owner/name or --source DIR" >&2; exit 2
-  fi
   if [ "$VERSION" = "latest" ]; then
     URL="https://github.com/$REPO/releases/latest/download/bim-skills.tar.gz"
   else

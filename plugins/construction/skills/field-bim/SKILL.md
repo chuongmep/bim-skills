@@ -1,0 +1,60 @@
+---
+name: field-bim
+description: Brings BIM to the construction site - choosing field tools (Autodesk Construction Cloud Build, Dalux, Trimble Connect, BIMcollab, Revizto, viewer apps), preparing light field models and sheets, offline use on tablets, setting out from the model with total stations, site issues and inspections linked to model elements, checklists, and getting field data back to the design team as BCF. Use when the user sets up BIM for site teams, prepares models for tablets, plans model-based setting out, or organises site issues and inspections. Not for clash coordination in design (coordination plugin) or progress measurement (progress-tracking).
+---
+
+# Field BIM
+
+## 1. Decide what the site needs
+
+Ask the site team first, not the BIM team: which questions they answer daily (where is
+this sleeve, what is the latest drawing, what is the wall type here) and which device
+they use. Typical uses:
+
+| Use | What the field needs |
+|---|---|
+| View drawings and model | Latest issued sheets and a light federated model, offline |
+| Issues and snags | Issue linked to a location or element, with photos, assignee and due date |
+| Inspections and checklists | Forms per work type (pre-pour, MEP install, fire stopping) with signatures |
+| Setting out | Points exported from the model to the total station |
+| Measure and check | Dimensions and elevations in the model, compared on site |
+
+## 2. Choose the tool
+
+Pick one platform for the project, matching the CDE where possible (for example ACC Build
+with ACC Docs; Trimble Connect with Tekla; Dalux, BIMcollab or Revizto as tool-neutral
+options). Check: offline mode, IFC and native model support, BCF in and out, forms,
+user licences for subcontractors, and data export at the end of the project.
+
+## 3. Prepare models and sheets for the field
+
+* Only **issued** (published, status A or as the CDE defines) models and sheets go to the
+  field; work in progress never does.
+* Make the field model light: remove furniture, detail families and links that the site
+  does not need; split by zone or level for large projects.
+* Keep the properties the site asks for (type, fire rating, system, mark) and drop the rest.
+* Name views for the site (`L03 Zone B - MEP`), not for the designer.
+
+## 4. Setting out from the model
+
+1. Agree the control points and coordinate system with the surveyor
+   (`shared-coordinates`).
+2. Export points from the model (grid intersections, sleeves, anchor points, hangers)
+   with IDs and descriptions, in the surveyor's format (CSV, or the total station
+   software such as Trimble Field Points or Leica).
+3. Set out, record the as-set points, and send back the deviations above tolerance.
+
+## 5. Issues and inspections
+
+* Every issue: location or element, photo, description, discipline, assignee, due date,
+  status. Use one status workflow across the project.
+* Issues that need design answers go back as **BCF** or as an RFI (coordination plugin),
+  not as screenshots in email.
+* Inspection forms are linked to zones and tasks, so the record can be found by location
+  at handover.
+
+## 6. Make it stick
+
+Short training per role, a single page "how we use the model on site", and a weekly
+check of open issues in the site meeting. The measure of success is decisions made from
+the model on site, not the number of tablets.

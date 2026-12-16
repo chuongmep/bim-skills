@@ -1,0 +1,20 @@
+{
+  "name": "marketing",
+  "version": "0.2.0",
+  "description": "Marketing for any organisation: marketing plans, content and case studies, video production, programmatic video and GIFs with code, and AI voice and audio.",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "marketing",
+    "content",
+    "social-media",
+    "video",
+    "remotion",
+    "manim",
+    "tts",
+    "whisper",
+    "voice"
+  ]
+}

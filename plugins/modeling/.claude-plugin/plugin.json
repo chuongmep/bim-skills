@@ -1,16 +1,27 @@
 {
   "name": "modeling",
   "version": "0.2.0",
-  "description": "Model authoring for BIM: native IFC modelling in Bonsai (BlenderBIM).",
+  "description": "Model authoring across tools: Revit (modelling, families, documentation, model health), AutoCAD, Civil 3D, 3ds Max, SketchUp, Archicad, Tekla Structures, Bonsai, Blender, FreeCAD, FormIt, MicroStation/OpenRoads, Allplan, Vectorworks and BricsCAD BIM, plus shared coordinates and CAD/BIM exchange, with DXF and LandXML check scripts.",
   "author": {
     "name": "bim-skills contributors"
   },
   "license": "MIT",
   "keywords": [
     "modeling",
+    "revit",
+    "autocad",
+    "civil3d",
+    "3dsmax",
+    "sketchup",
+    "archicad",
+    "tekla",
     "bonsai",
-    "blenderbim",
-    "ifc",
-    "authoring"
+    "blender",
+    "freecad",
+    "formit",
+    "microstation",
+    "allplan",
+    "vectorworks",
+    "bricscad"
   ]
 }

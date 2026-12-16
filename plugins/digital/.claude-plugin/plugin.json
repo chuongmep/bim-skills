@@ -1,0 +1,22 @@
+{
+  "name": "digital",
+  "version": "0.2.0",
+  "description": "Digital transformation in AEC: digital strategy, innovation and AI use cases, LLM agents on BIM data, innovation proposals, technology radar, technology adoption, training programmes, knowledge management and low-code automation.",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "digital",
+    "innovation",
+    "ai",
+    "llm",
+    "agents",
+    "digital-strategy",
+    "tech-radar",
+    "training",
+    "adoption",
+    "knowledge-management",
+    "low-code"
+  ]
+}
