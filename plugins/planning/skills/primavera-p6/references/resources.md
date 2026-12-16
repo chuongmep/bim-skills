@@ -72,9 +72,10 @@ Use `PrimaveraXERFileReader().readAll(...)` to get every project (check).
 * Durations and float in `TASK` are stored in hours. Convert to days with the activity
   calendar's hours per day, not a fixed 8.
 
-## New projects (second half of 2026)
+## New projects (2026)
 
-Young projects: check recent activity, issues and license before depending on one.
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
 
 ### Also useful
 

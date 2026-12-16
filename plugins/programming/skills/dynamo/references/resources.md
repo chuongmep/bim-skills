@@ -128,3 +128,14 @@ Ribbon and launcher tools that run `.dyn` files for end users:
 | [DynamoDS/DynamoDictionary](https://github.com/DynamoDS/DynamoDictionary) | Official Dynamo node dictionary source |
 | [DynamoDS/DSIronPython3](https://github.com/DynamoDS/DSIronPython3) | Official IronPython3 engine package/extension for Dynamo |
 | [DynamoDS/ExportSampleImagesViewExtension](https://github.com/DynamoDS/ExportSampleImagesViewExtension) | Official Dynamo view extension sample |
+
+## New projects (2026)
+
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
+
+### Also useful
+
+| Repository | Use | Created |
+|---|---|---|
+| [aussieBIMguru/Pickles](https://github.com/aussieBIMguru/Pickles) | C# zero-touch node package for Dynamo for Revit | 2026-06 |

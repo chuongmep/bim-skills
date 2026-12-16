@@ -6,18 +6,7 @@
   <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/chuongmep/bim-skills/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&labelColor=151515&color=b8281e"></a>
   <a href="../../releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/chuongmep/bim-skills?logo=github&labelColor=151515&color=b8281e"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-b8281e?labelColor=151515"></a>
-  <img alt="142 skills in 16 plugins" src="https://img.shields.io/badge/skills-142_in_16_plugins-b8281e?labelColor=151515">
-</p>
-<p>
   <a href="https://agentskills.io"><img alt="Agent Skills format" src="https://img.shields.io/badge/Agent_Skills-open_format-b8281e?labelColor=151515"></a>
-  <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-b8281e?labelColor=151515&logo=claude&logoColor=white">
-  <img alt="Works with Codex, Gemini CLI, Copilot, Cursor, OpenCode" src="https://img.shields.io/badge/also-Codex_%C2%B7_Gemini_%C2%B7_Copilot_%C2%B7_Cursor_%C2%B7_OpenCode-b8281e?labelColor=151515">
-</p>
-<p>
-  <img alt="IFC 2x3, 4, 4.3" src="https://img.shields.io/badge/IFC-2x3_%C2%B7_4_%C2%B7_4.3-b8281e?labelColor=151515">
-  <img alt="IDS 1.0, BCF 2.1" src="https://img.shields.io/badge/IDS_1.0-BCF_2.1-b8281e?labelColor=151515">
-  <img alt="ISO 19650" src="https://img.shields.io/badge/ISO-19650-b8281e?labelColor=151515">
-  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-b8281e?labelColor=151515&logo=python&logoColor=white">
 </p>
 
 **Give your AI agent the know-how of a whole BIM team.**<br>

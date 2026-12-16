@@ -22,14 +22,17 @@ maintained and matches your software version and license needs before depending 
 | [ixmilia/dxf](https://github.com/ixmilia/dxf) | .NET library for reading and writing DXF |
 | [paireks/dotbim](https://github.com/paireks/dotbim) | Minimalist open BIM file format with libraries |
 
-## New projects (second half of 2026)
+## New projects (2026)
 
-Young projects: check recent activity, issues and license before depending on one.
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
 
 ### Core
 
 | Repository | Use | Created |
 |---|---|---|
+| [HakanSeven12/OpenCADStudio](https://github.com/HakanSeven12/OpenCADStudio) | Open-source Rust CAD with DWG/DXF support | 2026-03 |
+| [hakanaktt/acadrust](https://github.com/hakanaktt/acadrust) | Pure Rust library to read and write DXF/DWG | 2026-01 |
 | [ingelibre/ingecad](https://github.com/ingelibre/ingecad) | Free Linux 2D DWG/DXF CAD with faithful DWG round-trip | 2026-07 |
 | [daugf2527/maiyulao-cad](https://github.com/daugf2527/maiyulao-cad) | Rust DWG/DXF MCP server and CLI for drawing edit/measure | 2026-12 |
 | [OpenAEC-Foundation/ifccad](https://github.com/OpenAEC-Foundation/ifccad) | Open CAD drawing model with DXF/DWG conversion | 2026-08 |
@@ -39,5 +42,7 @@ Young projects: check recent activity, issues and license before depending on on
 | Repository | Use | Created |
 |---|---|---|
 | [NewbimAI/NewbimAI-CADViewer](https://github.com/NewbimAI/NewbimAI-CADViewer) | Local DWG/DXF WebGL viewer with entity statistics | 2026-10 |
+| [volodymyr4509/kulmanlab](https://github.com/volodymyr4509/kulmanlab) | Free browser DXF editor, no install; no clear license | 2026-05 |
+| [MusaCAD/MusaCAD](https://github.com/MusaCAD/MusaCAD) | Open-source 2D CAD with DXF and headless automation | 2026-06 |
 | [aileron-tech/dwg2png](https://github.com/aileron-tech/dwg2png) | DWG/DXF ingestion to PNG/SVG for AI pipelines; no clear license | 2026-06 |
 | [TNYCL/cadkit](https://github.com/TNYCL/cadkit) | Pure Rust DWG/DGN/DXF/CityGML reader and writer | 2026-10 |

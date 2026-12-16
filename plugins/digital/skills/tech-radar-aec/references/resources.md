@@ -15,9 +15,10 @@ maintained and matches your software version and license needs before depending 
 |---|---|
 | [awesome-aeco/Awesome-AECO](https://github.com/awesome-aeco/Awesome-AECO) | Curated open-source AECO tools list |
 
-## New projects (second half of 2026)
+## New projects (2026)
 
-Young projects: check recent activity, issues and license before depending on one.
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
 
 ### Core
 

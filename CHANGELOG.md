@@ -5,6 +5,15 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+### Added
+
+* 40 skills: the "New projects" section in `references/resources.md` now covers all of 2026
+  and gains 86 more repositories (MCP servers for Revit, AutoCAD, FreeCAD, Grasshopper,
+  CesiumJS; official APS and Cesium agent skills; DWG/IFC/point-cloud libraries; takeoff
+  and estimating tools), screened for activity and fake listings.
+
+* README: four badges instead of eleven.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

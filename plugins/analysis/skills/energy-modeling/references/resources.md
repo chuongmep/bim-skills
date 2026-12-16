@@ -16,9 +16,16 @@ maintained and matches your software version and license needs before depending 
 | [ladybug-tools/butterfly](https://github.com/ladybug-tools/butterfly) | Python API for OpenFOAM CFD building simulations |
 | [eddes/buildingphysics](https://github.com/eddes/buildingphysics) | Book code: building physics applications in Python |
 
-## New projects (second half of 2026)
+## New projects (2026)
 
-Young projects: check recent activity, issues and license before depending on one.
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
+
+### Core
+
+| Repository | Use | Created |
+|---|---|---|
+| [bbrannon4/OpenBSE](https://github.com/bbrannon4/OpenBSE) | Open-source building energy simulation engine for scripting | 2026-02 |
 
 ### Also useful
 

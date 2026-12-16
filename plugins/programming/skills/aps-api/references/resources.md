@@ -25,12 +25,15 @@ maintained and matches your software version and license needs before depending 
 | [autodesk-platform-services/ssa-manager-sample](https://github.com/autodesk-platform-services/ssa-manager-sample) | Official sample managing APS Secure Service Accounts |
 | [autodesk-platform-services/aps-dataexchange-connector](https://github.com/autodesk-platform-services/aps-dataexchange-connector) | Official sample connector using Data Exchange SDK |
 
-## New projects (second half of 2026)
+## New projects (2026)
 
-Young projects: check recent activity, issues and license before depending on one.
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
 
 ### Core
 
 | Repository | Use | Created |
 |---|---|---|
+| [autodesk-platform-services/skills](https://github.com/autodesk-platform-services/skills) | Official APS agent skills for Flow, Forma, Fusion | 2026-04 |
+| [autodesk-platform-services/aps-mcp-app-example](https://github.com/autodesk-platform-services/aps-mcp-app-example) | Official APS example MCP server with MCP Apps; no clear license | 2026-01 |
 | [autodesk-platform-services/aps-mcp-auth-examples](https://github.com/autodesk-platform-services/aps-mcp-auth-examples) | Official APS reference for MCP server authentication | 2026-08 |

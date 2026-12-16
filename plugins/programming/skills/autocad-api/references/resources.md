@@ -22,15 +22,25 @@ maintained and matches your software version and license needs before depending 
 | [Jsweb-Tech/AutoCAD](https://github.com/Jsweb-Tech/AutoCAD) | Python ActiveX interface library for AutoCAD |
 | [ADN-DevTech/coreconsolerunner](https://github.com/ADN-DevTech/coreconsolerunner) | Official ADN NUnit test runner via CoreConsole |
 
-## New projects (second half of 2026)
+## New projects (2026)
 
-Young projects: check recent activity, issues and license before depending on one.
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
+
+### Core
+
+| Repository | Use | Created |
+|---|---|---|
+| [LokmenoWer/best-cad-mcp](https://github.com/LokmenoWer/best-cad-mcp) | AutoCAD MCP server for drawing, querying, plotting | 2026-06 |
+| [splrad/LayerScape](https://github.com/splrad/LayerScape) | Modular C# productivity toolset for AutoCAD | 2026-03 |
+| [bimwright/dwg-mcp](https://github.com/bimwright/dwg-mcp) | Local MCP gateway for AutoCAD 2022-2027 with C# scripting | 2026-05 |
 
 ### Also useful
 
 | Repository | Use | Created |
 |---|---|---|
 | [beiming183-cloud/AutoCAD-MCP](https://github.com/beiming183-cloud/AutoCAD-MCP) | AutoCAD automation MCP with headless DXF support | 2026-07 |
+| [Igualguana/AUTOCAD-ELECTRICAL-MCP](https://github.com/Igualguana/AUTOCAD-ELECTRICAL-MCP) | MCP server for AutoCAD Electrical automation | 2026-04 |
 | [ed-fos/autocad-mcp](https://github.com/ed-fos/autocad-mcp) | AutoCAD 2027 in-process add-in exposing 150+ MCP tools | 2026-09 |
 | [luomufanye-cloud/draftseal](https://github.com/luomufanye-cloud/draftseal) | AI CAD skill and MCP for AutoCAD DWG and DXF revisions; no clear license | 2026-11 |
 | [andyluu98/vn-autocad-claude](https://github.com/andyluu98/vn-autocad-claude) | Vietnamese-friendly AutoCAD MCP server for Claude | 2026-06 |

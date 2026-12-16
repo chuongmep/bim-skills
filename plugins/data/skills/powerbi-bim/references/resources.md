@@ -18,9 +18,10 @@ maintained and matches your software version and license needs before depending 
 | [TabularEditor/TabularEditor](https://github.com/TabularEditor/TabularEditor) | Edit Power BI tabular semantic models |
 | [autodesk-platform-services/aps-model-clash-powerbi](https://github.com/autodesk-platform-services/aps-model-clash-powerbi) | Official sample: ACC/BIM 360 clash data in Power BI |
 
-## New projects (second half of 2026)
+## New projects (2026)
 
-Young projects: check recent activity, issues and license before depending on one.
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
 
 ### Core
 

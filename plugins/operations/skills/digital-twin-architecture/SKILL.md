@@ -61,3 +61,7 @@ one building with real data before a portfolio decision.
 Phase 1: one building, one or two use cases, data foundation (asset register, semantic
 model, data pipeline). Phase 2: more use cases and analytics. Phase 3: portfolio and
 automation. Each phase has success measures from the use cases, reviewed before the next.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

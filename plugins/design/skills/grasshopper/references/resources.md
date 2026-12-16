@@ -21,12 +21,15 @@ maintained and matches your software version and license needs before depending 
 | [xarthurx/igMesh](https://github.com/xarthurx/igMesh) | Mesh processing plugin for Grasshopper |
 | [dalefugier/InstantMeshes](https://github.com/dalefugier/InstantMeshes) | Field-aligned remeshing inside Grasshopper |
 
-## New projects (second half of 2026)
+## New projects (2026)
 
-Young projects: check recent activity, issues and license before depending on one.
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
 
 ### Also useful
 
 | Repository | Use | Created |
 |---|---|---|
+| [brookstalley/cordyceps](https://github.com/brookstalley/cordyceps) | Grasshopper MCP bridge letting Claude drive definitions | 2026-01 |
 | [yuxuant2025/computational-design-toolkit](https://github.com/yuxuant2025/computational-design-toolkit) | GhPython parametric scripts from real architecture projects; no clear license | 2026-09 |
+| [aarcThom/Physalia](https://github.com/aarcThom/Physalia) | Open-source Grasshopper AI plugin | 2026-03 |

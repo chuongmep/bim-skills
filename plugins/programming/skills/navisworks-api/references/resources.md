@@ -16,9 +16,10 @@ maintained and matches your software version and license needs before depending 
 |---|---|
 | [awmcc90/NwLookup](https://github.com/awmcc90/NwLookup) | Navisworks object inspector, like RevitLookup |
 
-## New projects (second half of 2026)
+## New projects (2026)
 
-Young projects: check recent activity, issues and license before depending on one.
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
 
 ### Core
 

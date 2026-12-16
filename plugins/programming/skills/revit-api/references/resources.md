@@ -26,18 +26,22 @@ maintained and matches your software version and license needs before depending 
 | [lookup-foundation/LookupEngine](https://github.com/lookup-foundation/LookupEngine) | Reflection engine powering RevitLookup inspection |
 | [BIM-Advantage/RevitVSExtension](https://github.com/BIM-Advantage/RevitVSExtension) | Visual Studio templates for Revit add-ins 2018+ |
 
-## New projects (second half of 2026)
+## New projects (2026)
 
-Young projects: check recent activity, issues and license before depending on one.
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
 
 ### Core
 
 | Repository | Use | Created |
 |---|---|---|
+| [SquareZero-Inc/bibim-revit](https://github.com/SquareZero-Inc/bibim-revit) | Revit add-in generating C# from natural language; no clear license | 2026-04 |
 | [IOExtend/RvtIO](https://github.com/IOExtend/RvtIO) | Read Revit files without Revit, export IFC/JSON | 2026-10 |
 
 ### Also useful
 
 | Repository | Use | Created |
 |---|---|---|
+| [mcp-servers-for-revit/mcp-servers-for-revit](https://github.com/mcp-servers-for-revit/mcp-servers-for-revit) | C# Revit add-in example exposing API via MCP | 2026-02 |
+| [ryanzll/RevitTrueGltf](https://github.com/ryanzll/RevitTrueGltf) | High-fidelity Revit to glTF exporter | 2026-03 |
 | [laytonluo/RevitParameterInspector](https://github.com/laytonluo/RevitParameterInspector) | Inspect Revit elements, parameters, geometry with AI-ready exports | 2026-07 |

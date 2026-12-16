@@ -19,9 +19,10 @@ maintained and matches your software version and license needs before depending 
 | [hlorus/CAD_Sketcher](https://github.com/hlorus/CAD_Sketcher) | Constraint-based CAD sketcher for Blender |
 | [carson-katri/geometry-script](https://github.com/carson-katri/geometry-script) | Script Blender Geometry Nodes in Python |
 
-## New projects (second half of 2026)
+## New projects (2026)
 
-Young projects: check recent activity, issues and license before depending on one.
+Created in 2026. Young projects: check recent activity, issues and license before
+depending on one.
 
 ### Core
 
@@ -36,4 +37,7 @@ Young projects: check recent activity, issues and license before depending on on
 
 | Repository | Use | Created |
 |---|---|---|
+| [djeada/blender-mcp-server](https://github.com/djeada/blender-mcp-server) | Blender MCP server with typed tools and recipes | 2026-02 |
+| [youichi-uda/blender-mcp-pro](https://github.com/youichi-uda/blender-mcp-pro) | Blender MCP server with 100+ tools; no clear license | 2026-03 |
+| [carlosh7/blender-mcp](https://github.com/carlosh7/blender-mcp) | Blender MCP server with 223 modelling tools | 2026-05 |
 | [robDL89/Bilocus](https://github.com/robDL89/Bilocus) | Live link between Revit and Blender, bake DirectShape; no clear license | 2026-09 |
