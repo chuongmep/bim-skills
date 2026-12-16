@@ -25,6 +25,11 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ### Added
 
+* Daily BIM work: modeling `point-cloud-processing`, `scan-to-bim`, `lod-loin-guide`,
+  `template-setup`; coordination `model-diff` (`ifc_diff.py`), `rfi-writer`, `transmittal`;
+  design `area-calculation`, `building-codes`; data `speckle`, `schedule-excel-roundtrip`;
+  programming `dynamo`, `pyrevit`.
+
 * programming: `aps-api` (Autodesk Platform Services: tokens, Data Management, Model Derivative, ACC).
 
 * documents: `technical-writing` (READMEs, guides, API reference, architecture docs, ADRs,

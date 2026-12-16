@@ -1,0 +1,74 @@
+---
+name: template-setup
+description: Sets up and maintains a Revit project template (RTE) - what belongs in it (units, browser organisation, view templates, object, line and fill styles, text and dimension types, annotation families, title blocks, schedules, shared and project parameters, phases, workset defaults, DWG and IFC export mappings, starting view) and what does not, naming, discipline variants, the yearly version upgrade, change control with release notes, Transfer Project Standards caveats, and testing with a sample project. Use when the user builds, audits, upgrades or rolls out a Revit template. Not for modelling in a project (revit-modeling), families (revit-families) or sheets and views in a project (revit-documentation).
+---
+
+# Revit template setup
+
+## 1. What belongs in the template
+
+| Area | Contents |
+|---|---|
+| Units | Length, area, volume, angle, slope; rounding and symbols per discipline |
+| Browser organisation | Views and sheets grouped by parameters (for example `View_Discipline`, `View_Purpose`) |
+| View templates | Plans, RCPs, sections, elevations, 3D, working vs presentation; with filters |
+| Object styles | Category line weights, colours, patterns, materials |
+| Lines | Line styles, line weights (model, perspective, annotation tables), line patterns |
+| Fill patterns | Drafting and model patterns, named and purged |
+| Annotation | Text types, dimension types, tags, keynote settings, spot elevations, arrowheads |
+| Title blocks | Company title blocks with shared parameters for project and sheet data |
+| Schedules | Standard schedules (doors, rooms, sheets, QA schedules) |
+| Parameters | Shared parameter file reference, project parameters bound to categories |
+| Phases | Standard phases and phase filters |
+| Worksets | Default names (created on enabling worksharing; document them or set with a script) |
+| Export settings | DWG layer and line weight mapping, IFC export setups and property mapping |
+| Materials | A small, named library with identity data and appearance |
+| Starting view | A cover view with template version, help links and rules |
+
+## 2. What does not belong
+
+* Project model content (walls, rooms, links) beyond a few basic types and levels.
+* Large loadable families; load them from the library (`revit-families`) when needed.
+* Imported CAD, raster images, unused view templates and test views.
+* Rule: if it is not used on most projects, keep it in the library, not the template.
+
+## 3. Naming and variants
+
+* Name every type, view template, filter and parameter by the company standard (`naming-convention`).
+* File name carries discipline, Revit version and template version, for example `CO_ARC_R2026_v3.2.rte`.
+* One core template plus discipline variants (ARC, STR, MEP) built from it, or one combined template with discipline view templates. Variants are easier to use, harder to keep in sync; record which approach and why.
+
+## 4. Version upgrade (each Revit release)
+
+1. Open the template in the new version and save as a new file; never overwrite the old one.
+2. Upgrade the families and title blocks in the library in the same pass.
+3. Purge unused (repeat until nothing changes) and check warnings.
+4. Audit and compact on save.
+5. Check new release features and default settings that may need configuring (check current release notes).
+6. Run the test project (section 6) before release.
+
+## 5. Change control
+
+* One owner (BIM manager or a template group); changes by request, not by direct edit.
+* Keep the master template in the CDE or a controlled folder; users get read-only copies.
+* Release notes per version: what changed, why, impact on live projects.
+* Live projects do not auto-update: decide per change whether to push it, and how.
+* Record decisions and how-tos in the knowledge base (`knowledge-management`).
+
+**Transfer Project Standards caveats:** it copies whole categories of settings, can overwrite same-named types and view templates, may bring in unwanted dependent items (fill patterns, line styles), and does not transfer everything (for example browser organisation and some parameters). Test on a copy first, and use *New Only* where available.
+
+## 6. Test with a sample project
+
+- [ ] New project from the template opens with the starting view and no warnings
+- [ ] Model a small test building: walls, floors, doors, rooms, one MEP system
+- [ ] Place views from each view template and check graphics and filters
+- [ ] Tag, dimension and schedule; check text sizes at the usual scales
+- [ ] Print to PDF and export DWG and IFC with the saved setups; check layers and properties
+- [ ] Enable worksharing; check default worksets
+- [ ] File size and load time recorded against the previous version
+
+## Units
+
+* Set project units in the template; Revit internal units are feet regardless, which matters to API scripts and some exports.
+* DWG and IFC export setups carry their own unit setting; check it matches (mm vs m) per discipline.
+* General unit checks: `cad-interop`.

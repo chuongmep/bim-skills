@@ -1,0 +1,74 @@
+---
+name: schedule-excel-roundtrip
+description: Export Revit schedules and element data to Excel and import edits back safely - approaches (schedule export to TXT, Dynamo, pyRevit, commercial tools, Revit MCP tools), UniqueId or ElementId as the key column, type vs instance parameters, read-only and calculated fields, units and number formats, Yes/No and empty values, data validation lists, locked key columns, change log, dry run with diff before writing, transactions per batch and re-export to verify. Use when the user wants to edit Revit parameters in Excel and bring the values back, or builds such a tool. Not for workbook design in general (spreadsheet-builder) or schedule layout inside Revit (revit-documentation).
+---
+
+# Revit schedule to Excel and back
+
+The export is easy; the import is where data gets damaged. Treat the import as a model
+change: key, validate, diff, write, verify.
+
+## Approaches
+
+| Route | Export | Import | Notes |
+|---|---|---|---|
+| Revit built-in | View > Export > Reports > Schedule (`.txt`, delimited) | None | Formatted values with units; read-only snapshot |
+| Dynamo (`dynamo`) | `Data.ExportExcel` or an OpenXML package | `Data.ImportExcel` | No Excel install needed with OpenXML nodes (check your version) |
+| pyRevit (`pyrevit`) | Script with `openpyxl` (CPython) or CSV | Same | Full control; best for a repeatable team tool |
+| C# add-in (`revit-api`) | Any library | Same | For large models and installers |
+| Commercial tools | Built in | Built in | Several vendors offer Revit-Excel links; check current tools and licences |
+| Revit MCP tools | Export schedule to Excel | Import from Excel | Some users have these; still follow the checks below |
+
+## Workbook layout
+
+* Column A: **UniqueId** (stable across sessions and file saves); ElementId as a helper
+  column only, since it can change on worksharing operations and copies.
+* One sheet per category, or one for instances and one for types.
+* Header row with parameter name plus unit, e.g. `Width [mm]`; a hidden row or a
+  separate sheet with the parameter identity (BuiltInParameter, shared GUID).
+* Lock the key and read-only columns (sheet protection), grey them out; data validation
+  lists for parameters with fixed values (fire rating, Yes/No, phase).
+* Design rules for the workbook itself: `spreadsheet-builder`.
+
+## What can be written
+
+| Field | Rule |
+|---|---|
+| Type parameter | Edit once per type, on a Types sheet; writing it changes every instance |
+| Read-only (Area, Volume, Family, Count) | Export for reference, never import |
+| Formula or calculated values | Read-only from the instance; change the formula in the family |
+| Yes/No | Export as `Yes`/`No` or `1`/`0`, one convention; import maps to 1/0 |
+| Empty cell | Decide: "leave unchanged" (default) or "clear value"; never both silently |
+| Element (ElementId) values (Level, Material) | Export the name, import by looking the name up; reject unknown names |
+
+Instance vs type, StorageType and the return value of `Set`: `revit-api`
+[parameters reference](../../../programming/skills/revit-api/references/parameters.md).
+
+## Import procedure
+
+1. **Re-read** the model and match rows by UniqueId; report rows with no match (deleted
+   elements) and elements missing from the sheet.
+2. **Validate** each changed cell: type, unit, allowed values, read-only, duplicates of
+   values that must be unique (Mark, room Number).
+3. **Dry run:** produce a diff (UniqueId, parameter, old value, new value) and show counts
+   per parameter; get confirmation before writing.
+4. **Write** in a named transaction per batch (per category or per few thousand
+   elements), on a synced, backed-up model; check the `Set` result per value.
+5. **Log** every change and every failure with the reason; keep the log with the workbook.
+6. **Re-export** and compare with the edited sheet; the diff should be empty.
+
+## Pitfalls
+
+* Excel turns `01`, `1-2` and long numbers into numbers or dates; format key and code
+  columns as Text before typing.
+* Sorting one column alone breaks rows; protect the sheet or use an Excel table.
+* Two people editing exported copies: last import wins. Export with a timestamp and
+  refuse imports older than the last write, or merge by diff.
+* Worksharing: elements borrowed by others fail to write; report them, do not retry blindly.
+
+## Units
+
+* Export numbers as plain values in one stated unit (no unit text in cells, no rounding
+  from display formats); import by converting from that unit to internal feet with
+  `UnitUtils`. Never round-trip `AsValueString()` text.
+* General unit checks: `cad-interop`.

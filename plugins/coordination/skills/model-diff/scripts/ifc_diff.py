@@ -1,0 +1,232 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["ifcopenshell>=0.8.4"]
+# ///
+"""Compare two versions of an IFC model by GlobalId and report what changed.
+
+For every IfcProduct (or the classes given with ``--class``) the script reports:
+
+* added and removed elements;
+* class changes (for example an IfcWall exported as IfcWallStandardCase);
+* changed attributes: Name, ObjectType, Tag, PredefinedType, Description;
+* a changed type (IfcRelDefinesByType) or container (storey or space);
+* changed, added or removed property and quantity values (``--no-psets`` to skip);
+* moved elements: placement origin shifted by more than ``--tolerance`` metres.
+
+Geometry shape changes that keep the placement are not detected; check them visually or
+with clash detection. GlobalIds must be stable between exports (see the skill).
+
+Usage::
+
+    uv run scripts/ifc_diff.py old.ifc new.ifc
+    uv run scripts/ifc_diff.py old.ifc new.ifc --class IfcWall --class IfcDoor --format json
+    uv run scripts/ifc_diff.py old.ifc new.ifc --format issues -o diff-issues.json
+
+Exit codes: 0 no differences, 1 differences found, 2 usage or input error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import ifcopenshell
+import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
+import ifcopenshell.util.unit as uun
+
+SOURCE = "coordination/model-diff"
+ATTRS = ("Name", "ObjectType", "Tag", "PredefinedType", "Description")
+
+
+def snapshot(model: ifcopenshell.file, classes: list[str], psets: bool) -> dict[str, dict[str, Any]]:
+    scale = uun.calculate_unit_scale(model)
+    elements = {e.id(): e for c in classes for e in model.by_type(c)}
+    out = {}
+    for e in elements.values():
+        if not getattr(e, "GlobalId", None):
+            continue
+        rec: dict[str, Any] = {"class": e.is_a()}
+        for a in ATTRS:
+            if hasattr(e, a):
+                rec[a] = getattr(e, a)
+        t = uel.get_type(e)
+        rec["type"] = t.Name if t else None
+        c = uel.get_container(e)
+        rec["container"] = c.Name if c else None
+        rec["origin"] = None
+        if getattr(e, "ObjectPlacement", None):
+            m = upl.get_local_placement(e.ObjectPlacement)
+            rec["origin"] = [round(float(m[i][3]) * scale, 6) for i in range(3)]
+        if psets:
+            rec["props"] = {
+                f"{ps}.{k}": v
+                for ps, props in uel.get_psets(e).items()
+                for k, v in props.items()
+                if k != "id" and not isinstance(v, (dict, list))
+            }
+        out[e.GlobalId] = rec
+    return out
+
+
+def _num_equal(a: Any, b: Any) -> bool:
+    if isinstance(a, float) or isinstance(b, float):
+        try:
+            return math.isclose(float(a), float(b), rel_tol=1e-9, abs_tol=1e-9)
+        except (TypeError, ValueError):
+            return False
+    return a == b
+
+
+def diff(old: dict, new: dict, tolerance: float) -> dict[str, list]:
+    added = sorted(set(new) - set(old))
+    removed = sorted(set(old) - set(new))
+    changed = []
+    for gid in sorted(set(old) & set(new)):
+        a, b = old[gid], new[gid]
+        changes = []
+        for key in ("class", *ATTRS, "type", "container"):
+            if key in a or key in b:
+                if not _num_equal(a.get(key), b.get(key)):
+                    changes.append({"field": key, "old": a.get(key), "new": b.get(key)})
+        if a["origin"] and b["origin"]:
+            dist = math.dist(a["origin"], b["origin"])
+            if dist > tolerance:
+                changes.append(
+                    {"field": "placement", "old": a["origin"], "new": b["origin"], "moved_m": round(dist, 4)}
+                )
+        if "props" in a:
+            for k in sorted(set(a["props"]) | set(b["props"])):
+                if not _num_equal(a["props"].get(k), b["props"].get(k)):
+                    changes.append({"field": k, "old": a["props"].get(k), "new": b["props"].get(k)})
+        if changes:
+            changed.append({"guid": gid, "class": b["class"], "name": b.get("Name"), "changes": changes})
+    return {
+        "added": [{"guid": g, "class": new[g]["class"], "name": new[g].get("Name")} for g in added],
+        "removed": [{"guid": g, "class": old[g]["class"], "name": old[g].get("Name")} for g in removed],
+        "changed": changed,
+    }
+
+
+def to_issues(result: dict[str, Any]) -> dict[str, Any]:
+    issues = []
+
+    def add(kind: str, e: dict, description: str, severity: str) -> None:
+        model = result["new"] if kind != "removed" else result["old"]
+        issues.append(
+            {
+                "id": f"DF-{len(issues) + 1:04d}",
+                "title": f"{kind.capitalize()}: {e['class']} {e.get('name') or e['guid']}",
+                "description": description,
+                "category": "data",
+                "severity": severity,
+                "status": "open",
+                "location": None,
+                "elements": [
+                    {"guid": e["guid"], "ifc_class": e["class"], "name": e.get("name"), "model": model}
+                ],
+                "labels": ["model-diff", kind],
+                "assigned_to": None,
+                "data": {"changes": e.get("changes", [])},
+            }
+        )
+
+    for e in result["added"]:
+        add("added", e, "Element only in the new version", "info")
+    for e in result["removed"]:
+        add("removed", e, "Element only in the old version", "minor")
+    for e in result["changed"]:
+        fields = ", ".join(c["field"] for c in e["changes"])
+        add("changed", e, f"Changed: {fields}", "info")
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": SOURCE,
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "models": [result["old"], result["new"]],
+        "issues": issues,
+    }
+
+
+def to_table(result: dict[str, Any]) -> str:
+    s = result["summary"]
+    lines = [
+        f"{result['old']} -> {result['new']}",
+        f"Compared {s['old']} / {s['new']} elements: {s['added']} added, {s['removed']} removed, "
+        f"{s['changed']} changed",
+        "",
+    ]
+    for e in result["added"]:
+        lines.append(f"+ {e['class']:<22} {e['name'] or ''}  {e['guid']}")
+    for e in result["removed"]:
+        lines.append(f"- {e['class']:<22} {e['name'] or ''}  {e['guid']}")
+    for e in result["changed"]:
+        lines.append(f"~ {e['class']:<22} {e['name'] or ''}  {e['guid']}")
+        for c in e["changes"]:
+            lines.append(f"      {c['field']}: {c['old']!r} -> {c['new']!r}")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("old", type=Path, help="previous IFC version")
+    parser.add_argument("new", type=Path, help="current IFC version")
+    parser.add_argument("--class", dest="classes", action="append", help="IFC class to compare (repeatable)")
+    parser.add_argument("--no-psets", action="store_true", help="skip property and quantity values")
+    parser.add_argument("--tolerance", type=float, default=0.001, help="placement tolerance in metres")
+    parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
+    parser.add_argument("-o", "--output", type=Path, help="write the result to this file")
+    args = parser.parse_args(argv)
+
+    for path in (args.old, args.new):
+        if not path.is_file():
+            print(f"error: {path} not found", file=sys.stderr)
+            return 2
+    classes = args.classes or ["IfcProduct"]
+    try:
+        old_m, new_m = ifcopenshell.open(str(args.old)), ifcopenshell.open(str(args.new))
+        if old_m.schema != new_m.schema:
+            print(f"warning: schemas differ ({old_m.schema} vs {new_m.schema})", file=sys.stderr)
+        old = snapshot(old_m, classes, not args.no_psets)
+        new = snapshot(new_m, classes, not args.no_psets)
+    except Exception as exc:
+        print(f"error: cannot read models: {exc}", file=sys.stderr)
+        return 2
+
+    result: dict[str, Any] = {
+        "old": args.old.name,
+        "new": args.new.name,
+        "classes": classes,
+        **diff(old, new, args.tolerance),
+    }
+    result["summary"] = {
+        "old": len(old),
+        "new": len(new),
+        "added": len(result["added"]),
+        "removed": len(result["removed"]),
+        "changed": len(result["changed"]),
+    }
+    if args.format == "table":
+        text = to_table(result)
+    elif args.format == "json":
+        text = json.dumps(result, indent=2, ensure_ascii=False, default=str)
+    else:
+        text = json.dumps(to_issues(result), indent=2, ensure_ascii=False, default=str)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(text + "\n", encoding="utf-8")
+        print(f"wrote {args.output}", file=sys.stderr)
+    else:
+        print(text)
+    s = result["summary"]
+    return 1 if s["added"] or s["removed"] or s["changed"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

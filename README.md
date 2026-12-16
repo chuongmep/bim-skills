@@ -6,7 +6,7 @@
   <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/chuongmep/bim-skills/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&labelColor=151515&color=b8281e"></a>
   <a href="../../releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/chuongmep/bim-skills?logo=github&labelColor=151515&color=b8281e"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-b8281e?labelColor=151515"></a>
-  <img alt="129 skills in 16 plugins" src="https://img.shields.io/badge/skills-129_in_16_plugins-b8281e?labelColor=151515">
+  <img alt="142 skills in 16 plugins" src="https://img.shields.io/badge/skills-142_in_16_plugins-b8281e?labelColor=151515">
 </p>
 <p>
   <a href="https://agentskills.io"><img alt="Agent Skills format" src="https://img.shields.io/badge/Agent_Skills-open_format-b8281e?labelColor=151515"></a>
@@ -56,17 +56,17 @@ Per-tool folders, options, offline install and uninstall: **[docs/installation.m
 
 | Plugin | Skills | Covers |
 |---|:-:|---|
-| [**modeling**](plugins/modeling/README.md) | 20 | Revit, AutoCAD, Civil 3D, Archicad, Tekla, SketchUp, Bonsai, Blender, FreeCAD, Bentley, Allplan, Vectorworks, BricsCAD; coordinates and CAD/BIM exchange |
-| [**design**](plugins/design/README.md) | 11 | Grasshopper, Rhino.Inside.Revit, computational design, rendering and AI rendering, Adobe presentation graphics, UI/UX and web components |
+| [**modeling**](plugins/modeling/README.md) | 24 | Revit, AutoCAD, Civil 3D, Archicad, Tekla, SketchUp, Bonsai, Blender, FreeCAD, Bentley, Allplan, Vectorworks, BricsCAD; coordinates and CAD/BIM exchange; point clouds, scan-to-BIM, LOD/LOIN, templates |
+| [**design**](plugins/design/README.md) | 13 | Grasshopper, Rhino.Inside.Revit, computational design, rendering and AI rendering, Adobe presentation graphics, UI/UX and web components; areas and building codes |
 | [**management**](plugins/management/README.md) | 7 | ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming, Uniclass/OmniClass, Vietnam BIM. Command `/management:bep` |
-| [**coordination**](plugins/coordination/README.md) | 10 | Model health, IDS validation, naming and completeness, clash detection and triage, scored QA/QC report. Commands `/coordination:clash-run`, `/coordination:qaqc-check`; agents `bim-auditor`, `clash-coordinator` |
-| [**data**](plugins/data/README.md) | 6 | Query, edit and create IFC; IDS authoring, BCF; SQLite, Power BI, Databricks. Command `/data:ifc-summary` |
+| [**coordination**](plugins/coordination/README.md) | 13 | Model health, IDS validation, naming and completeness, clash detection and triage, scored QA/QC report. Commands `/coordination:clash-run`, `/coordination:qaqc-check`; agents `bim-auditor`, `clash-coordinator`; model diff, RFIs, transmittals |
+| [**data**](plugins/data/README.md) | 8 | Query, edit and create IFC; IDS authoring, BCF; SQLite, Power BI, Databricks. Command `/data:ifc-summary`; Speckle, Revit schedule-Excel round trip |
 | [**analysis**](plugins/analysis/README.md) | 6 | Embodied carbon, energy, daylight, green certification, structural exchange, MEP sizing |
 | [**planning**](plugins/planning/README.md) | 7 | CPM, Primavera P6, MS Project, DCMA checks, updates, delay analysis |
 | [**construction**](plugins/construction/README.md) | 7 | Quantity takeoff, 5D cost, 4D links, site logistics, field BIM, progress, as-built |
 | [**operations**](plugins/operations/README.md) | 7 | COBie, FM asset registers, maintenance, digital twins, IoT/BMS, Brick and Haystack, space |
 | [**civil**](plugins/civil/README.md) | 5 | IFC 4.3 alignments, GIS and georeferencing, corridors, bridges, earthworks |
-| [**programming**](plugins/programming/README.md) | 6 | Revit, Rhino, AutoCAD, Civil 3D and Navisworks APIs; Autodesk Platform Services (APS/Forge, Forma/ACC) |
+| [**programming**](plugins/programming/README.md) | 8 | Revit, Rhino, AutoCAD, Civil 3D and Navisworks APIs; Autodesk Platform Services (APS/Forge, Forma/ACC); Dynamo, pyRevit |
 | [**digital**](plugins/digital/README.md) | 9 | Digital strategy, AI and LLM agents on BIM data, tech radar, adoption, training, low-code |
 | [**infrastructure**](plugins/infrastructure/README.md) | 10 | IT for AEC offices: DevOps, support, deployment, licences, CDE admin, backup and security, AI security, IT governance |
 | [**documents**](plugins/documents/README.md) | 9 | Word, PowerPoint, Excel, email, meeting notes, technical and test docs, diagrams, translation on your own templates |

@@ -24,5 +24,9 @@ Model authoring across tools: Revit (modelling, families, documentation, model h
 | [sketchup](skills/sketchup/SKILL.md) | Models cleanly in SketchUp for design, presentation and handover | – |
 | [tekla-structures](skills/tekla-structures/SKILL.md) | Models steel and concrete structures in Tekla Structures for detailing and fabrication | – |
 | [vectorworks](skills/vectorworks/SKILL.md) | Models and documents in Vectorworks Architect and Landmark to a BIM standard | – |
+| [point-cloud-processing](skills/point-cloud-processing/SKILL.md) | Registration, georeferencing, cleaning and formats of point clouds | – |
+| [scan-to-bim](skills/scan-to-bim/SKILL.md) | Modelling existing conditions from point clouds, with deviation checks | – |
+| [lod-loin-guide](skills/lod-loin-guide/SKILL.md) | LOD 100-500 and ISO 7817-1 Level of Information Need matrices | – |
+| [template-setup](skills/template-setup/SKILL.md) | Revit project template content, standards and upgrades | – |
 
 Install: `/plugin install modeling@bim-skills`.

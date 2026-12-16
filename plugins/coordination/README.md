@@ -14,6 +14,9 @@ Model QA/QC and coordination: model health, IDS validation, naming and completen
 | [clash-triage](skills/clash-triage/SKILL.md) | Group clashes into issues by element or grid cell, assign disciplines |
 | [navisworks-clash](skills/navisworks-clash/SKILL.md) | Navisworks Clash Detective set-up and XML import |
 | [coordination-meeting](skills/coordination-meeting/SKILL.md) | Agenda, issue review pack, decisions and actions |
+| [model-diff](skills/model-diff/SKILL.md) | Added, removed and changed elements between two IFC versions |
+| [rfi-writer](skills/rfi-writer/SKILL.md) | Clear RFIs and an RFI log with responses and impacts |
+| [transmittal](skills/transmittal/SKILL.md) | Transmittals, document registers and pre-issue checks |
 
 * Commands: `/clash-run`, `/qaqc-check`
 * Agents: `bim-auditor`, `clash-coordinator`

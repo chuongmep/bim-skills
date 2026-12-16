@@ -13,5 +13,7 @@ Each skill keeps a short `SKILL.md` (rules and routing) and loads details from i
 | [civil3d-api](skills/civil3d-api/SKILL.md) | Civil 3D .NET API, station/offset and elevations, Dynamo for Civil 3D | – |
 | [navisworks-api](skills/navisworks-api/SKILL.md) | Plug-ins, model tree and Search, Clash API, automation and batch NWD | – |
 | [aps-api](skills/aps-api/SKILL.md) | APS (Forge) tokens and provisioning, Data Management, OSS upload, SVF2 translation and properties, Viewer, Forma/ACC issues and webhooks, AEC Data Model GraphQL, Design Automation | `aps.py` |
+| [dynamo](skills/dynamo/SKILL.md) | Dynamo graphs, lacing, Python nodes and Dynamo Player | – |
+| [pyrevit](skills/pyrevit/SKILL.md) | pyRevit extensions, buttons, forms, output and team deployment | – |
 
 Install: `/plugin install programming@bim-skills`.
