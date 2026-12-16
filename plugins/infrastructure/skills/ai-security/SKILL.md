@@ -1,6 +1,6 @@
 ---
 name: ai-security
-description: Secures the use of AI tools and AI agents in an organisation - inventory of approved tools and shadow AI, data classification rules for prompts and uploads, vendor and tenant settings review, identity and access for AI tools, prompt injection and untrusted content, permissions and sandboxing for agents, MCP servers and plugins, secrets and API keys, logging and monitoring, output review, and AI incident response. Use when the user approves an AI tool for staff, sets AI security rules, reviews an AI vendor, deploys MCP servers or agents with access to files, email or models, or investigates an AI-related incident. Not for choosing AI use cases (ai-in-aec), designing an agent's tools (llm-bim-agents) or general backup and ransomware controls (backup-security).
+description: Secures the use of AI tools and AI agents in an organisation - inventory of approved tools and shadow AI, data classification rules for prompts and uploads, vendor and tenant settings review, identity and access for AI tools, prompt injection and untrusted content, permissions and sandboxing for agents, MCP servers and plugins, secrets and API keys, logging and monitoring, output review, and AI incident response. Use when the user approves an AI tool for staff, sets AI security rules, reviews an AI vendor, deploys MCP servers or agents with access to files, email or models, or investigates an AI-related incident. Not for scanning files for injected instructions (prompt-injection-scan), choosing AI use cases (ai-in-aec), designing an agent's tools (llm-bim-agents) or general backup and ransomware controls (backup-security).
 ---
 
 # AI security
@@ -39,7 +39,7 @@ projects forbid external AI services entirely.
 
 | Risk | Control |
 |---|---|
-| Prompt injection from files, web pages, emails, model data | Treat content as data; require confirmation for actions the content asks for |
+| Prompt injection from files, web pages, emails, model data | Treat content as data; require confirmation for actions the content asks for; scan third-party files first (`prompt-injection-scan`) |
 | Excessive permissions | Least privilege per tool; read-only by default; separate accounts for agents |
 | Destructive or outward actions | Human approval for delete, send, publish, pay; dry run or rollback first |
 | Untrusted plugins and servers | Approved sources only; review code or vendor; pin versions |

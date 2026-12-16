@@ -82,7 +82,7 @@ Restart your agent after updating so it loads the new skills.
 | [**civil**](plugins/civil/README.md) | 5 | IFC 4.3 alignments, GIS and georeferencing, corridors, bridges, earthworks |
 | [**programming**](plugins/programming/README.md) | 8 | Revit, Rhino, AutoCAD, Civil 3D and Navisworks APIs; Autodesk Platform Services (APS/Forge, Forma/ACC); Dynamo, pyRevit |
 | [**digital**](plugins/digital/README.md) | 9 | Digital strategy, AI and LLM agents on BIM data, tech radar, adoption, training, low-code |
-| [**infrastructure**](plugins/infrastructure/README.md) | 10 | IT for AEC offices: DevOps, support, deployment, licences, CDE admin, backup and security, AI security, IT governance |
+| [**infrastructure**](plugins/infrastructure/README.md) | 11 | IT for AEC offices: DevOps, support, deployment, licences, CDE admin, backup and security, AI security, prompt injection scanning, IT governance |
 | [**documents**](plugins/documents/README.md) | 9 | Word, PowerPoint, Excel, email, meeting notes, technical and test docs, diagrams, translation on your own templates |
 | [**hr**](plugins/hr/README.md) | 4 | Recruitment, onboarding, performance reviews, HR policies |
 | [**marketing**](plugins/marketing/README.md) | 5 | Marketing plans, content, video production, programmatic video, AI voice and audio |

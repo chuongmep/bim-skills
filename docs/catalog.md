@@ -15,7 +15,7 @@ There is one plugin per work area.
 | **operations** | cobie-handover, fm-asset-data, maintenance-planning, digital-twin-architecture, iot-integration, brick-haystack, space-management | energy-management, aim-maintenance, smart-building-analytics |
 | **civil** | alignment-corridor, bridge-bim, earthworks, gis-bim, ifc-infrastructure | drainage-utilities, rail-bim, tunnel-bim, survey-data |
 | **programming** | revit-api, rhino-api, autocad-api, civil3d-api, navisworks-api, aps-api, dynamo, pyrevit | tekla-api, archicad-api |
-| **infrastructure** | ai-security, backup-security, cde-administration, devops-ci-cd, help-desk, it-governance, it-support, license-management, software-deployment, workstation-standards | network-vpn, identity-access, it-asset-inventory |
+| **infrastructure** | ai-security, backup-security, cde-administration, devops-ci-cd, help-desk, it-governance, it-support, license-management, prompt-injection-scan, software-deployment, workstation-standards | network-vpn, identity-access, it-asset-inventory |
 | **digital** | ai-in-aec, digital-strategy, innovation-proposal, knowledge-management, llm-bim-agents, low-code-automation, tech-radar-aec, technology-adoption, training-program | reality-capture-ai, robotics-construction, digital-kpi-dashboard |
 | **documents** | diagrams, document-writer, email-writer, meeting-notes, presentation-deck, spreadsheet-builder, technical-writing, test-documentation, translation-glossary | template-builder, document-review |
 | **hr** | hr-policy, onboarding-offboarding, performance-review, recruitment | compensation-benefits, employee-engagement, workforce-planning |

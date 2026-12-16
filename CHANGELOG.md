@@ -5,6 +5,28 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
+### Added
+
+* infrastructure: new `prompt-injection-scan` skill. `scan_injection.py` checks IFC, BCF,
+  Word, Excel, PowerPoint, PDF, e-mail, HTML, Markdown, XML/IDS, JSON, CSV and zip files
+  for prompt injection before an agent reads them: instruction overrides, fake system
+  markers, claimed approval, destructive tool and shell commands, exfiltration links, text
+  addressed to an AI (English and Vietnamese), hidden Unicode, encoded payloads and hidden
+  carriers (white or tiny text, very hidden sheets, comments, invisible PDF text). Writes
+  issues JSON and, for text and IFC, a sanitized copy. `ai-security` now points to it.
+  `--repo` scans a cloned reference repository on first clone and after each pull: agent
+  instruction files as trusted context, source code (Trojan Source bidi), and settings
+  that run code (agent hooks, pre-approved tools, MCP servers, folder-open tasks,
+  devcontainer and npm install scripts), with a ledger of scanned commits (`--record`,
+  `--since last`).
+* dev: `pypdf` in the dev dependency group for the PDF tests.
+
+### Changed
+
+* All plugins at 0.7.0.
+
 ## [0.6.0] - 2026-12-17
 
 ### Added
