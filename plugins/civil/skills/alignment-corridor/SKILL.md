@@ -1,6 +1,6 @@
 ---
 name: alignment-corridor
-description: Designs and checks road and rail alignments and corridors as data - design criteria (design speed, minimum radius, transitions, superelevation, grades and vertical curves from the applicable standard), horizontal and vertical geometry rules, stationing, typical sections and assemblies, corridor regions and targets, a script that checks LandXML alignments for gaps, kinks, minimum radius and length, and exchange between tools (LandXML, IFC 4.3). Use when the user lays out or reviews an alignment, checks alignment geometry from LandXML, sets up typical sections and corridors, or hands alignments to other tools. Not for Civil 3D commands and drawing set-up (civil3d in modeling) or IFC 4.3 files (ifc-infrastructure).
+description: Designs and checks road and rail alignments and corridors as data - design criteria (design speed, minimum radius, transitions, superelevation, grades and vertical curves from the applicable standard), horizontal and vertical geometry rules, stationing, typical sections and assemblies, corridor regions and targets, a script that checks LandXML alignments for gaps, kinks, minimum radius, length, maximum grade and crest/sag K-values, and exchange between tools (LandXML, IFC 4.3). Use when the user lays out or reviews an alignment, checks alignment geometry from LandXML, sets up typical sections and corridors, or hands alignments to other tools. Not for Civil 3D commands and drawing set-up (civil3d in modeling) or IFC 4.3 files (ifc-infrastructure).
 ---
 
 # Alignments and corridors
@@ -20,6 +20,8 @@ client's requirements) before laying out:
 | Lane and shoulder widths, crossfall | Road class |
 
 Never take values from memory or this skill; cite the standard clause for each.
+Vietnam: TCVN 4054:2005 (roads), TCVN 5729:2012 (expressways), TCVN 13592:2022 (urban
+roads); check the current edition and any replacement before citing.
 
 ## 2. Geometry rules
 
@@ -36,12 +38,22 @@ Never take values from memory or this skill; cite the standard clause for each.
 
 ```bash
 uv run scripts/landxml_alignment.py road.xml --min-radius 250 --tolerance 0.005
+uv run scripts/landxml_alignment.py road.xml --max-grade 6 --min-k-crest 30 --min-k-sag 20
 ```
 
-Lists each element (type, station, length, radius) and flags gaps between elements,
-kinks (direction changes at joints), radii below the criterion and a declared length
-that differs from the sum of elements (exit code 1). For a whole-file summary
-(surfaces, profiles, pipes) use `landxml_summary.py` from `civil3d`.
+Horizontal: lists each element (type, station, length, radius) and flags gaps, kinks,
+radii below the criterion, elements without a `length` (curves are recomputed as R x delta)
+and a declared length that differs from the sum of elements. Station equations with
+`staInternal` are applied to the reported stations. Joints after a spiral without PI
+cannot be checked; the script counts them (`unchecked_joints`) and warns on stderr.
+
+Vertical (`Profile/ProfAlign`): grades between PVIs in %, and for each ParaCurve,
+UnsymParaCurve or CircCurve the K-value K = L / |g2 - g1| (length per 1 % of grade
+change; m/% in metric files). Flags grades over `--max-grade`, crest and sag curves
+below `--min-k-crest` / `--min-k-sag` and overlapping curves. Exit code 1 on findings.
+
+For a whole-file summary (surfaces, profiles, pipes) use `landxml_summary.py` from
+`civil3d`.
 
 ## 4. Typical sections and corridors
 
@@ -62,6 +74,5 @@ that differs from the sum of elements (exit code 1). For a whole-file summary
 
 ## Units
 
-* Check station and length units (m or ft, survey foot in US), angle and bearing format,
-  and grade as % vs ratio; LandXML declares units in its `Units` element.
-* General unit checks: `cad-interop`.
+* The script reports the `Units` element of the file; criteria are in the same unit
+  (K in m/% or ft/%). Watch US survey foot vs international foot, and grade as % vs ratio.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import math
 from pathlib import Path
@@ -15,41 +16,72 @@ align = load_script("plugins/civil/skills/ifc-infrastructure/scripts/ifc_alignme
 georef = load_script("plugins/civil/skills/gis-bim/scripts/georef_check.py")
 lxa = load_script("plugins/civil/skills/alignment-corridor/scripts/landxml_alignment.py")
 cutfill = load_script("plugins/civil/skills/earthworks/scripts/cut_fill.py")
+station = load_script("plugins/civil/skills/bridge-bim/scripts/place_by_station.py")
 
 
 # --------------------------------------------------------------------------- IFC 4.3 alignment
-def alignment_model(path: Path, *, kink: bool) -> Path:
+def add_units(f: ifcopenshell.file, *, mm: bool, degrees: bool) -> None:
+    """Project with LENGTHUNIT metre or millimetre and PLANEANGLEUNIT radian or degree."""
+    length = f.createIfcSIUnit(UnitType="LENGTHUNIT", Prefix="MILLI" if mm else None, Name="METRE")
+    radian = f.createIfcSIUnit(UnitType="PLANEANGLEUNIT", Name="RADIAN")
+    angle = radian
+    if degrees:
+        dims = f.createIfcDimensionalExponents(0, 0, 0, 0, 0, 0, 0)
+        factor = f.createIfcMeasureWithUnit(f.createIfcPlaneAngleMeasure(math.pi / 180), radian)
+        angle = f.createIfcConversionBasedUnit(dims, "PLANEANGLEUNIT", "DEGREE", factor)
+    f.createIfcProject(
+        GlobalId=ifcopenshell.guid.new(), Name="P", UnitsInContext=f.createIfcUnitAssignment([length, angle])
+    )
+
+
+def alignment_model(
+    path: Path,
+    *,
+    kink: bool = False,
+    gap: bool = False,
+    zero_end: bool = True,
+    mm: bool = False,
+    degrees: bool = False,
+) -> Path:
     f = ifcopenshell.file(schema="IFC4X3_ADD2")
+    add_units(f, mm=mm, degrees=degrees)
     g = ifcopenshell.guid.new
+    ls = 1000.0 if mm else 1.0  # file units per metre
+    ang = 180 / math.pi if degrees else 1.0  # file units per radian
     road = f.createIfcRoad(GlobalId=g(), Name="Road 1")
     al = f.createIfcAlignment(GlobalId=g(), Name="A1")
     h = f.createIfcAlignmentHorizontal(GlobalId=g())
     v = f.createIfcAlignmentVertical(GlobalId=g())
 
-    def hseg(direction, r1, r2, length, kind):
+    def hseg(point, direction, r1, r2, length, kind):
         p = f.createIfcAlignmentHorizontalSegment(
-            StartPoint=f.createIfcCartesianPoint((0.0, 0.0)),
-            StartDirection=direction,
-            StartRadiusOfCurvature=r1,
-            EndRadiusOfCurvature=r2,
-            SegmentLength=length,
+            StartPoint=f.createIfcCartesianPoint((point[0] * ls, point[1] * ls)),
+            StartDirection=direction * ang,
+            StartRadiusOfCurvature=r1 * ls,
+            EndRadiusOfCurvature=r2 * ls,
+            SegmentLength=length * ls,
             PredefinedType=kind,
         )
         return f.createIfcAlignmentSegment(GlobalId=g(), DesignParameters=p)
 
     arc_len = 100 * math.pi / 4  # a 45 degree left turn on R 100
     third_dir = math.pi / 4 + (0.2 if kink else 0.0)
+    arc_end = (100 + 100 * math.sin(math.pi / 4), 100 - 100 * math.cos(math.pi / 4))
+    third_start = (arc_end[0] + (0.5 if gap else 0.0), arc_end[1])
+    end = (third_start[0] + 50 * math.cos(third_dir), third_start[1] + 50 * math.sin(third_dir))
     hsegs = [
-        hseg(0.0, 0.0, 0.0, 100.0, "LINE"),
-        hseg(0.0, 100.0, 100.0, arc_len, "CIRCULARARC"),
-        hseg(third_dir, 0.0, 0.0, 50.0, "LINE"),
+        hseg((0.0, 0.0), 0.0, 0.0, 0.0, 100.0, "LINE"),
+        hseg((100.0, 0.0), 0.0, 100.0, 100.0, arc_len, "CIRCULARARC"),
+        hseg(third_start, third_dir, 0.0, 0.0, 50.0, "LINE"),
     ]
+    if zero_end:
+        hsegs.append(hseg(end, third_dir, 0.0, 0.0, 0.0, "LINE"))
 
     def vseg(start, length, height, g1, g2, kind):
         p = f.createIfcAlignmentVerticalSegment(
-            StartDistAlong=start,
-            HorizontalLength=length,
-            StartHeight=height,
+            StartDistAlong=start * ls,
+            HorizontalLength=length * ls,
+            StartHeight=height * ls,
             StartGradient=g1,
             EndGradient=g2,
             PredefinedType=kind,
@@ -62,27 +94,47 @@ def alignment_model(path: Path, *, kink: bool) -> Path:
         vseg(100.0, 50.0, 12.0, 0.02, -0.02, "PARABOLICARC"),
         vseg(150.0, total - 150.0, 12.0, -0.02, -0.02, "CONSTANTGRADIENT"),
     ]
+    if zero_end:
+        vsegs.append(vseg(total, 0.0, 12.0 - 0.02 * (total - 150.0), -0.02, -0.02, "CONSTANTGRADIENT"))
     f.createIfcRelNests(GlobalId=g(), RelatingObject=h, RelatedObjects=hsegs)
     f.createIfcRelNests(GlobalId=g(), RelatingObject=v, RelatedObjects=vsegs)
     f.createIfcRelNests(GlobalId=g(), RelatingObject=al, RelatedObjects=[h, v])
     f.createIfcRelAggregates(
         GlobalId=g(),
         RelatingObject=road,
-        RelatedObjects=[f.createIfcFacilityPart(GlobalId=g(), Name="Carriageway")],
+        RelatedObjects=[f.createIfcRoadPart(GlobalId=g(), Name="Carriageway", PredefinedType="CARRIAGEWAY")],
     )
     f.write(str(path))
     return path
 
 
 def test_alignment_clean(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    path = alignment_model(tmp_path / "road.ifc", kink=False)
-    assert align.main([str(path), "--format", "json"]) == 0
+    path = alignment_model(tmp_path / "road.ifc")
+    assert align.main([str(path), "--format", "json"]) == 0, capsys.readouterr().out
     r = json.loads(capsys.readouterr().out)
     a = r["alignments"][0]
-    assert a["horizontal"]["segments"] == {"LINE": 2, "CIRCULARARC": 1}
+    assert a["horizontal"]["segments"] == {"LINE": 3, "CIRCULARARC": 1}
     assert a["horizontal"]["min_radius"] == 100.0
+    assert a["horizontal"]["unchecked_joints"] == 0
     assert a["vertical"]["grade_range"] == [-0.02, 0.02]
     assert r["facilities"] == [{"class": "IfcRoad", "name": "Road 1", "parts": 1}]
+
+
+@pytest.mark.parametrize(("mm", "degrees"), [(True, False), (False, True), (True, True)])
+def test_alignment_units_mm_and_degrees(
+    mm: bool, degrees: bool, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Regression: angles in degrees were read as radians and tolerances were in file units.
+    clean = alignment_model(tmp_path / "clean.ifc", mm=mm, degrees=degrees)
+    assert align.main([str(clean), "--format", "json"]) == 0, capsys.readouterr().out
+    r = json.loads(capsys.readouterr().out)
+    h = r["alignments"][0]["horizontal"]
+    assert h["min_radius"] == pytest.approx(100.0)
+    assert h["length"] == pytest.approx(150 + 25 * math.pi)
+    kinked = alignment_model(tmp_path / "kink.ifc", kink=True, mm=mm, degrees=degrees)
+    assert align.main([str(kinked), "--format", "json"]) == 1
+    detail = json.loads(capsys.readouterr().out)["findings"][0]["detail"]
+    assert f"{math.degrees(0.2):.4f} deg" in detail
 
 
 def test_alignment_findings(tmp_path: Path, sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -90,6 +142,14 @@ def test_alignment_findings(tmp_path: Path, sample_ifc: Path, capsys: pytest.Cap
     assert align.main([str(path), "--format", "json"]) == 1
     rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
     assert rules == {"tangency"}
+    path = alignment_model(tmp_path / "gap.ifc", gap=True, mm=True)
+    assert align.main([str(path), "--format", "json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [f["rule"] for f in findings] == ["gap"] and "0.5000 m" in findings[0]["detail"]
+    path = alignment_model(tmp_path / "open.ifc", zero_end=False)
+    assert align.main([str(path), "--format", "json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [f["rule"] for f in findings] == ["no-zero-length-end", "no-zero-length-end"]
     assert align.main([str(sample_ifc), "--format", "json"]) == 1  # IFC4 file
     assert json.loads(capsys.readouterr().out)["findings"][0]["rule"] == "schema"
     assert align.main([str(tmp_path / "none.ifc")]) == 2
@@ -106,14 +166,23 @@ def vertical_model(path: Path, segments: list[tuple]) -> Path:
     h = f.createIfcAlignmentHorizontal(GlobalId=g())
     v = f.createIfcAlignmentVertical(GlobalId=g())
     total = sum(s[1] for s in segments)
-    line = f.createIfcAlignmentHorizontalSegment(
-        StartPoint=f.createIfcCartesianPoint((0.0, 0.0)),
-        StartDirection=0.0,
-        StartRadiusOfCurvature=0.0,
-        EndRadiusOfCurvature=0.0,
-        SegmentLength=total,
-        PredefinedType="LINE",
-    )
+    start, length, height, g1, g2, kind, radius = segments[-1]
+    assert kind == "CONSTANTGRADIENT"  # so the zero-length end height is known
+    segments = [*segments, (start + length, 0.0, height + length * g2, g2, g2, kind, None)]
+
+    def line(x: float, length: float):
+        return f.createIfcAlignmentSegment(
+            GlobalId=g(),
+            DesignParameters=f.createIfcAlignmentHorizontalSegment(
+                StartPoint=f.createIfcCartesianPoint((x, 0.0)),
+                StartDirection=0.0,
+                StartRadiusOfCurvature=0.0,
+                EndRadiusOfCurvature=0.0,
+                SegmentLength=length,
+                PredefinedType="LINE",
+            ),
+        )
+
     vsegs = [
         f.createIfcAlignmentSegment(
             GlobalId=g(),
@@ -132,7 +201,7 @@ def vertical_model(path: Path, segments: list[tuple]) -> Path:
     f.createIfcRelNests(
         GlobalId=g(),
         RelatingObject=h,
-        RelatedObjects=[f.createIfcAlignmentSegment(GlobalId=g(), DesignParameters=line)],
+        RelatedObjects=[line(0.0, total), line(total, 0.0)],
     )
     f.createIfcRelNests(GlobalId=g(), RelatingObject=v, RelatedObjects=vsegs)
     f.createIfcRelNests(GlobalId=g(), RelatingObject=al, RelatedObjects=[h, v])
@@ -267,6 +336,71 @@ def test_georef_rotation_wraps_at_180(
     assert [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]] == ["rotation-mismatch"]
 
 
+def georef_4x3(
+    path: Path,
+    *,
+    factor: float = 1.0,
+    crs_name: str = "VN-2000 / TM-3 105-45",
+    wkt: bool = False,
+    site_x: float = 0.0,
+) -> Path:
+    """IFC4X3 model in mm with IfcMapConversionScaled and a site placed at site_x metres."""
+    f = ifcopenshell.file(schema="IFC4X3_ADD2")
+    add_units(f, mm=True, degrees=False)
+    origin = f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0)))
+    ctx = f.createIfcGeometricRepresentationContext(
+        ContextType="Model", CoordinateSpaceDimension=3, Precision=1e-5, WorldCoordinateSystem=origin
+    )
+    f.by_type("IfcProject")[0].RepresentationContexts = [ctx]
+    placement = f.createIfcLocalPlacement(
+        RelativePlacement=f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((site_x * 1000, 0.0, 0.0)))
+    )
+    f.createIfcSite(GlobalId=ifcopenshell.guid.new(), Name="Site", ObjectPlacement=placement)
+    crs = f.createIfcProjectedCRS(
+        Name=crs_name, GeodeticDatum="VN-2000", MapProjection="TM-3", MapZone="105-45"
+    )
+    if wkt:
+        f.createIfcWellKnownText(
+            WellKnownText='PROJCRS["VN-2000 / TM-3 105-45", ...]', CoordinateReferenceSystem=crs
+        )
+    f.createIfcMapConversionScaled(
+        SourceCRS=ctx,
+        TargetCRS=crs,
+        Eastings=500_000.0,
+        Northings=1_200_000.0,
+        OrthogonalHeight=0.0,
+        XAxisAbscissa=1.0,
+        XAxisOrdinate=0.0,
+        Scale=1.0,
+        FactorX=factor,
+        FactorY=factor,
+        FactorZ=1.0,
+    )
+    f.write(str(path))
+    return path
+
+
+def test_georef_ifc4x3_scaled_custom_crs_and_site(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    a = georef_4x3(tmp_path / "a.ifc", factor=0.9999)
+    b = georef_4x3(tmp_path / "b.ifc", factor=0.9999)
+    name = "VN-2000 / TM-3 105-45"
+    assert georef.main([str(a), str(b), "--allow-crs-name", name, "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)["files"][0]
+    assert info["map_conversion"]["scale_xyz"] == pytest.approx([0.9999, 0.9999, 1.0])
+    assert info["crs"]["map_projection"] == "TM-3" and info["crs"]["map_zone"] == "105-45"
+    # Without --allow-crs-name a custom name needs a code; IfcWellKnownText also counts.
+    assert georef.main([str(a), "--format", "json"]) == 1
+    assert [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]] == ["no-crs-code"]
+    w = georef_4x3(tmp_path / "w.ifc", factor=0.9999, wkt=True)
+    assert georef.main([str(w), "--format", "json"]) == 0
+    capsys.readouterr()
+    c = georef_4x3(tmp_path / "c.ifc", factor=1.0, site_x=2.0)
+    assert georef.main([str(a), str(c), "--allow-crs-name", name, "--format", "json"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert [f["rule"] for f in out["findings"]] == ["scale-mismatch", "site-mismatch"]
+    assert out["files"][1]["site"]["origin_m"] == [2.0, 0.0, 0.0]  # mm file, reported in metres
+
+
 # --------------------------------------------------------------------------- LandXML alignment
 def landxml_alignment(kink: bool, radius: float = 100.0) -> str:
     # Line east 100 m, then a 90 degree left curve R 100 (ccw), then a line north.
@@ -296,6 +430,79 @@ def test_landxml_alignment(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
     assert rules == {"gap", "min-radius"}
     assert lxa.main([str(tmp_path / "none.xml")]) == 2
+
+
+PROFILE = """<Profile name="P1"><ProfAlign name="FG">
+   <PVI>0 100</PVI><ParaCurve length="100">200 104</ParaCurve>
+   <ParaCurve length="80">400 100</ParaCurve><PVI>600 104</PVI>
+  </ProfAlign></Profile>"""
+
+
+def write_landxml(path: Path, coord_geom: str, extra: str = "", sta_start: float = 0.0) -> Path:
+    path.write_text(
+        f"""<?xml version="1.0"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2">
+ <Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter"/></Units>
+ <Alignments><Alignment name="ML" staStart="{sta_start}">
+  <CoordGeom>{coord_geom}</CoordGeom>{extra}</Alignment></Alignments>
+</LandXML>""",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_landxml_profile_grades_and_k(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    xml = write_landxml(tmp_path / "p.xml", "<Line><Start>0 0</Start><End>0 600</End></Line>", PROFILE)
+    assert (
+        lxa.main(
+            [str(xml), "--max-grade", "2.5", "--min-k-crest", "20", "--min-k-sag", "15", "--format", "json"]
+        )
+        == 0
+    )
+    r = json.loads(capsys.readouterr().out)
+    assert r["units"]["linear"] == "meter"
+    prof = r["alignments"][0]["profiles"][0]
+    assert prof["grades_percent"] == [2.0, -2.0, 2.0]
+    # crest: A = -4 %, L 100 -> K 25; sag: A = +4 %, L 80 -> K 20
+    assert [(c["kind"], c["K"]) for c in prof["curves"]] == [("crest", 25.0), ("sag", 20.0)]
+    assert (
+        lxa.main(
+            [str(xml), "--max-grade", "1.5", "--min-k-crest", "30", "--min-k-sag", "25", "--format", "json"]
+        )
+        == 1
+    )
+    rules = [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]]
+    assert sorted(rules) == ["max-grade", "max-grade", "max-grade", "min-k-crest", "min-k-sag"]
+
+
+def test_landxml_missing_length_and_station_equation(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Curve without length: R 100 quarter turn = 50 pi, computed from its centre.
+    geom = """<Line><Start>0 0</Start><End>0 100</End></Line>
+   <Curve rot="ccw" radius="100"><Start>0 100</Start><Center>100 100</Center><End>100 200</End></Curve>
+   <Line><Start>100 200</Start><End>150 200</End></Line>"""
+    eq = '<StaEquation staInternal="1050" staAhead="2000" staBack="1050"/>'
+    xml = write_landxml(tmp_path / "a.xml", geom, eq, sta_start=1000)
+    assert lxa.main([str(xml), "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    assert [f["rule"] for f in r["findings"]] == ["no-length"]
+    els = r["alignments"][0]["elements"]
+    assert els[1]["length"] == pytest.approx(50 * math.pi, abs=1e-4)
+    # internal 1100 -> 2050 after the equation at 1050; the third element starts 50 pi later
+    assert [e["station"] for e in els] == [1000.0, 2050.0, pytest.approx(2050 + 50 * math.pi, abs=1e-4)]
+
+
+def test_landxml_spiral_without_pi_is_unchecked(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    geom = """<Line><Start>0 0</Start><End>0 100</End></Line>
+   <Spiral length="50" radiusStart="INF" radiusEnd="200" rot="ccw">
+     <Start>0 100</Start><End>2 150</End></Spiral>
+   <Line><Start>2 150</Start><End>40 190</End></Line>"""
+    xml = write_landxml(tmp_path / "s.xml", geom)
+    assert lxa.main([str(xml), "--format", "json"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["alignments"][0]["unchecked_joints"] == 2
+    assert "not checked for kinks" in captured.err
 
 
 # --------------------------------------------------------------------------- cut and fill
@@ -369,3 +576,77 @@ def test_cut_fill(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert r["fill_compacted"] == pytest.approx(100.0) and r["fill_bank_needed"] == pytest.approx(110.0)
     assert r["balance"] == pytest.approx(-110.0)
     assert cutfill.main([str(site), str(site), "--design-surface", "NOPE"]) == 2
+
+
+def test_cut_fill_boundary_units_and_grid(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    xml = (
+        '<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2">'
+        '<Units><Metric linearUnit="meter"/></Units><Surfaces>'
+        + plane_surface("EG", lambda e, n: 10.0)
+        + plane_surface("FG", lambda e, n: 10.0 + 0.2 * (e - 5))
+        + "</Surfaces></LandXML>"
+    )
+    site = tmp_path / "site.xml"
+    site.write_text(xml, encoding="utf-8")
+    boundary = tmp_path / "b.csv"
+    boundary.write_text("easting,northing\n0,0\n5,0\n5,10\n0,10\n", encoding="utf-8")
+    grid = tmp_path / "cells.csv"
+    args = [str(site), str(site), "--existing-surface", "EG", "--design-surface", "FG"]
+    assert (
+        cutfill.main([*args, "--boundary", str(boundary), "--grid-csv", str(grid), "--format", "json"]) == 0
+    )
+    r = json.loads(capsys.readouterr().out)
+    assert r["linear_unit"] == "meter"
+    assert r["area"] == pytest.approx(50.0)
+    assert r["cut_bank"] == pytest.approx(25.0) and r["fill_compacted"] == pytest.approx(0.0)
+    assert r["fill_minus_cut"] == pytest.approx(-25.0) and "net" not in r
+    rows = grid.read_text(encoding="utf-8").splitlines()
+    assert rows[0] == "easting,northing,dz" and len(rows) == 51
+    boundary.write_text("0,0\n5,0\n", encoding="utf-8")
+    assert cutfill.main([*args, "--boundary", str(boundary)]) == 2
+
+
+def test_cut_fill_long_narrow_surface_buckets() -> None:
+    # A 10 km x 20 m strip: buckets follow the triangle size, not the long side.
+    pts = {}
+    faces = []
+    for i in range(1001):
+        pts[f"a{i}"] = (i * 10.0, 0.0, 0.0)
+        pts[f"b{i}"] = (i * 10.0, 20.0, 0.0)
+    for i in range(1000):
+        faces += [(f"a{i}", f"a{i + 1}", f"b{i + 1}"), (f"a{i}", f"b{i + 1}", f"b{i}")]
+    tin = cutfill.Tin(pts, faces)
+    assert tin.bucket < 20.0
+    assert max(len(v) for v in tin.index.values()) < 20
+    assert tin.z(5005.0, 10.0) == pytest.approx(0.0)
+
+
+# --------------------------------------------------------------------------- place by station
+def test_place_by_station(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    xml = tmp_path / "road.xml"
+    xml.write_text(landxml_alignment(kink=False), encoding="utf-8")  # starts at sta 1000
+    pts = tmp_path / "piers.csv"
+    half_arc = 1100 + 25 * math.pi
+    pts.write_text(
+        "id,station,offset,desc\n"
+        "P1,1050,0,line\nP2,1050,5,right of east\n"
+        f"P3,{half_arc},0,mid curve\nP4,{1100 + 50 * math.pi + 20},3,right of north\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "xy.csv"
+    assert station.main([str(xml), str(pts), "--output", str(out)]) == 0
+
+    rows = {r["id"]: r for r in csv.DictReader(out.open(encoding="utf-8"))}
+    xy = {k: (float(r["easting"]), float(r["northing"])) for k, r in rows.items()}
+    assert xy["P1"] == pytest.approx((50.0, 0.0))
+    assert xy["P2"] == pytest.approx((50.0, -5.0))
+    c = 100 * math.sqrt(0.5)
+    assert xy["P3"] == pytest.approx((100 + c, 100 - c), abs=1e-3)
+    assert float(rows["P3"]["bearing_deg"]) == pytest.approx(45.0, abs=1e-4)
+    assert xy["P4"] == pytest.approx((203.0, 120.0), abs=1e-3)
+    assert rows["P4"]["desc"] == "right of north"
+    pts.write_text("id,station,offset\nX,5000,0\n", encoding="utf-8")
+    assert station.main([str(xml), str(pts)]) == 1
+    assert "outside" in capsys.readouterr().out
+    pts.write_text("name,sta\nX,1\n", encoding="utf-8")
+    assert station.main([str(xml), str(pts)]) == 2

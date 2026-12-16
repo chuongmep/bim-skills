@@ -1,6 +1,6 @@
 ---
 name: cost-estimation
-description: Builds BIM-based cost estimates (5D) that can be traced and updated - estimate levels by design stage, linking model quantities to cost items and unit rates, rate build-up (labour, material, plant, overheads, profit), national unit-rate norms, contingency and escalation, comparing estimate revisions, and a cost report with assumptions. Use when the user prepares or reviews a cost estimate from model quantities, sets up 5D, compares design options by cost, or tracks cost changes between model revisions. Not for extracting quantities (quantity-takeoff) or for investment or financial advice.
+description: Builds BIM-based cost estimates (5D) that can be traced and updated - estimate levels by design stage, linking model quantities to cost items and unit rates, rate build-up (labour, material, plant, overheads, profit), national unit-rate norms (including the Vietnamese cost decree and circulars), contingency and escalation, a script that prices a takeoff CSV with a rates CSV and compares estimate revisions, and a cost report with assumptions. Use when the user prepares or reviews a cost estimate from model quantities, sets up 5D, compares design options by cost, or tracks cost changes between model revisions. Not for extracting quantities (see quantity-takeoff) or for investment or financial advice.
 ---
 
 # Cost estimation (5D)
@@ -38,18 +38,45 @@ in the documents plugin): quantities and rates are inputs, every amount is a for
 
 * Map by classification code or by a cost-code parameter on the type. Types that do not
   map are reported, never dropped.
-* A 5D tool (iTWO, CostX, Vico, Navisworks Quantification...) or a spreadsheet keyed by
+* A 5D tool (RIB iTWO, CostX, Navisworks Quantification...) or a spreadsheet keyed by
   the takeoff CSV both work; the rule is that a new model revision can be re-imported
   without retyping.
 * When the model changes, compare quantity by item, then amount by item. Report the
   items that moved most, with the model change that caused them.
 
+### Price a takeoff with the script
+
+```bash
+uv run scripts/cost_from_qto.py qto.csv rates.csv --key type --out estimate-rev2.csv
+uv run scripts/cost_from_qto.py qto.csv rates.csv --key type --compare estimate-rev1.csv
+```
+
+`qto.csv` comes from `qto_from_ifc.py --csv` (quantity columns in SI with the unit in the
+name, such as `NetVolume_m3`). `rates.csv` (start from
+[templates/rates.csv](templates/rates.csv)) has `key,quantity,code,description,unit,rate,source,date`:
+`key` is the value of the takeoff column given by `--key` (type name, classification or
+cost code), `quantity` the takeoff column to price. A key may have several rows (concrete
+per m³, formwork per m²). The script reports takeoff rows with no rate (`unmapped`), units
+that do not match the column (`unit-mismatch`), rates without source or date, and rates
+that price nothing; `--compare` lists the change per item, largest first. Every amount is
+quantity × rate, so the CSV can be pasted into the estimate workbook as input.
+
 ## Vietnam (where applicable)
 
 Use the cost norms and price methods the project's contract and current regulations
-require (construction norms, local price announcements, index-based escalation). These
-documents change; cite the document number and date you used, and mark any rate as
-*Unverified* until it has been checked against the current source.
+require. The documents an estimator looks up (check which is in force on the estimate's
+base date, and the transition rules for projects already approved):
+
+| Document | Covers |
+|---|---|
+| Decree 10/2021/NĐ-CP, replaced from 1 July 2026 by Decree 206/2026/NĐ-CP (unverified, check the official text) | Construction investment cost management |
+| Circular 11/2021/TT-BXD, amended by 60/2025/TT-BXD (unverified) | Determining costs; measuring quantities |
+| Circular 12/2021/TT-BXD, replaced by 38/2026/TT-BXD from 1 July 2026 (unverified) | Construction norms (định mức, work codes such as AF.xxxxx) |
+| Circular 13/2021/TT-BXD | Methods for construction prices and cost indices |
+| Provincial price announcements and indices | Material, labour and plant prices; escalation |
+
+Cite the document number and date you used, and mark any rate as *Unverified* until it
+has been checked against the current source.
 
 ## Report
 

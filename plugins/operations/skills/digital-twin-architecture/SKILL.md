@@ -1,6 +1,6 @@
 ---
 name: digital-twin-architecture
-description: Designs digital twins of buildings and infrastructure that serve real use cases - starting from use cases and value, maturity levels, the reference architecture (data sources, integration, semantic model, storage, analytics, visualisation, actions), choosing platforms (Autodesk Tandem, Bentley iTwin, Azure Digital Twins with DTDL, AWS IoT TwinMaker, open-source stacks), BIM as the spatial backbone, data ownership, security and governance, and a phased roadmap. Use when the user plans, scopes or reviews a digital twin, compares twin platforms, or writes a twin architecture or roadmap. Not for sensor connectivity details (iot-integration) or the semantic model itself (brick-haystack).
+description: Designs digital twins of buildings and infrastructure that serve real use cases - starting from use cases and value, maturity levels, the reference architecture (data sources, integration, semantic model, storage, analytics, visualisation, actions), choosing platforms with a weighted evaluation matrix and a proof-of-concept checklist (Autodesk Tandem, Bentley iTwin, Azure Digital Twins with DTDL, AWS IoT TwinMaker, open-source stacks), ISO/IEC 30173 terms and ISO 19650-3 for the operational phase, BIM as the spatial backbone, data ownership, security and governance, and a phased roadmap. Use when the user plans, scopes or reviews a digital twin, compares twin platforms, or writes a twin architecture or roadmap. Not for sensor connectivity details (iot-integration) or the semantic model itself (brick-haystack).
 ---
 
 # Digital twin architecture
@@ -42,10 +42,30 @@ asset tag) are the keys that join all other data.
 
 ## 4. Choosing a platform
 
-Compare against the use cases: supported data sources and protocols, semantic model
-(Brick/DTDL/own), BIM/IFC import, analytics, APIs and export (avoid lock-in), security
-certifications, hosting region, licence model and total cost. Run a proof of concept on
-one building with real data before a portfolio decision.
+Score each platform against the use cases with weights agreed with the owner before
+the demos (scores 1-5, weighted sum; a "must" that fails rules the platform out):
+
+| Criterion | Weight (example) | What to check |
+|---|---|---|
+| Use-case fit | 25 % | Each chosen use case shown with the owner's data, not a vendor demo |
+| Data sources | 15 % | BACnet, Modbus, MQTT, meters, CMMS, booking connectors; edge gateway |
+| Semantic model | 10 % | Brick, Haystack, DTDL or own; import and export of the model |
+| BIM / IFC | 10 % | IFC import (schema, size), GlobalId kept, model updates without re-linking |
+| Openness | 15 % | APIs, bulk export of data and model, standard formats (exit plan) |
+| Security and hosting | 10 % | Certifications (ISO 27001, SOC 2), hosting region, SSO, OT access model |
+| Cost | 15 % | Licence model (per m², per point, per user), integration effort, 5-year total |
+
+Check each vendor's product status: platforms change fast. For example, check the AWS
+product lifecycle page before choosing AWS IoT TwinMaker, which a reseller reported as
+closed to new customers (unverified).
+
+**Proof of concept** (one building, before a portfolio decision):
+
+* 8-12 weeks, one or two use cases, a fixed data scope (named BMS points, meters, model).
+* Success criteria written before it starts: data latency and completeness (for example
+  95 % of points live), the use-case result (a decision made or kWh found), effort to add
+  a second building, and the users' verdict.
+* Exit review: go, change platform, or stop; keep the data and mappings either way.
 
 ## 5. Governance and security
 
@@ -54,7 +74,10 @@ one building with real data before a portfolio decision.
   follow IEC 62443 practices, least privilege for integrations.
 * Personal data (occupancy, badges) under privacy law: aggregate, minimise, inform.
 * Keep the AIM updated: changes in the building must reach the model, or the twin
-  drifts from reality.
+  drifts from reality. ISO 19650-3 sets the information management process for the
+  operational phase (AIR, AIM, trigger events); use it for the twin's data governance.
+* Use the terms of ISO/IEC 30173:2023 (digital twin concepts and terminology) in the
+  architecture document, so "twin", "entity" and "synchronisation" mean one thing.
 
 ## 6. Roadmap
 

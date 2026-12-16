@@ -1,0 +1,225 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
+# ///
+"""List the spaces (IfcSpace) of an IFC model with their areas in m2, check them and total them.
+
+One row per space: GlobalId, number (Name), name (LongName), storey, zones (IfcZone),
+classification, department (optional property) and area. Areas come from
+Qto_SpaceBaseQuantities (NetFloorArea, else GrossFloorArea) or from ``--area Pset.Prop``,
+converted to m2 with the file's AREAUNIT (an SI prefix applies to the metre, so MILLI is mm2)
+or the quantity's own unit.
+
+Findings:
+
+  duplicate-number   the same space number on more than one space
+  no-number          a space without a number (Name)
+  missing-area       no area quantity or property
+  zero-area          an area of 0 (typically a room that is not enclosed)
+  no-storey          a space not aggregated under a building storey
+  no-classification  a space without a classification reference
+
+Totals are given per storey, classification, zone and department.
+
+Examples::
+
+    uv run scripts/space_inventory.py model.ifc
+    uv run scripts/space_inventory.py model.ifc --csv spaces.csv --department Pset_SpaceCommon.Department
+    uv run scripts/space_inventory.py model.ifc --format json --ignore no-classification
+
+Exit codes: 0 no findings, 1 findings, 2 usage or read error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+RULES = ["duplicate-number", "no-number", "missing-area", "zero-area", "no-storey", "no-classification"]
+AREA_QTOS = ("NetFloorArea", "GrossFloorArea")
+
+
+def area_scale(model) -> float:
+    """Factor from the project AREAUNIT to m2 (length scale squared if none is declared)."""
+    import ifcopenshell.util.unit as uu
+
+    project = (model.by_type("IfcProject") or [None])[0]
+    context = getattr(project, "UnitsInContext", None)
+    unit = next(
+        (u for u in (context.Units if context else []) if getattr(u, "UnitType", None) == "AREAUNIT"), None
+    )
+    if unit is None:
+        return uu.calculate_unit_scale(model) ** 2
+    return unit_to_m2(model, unit)
+
+
+def unit_to_m2(model, unit) -> float:
+    import ifcopenshell.util.unit as uu
+
+    if unit.is_a("IfcSIUnit"):
+        return uu.get_prefix_multiplier(unit.Prefix) ** 2
+    return uu.calculate_unit_scale(model, "AREAUNIT")
+
+
+def space_area(space, model, default_scale: float, area_prop: str | None) -> float | None:
+    """Area in m2 from ``area_prop`` (Pset.Prop) or Qto_SpaceBaseQuantities, None if absent."""
+    import ifcopenshell.util.element as ue
+
+    if area_prop:
+        pset, prop = area_prop.split(".", 1)
+        value = ue.get_psets(space).get(pset, {}).get(prop)
+        try:
+            return None if value in (None, "") else float(value) * default_scale
+        except (TypeError, ValueError):
+            return None
+    for name in AREA_QTOS:
+        for rel in getattr(space, "IsDefinedBy", []) or []:
+            qto = getattr(rel, "RelatingPropertyDefinition", None)
+            if qto is None or not qto.is_a("IfcElementQuantity") or qto.Name != "Qto_SpaceBaseQuantities":
+                continue
+            for q in qto.Quantities:
+                if q.is_a("IfcQuantityArea") and q.Name == name:
+                    scale = unit_to_m2(model, q.Unit) if q.Unit else default_scale
+                    return float(q.AreaValue) * scale
+    return None
+
+
+def storey_of(space):
+    import ifcopenshell.util.element as ue
+
+    parent = ue.get_aggregate(space)
+    while parent is not None and not parent.is_a("IfcBuildingStorey"):
+        parent = ue.get_aggregate(parent)
+    return parent
+
+
+def classification(space) -> str:
+    import ifcopenshell.util.classification as uc
+
+    for ref in uc.get_references(space):
+        code = getattr(ref, "Identification", None) or getattr(ref, "ItemReference", None)
+        if code:
+            return code
+    return ""
+
+
+def inventory(path: Path, department: str | None, area_prop: str | None) -> dict:
+    import ifcopenshell
+    import ifcopenshell.util.element as ue
+
+    model = ifcopenshell.open(str(path))
+    scale = area_scale(model)
+    zones = defaultdict(list)
+    for zone in model.by_type("IfcZone"):
+        for rel in zone.IsGroupedBy or []:
+            for obj in rel.RelatedObjects:
+                if obj.is_a("IfcSpace"):
+                    zones[obj.id()].append(zone.Name or zone.GlobalId)
+    rows, findings = [], []
+    for space in model.by_type("IfcSpace"):
+        storey = storey_of(space)
+        area = space_area(space, model, scale, area_prop)
+        dept = ""
+        if department:
+            pset, prop = department.split(".", 1)
+            dept = str(ue.get_psets(space).get(pset, {}).get(prop) or "")
+        row = {
+            "GlobalId": space.GlobalId,
+            "Number": space.Name or "",
+            "Name": space.LongName or "",
+            "Storey": (storey.Name or "") if storey is not None else "",
+            "Zones": "; ".join(zones.get(space.id(), [])),
+            "Classification": classification(space),
+            "Department": dept,
+            "Area_m2": None if area is None else round(area, 3),
+        }
+        label = row["Number"] or row["GlobalId"]
+        if not row["Number"]:
+            findings.append({"rule": "no-number", "space": label, "detail": row["Name"]})
+        if area is None:
+            findings.append({"rule": "missing-area", "space": label, "detail": ""})
+        elif area <= 0:
+            findings.append({"rule": "zero-area", "space": label, "detail": ""})
+        if storey is None:
+            findings.append({"rule": "no-storey", "space": label, "detail": ""})
+        if not row["Classification"]:
+            findings.append({"rule": "no-classification", "space": label, "detail": ""})
+        rows.append(row)
+    for number, n in Counter(r["Number"] for r in rows if r["Number"]).items():
+        if n > 1:
+            findings.append({"rule": "duplicate-number", "space": number, "detail": f"{n} spaces"})
+
+    def totals(key: str) -> dict[str, float]:
+        out: dict[str, float] = defaultdict(float)
+        for r in rows:
+            for k in r[key].split("; ") if key == "Zones" else [r[key]]:
+                out[k or "(none)"] += r["Area_m2"] or 0.0
+        return {k: round(v, 3) for k, v in sorted(out.items())}
+
+    return {
+        "file": str(path),
+        "spaces": sorted(rows, key=lambda r: (r["Storey"], r["Number"])),
+        "total_area_m2": round(sum(r["Area_m2"] or 0.0 for r in rows), 3),
+        "by_storey": totals("Storey"),
+        "by_classification": totals("Classification"),
+        "by_zone": totals("Zones"),
+        "by_department": totals("Department") if department else {},
+        "findings": findings,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("ifc", type=Path)
+    parser.add_argument("--department", metavar="PSET.PROP", help="property that holds the department")
+    parser.add_argument("--area", metavar="PSET.PROP", help="take the area from this property (model units)")
+    parser.add_argument("--ignore", action="append", default=[], choices=RULES, help="rule to skip")
+    parser.add_argument("--csv", type=Path, help="write one row per space to this CSV")
+    parser.add_argument("--format", choices=["table", "json"], default="table")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    for opt in (args.department, args.area):
+        if opt and "." not in opt:
+            print("error: --department and --area take Pset.Property", file=sys.stderr)
+            return 2
+    if not args.ifc.is_file():
+        print(f"error: {args.ifc} not found", file=sys.stderr)
+        return 2
+    try:
+        result = inventory(args.ifc, args.department, args.area)
+    except Exception as exc:  # unreadable IFC
+        print(f"error: cannot read {args.ifc}: {exc}", file=sys.stderr)
+        return 2
+    result["findings"] = [f for f in result["findings"] if f["rule"] not in args.ignore]
+    if not result["spaces"]:
+        print("warning: the model has no IfcSpace", file=sys.stderr)
+    if args.csv:
+        with args.csv.open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(
+                fh, fieldnames=list(result["spaces"][0]) if result["spaces"] else ["GlobalId"]
+            )
+            writer.writeheader()
+            writer.writerows(result["spaces"])
+    if args.format == "json":
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        print(f"{result['file']}: {len(result['spaces'])} space(s), {result['total_area_m2']:.2f} m2")
+        for title in ("by_storey", "by_classification", "by_zone", "by_department"):
+            if result[title]:
+                print(f"  {title.replace('_', ' ')}:")
+                for k, v in result[title].items():
+                    print(f"    {k}: {v:.2f} m2")
+        for rule, n in Counter(f["rule"] for f in result["findings"]).items():
+            print(f"  [{rule}] {n}")
+        for f in result["findings"][:20]:
+            print(f"    {f['rule']}: {f['space']} {f['detail']}")
+    return 1 if result["findings"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -4,9 +4,11 @@
 """Size round ducts and water pipes by velocity and pressure-drop limits (Darcy-Weisbach).
 
 The friction factor comes from the Swamee-Jain approximation of Colebrook-White (laminar
-flow uses 64/Re). The smallest size from the size list that meets both the velocity
-limit and the pressure-drop limit is chosen. For ducts the equal-friction rectangular
-size for an aspect ratio is also given (Huebscher equivalent diameter).
+flow uses 64/Re). Results with 2300 < Re < 4000 are marked ``"regime": "transitional"``:
+the friction factor is uncertain there, so prefer the next size up. The smallest size
+from the size list that meets both the velocity limit and the pressure-drop limit is
+chosen. For ducts the equal-friction rectangular size for an aspect ratio is also given
+(Huebscher equivalent diameter).
 
 Defaults (override them for your project):
   duct  air 20 C: density 1.2 kg/m3, kinematic viscosity 1.5e-5 m2/s, roughness 0.09 mm
@@ -14,10 +16,15 @@ Defaults (override them for your project):
   pipe  water 20 C: density 998 kg/m3, kinematic viscosity 1.0e-6 m2/s, roughness 0.045 mm
         (commercial steel), sizes = internal diameters of steel pipe schedule 40 DN15-DN300
 
+Override with ``--density``, ``--viscosity`` (kinematic, m2/s), ``--roughness-mm`` or a
+``--material`` preset (typical absolute roughness; check the manufacturer's value), and
+``--sizes`` (comma-separated internal diameters in mm, for copper, PPR, PVC or other series).
+
 Examples::
 
     uv run scripts/mep_sizing.py duct --flow 1200 --flow-unit l/s --max-velocity 6 --max-dp 1.0
     uv run scripts/mep_sizing.py pipe --flow 2.5 --flow-unit l/s --max-velocity 2.0 --max-dp 300
+    uv run scripts/mep_sizing.py pipe --flow 1.2 --material ppr --sizes 16.2,20.4,26,32.6,40.8
     uv run scripts/mep_sizing.py batch rows.csv     # columns: id,system,flow,flow_unit[,max_velocity,max_dp]
 
 Exit codes: 0 all sized, 1 some flows cannot be sized within the limits, 2 usage error.
@@ -74,7 +81,23 @@ FLUIDS = {
     "duct": {"rho": 1.2, "nu": 1.5e-5, "eps_mm": 0.09, "max_velocity": 6.0, "max_dp": 1.0},
     "pipe": {"rho": 998.0, "nu": 1.0e-6, "eps_mm": 0.045, "max_velocity": 2.0, "max_dp": 300.0},
 }
+# Typical absolute roughness in mm (design-guide values; use the manufacturer's when known).
+MATERIAL_ROUGHNESS_MM = {
+    "steel": 0.045,  # commercial steel pipe
+    "galvanised": 0.15,  # galvanised steel pipe
+    "galvanised-duct": 0.09,  # galvanised sheet duct with joints
+    "copper": 0.0015,
+    "ppr": 0.007,
+    "pvc": 0.0015,
+    "ductile-iron": 0.25,  # cement-lined
+}
 FLOW_TO_M3S = {"m3/s": 1.0, "l/s": 1e-3, "m3/h": 1 / 3600, "cfm": 0.000471947, "gpm": 6.30902e-5}
+
+
+def regime(reynolds: float) -> str:
+    if reynolds < 2300:
+        return "laminar"
+    return "transitional" if reynolds < 4000 else "turbulent"
 
 
 def friction_factor(reynolds: float, rel_roughness: float) -> float:
@@ -89,7 +112,12 @@ def evaluate(q_m3s: float, d_m: float, fluid: dict) -> dict:
     re = v * d_m / fluid["nu"]
     f = friction_factor(re, fluid["eps_mm"] / 1000 / d_m)
     dp = f / d_m * fluid["rho"] * v**2 / 2
-    return {"velocity_m_s": round(v, 3), "dp_pa_m": round(dp, 3), "reynolds": round(re)}
+    return {
+        "velocity_m_s": round(v, 3),
+        "dp_pa_m": round(dp, 3),
+        "reynolds": round(re),
+        "regime": regime(re),
+    }
 
 
 def rect_for(d_eq_mm: float, aspect: float, step: int = 50) -> tuple[int, int]:
@@ -110,16 +138,25 @@ def size(
     max_velocity: float | None = None,
     max_dp: float | None = None,
     aspect: float = 2.0,
+    fluid_overrides: dict | None = None,
+    sizes_mm: list[float] | None = None,
 ) -> dict:
-    fluid = FLUIDS[system]
+    system = (system or "").strip().lower()
+    if system not in FLUIDS:
+        raise ValueError(f"unknown system {system!r} (use duct or pipe)")
+    flow_unit = (flow_unit or "l/s").strip().lower()
+    if flow_unit not in FLOW_TO_M3S:
+        raise ValueError(f"unknown flow unit {flow_unit!r} (use {', '.join(sorted(FLOW_TO_M3S))})")
+    fluid = {**FLUIDS[system], **{k: v for k, v in (fluid_overrides or {}).items() if v is not None}}
     vmax = max_velocity or fluid["max_velocity"]
     dpmax = max_dp or fluid["max_dp"]
     q = flow * FLOW_TO_M3S[flow_unit]
-    candidates = (
-        [(f"Ø{d}", d) for d in DUCT_SIZES_MM]
-        if system == "duct"
-        else [(f"DN{dn}", d) for dn, d in PIPE_SIZES_MM.items()]
-    )
+    if sizes_mm:
+        candidates = [(f"ID{d:g}", d) for d in sorted(sizes_mm)]
+    elif system == "duct":
+        candidates = [(f"Ø{d}", d) for d in DUCT_SIZES_MM]
+    else:
+        candidates = [(f"DN{dn}", d) for dn, d in PIPE_SIZES_MM.items()]
     for label, d_mm in candidates:
         r = evaluate(q, d_mm / 1000, fluid)
         if r["velocity_m_s"] <= vmax and r["dp_pa_m"] <= dpmax:
@@ -144,6 +181,27 @@ def size(
     }
 
 
+def parse_sizes(text: str | None) -> list[float] | None:
+    if not text:
+        return None
+    sizes = [float(x) for x in text.split(",") if x.strip()]
+    if not sizes or any(d <= 0 for d in sizes):
+        raise ValueError("--sizes needs positive internal diameters in mm, e.g. 16.2,20.4,26")
+    return sizes
+
+
+def fluid_overrides(args: argparse.Namespace) -> dict:
+    rough = args.roughness_mm
+    if rough is None and args.material:
+        rough = MATERIAL_ROUGHNESS_MM[args.material]
+    for name, value in (("--density", args.density), ("--viscosity", args.viscosity)):
+        if value is not None and value <= 0:
+            raise ValueError(f"{name} must be positive")
+    if rough is not None and rough < 0:
+        raise ValueError("--roughness-mm must not be negative")
+    return {"rho": args.density, "nu": args.viscosity, "eps_mm": rough}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -153,29 +211,48 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--flow-unit", choices=sorted(FLOW_TO_M3S), default="l/s")
         p.add_argument("--max-velocity", type=float, help="m/s")
         p.add_argument("--max-dp", type=float, help="Pa/m")
-        if name == "duct":
-            p.add_argument("--aspect", type=float, default=2.0, help="rectangular width/height ratio")
-    b = sub.add_parser("batch")
+    b = sub.add_parser("batch", help="CSV columns: id,system,flow,flow_unit[,max_velocity,max_dp]")
     b.add_argument("csv", type=Path)
     for p in (*sub.choices.values(),):
+        p.add_argument("--aspect", type=float, default=2.0, help="duct rectangular width/height ratio")
+        p.add_argument("--density", type=float, help="fluid density, kg/m3")
+        p.add_argument("--viscosity", type=float, help="kinematic viscosity, m2/s")
+        p.add_argument("--roughness-mm", type=float, help="absolute roughness, mm")
+        p.add_argument("--material", choices=sorted(MATERIAL_ROUGHNESS_MM), help="roughness preset")
+        p.add_argument("--sizes", help="internal diameters in mm, comma-separated (replaces the size list)")
         p.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     try:
+        overrides = fluid_overrides(args)
+        sizes = parse_sizes(args.sizes)
+        if args.aspect < 1:
+            raise ValueError("--aspect must be >= 1 (width / height)")
         if args.cmd == "batch":
             with args.csv.open(encoding="utf-8-sig", newline="") as fh:
                 rows = list(csv.DictReader(fh))
             results = []
+            if rows and not {"system", "flow"} <= set(rows[0]):
+                raise ValueError("batch CSV needs the columns id,system,flow[,flow_unit,max_velocity,max_dp]")
             for n, row in enumerate(rows, start=2):
-                if float(row["flow"]) <= 0:
-                    raise ValueError(f"line {n}: flow must be positive")
-                r = size(
-                    row["system"].strip(),
-                    float(row["flow"]),
-                    row.get("flow_unit", "l/s").strip(),
-                    float(row["max_velocity"]) if row.get("max_velocity") else None,
-                    float(row["max_dp"]) if row.get("max_dp") else None,
-                )
+                try:
+                    flow = float(row.get("flow") or "")
+                    if flow <= 0:
+                        raise ValueError("flow must be positive")
+                    r = size(
+                        row.get("system") or "",
+                        flow,
+                        row.get("flow_unit") or "l/s",
+                        float(row["max_velocity"]) if row.get("max_velocity") else None,
+                        float(row["max_dp"]) if row.get("max_dp") else None,
+                        args.aspect,
+                        overrides,
+                        sizes,
+                    )
+                except ValueError as exc:
+                    raise ValueError(f"line {n}: {exc}") from None
                 results.append({"id": row.get("id", ""), **r})
         else:
             if args.flow <= 0:
@@ -187,7 +264,9 @@ def main(argv: list[str] | None = None) -> int:
                     args.flow_unit,
                     args.max_velocity,
                     args.max_dp,
-                    getattr(args, "aspect", 2.0),
+                    args.aspect,
+                    overrides,
+                    sizes,
                 )
             ]
     except (OSError, KeyError, ValueError, TypeError, AttributeError) as exc:
@@ -201,7 +280,8 @@ def main(argv: list[str] | None = None) -> int:
             head = f"{r.get('id', '')} {r['system']} {r['flow_m3_s']} m3/s".strip()
             if r["size"]:
                 rect = f", rect {r['rectangular_mm']}" if "rectangular_mm" in r else ""
-                print(f"{head}: {r['size']}{rect}, v {r['velocity_m_s']} m/s, dp {r['dp_pa_m']} Pa/m")
+                note = " (transitional flow)" if r["regime"] == "transitional" else ""
+                print(f"{head}: {r['size']}{rect}, v {r['velocity_m_s']} m/s, dp {r['dp_pa_m']} Pa/m{note}")
             else:
                 print(f"{head}: {r['error']} {r['limits']}")
     return 0 if all(r["size"] for r in results) else 1

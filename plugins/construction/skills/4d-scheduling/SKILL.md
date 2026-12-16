@@ -1,6 +1,6 @@
 ---
 name: 4d-scheduling
-description: Builds 4D construction simulations by linking schedule tasks to model elements - preparing the schedule (WBS that matches model zones, task granularity), preparing the model (zones, pour breaks, temporary works), linking by rules or by a task-id parameter, a script that links and checks task-element links from a CSV schedule and IFC, running the simulation in Navisworks TimeLiner, Synchro or Bonsai, and reviewing sequence, workspace and logistics clashes. Use when the user creates or checks a 4D model, links MS Project or Primavera tasks to BIM elements, or reviews a construction sequence. Not for writing the schedule logic itself or cost (cost-estimation).
+description: Builds 4D construction simulations by linking schedule tasks to model elements - preparing the schedule (WBS that matches model zones, task granularity), preparing the model (zones, pour breaks, temporary works), linking by rules or by a task-id parameter, a script that links and checks task-element links from a CSV schedule and IFC, writing IfcWorkSchedule/IfcTask links into the IFC, running the simulation in Navisworks TimeLiner, Synchro or Bonsai, and reviewing sequence, workspace and logistics clashes. Use when the user creates or checks a 4D model, links MS Project or Primavera tasks to BIM elements, or reviews a construction sequence. Not for writing the schedule logic itself, cost (see cost-estimation) or actual progress (see progress-tracking).
 ---
 
 # 4D scheduling
@@ -22,21 +22,33 @@ that is finer than the schedule (or coarser) cannot be read.
 Two methods, both checked by the script:
 
 * **Rules (selectors):** a `selector` column in the task CSV,
-  e.g. `class=IfcWall;storey=Level 1`, `type=SLB-200`, `Pset_Zone.Zone=A`, `name~CORE`.
-  Easy to update when the model changes.
+  e.g. `class=IfcWall;storey=Level 1`, `type=SLB-200`, `CPset_Zone.Zone=A`, `name~CORE`,
+  `Pset_WallCommon.IsExternal=true`. Easy to update when the model changes.
 * **Task-id parameter:** each element carries the task id (for example
-  `Pset_Construction.TaskId`). Precise, but someone must maintain it.
+  `CPset_Construction.TaskId`). Precise, but someone must maintain it.
+
+Name your own property sets with a project prefix (`CPset_`, or `<Org>_4D`): the `Pset_`
+prefix is reserved for buildingSMART standard sets.
 
 ```bash
 uv run scripts/link_schedule.py model.ifc tasks.csv --out links.csv
-uv run scripts/link_schedule.py model.ifc tasks.csv --task-property Pset_Construction.TaskId
+uv run scripts/link_schedule.py model.ifc tasks.csv --task-property CPset_Construction.TaskId
+uv run scripts/link_schedule.py model.ifc p6.csv --date-format %d-%b-%y --write-ifc model-4d.ifc
 ```
 
-Export the tasks from MS Project or P6 as CSV with `id,name,start,finish[,selector]` and
-ISO dates. The script reports elements per task and flags duplicate tasks, bad dates,
-tasks with no elements, unlinked elements, elements linked to several tasks and unknown
-task ids. Resolve every finding, or record why it is accepted (for example, furniture is
-out of scope).
+Export the tasks from MS Project or P6 as CSV with `id,name,start,finish[,selector]`.
+Dates are ISO (`2027-01-04`) by default; for other exports give a `strptime` pattern:
+P6 `01-Jan-27` is `--date-format %d-%b-%y`, MS Project `1/4/27` is `%m/%d/%y` (strip the
+weekday, such as `Mon `, first). Selectors compare booleans case-insensitively and numbers by
+value (`Width=200` matches 200.0).
+
+The script links leaf elements only: a curtain wall, stair or assembly is represented by
+its parts, which take the storey of their aggregate, and `class=IfcCurtainWall` selects
+those parts. It reports elements per task and flags duplicate tasks, bad dates, tasks with
+no elements, unlinked elements, elements linked to several tasks, unknown task ids and
+`sequence` (a task on a higher storey that starts before a task of the same element class
+on a lower storey). Resolve every finding, or record why it is accepted (for example,
+furniture is out of scope).
 
 ## 3. Simulate
 
@@ -45,8 +57,13 @@ out of scope).
   Demolish, Temporary) and appearance.
 * **Synchro:** import the schedule and the IFC, link by resource rules or the task-id
   property.
-* **Bonsai / IFC:** IfcWorkSchedule, IfcTask and IfcRelAssignsToProcess store the links in
-  the IFC itself.
+* **Bonsai / IFC:** the IFC itself holds the schedule. An `IfcWorkSchedule` controls its
+  tasks (`IfcRelAssignsToControl`); each `IfcTask` has an `IfcTaskTime` (`ScheduleStart`,
+  `ScheduleFinish`, later `ActualStart`, `ActualFinish`); the elements a task builds are
+  its outputs, linked with `IfcRelAssignsToProduct` (RelatingProduct = the element,
+  RelatedObjects = the task); inputs and resources use `IfcRelAssignsToProcess`. In
+  IfcOpenShell these are `ifcopenshell.api.sequence.assign_product` and `assign_process`.
+  `--write-ifc` writes the schedule, task times and output links this way.
 * Use `links.csv` to set the task-id parameter in the authoring model if you want the
   link to survive model updates.
 

@@ -1,6 +1,6 @@
 ---
 name: as-built-verification
-description: Verifies what was built against the model and prepares as-built models - tolerances by element and standard, survey and laser-scan capture planning, registration and georeferencing of point clouds, scan-vs-BIM deviation analysis (heat maps, tolerance classes), recording and resolving deviations, updating the model to as-built, and as-built model acceptance before handover. Use when the user checks construction against the model with scans or surveys, sets tolerances, analyses deviations, or produces and accepts as-built models. Not for converting scans into a new model of an existing building (scan-to-bim, planned) or progress status (progress-tracking).
+description: Verifies what was built against the model and prepares as-built models - tolerances by element and standard, survey and laser-scan capture planning, registration and georeferencing of point clouds, scan-vs-BIM deviation analysis (CloudCompare cloud-to-mesh, heat maps, a script that sorts distances into tolerance classes), recording and resolving deviations, updating the model to as-built, and as-built model acceptance before handover. Use when the user checks construction against the model with scans or surveys, sets tolerances, analyses deviations, or produces and accepts as-built models. Not for converting scans into a new model of an existing building (see scan-to-bim), scan registration and cleaning (see point-cloud-processing) or progress status (see progress-tracking).
 ---
 
 # As-built verification
@@ -8,7 +8,10 @@ description: Verifies what was built against the model and prepares as-built mod
 ## 1. Agree tolerances
 
 * Use the tolerances of the contract and standards (for example ISO 1803/ISO 4463 for
-  general setting out, national tolerance standards, the specification per trade).
+  general setting out, DIN 18202 for flatness and verticality in German-speaking markets,
+  the specification per trade). In Vietnam, look up TCVN 9398 (survey work in
+  construction) and TCVN 4453 (cast-in-place concrete: execution and acceptance) and
+  check the current editions.
 * Set them per element type and check type: position, level, verticality, flatness
   (for example floor flatness classes), opening sizes, MEP routes.
 * Record them in one table that the surveyor, the contractor and the checker all use.
@@ -25,19 +28,34 @@ description: Verifies what was built against the model and prepares as-built mod
 Plan the capture at the right time: before the next trade covers the work (before the
 ceiling closes, before the pour).
 
+Set the scan accuracy you ask for with the USIBD Level of Accuracy classes (see
+`point-cloud-processing`); the scan must be several times more accurate than the
+tolerance you check.
+
 ## 3. Register and align
 
-* Register the scans to the **project control network**, not to the model. Report the
-  registration error (for example RMS of targets).
-* Bring the cloud into the shared coordinates (`shared-coordinates`). Aligning the cloud
-  to the model with best fit hides real deviations; use it only for local checks and say
-  so.
+Register to the **project control network**, not to the model, and report the
+registration error: see `point-cloud-processing`. Aligning the cloud to the model by
+best fit hides real deviations; use it only for local checks and say so.
 
 ## 4. Analyse deviations
 
 * Compare the cloud with the model (Navisworks, Revit with a scan plug-in, Autodesk
   ReCap, Cintoo, Verity, CloudCompare). Produce a heat map with **tolerance classes**
   (within tolerance, warning, out of tolerance).
+* With CloudCompare from the command line (export the model zone as OBJ in the same
+  coordinates; check the options against your CloudCompare version):
+
+  ```bash
+  CloudCompare -SILENT -O scan.e57 -O model.obj -C2M_DIST -MAX_DIST 0.10 \
+      -C_EXPORT_FMT ASC -ADD_HEADER -SEP COMMA -SAVE_CLOUDS
+  uv run scripts/deviation_classes.py scan_C2M.asc --tolerance 0.010 --warning 0.020
+  ```
+
+  (CloudCompare names the saved file after the cloud with a suffix and time stamp; rename it.)
+  The script counts points per class (within, warning, out), with percentages, min, max,
+  mean and RMS, and exits 1 when points are out of tolerance. Run it per element group or
+  zone (crop the cloud first) so a good slab does not hide a bad wall.
 * Check each out-of-tolerance area: is it a construction error, a design change not in
   the model, or a scan artefact?
 * Record each real deviation as an issue (BCF) with the location, measured value,

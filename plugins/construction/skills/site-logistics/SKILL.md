@@ -1,6 +1,6 @@
 ---
 name: site-logistics
-description: Plans construction site logistics with a site model - site layout by phase (hoarding, gates, access roads, laydown, site offices, welfare), tower and mobile crane selection and reach checks, hoists, deliveries and just-in-time staging, temporary works, safety zones and pedestrian routes, and checking the plan in 3D and 4D. Use when the user prepares a site logistics plan, places cranes or laydown areas, checks crane reach and lifting loads against the model, or reviews site layout changes by phase. Not for permanent design (modeling) or the construction schedule logic (4d-scheduling).
+description: Plans construction site logistics with a site model - site layout by phase (hoarding, gates, access roads, laydown, site offices, welfare), tower and mobile crane selection, a script that checks each element's lift radius and weight against the crane load chart, hoists, deliveries and just-in-time staging, temporary works, safety zones and pedestrian routes, and checking the plan in 3D and 4D. Use when the user prepares a site logistics plan, places cranes or laydown areas, checks crane reach and lifting loads against the model, or reviews site layout changes by phase. Not for permanent design (see the modeling plugin), the construction schedule logic (see 4d-scheduling) or designing lifting plans and crane foundations (competent engineers).
 ---
 
 # Site logistics
@@ -41,8 +41,32 @@ so they show in 4D and can be checked.
 * Hoists and loading bays: number by peak workforce and material flow; positions that do
   not block the facade sequence.
 
+### Check every lift against the chart
+
+```bash
+uv run scripts/crane_reach.py model.ifc --crane 25.0,40.0 --chart chart.csv \
+    --class IfcBeam --class IfcColumn --class IfcSlab --density 2500 --rigging 0.5 --factor 1.1 \
+    --hook-height 62 --sling-height 4 --format csv > lifts.csv
+```
+
+* `chart.csv` is `radius_m,capacity_t` copied from the manufacturer's chart for the crane
+  model, jib length, counterweight and reeving you will use.
+* The crane centre and hook height are in the model's engineering coordinates in metres
+  (place the crane as an element and read its position, or take it from the site plan).
+* Radius goes to the element's bounding-box centre; mass comes from `NetWeight` or
+  `GrossWeight` quantities (converted from the model's mass unit), else volume × `--density`
+  (kg/m³; one density per run, so run steel and concrete separately). `--rigging` adds
+  tonnes for hook block, slings and spreader; `--factor` covers dynamic effects or your
+  company's margin.
+* Capacity is the chart value at the next chart radius at or beyond the element (no
+  interpolation). Findings: `overload`, `out-of-reach`, `hook-height` (element top plus
+  slings above the hook), `no-mass`. The output is sorted by utilisation, so the
+  critical lifts come first.
+* Aggregates are checked by their parts; a part lifted as an assembled unit (a
+  prefabricated stair, a truss) needs the parent selected alone.
+
 Lifting plans and crane foundations are designed and approved by competent engineers;
-the model supports the plan, it does not replace it.
+the script screens the model, it does not replace the plan.
 
 ## 4. Check in 3D and 4D
 
@@ -52,7 +76,14 @@ the model supports the plan, it does not replace it.
   (`4d-scheduling`): the plan must work for every phase, not only the drawn one.
 * Walk through gates, routes and evacuation paths in the model.
 
-## 5. Output
+## 5. Vietnam (where applicable)
+
+Look up QCVN 18:2021/BXD (safety in construction, issued with Circular 16/2021/TT-BXD) and
+QCVN 7:2012/BLĐTBXH (safety of lifting equipment), plus local rules on tower cranes (for
+example in Ho Chi Minh City). Check that the editions are still in force and record the
+inspection (kiểm định) certificate of each crane and hoist in the plan.
+
+## 6. Output
 
 One drawing or view per phase, with a legend, crane data (model, radius, capacities),
 key dates, and the list of permits and approvals needed. Update it when the phase

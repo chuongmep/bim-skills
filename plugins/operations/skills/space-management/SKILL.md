@@ -1,6 +1,6 @@
 ---
 name: space-management
-description: Manages space data from BIM for operations - area measurement standards (IPMS, BOMA, RICS, national rules) and consistent space boundaries, space classification and coding, department and cost-centre allocation, space data from Revit rooms or IFC spaces into CAFM/IWMS, occupancy and utilisation analysis, stacking and blocking plans, move management, and keeping space data current. Use when the user measures or reports areas for operation or leasing, builds a space inventory from a model, analyses space utilisation, or plans moves and consolidation. Not for design-stage area schedules (design plugin) or asset data (fm-asset-data).
+description: Manages space data from BIM for operations - area measurement standards (IPMS, BOMA, RICS, national rules) and consistent space boundaries, space classification and coding, department and cost-centre allocation, a space inventory script that totals IFC space areas and finds duplicate numbers and missing or zero areas, space data from Revit rooms or IFC spaces into CAFM/IWMS, occupancy and utilisation analysis, stacking and blocking plans, move management, and keeping space data current. Use when the user measures or reports areas for operation or leasing, builds a space inventory from a model, analyses space utilisation, or plans moves and consolidation. Not for design-stage area schedules (design plugin), asset data (see fm-asset-data) or COBie worksheets (see cobie-handover).
 ---
 
 # Space management
@@ -11,6 +11,9 @@ description: Manages space data from BIM for operations - area measurement stand
   Measurement Standards), **BOMA** (office, industrial and others), **RICS** code of
   measuring practice, or national rules. They differ in what is included (walls,
   columns, shafts, balconies), so totals from different standards are not comparable.
+* Vietnam: **TCVN 9255:2012** (identical to ISO 9836:2011) defines area and volume
+  indicators of buildings; ISO has since withdrawn ISO 9836, so confirm the TCVN is still
+  the one the owner and authority use.
 * Write down the rules for boundaries (wall centre, internal face), heights and
   exclusions, and model rooms or areas accordingly.
 
@@ -26,13 +29,27 @@ description: Manages space data from BIM for operations - area measurement stand
 | Status | Occupied, vacant, under refurbishment |
 
 In Revit use **Rooms** (and Areas with an area scheme for the measurement standard);
-in IFC use IfcSpace with the classification and quantities. Check boundaries: no
-unplaced, unbounded or duplicate rooms.
+in IFC use IfcSpace with the classification and quantities. Check the spaces before they
+go anywhere:
+
+```bash
+uv run scripts/space_inventory.py model.ifc --csv spaces.csv
+uv run scripts/space_inventory.py model.ifc --department CPset_FM.Department --format json
+```
+
+One row per IfcSpace (number, name, storey, zones, classification, department, area in
+m²) and totals per storey, classification, zone and department (`--department` names
+your project property). Findings (exit code 1):
+`duplicate-number`, `no-number`, `missing-area`, `zero-area` (typically a Revit room
+that is not enclosed), `no-storey`, `no-classification`; skip one with
+`--ignore`. Areas come from `Qto_SpaceBaseQuantities` (net, else gross) in the file's
+area unit, or from `--area Pset.Prop`. The areas are what the authoring tool computed:
+they follow its boundary rules, not automatically your measurement standard.
 
 ## 3. Into the CAFM/IWMS
 
-* Export the spaces (schedule, IFC or COBie Space sheet) with the ids, and floor plans as
-  backgrounds (DWG or the system's format).
+* Export the spaces (`spaces.csv` above, or the COBie Space sheet from `cobie-handover`)
+  with the ids, and floor plans as backgrounds (DWG or the system's format).
 * The CAFM becomes the master for allocation and occupancy; the model stays the master
   for geometry. Agree how geometry changes after refurbishments come back to the CAFM.
 

@@ -12,10 +12,15 @@ plus every property asked for with ``--require Pset.Property``. Findings:
   no-location     an asset without a storey or space
   no-tag          an asset without a tag
 
-The default asset classes are the distribution and transport elements that are usually
-maintained (IfcEnergyConversionDevice, IfcFlowController, IfcFlowMovingDevice,
-IfcFlowStorageDevice, IfcFlowTerminal, IfcFlowTreatmentDevice, IfcDistributionControlElement,
-IfcTransportElement). Use ``--class`` to set your own list from the client's AIR.
+Location: the containing space or storey, else a space or storey that references the
+element (IfcRelReferencedInSpatialStructure). The output also gives the percentage
+complete per field (tag, location, type and each ``--require`` property).
+
+The default asset classes are the maintainable assets defined in this skill's SKILL.md
+(IfcEnergyConversionDevice, IfcFlowController, IfcFlowMovingDevice, IfcFlowStorageDevice,
+IfcFlowTerminal, IfcFlowTreatmentDevice, IfcDistributionControlElement, IfcTransportElement).
+Segments, fittings and ports (IfcFlowSegment, IfcFlowFitting, IfcDistributionPort) are
+always left out. Use ``--class`` to set your own list from the client's AIR.
 
 Examples::
 
@@ -45,12 +50,22 @@ DEFAULT_CLASSES = [
     "IfcDistributionControlElement",
     "IfcTransportElement",
 ]
+# Never assets, even under a broad --class such as IfcDistributionElement.
+EXCLUDED_CLASSES = ("IfcFlowSegment", "IfcFlowFitting", "IfcDistributionPort")
 
 
 def location(element) -> tuple[str, str]:
     import ifcopenshell.util.element as ue
 
     container = ue.get_container(element)
+    if container is None or not container.is_a("IfcSpace"):
+        # equipment referenced to a room (IfcRelReferencedInSpatialStructure) keeps its storey container
+        referenced = ue.get_referenced_structures(element)
+        ref_space = next((s for s in referenced if s.is_a("IfcSpace")), None)
+        if ref_space is not None:
+            container = ref_space
+        elif container is None:
+            container = next((s for s in referenced if s.is_a("IfcBuildingStorey")), None)
     space = ""
     if container is not None and container.is_a("IfcSpace"):
         space = container.Name or container.LongName or ""
@@ -68,7 +83,9 @@ def register(path: Path, classes: list[str], required: list[str]) -> dict:
     import ifcopenshell.util.system as us
 
     model = ifcopenshell.open(str(path))
-    assets = {e.id(): e for c in classes for e in model.by_type(c)}
+    assets = {
+        e.id(): e for c in classes for e in model.by_type(c) if not any(e.is_a(x) for x in EXCLUDED_CLASSES)
+    }
     rows, findings = [], []
     for element in sorted(assets.values(), key=lambda e: (e.is_a(), e.Name or "")):
         etype = ue.get_type(element)
@@ -99,7 +116,15 @@ def register(path: Path, classes: list[str], required: list[str]) -> dict:
     for tag, n in Counter(r["Tag"] for r in rows if r["Tag"]).items():
         if n > 1:
             findings.append({"rule": "duplicate-tag", "asset": tag, "detail": f"{n} assets"})
-    return {"file": str(path), "assets": rows, "findings": findings}
+    fields = ["Tag", "Type", "Location", *required]
+    complete = {}
+    for f in fields:
+        if f == "Location":
+            filled = sum(1 for r in rows if r["Storey"] or r["Space"])
+        else:
+            filled = sum(1 for r in rows if r.get(f) not in (None, ""))
+        complete[f] = round(100.0 * filled / len(rows), 1) if rows else 0.0
+    return {"file": str(path), "assets": rows, "completeness": complete, "findings": findings}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -110,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--csv", type=Path, help="write the register to this CSV")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if any("." not in r for r in args.require):
         print("error: --require takes Pset.Property", file=sys.stderr)
         return 2
@@ -121,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # unreadable IFC, unknown class
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if not result["assets"]:
+        print("warning: no element matched the asset classes", file=sys.stderr)
     if args.csv:
         fields = ["GlobalId", "Tag", "Name", "Class", "Type", "Storey", "Space", "Systems", *args.require]
         with args.csv.open("w", newline="", encoding="utf-8") as fh:
@@ -131,6 +160,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, indent=2, default=str))
     else:
         print(f"{result['file']}: {len(result['assets'])} asset(s)")
+        print("  complete: " + ", ".join(f"{k} {v:.0f}%" for k, v in result["completeness"].items()))
         counts = Counter(f["rule"] for f in result["findings"])
         for rule, n in counts.items():
             print(f"  [{rule}] {n}")
