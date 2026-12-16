@@ -49,26 +49,39 @@ unrelated schedules for the same work.
 * Drive dates by logic. Use soft constraints (start on or after) for external dates such
   as access or delivery; avoid hard constraints (must start or finish on) because they
   break the network and create false float.
-* Use deadlines or finish-on-or-before milestones to show contract dates without fixing
-  them.
+* Show contract dates without fixing them: an MS Project *Deadline*; in P6 the project
+  *Must Finish By* date for completion, and for interim dates (P6 has no activity
+  deadline field) a contract-date user field or baseline milestone to report variance
+  against. Finish-on-or-before (finish no later than) counts as a hard constraint in DCMA
+  checks and in `schedule-quality-check`; if the specification demands it, list each one
+  as an accepted exception in the basis of schedule.
 * Calendars: working days, hours per day, holidays and weather allowance; a separate
   calendar for 24/7 activities, curing or approval periods. Mixed calendars change float,
   so check float on links that cross calendars.
 
 ## 5. Critical path and float
 
-* **Total float:** how far an activity can slip without delaying the project finish (or a
-  constrained milestone).
-* **Free float:** how far it can slip without delaying any successor.
-* Critical path = longest path to finish; with constraints use "longest path", not
-  "total float ≤ 0", in tools that offer both.
-* Very high float usually means missing successors; negative float means the plan cannot
-  meet a constrained date.
+Total float = slip allowed before the project finish (or a constrained date) moves; free
+float = slip allowed before any successor moves. With constraints or several calendars,
+define critical as "longest path", not "total float ≤ 0", in tools that offer both.
+
+### When the critical path looks wrong
+
+| Symptom | Likely cause | Check |
+|---|---|---|
+| Path stops mid-project or jumps | Open ends, or an activity with only SS in or only FF out (dangling) | `schedule-quality-check` missing-logic and dangling metrics |
+| Path driven by a date, not work | Hard constraint, or finish-on-or-before used for a contract date | Constraint list; replace with a deadline |
+| Float jumps between neighbours | Mixed calendars (lag or activity on a 7-day vs 5-day calendar) | Calendar per activity and lag calendar setting |
+| Level of effort or summary on the path | LOE or hammock linked into the network | LOE must not drive; remove logic to/from it |
+| SS link but successor finishes before predecessor | SS without the matching FF | Add the FF + lag pair |
+| Very high float | Missing successors | High-float metric; add the real successor |
+| Negative float | Plan cannot meet a constrained date | Recovery plan; never delete the constraint to hide it |
 
 ## 6. Baseline and basis
 
 * Baseline the approved schedule, keep it unchanged, and compare every update against it.
-* Write a basis of schedule: scope, assumptions, calendars, productivity, constraints,
-  exclusions, risks and the critical path narrative.
+* Write a basis of schedule from [templates/basis-of-schedule.md](templates/basis-of-schedule.md):
+  scope, assumptions, calendars, productivity, constraints, exclusions, risks, the
+  critical path narrative and the quality-check results with their thresholds.
 * Check the network with `schedule-quality-check` before issue; update it with
   `schedule-updating`.

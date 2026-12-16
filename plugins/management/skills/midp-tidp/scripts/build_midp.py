@@ -15,7 +15,13 @@ Checks performed:
 * the same container name appears only once across all TIDPs
 * deliverables are late: planned date passed and no actual date (``--as-of``, default today),
   or delivered after the planned date
-* predecessors reference containers that exist in the MIDP
+* ``production_start`` (optional) is not after ``planned_date``
+* predecessors reference containers that exist in the MIDP, are planned no later than
+  their successors, and do not form a dependency cycle
+* when the TIDPs use the ``stage`` column, every deliverable names its stage / milestone
+
+A CSV that already has a ``source_tidp`` column (an MIDP written by this script) is
+skipped with a warning, so ``--output`` inside the TIDP folder does not double-count.
 
 Examples::
 
@@ -45,6 +51,7 @@ OPTIONAL = [
     "information_type",
     "loin_ref",
     "suitability",
+    "production_start",
     "actual_date",
     "predecessor",
     "notes",
@@ -77,6 +84,9 @@ def read_tidp(path: Path) -> list[dict[str, str]]:
     with path.open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         header = [h.strip() for h in (reader.fieldnames or [])]
+        if "source_tidp" in header:
+            print(f"warning: skipping {path.name}: it is an MIDP written by this script", file=sys.stderr)
+            return []
         missing = [c for c in REQUIRED if c not in header]
         if missing:
             raise InputError(f"{path.name}: missing required columns: {', '.join(missing)}")
@@ -164,6 +174,18 @@ def check(rows: list[dict[str, str]], name_pattern: str, as_of: date) -> list[di
             add(row, "data", "major", f"Invalid planned_date '{planned_raw}'", f"{where}: use YYYY-MM-DD")
         if actual_raw and actual is None:
             add(row, "data", "major", f"Invalid actual_date '{actual_raw}'", f"{where}: use YYYY-MM-DD")
+        start_raw = row.get("production_start", "")
+        start = parse_date(start_raw) if start_raw else None
+        if start_raw and start is None:
+            add(row, "data", "major", f"Invalid production_start '{start_raw}'", f"{where}: use YYYY-MM-DD")
+        if start and planned and start > planned:
+            add(
+                row,
+                "data",
+                "major",
+                f"Production starts after delivery: {name}",
+                f"{where}: production_start {start} is after planned_date {planned}",
+            )
         if planned and not actual_raw and planned < as_of:
             days = (as_of - planned).days
             add(row, "other", "major", f"Late: {name}", f"{where}: planned {planned}, {days} day(s) overdue")
@@ -177,17 +199,75 @@ def check(rows: list[dict[str, str]], name_pattern: str, as_of: date) -> list[di
                 f"{where}: delivered {actual}, {days} day(s) late",
             )
 
+    uses_stage = any(row.get("stage") for row in rows)
+    graph: dict[str, list[str]] = {}
     for row in rows:
-        for predecessor in filter(None, (p.strip() for p in row.get("predecessor", "").split(";"))):
+        where = f"{row['source_tidp']} line {row['source_line']}"
+        name = row.get("container_name", "")
+        if uses_stage and not row.get("stage"):
+            add(row, "data", "minor", f"No milestone: {name}", f"{where}: 'stage' is empty")
+        planned = parse_date(row.get("planned_date", ""))
+        for predecessor in predecessors(row):
             if predecessor not in seen:
                 add(
                     row,
                     "data",
                     "minor",
                     f"Unknown predecessor {predecessor}",
-                    f"{row['source_tidp']} line {row['source_line']}: predecessor not found in any TIDP",
+                    f"{where}: predecessor not found in any TIDP",
                 )
+                continue
+            graph.setdefault(name, []).append(predecessor)
+            before = parse_date(seen[predecessor].get("planned_date", ""))
+            if planned and before and before > planned:
+                add(
+                    row,
+                    "data",
+                    "major",
+                    f"Predecessor planned after successor: {name}",
+                    f"{where}: {predecessor} is planned {before}, after this container ({planned})",
+                )
+    for cycle in find_cycles(graph):
+        add(
+            seen[cycle[0]],
+            "data",
+            "major",
+            f"Dependency cycle: {cycle[0]}",
+            "predecessors form a loop: " + " -> ".join([*cycle, cycle[0]]),
+        )
     return issues
+
+
+def predecessors(row: dict[str, str]) -> list[str]:
+    return [p for p in (p.strip() for p in row.get("predecessor", "").split(";")) if p]
+
+
+def find_cycles(graph: dict[str, list[str]]) -> list[list[str]]:
+    """Each dependency cycle once (iterative DFS, colour marking)."""
+    state: dict[str, int] = {}  # 1 = on the current path, 2 = done
+    cycles: list[list[str]] = []
+    for root in sorted(graph):
+        if state.get(root):
+            continue
+        path: list[str] = []
+        stack: list[tuple[str, int]] = [(root, 0)]
+        while stack:
+            node, index = stack.pop()
+            if index == 0:
+                state[node] = 1
+                path.append(node)
+            children = graph.get(node, [])
+            if index < len(children):
+                stack.append((node, index + 1))
+                child = children[index]
+                if state.get(child) == 1:
+                    cycles.append(path[path.index(child) :])
+                elif not state.get(child):
+                    stack.append((child, 0))
+            else:
+                state[node] = 2
+                path.pop()
+    return cycles
 
 
 def to_csv(rows: list[dict[str, str]], issues: list[dict[str, Any]]) -> str:
@@ -206,6 +286,11 @@ def to_csv(rows: list[dict[str, str]], issues: list[dict[str, Any]]) -> str:
         out["issues"] = " | ".join(by_source.get(f"{row['source_tidp']}:{row['source_line']}", []))
         writer.writerow(out)
     return buffer.getvalue()
+
+
+def md(text: str) -> str:
+    """Make text safe inside a Markdown table cell."""
+    return text.replace("|", "\\|").replace("\n", " ")
 
 
 def to_markdown(rows: list[dict[str, str]], issues: list[dict[str, Any]], as_of: date) -> str:
@@ -231,13 +316,13 @@ def to_markdown(rows: list[dict[str, str]], issues: list[dict[str, Any]], as_of:
         "|---|---|---|---|---|---|",
     ]
     for row in sorted(rows, key=lambda r: (r.get("planned_date", ""), r.get("container_name", ""))):
-        lines.append(
-            f"| {row.get('planned_date', '')} | {row.get('container_name', '')} | {row.get('title', '')} | "
-            f"{row.get('task_team', '')} | {row.get('suitability', '')} | {row.get('actual_date', '')} |"
-        )
+        cells = ("planned_date", "container_name", "title", "task_team", "suitability", "actual_date")
+        lines.append("| " + " | ".join(md(row.get(c, "")) for c in cells) + " |")
     if issues:
         lines += ["", "## Issues", "", "| ID | Severity | Issue | Detail |", "|---|---|---|---|"]
-        lines += [f"| {i['id']} | {i['severity']} | {i['title']} | {i['description']} |" for i in issues]
+        lines += [
+            f"| {i['id']} | {i['severity']} | {md(i['title'])} | {md(i['description'])} |" for i in issues
+        ]
     return "\n".join(lines) + "\n"
 
 
@@ -262,12 +347,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--as-of", help="reference date for lateness, YYYY-MM-DD (default: today)")
     parser.add_argument("--name-pattern", default=DEFAULT_NAME_PATTERN, help="regex for container names")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     try:
         as_of = date.fromisoformat(args.as_of) if args.as_of else date.today()
         re.compile(args.name_pattern)
         files = collect_files(args.inputs)
         rows = [row for f in files for row in read_tidp(f)]
+        if not rows:
+            raise InputError("the TIDP files contain no deliverables")
     except (InputError, OSError, ValueError, re.error) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

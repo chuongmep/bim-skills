@@ -6,7 +6,7 @@ One company can hold different roles on different appointments.
 | Party | Who it usually is | Responsible for |
 |---|---|---|
 | **Appointing party** | Client, owner, asset operator, or a lead appointed party appointing its subcontractors | Defining OIR, AIR, PIR and EIR; the project information standard, production methods and protocol; providing the CDE (5.1.7); accepting or rejecting information models (5.7.4); archiving the PIM |
-| **Lead appointed party** | Main contractor, lead designer, design-and-build contractor | Coordinating its delivery team; BEP, detailed responsibility matrix, MIDP, mobilization plan, risk register; authorizing the information model before submission (5.7.3) |
+| **Lead appointed party** | Main contractor, lead designer, design-and-build contractor | Coordinating its delivery team; BEP, detailed responsibility matrix, MIDP, mobilization plan, risk register; authorizing the information model before submission (5.7.2) |
 | **Appointed party** | Consultants, specialist designers, subcontractors | Producing information to the TIDP and the information standard; checking and reviewing its own containers before sharing |
 | **Delivery team** | Lead appointed party plus its appointed parties | Delivering all information required by one appointment |
 | **Task team** | Individuals within an appointed party working on one task | Producing information in WIP; check, review and approve before Shared |

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["python-docx>=1.1", "python-pptx>=1.0"]
+# dependencies = ["openpyxl>=3.1", "python-pptx>=1.0"]
 # ///
 """Check a translated document against a terminology glossary.
 
@@ -13,8 +13,10 @@ Findings:
   missing-translation   a glossary term is used in the source (``--source``) but its
                         approved translation never appears in the target
 
-Reads .docx (body, tables, headers, footers), .pptx (all text frames and tables),
-.txt and .md. Matching ignores case and respects word boundaries.
+Reads .docx (body, tables, every header and footer, text boxes, footnotes, endnotes,
+comments), .pptx (text frames, tables and grouped shapes, speaker notes), .xlsx (text
+cells and sheet names; formulas are skipped), .txt and .md. Matching ignores case and
+respects word boundaries.
 
 Examples::
 
@@ -31,9 +33,47 @@ import csv
 import json
 import re
 import sys
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
-SUFFIXES = (".docx", ".pptx", ".txt", ".md")
+from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+SUFFIXES = (".docx", ".pptx", ".xlsx", ".txt", ".md")
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+DOCX_PARTS = re.compile(r"word/(document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml")
+
+
+def docx_text(path: Path) -> str:
+    """Every ``w:t`` in the body, all headers and footers (first-page and even pages
+    included), text boxes, footnotes, endnotes and comments. Deleted text is skipped."""
+    out: list[str] = []
+
+    def walk(element) -> None:
+        if element.tag == f"{W}t" and element.text:
+            out.append(element.text)
+        for child in element:
+            walk(child)
+        if element.tag == f"{W}p":
+            out.append("\n")
+
+    with zipfile.ZipFile(path) as zf:
+        for name in sorted(n for n in zf.namelist() if DOCX_PARTS.fullmatch(n)):
+            walk(ElementTree.fromstring(zf.read(name)))
+    return "".join(out)
+
+
+def pptx_shapes_text(shapes) -> list[str]:
+    parts: list[str] = []
+    for shape in shapes:
+        if getattr(shape, "shape_type", None) == MSO_SHAPE_TYPE.GROUP:
+            parts += pptx_shapes_text(shape.shapes)
+            continue
+        if shape.has_text_frame:
+            parts.append(shape.text_frame.text)
+        if getattr(shape, "has_table", False) and shape.has_table:
+            parts += [cell.text for row in shape.table.rows for cell in row.cells]
+    return parts
 
 
 def read_text(path: Path) -> str:
@@ -41,24 +81,22 @@ def read_text(path: Path) -> str:
     if suffix in (".txt", ".md"):
         return path.read_text(encoding="utf-8")
     if suffix == ".docx":
-        from docx import Document
+        return docx_text(path)
+    if suffix == ".xlsx":
+        from openpyxl import load_workbook
 
-        doc = Document(str(path))
-        parts = [p.text for p in doc.paragraphs]
-        for table in doc.tables:
-            parts += [cell.text for row in table.rows for cell in row.cells]
-        for section in doc.sections:
-            parts += [p.text for p in section.header.paragraphs + section.footer.paragraphs]
+        wb = load_workbook(path, read_only=True)  # formulas stay formulas and are skipped
+        parts = [ws.title for ws in wb.worksheets]
+        for ws in wb.worksheets:
+            for row in ws.iter_rows():
+                parts += [c.value for c in row if c.data_type == "s" and isinstance(c.value, str)]
+        wb.close()
         return "\n".join(parts)
     from pptx import Presentation
 
     parts = []
     for slide in Presentation(str(path)).slides:
-        for shape in slide.shapes:
-            if shape.has_text_frame:
-                parts.append(shape.text_frame.text)
-            if getattr(shape, "has_table", False) and shape.has_table:
-                parts += [cell.text for row in shape.table.rows for cell in row.cells]
+        parts += pptx_shapes_text(slide.shapes)
         if slide.has_notes_slide:
             parts.append(slide.notes_slide.notes_text_frame.text)
     return "\n".join(parts)
@@ -130,6 +168,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source", type=Path, help="original document, to find missing translations")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     for path in [args.target] + ([args.source] if args.source else []):
         if not path.is_file() or path.suffix.lower() not in SUFFIXES:
             print(f"error: {path} is not an existing {'/'.join(SUFFIXES)} file", file=sys.stderr)

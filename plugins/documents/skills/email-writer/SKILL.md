@@ -1,6 +1,6 @@
 ---
 name: email-writer
-description: Drafts and improves work emails in Vietnamese or English - purpose in the first line, the action and deadline for the reader, structure and length by type (request, reply, follow-up, status update, escalation, decline, introduction, meeting request and recap), tone set by the relationship, and a pre-send check. Use when the user asks to write, reply to, shorten, translate or improve an email or a similar work message. Drafts only; the user sends.
+description: Drafts and improves work emails in Vietnamese or English - purpose in the first line, the action and deadline for the reader, structure and length by type (request, reply, follow-up, status update, escalation, decline, introduction, meeting request and recap), tone set by the relationship, and a pre-send check. Use when the user asks to write, reply to, shorten, translate or improve an email or a similar work message. Drafts only; the user sends. Not for meeting minutes (meeting-notes), RFIs (rfi-writer) or document transmittals (transmittal).
 ---
 
 # Email writer
@@ -20,7 +20,7 @@ Use what the user gave you. Ask only for what is missing:
 ## Structure
 
 1. **Subject:** specific and searchable. Put the action and deadline in it when there
-   is one ("Approval needed: Level 3 drawings by Fri 20 Dec").
+   is one ("Approval needed: Q1 budget by Fri 20 Dec").
 2. **First line:** the purpose or the request. No warm-up paragraph.
 3. **Body:** only the context the reader needs to act. Use bullets for several items and
    numbered points for questions you want answered.
@@ -40,7 +40,7 @@ Keep it under about 150 words. If it needs more, attach a document and summarise
 | Escalation | Facts, impact, what has been tried, the decision or help needed, the deadline. No emotion |
 | Decline | Thanks, a clear no, a short reason, an alternative if there is one |
 | Meeting request | Purpose, the proposed times, duration, attendees, agenda |
-| Meeting recap | Decisions, actions with owners and dates, next meeting |
+| Meeting recap | Short cover email only; the minutes themselves: see `meeting-notes` |
 
 ## Tone
 

@@ -11,9 +11,9 @@ Before translating, build or reuse `glossary.csv` and confirm it with the user:
 
 ```csv
 term,translation,avoid
-chủ đầu tư,client,investor;owner
-nhà thầu,contractor,
-bản vẽ thi công,shop drawing,construction drawing
+hợp đồng,contract,
+báo cáo tài chính,financial statements,financial report
+phòng nhân sự,HR department,personnel room
 ```
 
 * Collect the terms from the source: job titles, contract terms, product or system
@@ -21,6 +21,9 @@ bản vẽ thi công,shop drawing,construction drawing
 * Ask whether the organisation or the client has a glossary or a translation memory.
   Theirs takes priority.
 * `avoid` lists the wrong translations you have seen. The check flags them.
+* The example above is only a format sample. Field-specific glossaries (law, finance,
+  engineering) come from the user or the field's own skill; do not copy terms from
+  memory.
 
 ## Step 2: translate in place
 
@@ -43,7 +46,7 @@ bản vẽ thi công,shop drawing,construction drawing
 | Numbers | `1.234.567,89` | `1,234,567.89` |
 | Dates | `16/12/2026` | `16 December 2026` / `December 16, 2026` (or ISO `2026-12-16` in technical documents) |
 | Currency | `1.500.000 đồng` or `1.500.000 VNĐ` | `VND 1,500,000` |
-| Address | Number, street, ward, district, city | The same order works, with commas |
+| Address | Number, street, ward or commune (phường/xã), province or city (tỉnh/thành phố). No district level since 1 Jul 2025; old addresses may still show quận/huyện: keep them as in the source | The same order works, with commas |
 | Forms of address | Kính gửi Ông/Bà, Anh/Chị | Dear Mr/Ms … |
 
 Convert number and date formats when the target audience is in the other locale. Keep
@@ -59,7 +62,9 @@ uv run scripts/glossary_check.py target.docx --glossary glossary.csv --source so
 * `missing-translation`: a glossary term appears in the source, but its approved
   translation is not in the target.
 
-The script reads `.docx`, `.pptx`, `.txt` and `.md`, and exits with code 1 when it has
+The script reads `.docx` (body, all headers and footers, text boxes, footnotes), `.pptx`
+(including grouped shapes and notes), `.xlsx` (text cells and sheet names, not formulas),
+`.txt` and `.md`, and exits with code 1 when it has
 findings. After it passes, read the target once as a native reader would, then compare
 the numbers, names and dates with the source.
 

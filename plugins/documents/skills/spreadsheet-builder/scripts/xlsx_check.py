@@ -10,6 +10,9 @@ Findings:
   external-link          formulas that point to another workbook
   constant-in-formulas   a typed number in a column that is otherwise formulas (an overwrite)
   inconsistent-formula   a formula that differs from the pattern of its column
+  hardcoded-constant     a number other than 0 or 1 used in arithmetic or a comparison inside
+                         a formula (=A2*1.1): put assumptions in a labelled input cell.
+                         Function arguments such as ROUND(x,2) and text in quotes are ignored
 
 Cached values exist only after the workbook was saved by Excel or recalculated.
 
@@ -40,6 +43,9 @@ REF = re.compile(
 )
 STRING = re.compile(r'"[^"]*"')
 EXTERNAL = re.compile(r"\[[^\]]+\.xls[xmb]?\]|\[\d+\]", re.IGNORECASE)
+SHEET_PREFIX = re.compile(r"'(?:[^']|'')+'!|[\w.]+!")
+NUMBER = re.compile(r"(?<![\w.$:])\d+(?:\.\d+)?(?:E[+-]?\d+)?%?(?![\w.(:!])", re.IGNORECASE)
+OPERATORS = "+-*/^<>="
 MIN_PATTERN = 3  # formulas needed in a column before a pattern is trusted
 
 
@@ -62,6 +68,27 @@ def relative(formula: str, row: int, col: int) -> str:
         return f"{r}{c}"
 
     return REF.sub(repl, body)
+
+
+def hardcoded_constants(formula: str) -> list[str]:
+    """Numbers used as an operand of an arithmetic or comparison operator (not 0 or 1)."""
+    body = SHEET_PREFIX.sub("S!", STRING.sub('""', formula))
+    found = []
+    for m in NUMBER.finditer(body):
+        before = body[: m.start()].rstrip()[-1:]
+        after = body[m.end() :].lstrip()[:1]
+        if not (before and before in OPERATORS) and not (after and after in OPERATORS):
+            continue
+        if before == "-" and body[: m.start()].rstrip()[:-1].rstrip()[-1:] in ("", "(", ","):
+            if not (after and after in OPERATORS):
+                continue  # a negative function argument such as ROUND(x,-2)
+        try:
+            value = float(m.group().rstrip("%"))
+        except ValueError:
+            continue
+        if value not in (0.0, 1.0):
+            found.append(m.group())
+    return found
 
 
 def check(path: Path, sheets: list[str] | None) -> list[dict]:
@@ -90,6 +117,9 @@ def check(path: Path, sheets: list[str] | None) -> list[dict]:
                         add("broken-reference", ws, cell, v)
                     if EXTERNAL.search(v):
                         add("external-link", ws, cell, v)
+                    constants = hardcoded_constants(v[1:])
+                    if constants:
+                        add("hardcoded-constant", ws, cell, f"{v} (constants: {', '.join(constants)})")
                     columns[cell.column].append((cell, relative(v[1:], cell.row, cell.column)))
                 elif isinstance(v, (int, float)) and not isinstance(v, bool):
                     columns[cell.column].append((cell, None))
@@ -118,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sheet", action="append", help="check only this sheet (repeatable)")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not args.workbook.is_file() or args.workbook.suffix.lower() not in (".xlsx", ".xlsm"):
         print(f"error: {args.workbook} is not an existing .xlsx/.xlsm file", file=sys.stderr)
         return 2

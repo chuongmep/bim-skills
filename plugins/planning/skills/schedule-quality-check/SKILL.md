@@ -1,6 +1,6 @@
 ---
 name: schedule-quality-check
-description: Checks the quality of a CPM schedule before submission or after each update, using DCMA 14-point style metrics - missing logic, leads, lags, relationship types, hard constraints, high float, negative float, high duration, invalid dates, resources, missed tasks, critical path test and critical path and baseline execution indices - with a script that reads Primavera P6 XER and Microsoft Project XML. Use when the user reviews a schedule from a contractor, prepares a schedule for submission, or wants a pass or fail report on schedule health. Not for building the schedule (scheduling-fundamentals) or the monthly update process (schedule-updating).
+description: Checks the quality of a CPM schedule before submission or after each update, using DCMA 14-point style metrics - missing logic, leads, lags, relationship types, hard constraints, high float, negative float, high duration, invalid dates, resources, missed tasks, critical path test, critical path and baseline execution indices, dangling and out-of-sequence activities - with a script that reads Primavera P6 XER and Microsoft Project XML. Use when the user reviews a schedule from a contractor, prepares a schedule for submission, or wants a pass or fail report on schedule health. Not for building the schedule (scheduling-fundamentals) , the monthly update process (schedule-updating) or comparing two schedules (scheduling-tools).
 ---
 
 # Schedule quality check
@@ -9,12 +9,15 @@ description: Checks the quality of a CPM schedule before submission or after eac
 
 ```
 uv run scripts/schedule_check.py project.xer
+uv run scripts/schedule_check.py multi.xer --project DEMO      # XER with several projects
 uv run scripts/schedule_check.py project.xml --format json > schedule-check.json
 ```
 
 Reads P6 XER and Microsoft Project XML (MSPDI; save as XML from Project). Excludes WBS
 summaries, summary tasks and level-of-effort activities. A milestone may open or close the
-network. Exit code 0 means all metrics pass, 1 means some fail, 2 means a read error.
+network. Day thresholds use each activity's calendar hours per day (XER `CALENDAR`,
+MSPDI `MinutesPerDay`); `--hours-per-day` overrides them. Exit code 0 means all metrics
+pass, 1 means some fail, 2 means a read error (or several XER projects and no `--project`).
 
 ## 2. Metrics
 
@@ -24,20 +27,26 @@ network. Exit code 0 means all metrics pass, 1 means some fail, 2 means a read e
 | Leads | ✅ | 0 | Negative lags hide overlap; split activities instead |
 | Lags | ✅ | ≤ 5 % | Hidden work or waiting; justify each |
 | Relationship types | ✅ | FS ≥ 90 % | Too many SS/FF; check pairs and SF |
-| Hard constraints | ✅ | ≤ 5 % | Dates forced instead of driven by logic |
-| High float (> 44 days) | ✅ XER | ≤ 5 % | Missing successors |
-| Negative float | ✅ XER | 0 | The plan misses a constrained date; needs a recovery plan |
-| High duration (> 44 days) | ✅ | ≤ 5 % | Activities too long to measure progress |
-| Invalid dates | ✅ XER | 0 | Actuals after the data date or forecasts before it |
+| Hard constraints | ✅ | ≤ 5 % | Dates forced instead of driven by logic (includes finish-on-or-before / FNLT) |
+| High float (> 44 days) | ✅ | ≤ 5 % | Missing successors |
+| Negative float | ✅ | 0 | The plan misses a constrained date; needs a recovery plan |
+| High duration (> 44 days) | ✅ | ≤ 5 % | Original (baseline) duration, not remaining: XER `target_drtn_hr_cnt`, MSPDI `Duration` |
+| Invalid dates | ✅ | 0 | Actuals after the data date or forecasts before it |
+| Missed tasks | ✅ | ≤ 5 % | Planned finish on or before the data date, not finished by then |
+| BEI | ✅ | ≥ 0.95 | Activities completed ÷ activities planned to complete by the data date |
+| Dangling (not DCMA) | ✅ | ≤ 5 % | Start not driven (no FS/SS predecessor) or finish drives nothing (no FS/FF successor); a common cause of a wrong critical path |
+| Out of sequence (not DCMA) | ✅ | 0 | Started while an FS predecessor is unfinished or an SS predecessor unstarted |
 | Resources | Manual | If required | Activities without resources or cost when loading is required |
-| Missed tasks | Manual | ≤ 5 % | Baseline finishes before the data date not achieved |
 | Critical path test | Manual | Pass | Delay a critical activity; the finish must move by the same amount |
 | CPLI | Manual | ≥ 0.95 | (Critical path length + total float) ÷ critical path length |
-| BEI | Manual | ≥ 0.95 | Activities completed ÷ activities planned to complete by the data date |
 
 These thresholds follow the common DCMA 14-point practice; the contract or scheduling
-specification may set others. Float is read from the XER; Microsoft Project XML has no
-reliable stored total float, so check float in Project itself.
+specification may set others. Total float is read from XER `total_float_hr_cnt` and MSPDI
+`TotalSlack` (tenths of a minute). Missed tasks and BEI compare with the XER Planned
+Finish (`target_end_date`) or MSPDI Baseline 0 finish: an XER export does not carry the
+baseline project, so make sure the planned dates reflect the baseline (or export the
+baseline as its own project) before trusting them. The script warns and skips them when
+no planned finish falls before the data date.
 
 ## 3. Review the result
 
@@ -45,7 +54,7 @@ reliable stored total float, so check float in Project itself.
 2. Review each lag and hard constraint with its reason; remove or document it.
 3. Look at the critical path itself: is it continuous from start to finish, does it run
    through the work you expect, and is it driven by logic rather than constraints?
-4. Compare with the previous update and the baseline (`schedule-updating`).
+4. Compare with the previous update (`schedule_compare.py` in `scheduling-tools`) and the baseline (`schedule-updating`).
 5. Report: metric table, examples, actions, owner and due date. Produce it with
    `spreadsheet-builder` or `document-writer`.
 

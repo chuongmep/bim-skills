@@ -27,7 +27,8 @@ buildings and civil engineering works, including building information modelling 
   needed. The detailed framework is EN ISO 7817-1 (successor to EN 17412-1).
 * Common data environment (clause 12): states WIP, Shared, Published, Archived and the
   transitions between them. See [process-and-cde.md](process-and-cde.md).
-* Information delivery cycle and the "perspective" of information (clause 8, 9).
+* Information delivery cycle and the perspectives of information (clause numbers
+  unverified; check the ISO 19650-1 table of contents before citing).
 
 ## Part 2:2018 Delivery phase of assets
 

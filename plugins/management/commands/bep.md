@@ -12,8 +12,8 @@ Input from the user: $ARGUMENTS
 2. If a file path is given (EIR, project brief, meeting notes), read it first and extract
    every requirement into an EIR compliance list.
 3. Interview the user with the skill's question bank, **one topic at a time** and in
-   short batches of at most 5 questions. Offer sensible defaults (for example IFC 4
-   Reference View, BCF 2.1, Uniclass 2015) and let the user accept them. Record unknowns
+   short batches of at most 5 questions. Offer sensible defaults (for example IFC 4.3 ADD2 or
+   IFC 4 ADD2 TC1 Reference View, BCF 3.0 (2.1 if a tool requires it), Uniclass 2015) and let the user accept them. Record unknowns
    as `TBC`; never invent names, dates or codes.
 4. Fill the matching template from the skill's `templates/` folder and save it as
    `BEP-<project_code>-<pre|post>.md` in the current folder (ask before overwriting).

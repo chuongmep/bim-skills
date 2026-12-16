@@ -1,4 +1,4 @@
-"""Tests for the planning plugin script (schedule quality check on XER and MSPDI XML)."""
+"""Tests for the planning plugin scripts (schedule quality check and schedule compare)."""
 
 from __future__ import annotations
 
@@ -173,7 +173,9 @@ def test_msp_xml(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     out = json.loads(capsys.readouterr().out)
     assert out["format"] == "MSPDI" and out["activities"] == 4
     r = {m["metric"]: m for m in out["metrics"]}
-    assert "high-float" not in r and "invalid-dates" not in r
+    assert "high-float" not in r  # no TotalSlack stored
+    assert r["invalid-dates"]["pass"]
+    assert r["dangling"]["count"] == 1  # Design: only an SS successor, its finish drives nothing
     assert r["missing-logic"]["pass"]
     assert r["lags"]["count"] == 1  # 4800 tenths of minutes = 8 h
     assert r["hard-constraints"]["count"] == 1 and r["high-duration"]["count"] == 1  # 480 h = 60 days
@@ -187,3 +189,312 @@ def test_bad_input(tmp_path: Path) -> None:
     other = tmp_path / "other.xml"
     other.write_text("<Root/>", encoding="utf-8")
     assert check.main([str(other)]) == 2
+
+
+def xer_tables(tables: dict[str, tuple[list[str], list[tuple]]]) -> str:
+    """Build an XER from {table: (fields, rows)}."""
+    lines = ["ERMHDR\t19.12\t2027-02-01"]
+    for name, (fields, rows) in tables.items():
+        lines += [f"%T\t{name}", "%F\t" + "\t".join(fields)]
+        lines += ["%R\t" + "\t".join(map(str, r)) for r in rows]
+    return "\n".join(lines + ["%E"]) + "\n"
+
+
+TASK_F = [
+    "task_id",
+    "proj_id",
+    "clndr_id",
+    "task_code",
+    "task_name",
+    "task_type",
+    "status_code",
+    "target_drtn_hr_cnt",
+    "remain_drtn_hr_cnt",
+    "total_float_hr_cnt",
+    "act_start_date",
+    "act_end_date",
+    "early_start_date",
+    "early_end_date",
+    "target_end_date",
+]
+PRED_F = ["task_pred_id", "task_id", "pred_task_id", "pred_type", "lag_hr_cnt"]
+DD = "2027-03-01 08:00"
+
+
+def progress_xer(tmp_path: Path, *, projects: int = 1) -> Path:
+    tasks = [
+        (
+            1,
+            1,
+            1,
+            "M1",
+            "Start",
+            "TT_Mile",
+            "TK_Complete",
+            0,
+            0,
+            0,
+            "2027-01-04 08:00",
+            "2027-01-04 08:00",
+            "",
+            "",
+            "2027-01-04 08:00",
+        ),
+        # original 400 h on a 10 h/day calendar = 40 days (passes), remaining only 10 h
+        (
+            2,
+            1,
+            2,
+            "A1",
+            "Long but nearly done",
+            "TT_Task",
+            "TK_Active",
+            400,
+            10,
+            0,
+            "2027-01-05 08:00",
+            "",
+            "2027-03-01 08:00",
+            "2027-03-01 18:00",
+            "2027-02-20 17:00",
+        ),
+        # original 480 h on an 8 h/day calendar = 60 days (fails high-duration); remaining 8 h
+        (
+            3,
+            1,
+            1,
+            "A2",
+            "Long task",
+            "TT_Task",
+            "TK_Active",
+            480,
+            8,
+            0,
+            "2027-01-05 08:00",
+            "",
+            "2027-03-01 08:00",
+            "2027-03-01 17:00",
+            "2027-03-10 17:00",
+        ),
+        # started although its FS predecessor A1 is not finished: out of sequence
+        (
+            4,
+            1,
+            1,
+            "A3",
+            "Started early",
+            "TT_Task",
+            "TK_Active",
+            40,
+            16,
+            0,
+            "2027-02-15 08:00",
+            "",
+            "2027-03-01 08:00",
+            "2027-03-02 17:00",
+            "2027-03-05 17:00",
+        ),
+        # only an SS successor: finish drives nothing (dangling)
+        (
+            5,
+            1,
+            1,
+            "A4",
+            "Dangling finish",
+            "TT_Task",
+            "TK_NotStart",
+            40,
+            40,
+            0,
+            "",
+            "",
+            "2027-03-03 08:00",
+            "2027-03-09 17:00",
+            "2027-03-09 17:00",
+        ),
+        (
+            6,
+            1,
+            1,
+            "A5",
+            "Done late",
+            "TT_Task",
+            "TK_Complete",
+            16,
+            0,
+            0,
+            "2027-01-05 08:00",
+            "2027-02-10 17:00",
+            "",
+            "",
+            "2027-02-01 17:00",
+        ),
+        (
+            7,
+            1,
+            1,
+            "M2",
+            "Finish",
+            "TT_FinMile",
+            "TK_NotStart",
+            0,
+            0,
+            0,
+            "",
+            "",
+            "2027-03-10 17:00",
+            "2027-03-10 17:00",
+            "2027-03-10 17:00",
+        ),
+    ]
+    preds = [
+        (1, 2, 1, "PR_FS", 0),
+        (2, 3, 1, "PR_FS", 0),
+        (3, 4, 2, "PR_FS", 0),
+        (4, 5, 4, "PR_FS", 0),
+        (5, 7, 5, "PR_SS", 0),
+        (6, 6, 1, "PR_FS", 0),
+        (7, 7, 6, "PR_FS", 0),
+        (8, 7, 3, "PR_FS", 0),
+    ]
+    proj_rows = [(1, "DEMO", DD)] + [(i, f"P{i}", DD) for i in range(2, projects + 1)]
+    if projects > 1:
+        tasks.append((99, 2, 1, "X1", "Other project", "TT_Task", "TK_NotStart", 8, 8, 0, "", "", "", "", ""))
+    f = tmp_path / "progress.xer"
+    f.write_text(
+        xer_tables(
+            {
+                "PROJECT": (["proj_id", "proj_short_name", "last_recalc_date"], proj_rows),
+                "CALENDAR": (["clndr_id", "clndr_name", "day_hr_cnt"], [(1, "5d8h", 8), (2, "5d10h", 10)]),
+                "TASK": (TASK_F, tasks),
+                "TASKPRED": (PRED_F, preds),
+            }
+        ),
+        encoding="cp1252",
+    )
+    return f
+
+
+def run_json(argv: list[str], capsys: pytest.CaptureFixture[str]) -> dict:
+    check.main([*argv, "--format", "json"])
+    return {m["metric"]: m for m in json.loads(capsys.readouterr().out)["metrics"]}
+
+
+def test_xer_original_duration_calendars_and_progress_metrics(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    r = run_json([str(progress_xer(tmp_path))], capsys)
+    # DCMA high duration uses the original duration and each activity's calendar
+    assert r["high-duration"]["count"] == 1 and r["high-duration"]["examples"] == ["A2 Long task"]
+    assert r["out-of-sequence"]["count"] == 1 and "A3" in r["out-of-sequence"]["examples"][0]
+    assert r["dangling"]["count"] == 1 and r["dangling"]["examples"] == ["A4 Dangling finish"]
+    # planned to finish by 2027-03-01: M1, A1, A5; A1 not finished and A5 finished late
+    assert r["missed-tasks"]["count"] == 2 and r["missed-tasks"]["of"] == 3
+    assert r["bei"]["value"] == round(2 / 3, 2) and not r["bei"]["pass"]
+
+
+def test_xer_multi_project_needs_a_choice(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = progress_xer(tmp_path, projects=2)
+    assert check.main([str(f)]) == 2
+    assert "--project" in capsys.readouterr().err
+    assert check.main([str(f), "--project", "NOPE"]) == 2
+    capsys.readouterr()
+    check.main([str(f), "--project", "DEMO", "--format", "json"])
+    assert json.loads(capsys.readouterr().out)["activities"] == 7  # X1 of P2 excluded
+
+
+MSP_PROGRESS = """<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>Demo</Name><StatusDate>2027-02-01T08:00:00</StatusDate><MinutesPerDay>480</MinutesPerDay>
+  <Tasks>
+    <Task><UID>1</UID><ID>1</ID><Name>Start</Name><Milestone>1</Milestone><Duration>PT0H0M0S</Duration>
+      <PercentComplete>100</PercentComplete><ActualStart>2027-01-04T08:00:00</ActualStart>
+      <ActualFinish>2027-01-04T08:00:00</ActualFinish><TotalSlack>0</TotalSlack>
+      <Baseline><Number>0</Number><Finish>2027-01-04T08:00:00</Finish></Baseline></Task>
+    <Task><UID>2</UID><ID>2</ID><Name>Design</Name><Duration>PT80H0M0S</Duration>
+      <Start>2027-01-10T08:00:00</Start><Finish>2027-01-20T17:00:00</Finish>
+      <TotalSlack>264000</TotalSlack>
+      <Baseline><Number>0</Number><Finish>2027-01-20T17:00:00</Finish></Baseline>
+      <PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type><LinkLag>0</LinkLag></PredecessorLink></Task>
+    <Task><UID>3</UID><ID>3</ID><Name>Build</Name><Duration>PT80H0M0S</Duration>
+      <Start>2027-02-02T08:00:00</Start><Finish>2027-02-12T17:00:00</Finish>
+      <TotalSlack>-4800</TotalSlack>
+      <PredecessorLink><PredecessorUID>2</PredecessorUID><Type>1</Type><LinkLag>0</LinkLag></PredecessorLink></Task>
+    <Task><UID>4</UID><ID>4</ID><Name>Finish</Name><Milestone>1</Milestone><Duration>PT0H0M0S</Duration>
+      <Start>2027-02-12T17:00:00</Start><Finish>2027-02-12T17:00:00</Finish>
+      <PredecessorLink><PredecessorUID>3</PredecessorUID><Type>1</Type><LinkLag>0</LinkLag></PredecessorLink></Task>
+  </Tasks>
+</Project>"""
+
+
+def test_msp_reads_total_slack_dates_and_baseline(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = tmp_path / "progress.xml"
+    f.write_text(MSP_PROGRESS, encoding="utf-8")
+    r = run_json([str(f)], capsys)
+    # 264000 tenths of a minute = 440 h = 55 days > 44; -4800 = -8 h
+    assert r["high-float"]["examples"] == ["2 Design"]
+    assert r["negative-float"]["examples"] == ["3 Build"]
+    # Design is forecast to finish before the status date without an actual finish
+    assert r["invalid-dates"]["examples"] == ["2 Design"]
+    assert r["missed-tasks"]["count"] == 1 and r["bei"]["value"] == 0.5
+
+
+def test_help_and_bad_hours(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit) as exc:
+        check.main(["--help"])
+    assert exc.value.code == 0
+    f = tmp_path / "x.xer"
+    f.write_text(xer(GOOD_TASKS, GOOD_PREDS), encoding="cp1252")
+    assert check.main([str(f), "--hours-per-day", "0"]) == 2
+
+
+# --- scheduling-tools: schedule_compare ------------------------------------------------
+
+compare = load_script("plugins/planning/skills/scheduling-tools/scripts/schedule_compare.py")
+
+
+def test_compare_identical_schedules(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = tmp_path / "a.xer"
+    f.write_text(xer(GOOD_TASKS, GOOD_PREDS), encoding="cp1252")
+    assert compare.main([str(f), str(f)]) == 0
+    assert "differing by more than 1.0 day(s): 0" in capsys.readouterr().out
+
+
+def test_compare_finds_conversion_differences(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    source = tmp_path / "source.xer"
+    source.write_text(xer(GOOD_TASKS, GOOD_PREDS), encoding="cp1252")
+    moved = [list(t) for t in GOOD_TASKS[:3]]
+    moved[2][11] = "2027-02-10 08:00"  # Foundations start moved by two days
+    moved[2][12] = "2027-02-23 17:00"
+    target = tmp_path / "target.xer"
+    target.write_text(
+        xer([tuple(t) for t in moved], [(1, 2, 1, "PR_FS", 0), (2, 3, 2, "PR_SS", 0)]), encoding="cp1252"
+    )
+    assert compare.main([str(source), str(target), "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    assert r["only_in_source"] == ["M200"] and r["only_in_target"] == []
+    assert r["source"]["relationship_types"] == {"FS": 3}
+    assert r["target"]["relationship_types"] == {"FS": 1, "SS": 1}
+    assert {"activities", "milestones", "relationships", "relationship_types", "finish"} <= set(
+        r["totals_differ"]
+    )
+    (row,) = r["differences"]
+    assert row["key"] == "A200" and row["start_days"] == 2.0 and row["finish_days"] == 4.0
+
+
+def test_compare_mspdi_by_name(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = tmp_path / "demo.xml"
+    f.write_text(MSP_PROGRESS, encoding="utf-8")
+    assert compare.main([str(f), str(f), "--match", "name", "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["source"]["activities"] == 4 and r["source"]["milestones"] == 2
+    assert r["source"]["start"] == "2027-01-04 08:00"
+
+
+def test_compare_bad_input(tmp_path: Path) -> None:
+    good = tmp_path / "a.xer"
+    good.write_text(xer(GOOD_TASKS, GOOD_PREDS), encoding="cp1252")
+    assert compare.main([str(good), str(tmp_path / "missing.xml")]) == 2
+    bad = tmp_path / "bad.xml"
+    bad.write_text("<Root/>", encoding="utf-8")
+    assert compare.main([str(good), str(bad)]) == 2
