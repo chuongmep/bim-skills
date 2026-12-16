@@ -5,6 +5,14 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
+### Changed
+
+* CI and release: GitHub Actions moved to Node 24 versions (`actions/checkout@v5`,
+  `astral-sh/setup-uv@v7`, `actions/setup-node@v5`, `actions/upload-artifact@v6`,
+  `actions/download-artifact@v6`) ahead of the Node 20 deprecation on runners.
+
 ### Added
 
 * design: `web-ui-components` "Before shipping" covers Playwright checks (screenshot
