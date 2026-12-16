@@ -33,7 +33,7 @@
       "name": "design",
       "source": "./plugins/design",
       "description": "Design and presentation: Grasshopper, Rhino.Inside.Revit, computational design, Rhino modelling, render engines, AI rendering, and presentation graphics in Illustrator, Photoshop and InDesign.",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "category": "design",
       "keywords": [
         "design",

@@ -5,6 +5,16 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+### Added
+
+* design: `web-ui-components` "Before shipping" covers Playwright checks (screenshot
+  comparison, `@axe-core/playwright` scan, reduced-motion and dark-mode emulation,
+  Playwright MCP for agents); resources gain a Testing section; `ui-ux-design` points its
+  automated accessibility check there.
+
+* design: `web-ui-components` and `ui-ux-design` no longer mention IFC, BIM, Revit or
+  `powerbi-bim`, so they apply to any web UI.
+
 ## [0.4.0] - 2026-12-17
 
 ### Changed

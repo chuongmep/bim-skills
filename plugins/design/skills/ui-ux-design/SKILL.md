@@ -10,7 +10,7 @@ description: Designs usable interfaces for web apps, dashboards, add-ins and AI 
 * Who uses it, for which 3-5 key tasks, how often, on which device, with what expertise.
 * Write each task as a job: "When [situation], I want to [action], so that [outcome]."
 * Map the flow for each task before drawing screens; remove steps, don't decorate them.
-* For internal tools (Revit add-ins, dashboards), watch one real user do the task today.
+* For internal tools (admin panels, add-ins, dashboards), watch one real user do the task today.
 
 ## 2. Structure
 
@@ -46,7 +46,7 @@ permission-denied states. Long names, many items and no items must not break the
 |---|---|
 | Forms | Labels above fields, one column, inline validation after leaving the field, clear required marks, keep input on error |
 | Data tables | Right-align numbers with units, sticky header, sort and filter, row actions on hover plus keyboard |
-| Dashboards | One question per view, key numbers first, consistent units and dates (`powerbi-bim` for BI) |
+| Dashboards | One question per view, key numbers first, consistent units and dates |
 | AI and chat | Show what the AI can do, stream output, show sources and actions taken, easy undo, confirm destructive actions |
 | Dialogs (add-ins) | One purpose, default button is the safe action, remember last settings |
 
@@ -55,7 +55,7 @@ permission-denied states. Long names, many items and no items must not break the
 Contrast at least WCAG AA (4.5:1 body text, 3:1 large text and UI parts), full keyboard
 use with visible focus, labels on every input and icon button, no meaning by colour
 alone, respect reduced motion, text resizable to 200 %. Check with an automated checker
-and a keyboard-only pass.
+(axe in Playwright tests, see `web-ui-components`) and a keyboard-only pass.
 
 ## 7. Test and hand off
 

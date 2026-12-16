@@ -57,8 +57,8 @@ respect `prefers-reduced-motion`.
 | Konva | Interactive canvas: drag, select, transform shapes (editors, markups, floor-plan sketches) |
 | Lume | 3D elements as HTML custom elements |
 
-For BIM and IFC viewers in the browser, use a dedicated engine (see `ifc` references on
-IFC engines), not a general canvas library.
+For domain viewers in the browser (3D models, maps, large documents or drawings), use an
+engine built for that format, not a general canvas library.
 
 ## 5. Before shipping
 
@@ -66,7 +66,15 @@ IFC engines), not a general canvas library.
 * Bundle size and runtime cost checked (Lighthouse or the browser profiler); lazy-load
   heavy effects.
 * Keyboard, focus and screen-reader labels still work after restyling (`ui-ux-design`).
-* Reduced-motion and dark mode tested.
+* Reduced-motion and dark mode tested: in Playwright, `page.emulateMedia({ reducedMotion:
+  'reduce', colorScheme: 'dark' })` before the checks below.
+* Automated checks with Playwright (`@playwright/test`) on the key screens at 2-3 viewport
+  widths: `await expect(page).toHaveScreenshot()` catches visual regressions (commit the
+  baselines, update them only on intended changes, render them on the CI OS), and
+  `new AxeBuilder({ page }).analyze()` from `@axe-core/playwright` should return no
+  `violations`. Axe finds only part of WCAG issues; keep the keyboard-only pass.
+* Agents can open and check the running app through Playwright MCP (navigate, snapshot,
+  click, screenshot) instead of guessing how it looks.
 * Copied component code reviewed, typed and owned like your own code.
 
 ## Resources
