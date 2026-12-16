@@ -30,18 +30,24 @@ Run the summary ([query.md](query.md)) on the exported file and look for:
 3. **Category mapping**: *File > Export > Options > IFC Options* (Export category
    mapping in recent versions). Map every category used in the model; save the mapping
    with the template.
-4. **Per-element overrides** (shared or project parameters, type or instance):
-   * `IfcExportAs` = `IfcFurniture`, `IfcSlab.ROOF` (class.predefined type) or
-     `DontExport`.
-   * `IfcExportType` = predefined type when `IfcExportAs` has none.
+4. **Per-element overrides**. Revit 2023 and later have built-in parameters: *Export to
+   IFC As* and *IFC Predefined Type* on the instance, *Export Type to IFC As* and *Type IFC
+   Predefined Type* on the type. Values such as `IfcFurniture`, `IfcSlab` with predefined
+   type `ROOF`, or *Don't Export*. The older shared parameters `IfcExportAs` /
+   `IfcExportType` are legacy; which of them each exporter version still reads is
+   unverified, so do not mix both on one element.
    * `IfcName`, `IfcDescription`, `IfcObjectType`, `IfcTag`, `IfcLongName` override attributes.
-5. **General tab**: phase to export, space boundaries (1st level for energy analysis),
-   *Split walls, columns, ducts by level* if the EIR requires per-storey elements.
+5. **General tab**: *Coordinate Base* = *Shared Coordinates* for coordination models (the
+   project base point puts linked models in different places), phase to export, space
+   boundaries (1st level for energy analysis), *Split walls, columns, ducts by level* if the EIR requires per-storey elements.
 6. **Advanced tab**: *Store the IFC GUID in an element parameter after export* (keeps
    GlobalIds stable), *Export bounding box* off, *Include IFCSITE elevation* per BEP.
-7. Set *Building Story* only on real storey levels (Level properties). Reference levels
+7. **Geographic Reference** (recent exporter versions): set the EPSG code of the project
+   CRS so an IFC4 file gets `IfcMapConversion` and `IfcProjectedCRS`. Check the result
+   with `georef_check.py` in `gis-bim`.
+8. Set *Building Story* only on real storey levels (Level properties). Reference levels
    should not become `IfcBuildingStorey`.
-8. Save the setup with a project-specific name and export it as JSON so the whole team uses it.
+9. Save the setup with a project-specific name and export it as JSON so the whole team uses it.
 
 Revit user-defined property set file format (tab separated):
 

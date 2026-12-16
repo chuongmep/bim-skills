@@ -122,7 +122,7 @@ chained (`clash -> triage -> bcf`).
       ],
       "labels": ["STR", "MEP"],
       "assigned_to": null,
-      "data": {}
+      "data": {"key": "3f9a1c0b7d2e"}
     }
   ]
 }
@@ -135,6 +135,7 @@ chained (`clash -> triage -> bcf`).
 | `status` | `open`, `in-progress`, `resolved`, `closed` (maps to BCF `TopicStatus`) |
 | `location` | world coordinates in metres, optional |
 | `data` | free-form details from the producing check |
+| `data.key` | stable identity of the finding across runs (for a clash: a hash of the test name and the element GUIDs). `id` is only a sequence number of one run. Tools that merge, triage or export issues keep `key`; `bcf_tool.py` derives the topic GUID from project and key, so a re-run updates the same BCF topic instead of creating a new one |
 
 ## 5. Plugin manifest
 
