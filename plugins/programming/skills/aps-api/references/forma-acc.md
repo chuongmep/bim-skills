@@ -1,8 +1,9 @@
 # Forma (ACC) and BIM 360 APIs
 
-Autodesk Construction Cloud became **Autodesk Forma** in March 2026 (Docs → Forma Data
-Management, Build → Forma Build, account admin → hub admin). URLs, ids and endpoints did
-not change; documentation is being renamed from "ACC ... API" to "Forma ... API".
+Autodesk Construction Cloud became **Autodesk Forma** on 24 March 2026 (Docs → Forma Data
+Management, Build → Forma Build, BIM Collaborate Pro → Forma Design Collaboration). Autodesk
+says the API change is name-only: URLs, ids and endpoints did not change; documentation is
+being renamed from "ACC ... API" to "Forma ... API". Source: APS blog, 24 March 2026.
 
 These APIs live under `https://developer.api.autodesk.com/construction/...` and use the
 project and account ids **without** the `b.` prefix.
@@ -36,9 +37,29 @@ and eventually disables the hook.
 ## Mapping to issues JSON
 
 To bring Forma issues into the bim-skills issues JSON (for `qaqc-report` or `bcf-workflow`):
-`id` = `displayId`, `title`, `description`, `status` (`open`, `pending`, `in_review`,
-`closed` → `open`, `in-progress`, `in-progress`, `closed`), `assigned_to` = `assignedTo`,
-location from `linkedDocuments[].details.position` when the issue is pinned to a model.
+`id` = `displayId`, `title`, `description`, and:
+
+| Forma `status` | issues JSON `status` |
+|---|---|
+| `draft`, `open` | `open` |
+| `pending`, `in_progress`, `in_review`, `in_dispute`, `not_approved` | `in-progress` |
+| `completed` | `resolved` |
+| `closed` | `closed` |
+| anything else (Autodesk may add values) | `open`, and keep the raw value in `data.status` |
+
+Keep the raw status in `data.status` in every case.
+
+* `assignedTo` is an Autodesk **id** of a user, company or role, not a name;
+  `assignedToType` says which. Put both in `data` (`data.assignedTo`, `data.assignedToType`)
+  and set `assigned_to` only after resolving the id to a name (project users, companies or
+  roles from the admin API); otherwise leave it `null`.
+* `linkedDocuments[].details.position` is the pushpin position **in the viewable**
+  (viewer/model space; `z` only for 3D views), with no unit or offset stated. The issues
+  JSON `location` is world metres, so leave `location` `null` and keep the raw position in
+  `data.pushpin`, unless you convert it: apply the model's units and the viewer's global
+  offset (from the model metadata) and check one pin against a known point first.
+
+Status values: ACC Issues v1 reference, "GET issues" (read December 2026).
 
 ## Pitfalls
 
@@ -46,3 +67,4 @@ location from `linkedDocuments[].details.position` when the issue is pinned to a
   acting user, where the endpoint supports it; otherwise use 3-legged or SSA.
 * Paging is `limit`/`offset` here, not `page[limit]` and `links.next` as in Data Management.
 * EMEA hubs: send the region header the endpoint documents; data is not visible from US.
+* Filter values are the raw statuses: `aps.py issues <project> --status in_progress`.

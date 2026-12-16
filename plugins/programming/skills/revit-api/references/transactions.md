@@ -100,32 +100,39 @@ During `Commit()`, Revit collects failures:
 In batch tools, handle failures in code so no dialog stops the run.
 
 ```csharp
-class SwallowKnownWarnings : IFailuresPreprocessor
+class HandleKnownFailures : IFailuresPreprocessor
 {
+    // Only the warnings this tool expects; every other warning still reaches the user.
+    static bool IsExpected(FailureDefinitionId id) =>
+        id.Guid == BuiltInFailures.OverlapFailures.WallsOverlap.Guid;
+
     public FailureProcessingResult PreprocessFailures(FailuresAccessor accessor)
     {
+        var resolved = false;
         foreach (FailureMessageAccessor f in accessor.GetFailureMessages())
         {
             if (f.GetSeverity() == FailureSeverity.Warning)
             {
-                accessor.DeleteWarning(f);   // log f.GetDescriptionText() first
+                if (IsExpected(f.GetFailureDefinitionId()))
+                    accessor.DeleteWarning(f);   // log f.GetDescriptionText() first
             }
             else if (f.HasResolutions())
             {
-                accessor.ResolveFailure(f);  // apply the default resolution
-                return FailureProcessingResult.ProceedWithCommit;  // Revit re-checks
+                accessor.ResolveFailure(f);      // default resolution; report it
+                resolved = true;                 // keep going: handle every failure first
             }
             else
             {
                 return FailureProcessingResult.ProceedWithRollBack;
             }
         }
-        return FailureProcessingResult.Continue;
+        // After resolutions Revit regenerates and calls the preprocessor again.
+        return resolved ? FailureProcessingResult.ProceedWithCommit : FailureProcessingResult.Continue;
     }
 }
 
 var options = t.GetFailureHandlingOptions();
-options.SetFailuresPreprocessor(new SwallowKnownWarnings());
+options.SetFailuresPreprocessor(new HandleKnownFailures());
 options.SetClearAfterRollback(true);   // no error dialog after a rollback
 t.SetFailureHandlingOptions(options);
 ```

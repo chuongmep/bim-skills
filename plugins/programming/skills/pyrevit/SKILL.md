@@ -5,8 +5,10 @@ description: pyRevit tools for Revit - extension, tab, panel and pushbutton fold
 
 # pyRevit
 
-Open-source Revit add-in that turns folders of Python scripts into ribbon buttons. Check
-your pyRevit version and its docs for anything marked "check".
+Open-source Revit add-in that turns folders of Python scripts into ribbon buttons. Names
+below were checked against the pyRevit source and docs (develop branch, latest release
+7.1, read December 2026); options change between versions, so check `pyrevit --help` and
+docs.pyrevitlabs.io for yours.
 
 ## Folder structure
 
@@ -17,13 +19,15 @@ MyExt.extension/
       Renumber.pushbutton/
         script.py
         bundle.yaml        # title, tooltip, author, engine options
-        icon.png           # PNG; icon.dark.png for dark theme (check)
+        icon.png           # PNG; icon.dark.png for the dark theme
       Tools.pulldown/      # also .stack, .splitbutton
   lib/                     # shared modules, importable from every script
 ```
 
-Order follows `bundle.yaml` `layout` or the alphabet (check). Reload pyRevit after adding
-buttons; script edits apply on the next click.
+Order follows the `layout` list in the parent's `bundle.yaml`; a bundle without `layout`
+shows all children. From pyRevit 7.2 docs, children missing from a `layout` are hidden
+(6.0-7.1 showed them after the listed ones). Reload pyRevit after adding buttons; script
+edits apply on the next click.
 
 ## Script skeleton
 
@@ -68,11 +72,25 @@ CLI (`pyrevit run`, `clones`, `caches`):
 
 ## Engines
 
-* IronPython is the default: 2.7.12, and IronPython 3.4.2 in recent versions (check
-  Settings). CPython 3 (3.12 in recent versions) per script with a `#! python3` first
-  line or in `bundle.yaml` (check current options).
-* Use CPython for `numpy`/`pandas`; .NET interop and some pyRevit features differ
-  there, so test in the engine you ship.
+* IronPython 2.7.12 is the default; IronPython 3.4.2 is an alternative engine
+  (`pyrevit attach <clone> 342 ...`). CPython 3.12 per script with a `#! python3` first
+  line; an `engine: type` key in `bundle.yaml` takes precedence.
+* Use CPython for `numpy`/`pandas`; .NET interop and some pyRevit forms differ there
+  (unported forms raise `PyRevitCPythonNotSupported`), so test in the engine you ship.
+
+## Several Revit versions
+
+* `ElementId.Value` (64-bit) exists from Revit 2024; `IntegerValue` is removed in 2026.
+  Code for 2023 and later: `getattr(eid, "Value", None)` with an `IntegerValue` fallback.
+* Revit 2025-2026 run on .NET 8 and 2027 on .NET 10: .NET Framework assemblies in `lib/`
+  or `bin/` may not load there, and old `clr.AddReference` names can fail. Ship one build
+  per framework or limit the button with `min_revit_version`/`max_revit_version` in
+  `bundle.yaml`.
+* Test each button on every Revit year you support, for example
+  `pyrevit run script.py model.rvt --revit=2024` and again with `--revit=2026`.
+* pyRevit ships a static Revit API compatibility checker in its repository
+  (`dev/checks/check_revit_api_compat.py --revit-years 2023-2027 My.extension`) that
+  finds removed APIs not guarded by a version check.
 
 ## Settings and logging
 
@@ -84,9 +102,11 @@ CLI (`pyrevit run`, `clones`, `caches`):
 
 1. Keep the extension in a git repo; install the same pyRevit version on each machine.
 2. Register the extension, for example
-   `pyrevit extend ui MyExt https://git.example.com/bim/myext.git --branch=main`
-   (check the CLI syntax with `pyrevit extend --help` for your version).
-3. Updates: the pyRevit Update button or `pyrevit extensions update` (check) pulls git.
+   `pyrevit extend ui MyExt https://git.example.com/bim/myext.git --dest="C:\pyRevit\Extensions"`
+   (`--branch=` to pin a branch; `pyrevit extend --help` lists the options).
+3. Updates: the pyRevit Update button, or `pyrevit extensions update MyExt` (`--all` for
+   every extension). It overwrites local edits to tracked files: never edit a deployed
+   extension in place.
 4. Alternative: a shared network folder added under Settings > Custom Extension Directories.
 
 ## Safe practice

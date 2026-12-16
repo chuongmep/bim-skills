@@ -66,7 +66,7 @@ final PDF). InDesign owns typography and layout only; fix images and graphics at
 |---|---|---|
 | Print shop, modern RIP | PDF/X-4 | Keeps transparency and RGB with profiles; use the printer's output intent |
 | Older RIP or printer demands it | PDF/X-1a | Flattens transparency, converts to CMYK |
-| Competition upload, email | Smallest/High Quality custom | Downsample images to the stated limit; check file size |
+| Competition upload, email | *High Quality Print* as a base, saved as a custom preset | Compression: bicubic downsample colour/greyscale images to 150-200 ppi (above 225 ppi), JPEG quality High; check the file size against the upload limit and zoom 200 % on one render |
 
 * Include bleed and crop marks only when the printer asks; competition uploads usually want
   trim size without marks.

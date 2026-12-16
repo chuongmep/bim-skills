@@ -1,6 +1,6 @@
 ---
 name: civil3d-api
-description: Programs Autodesk Civil 3D - the Civil 3D .NET API on top of the AutoCAD .NET API (CivilApplication and CivilDocument, getting surfaces, alignments, profiles, corridors and pipe networks, station and offset maths, surface elevations, styles and label sets, creating objects, rebuilding corridors), the COM API for gaps, and Dynamo for Civil 3D with Python. Use when the user writes or debugs Civil 3D add-ins or Dynamo graphs, extracts data from alignments, surfaces or pipes, or automates repetitive civil design tasks. Not for plain AutoCAD code (autocad-api) or Civil 3D modelling practice (civil3d in modeling).
+description: Programs Autodesk Civil 3D - the Civil 3D .NET API on top of the AutoCAD .NET API (CivilApplication and CivilDocument, getting surfaces, alignments, profiles, corridors and pipe networks, station and offset maths, surface elevations, styles and label sets, creating objects, rebuilding corridors), the COM API for gaps, and Dynamo for Civil 3D with Python. Use when the user writes or debugs Civil 3D add-ins or Dynamo graphs, extracts data from alignments, surfaces or pipes, or automates repetitive civil design tasks. Not for plain AutoCAD code (autocad-api), Civil 3D modelling practice (civil3d in modeling), or alignment design criteria and LandXML checks (alignment-corridor).
 ---
 
 # Civil 3D API
@@ -26,6 +26,11 @@ Civil 3D code is AutoCAD .NET code plus the Civil classes. Everything in `autoca
   objects with the **AutoCAD transaction**, as for any AutoCAD object.
 
 ```csharp
+// using Autodesk.AutoCAD.ApplicationServices; Autodesk.AutoCAD.DatabaseServices;
+// using Autodesk.Civil.ApplicationServices; Autodesk.Civil.DatabaseServices;
+var doc = Application.DocumentManager.MdiActiveDocument;
+var db = doc.Database;
+var ed = doc.Editor;
 var civilDoc = CivilApplication.ActiveDocument;
 using var tr = db.TransactionManager.StartTransaction();
 foreach (ObjectId id in civilDoc.GetAlignmentIds())
@@ -46,7 +51,9 @@ tr.Commit();
 * **Station and offset:** `Alignment.PointLocation` (station, offset → x, y) and
   `StationOffset` (x, y → station, offset). Both throw when the point is outside the
   alignment, so catch and report. Station equations change the displayed stations, so
-  convert with the alignment's station methods, not by adding numbers.
+  convert with the alignment's station methods, not by adding numbers: the API works in
+  raw stations, and `al.GetStationStringWithEquations(rawStation)` gives the label
+  (for example raw 1250.0 shows as `1+150.00` after an equation at 1100 back = 1000 ahead).
 * **Elevations:** `Profile.ElevationAt(station)` and
   `TinSurface.FindElevationAtXY(x, y)`. Both throw outside the data; handle it.
 * **Units:** drawing units (`db.Insunits`) and the Civil drawing settings
@@ -62,13 +69,50 @@ tr.Commit();
   date. Rebuilds are slow: do them once, at the end.
 * **Data shortcuts:** objects that come from a shortcut are read-only references. Change
   the source drawing instead.
+* **Pipe networks:** `civilDoc.GetPipeNetworkIds()`, then per `Network`
+  `GetPipeIds()` and `GetStructureIds()`. A `Pipe` has `StartPoint`, `EndPoint`,
+  `InnerDiameterOrWidth` and `Length2D` in drawing units; check `db.Insunits` before
+  reporting millimetres or metres.
+
+```csharp
+foreach (ObjectId nid in civilDoc.GetPipeNetworkIds())
+{
+    var net = (Network)tr.GetObject(nid, OpenMode.ForRead);
+    foreach (ObjectId pid in net.GetPipeIds())
+    {
+        var pipe = (Pipe)tr.GetObject(pid, OpenMode.ForRead);
+        ed.WriteMessage($"\n{net.Name}/{pipe.Name}: D={pipe.InnerDiameterOrWidth:F3} " +
+                        $"from {pipe.StartPoint} to {pipe.EndPoint}");
+    }
+}
+```
 
 ## Dynamo for Civil 3D
 
 * Use the built-in Civil 3D nodes first, then a package, then a Python node.
-* Python nodes run CPython 3. Get the document with
-  `Application.DocumentManager.MdiActiveDocument`, and use the same transaction and
-  `LockDocument` rules as in C#.
+* Python engine: CPython3 by default up to Civil 3D 2026, **PythonNet3** in Civil 3D 2027
+  (Dynamo 4.0). Table and migration notes: `references/python-engines.md` in the `dynamo`
+  skill. Lock the document and use one transaction, as in C#:
+
+```python
+import clr
+for name in ("AcMgd", "AcCoreMgd", "AcDbMgd", "AecBaseMgd", "AecPropDataMgd", "AeccDbMgd"):
+    clr.AddReference(name)
+from Autodesk.AutoCAD.ApplicationServices import Application
+from Autodesk.AutoCAD.DatabaseServices import OpenMode
+from Autodesk.Civil.ApplicationServices import CivilApplication
+
+adoc = Application.DocumentManager.MdiActiveDocument
+db = adoc.Database
+civil_doc = CivilApplication.ActiveDocument
+names = []
+with adoc.LockDocument():
+    with db.TransactionManager.StartTransaction() as t:
+        for oid in civil_doc.GetAlignmentIds():
+            names.append(t.GetObject(oid, OpenMode.ForRead).Name)
+        t.Commit()
+OUT = names
+```
 * Run graphs on a copy of the drawing first. Save the graph with the package versions it
   needs, and keep it in source control.
 

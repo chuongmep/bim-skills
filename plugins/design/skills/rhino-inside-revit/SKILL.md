@@ -7,15 +7,25 @@ description: Uses Rhino.Inside.Revit to run Rhino and Grasshopper inside Revit -
 
 ## Install
 
-* Requirements: Revit 2018-2027 (current releases need at least Revit 2023.1 or 2024.3),
-  and a **licensed** Rhino 7, 8 or 9. For Revit 2027 (.NET 10) you need Rhino 8 SR32 or
-  newer.
+* Requirements of **current** releases (release notes, read December 2026):
+
+  | Need | Minimum |
+  |---|---|
+  | Rhino.Inside.Revit | 1.36 stable (24 Nov 2026, hotfix 8 Dec 2026); 1.37 is a release candidate |
+  | Rhino | A **licensed** Rhino 8.21 or newer (since RiR 1.32); Rhino 9 WIP is also offered by the installer |
+  | Rhino for Revit 2027 (.NET 10) | Rhino 8 SR32 or newer (since RiR 1.35/1.36 RC5) |
+  | Revit 2023 / 2024 | 2023.1 (since RiR 1.27) / 2024.3 (since RiR 1.25) |
+  | Revit 2025-2027 | Supported; 2027 since RiR 1.36 |
+
+* The Getting Started page still says "Revit 2018-2027" and "Rhino 7, 8 or 9": that is the
+  range across all versions. Rhino 7 and Revit 2018-2022 need an older RiR release; pick
+  it from the release notes and test before a project.
 * Install Rhino first, then the installer from
   <https://www.rhino3d.com/download/rhino.inside-revit/1/latest> (also on Food4Rhino).
 * In Revit, choose **Always Load** when asked, then click **Start** on the *Rhino.Inside*
   tab.
-* Open source (MIT, `mcneel/rhino.inside-revit`). The current stable version is 1.36
-  (December 2026). Check the release notes for the version you install.
+* Open source (MIT, `mcneel/rhino.inside-revit`). Note the RiR, Rhino (with SR) and Revit
+  (with update) versions in the project; re-check the release notes when one changes.
 
 ## Components
 
@@ -73,13 +83,26 @@ In a Python or C# script component:
 ```python
 import clr
 clr.AddReference("RhinoInside.Revit")
+clr.AddReference("RevitAPI")
 from RhinoInside.Revit import Revit
+from Autodesk.Revit import DB
 doc = Revit.ActiveDBDocument        # Autodesk.Revit.DB.Document
 # Convert geometry with the extension methods in RhinoInside.Revit.Convert.Geometry
 # (ToBrep / ToCurve and the Revit-side converters).
+
+if Trigger:                         # Boolean input: change Revit only when asked
+    with DB.Transaction(doc, "GH: set comments") as t:
+        t.Start()
+        # change the Revit document here
+        t.Commit()
 ```
 
-The Revit API rules (transactions, units, parameters) are in the `revit-api` skill.
+* A script component runs on **every solve**. Without the `Trigger` guard it writes to
+  Revit each time an upstream slider moves, and each run is a new undo step.
+* Script components get no element tracking: elements they create are not replaced on the
+  next run. Prefer the Modify and Add components; script only what they cannot do.
+* Pattern from the RiR "Python components" guide. The Revit API rules (transactions,
+  units, parameters) are in the `revit-api` skill.
 
 ## Checklist
 
@@ -91,7 +114,7 @@ The Revit API rules (transactions, units, parameters) are in the `revit-api` ski
 5. Note the Rhino.Inside.Revit and Rhino versions with the definition.
 
 Sources: rhino3d.com/inside/revit/1.0 (Getting Started, Grasshopper in Revit, Rhino to
-Revit, Scripting API, Release Notes), read December 2026.
+Revit, Python components guide, Release Notes), read December 2026.
 
 ## Resources
 

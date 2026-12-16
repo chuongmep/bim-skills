@@ -1,6 +1,6 @@
 ---
 name: web-ui-components
-description: Builds web interfaces from component libraries and adds motion and graphics without the generic look - shadcn/ui as a base, animated component collections (Magic UI, Animate UI, React Bits, Cult UI, 21st.dev and others), dashboard and chart blocks, AI interface components, animation libraries (Motion, anime.js, Lottie, Shifty, TweenJS, Ola), 2D and 3D canvas graphics (Two.js, Konva, Lume), and choosing, combining and checking them for licence, accessibility, performance and maintenance. Use when the user builds or restyles a React or web UI, picks a component or animation library, adds motion, charts or canvas graphics, or wants a vibe-coded app to look less like every other one. Not for UX research and visual design decisions (ui-ux-design) or rendering videos from code (programmatic-video).
+description: Builds web interfaces from component libraries and adds motion and graphics without the generic look - shadcn/ui as a base, animated component collections (Magic UI, Animate UI, React Bits, Cult UI, 21st.dev), chart libraries (Recharts, Apache ECharts, visx), animation libraries (Motion, anime.js, Lottie, Shifty, Ola), 2D and 3D canvas graphics (Two.js, Konva, Lume), and choosing, combining and checking them for licence, accessibility, performance and maintenance. Use when the user builds or restyles a React or web UI, picks a component or animation library, adds motion, charts or canvas graphics, or wants a vibe-coded app to look less like every other one. Not for UX research and visual design decisions (ui-ux-design), chart choice for BIM data (bim-data-analysis) or rendering videos from code (programmatic-video).
 ---
 
 # Web UI components and motion
@@ -18,49 +18,55 @@ check each one's licence, last release and open issues before adopting it.
 
 ## 2. Component collections
 
-| Library | Good for | Note |
+Licences and activity checked on GitHub, December 2026. "MIT + Commons Clause" allows use
+inside your app or site but not reselling the components themselves.
+
+| Library | Good for | Licence |
 |---|---|---|
-| Magic UI (magicui.design) | Animated landing-page blocks | shadcn-compatible |
-| Animate UI (animate-ui.com) | Animated versions of common components | |
-| React Bits (reactbits.dev) | Text effects, backgrounds, animated pieces | Copy per component |
-| Cult UI (cult-ui.com) | Distinctive shadcn-style components | |
-| 21st.dev | Community registry of components and prompts | Quality varies; review code |
-| affectUI (affectui.com) | Interfaces for AI apps | Check maturity |
-| Kobra (kobra.systems) | Motion for shadcn/ui | Check maturity |
-| BoardUI (boardui.com) | Dashboard layouts | |
-| Evil Charts (evilcharts.com) | Animated charts | Free start for charts |
-| beUI (beui.dev) | Web and mobile components | Free start |
-| Libraries.dev, Bencho, Transitions.dev | Borders, loaders, small blocks, transitions | Check licence |
-| Reverse UI (reverseui.com) | Animated components | Paid |
+| Magic UI (magicui.design, `magicuidesign/magicui`) | Animated landing-page blocks, shadcn-compatible | MIT |
+| Animate UI (animate-ui.com, `imskyleen/animate-ui`) | Animated versions of common components | MIT + Commons Clause |
+| React Bits (reactbits.dev, `DavidHDev/react-bits`) | Text effects, backgrounds, animated pieces; copy per component | MIT + Commons Clause |
+| Cult UI (cult-ui.com, `nolly-studio/cult-ui`) | Distinctive shadcn-style components | MIT |
+| 21st.dev (`serafimcloud/21st`) | Community registry of components and prompts; quality varies, review the code | MIT (repo); each component its author's |
 
-Inspiration and prompt sites (Recordmee, Lounchpad) help with direction; do not copy a
-whole design.
+Other collections appear every month. Before adopting one, find its source repository and
+licence; if you cannot, treat it as inspiration only and do not copy code from it.
 
-## 3. Animation libraries
+## 3. Charts
 
-| Library | Use |
-|---|---|
-| Motion (github.com/motiondivision/motion) | React and JS animation, layout and gesture animation; default choice for React |
-| anime.js (github.com/juliangarnier/anime) | Timelines, SVG and DOM animation without a framework |
-| Lottie (github.com/airbnb/lottie-web) | Play After Effects animations exported as JSON |
-| Shifty, TweenJS, Ola | Small tweening engines for custom loops and canvas |
+| Library | Use | Licence |
+|---|---|---|
+| Recharts (`recharts/recharts`) | React charts; the base of the shadcn/ui chart components | MIT |
+| Apache ECharts (`apache/echarts`) | Large data sets, many chart types, canvas or SVG, any framework | Apache-2.0 |
+| visx (`airbnb/visx`) | Low-level D3-based React primitives for custom charts | MIT |
+
+Chart choice, colour and layout rules for BIM data: `bim-data-analysis`.
+
+## 4. Animation libraries
+
+| Library | Use | Licence |
+|---|---|---|
+| Motion (`motiondivision/motion`) | React and JS animation, layout and gesture animation; default for React (`import { motion } from "motion/react"`) | MIT |
+| anime.js (`juliangarnier/anime`) | Timelines, SVG and DOM animation without a framework. v4 and later: `import { animate, stagger } from 'animejs'` (the v3 `anime({...})` default export is gone) | MIT |
+| Lottie (`airbnb/lottie-web`) | Play After Effects animations exported as JSON | MIT |
+| Shifty (`jeremyckahn/shifty`), Ola (`franciscop/ola`) | Small tweening engines for custom loops and canvas | MIT |
 
 Motion rules: 150-300 ms for UI feedback, ease-out for entering, ease-in for leaving,
 animate transform and opacity (not layout properties), one purpose per animation, and
 respect `prefers-reduced-motion`.
 
-## 4. 2D and 3D graphics
+## 5. 2D and 3D graphics
 
-| Library | Use |
-|---|---|
-| Two.js | Simple 2D drawing for SVG, canvas or WebGL with one API |
-| Konva | Interactive canvas: drag, select, transform shapes (editors, markups, floor-plan sketches) |
-| Lume | 3D elements as HTML custom elements |
+| Library | Use | Licence |
+|---|---|---|
+| Two.js (`jonobr1/two.js`) | Simple 2D drawing for SVG, canvas or WebGL with one API | MIT |
+| Konva (`konvajs/konva`) | Interactive canvas: drag, select, transform shapes (editors, markups, floor-plan sketches) | MIT |
+| Lume (`lume/lume`) | 3D elements as HTML custom elements | MIT |
 
 For domain viewers in the browser (3D models, maps, large documents or drawings), use an
 engine built for that format, not a general canvas library.
 
-## 5. Before shipping
+## 6. Before shipping
 
 * Licence fits commercial use; paid components bought for the team.
 * Bundle size and runtime cost checked (Lighthouse or the browser profiler); lazy-load

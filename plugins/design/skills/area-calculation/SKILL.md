@@ -1,6 +1,6 @@
 ---
 name: area-calculation
-description: Calculates and reports building areas - measurement standards (IPMS, RICS Code of Measuring Practice, BOMA, national and local rules for gross floor area and construction density), gross versus net versus usable versus saleable area, rules for walls, columns, voids, balconies and shafts, Revit area schemes, area boundary lines, rooms versus areas, room bounding and computation height, area plans and colour schemes, schedules with totals and units, checks (sum of parts equals total, overlaps, unbounded and redundant rooms), and area reports with drawings. Use when the user sets up area plans or room schedules, calculates GFA, NIA or saleable area, checks area figures, or prepares an area report for a client or authority. Not for code compliance as a whole (building-codes) or general sheet setup (revit-documentation).
+description: Calculates and reports building areas - measurement standards (IPMS, RICS Code of Measuring Practice, BOMA, national and local rules for gross floor area and construction density), gross versus net versus usable versus saleable area, rules for walls, columns, voids, balconies and shafts, Revit area schemes, area boundary lines, rooms versus areas, room bounding and computation height, area plans and colour schemes, schedules with totals and units, checks (sum of parts equals total, overlaps, unbounded and redundant rooms), and area reports with drawings, plus area_check.py to total and check IfcSpace areas per storey and type in an IFC file. Use when the user sets up area plans or room schedules, calculates GFA, NIA or saleable area, checks area figures, or prepares an area report for a client or authority. Not for code compliance as a whole (building-codes) or general sheet setup (revit-documentation).
 ---
 
 # Area calculation
@@ -12,13 +12,23 @@ standard it follows and be reproducible from the model.
 
 | Use | Typical basis |
 |---|---|
-| Permit, planning, density / plot ratio | National building law and local planning regulation (e.g. Vietnamese rules for GFA and construction density) |
-| Valuation, leasing, portfolio | IPMS, RICS Code of Measuring Practice, BOMA (market dependent) |
-| Sales (residential) | Sales contract / local housing regulation (e.g. carpet vs built-up area) |
+| Permit, planning, density / plot ratio | National building law and local planning regulation (Vietnam: see below) |
+| Valuation, leasing, portfolio | IPMS: All Buildings, RICS Code of Measuring Practice 6th edition, BOMA (market dependent) |
+| Sales (residential) | Sales contract / local housing regulation (e.g. carpet vs built-up area; Vietnam: see below) |
 | Design brief, space programme | Client's own definitions, written in the brief |
 
 Check the standard and local regulation that applies, and its current edition; record
 it on every area schedule. Never mix bases in one total.
+
+* **RICS (read December 2026):** RICS says to use the Code of Measuring Practice 6th
+  edition and/or IPMS: All Buildings and to document the basis; RICS Property
+  Measurement 2nd edition is archived, and a 7th edition of the Code was in consultation
+  (closed October 2026). Check rics.org for the edition in force.
+* **Vietnam:** QCVN 01:2021/BXD (construction planning: building density, land-use
+  coefficient, and what counts in total floor area); the Law on Housing 2023
+  (27/2023/QH15) and its implementing decrees and circulars for apartment area sold on
+  the clear internal ("thông thủy") basis (unverified: confirm the implementing document
+  in force). Take definitions and numbers from the current text, never from memory.
 
 ## 2. Area types and measurement rules
 
@@ -39,7 +49,8 @@ Take any thresholds or factors from the standard text, not from memory.
 
 | Item | Use |
 |---|---|
-| Area schemes | One per standard (Gross Building, Rentable, Permit GFA, Saleable); never reuse one for two standards |
+| Area and Volume Computations (Architecture > Room & Area panel drop-down) | **Room** area boundary for the whole project: *At wall finish*, *At wall center*, *At wall core layer* or *At wall core center*. Most room-area errors come from this setting; pick the one the standard needs and record it. Area plans do not use it |
+| Area schemes | One per standard (Gross Building, Rentable, Permit GFA, Saleable); never reuse one for two standards. Gross Building auto-boundaries run along the exterior face of exterior walls; Rentable boundaries follow the area type rules (exterior, store front, major vertical penetration), so check each type |
 | Area plans | One per scheme per level; boundaries drawn or auto-picked from walls |
 | Area boundary lines | Placed at the face the standard requires; check after wall changes |
 | Areas vs rooms | Areas = measurement per scheme; rooms = functional spaces, finishes, MEP |
@@ -51,6 +62,18 @@ Take any thresholds or factors from the standard text, not from memory.
 Modelling detail: `revit-modeling`; sheets and schedule formatting: `revit-documentation`.
 For IFC exchange use `IfcSpace` with `Qto_SpaceBaseQuantities` (GrossFloorArea,
 NetFloorArea) and state the basis in a property (`ifc`).
+
+Check the exported areas without Revit:
+
+```bash
+uv run scripts/area_check.py model.ifc                              # NetFloorArea per storey
+uv run scripts/area_check.py model.ifc --quantity GrossFloorArea --group-by storey+type
+uv run scripts/area_check.py model.ifc --expect-total 18250 --tolerance 0.5 --format json
+```
+
+It converts with the file's AREAUNIT and flags spaces without the quantity, net above
+gross, spaces off any storey, no spaces at all, and a total that misses `--expect-total`.
+Exit 1 means findings.
 
 ## 4. Checks
 

@@ -88,3 +88,141 @@ def test_rejects_bad_input(tmp_path: Path) -> None:
     broken = tmp_path / "broken.3dm"
     broken.write_text("not a rhino file", encoding="utf-8")
     assert tool.main([str(broken)]) == 2
+
+
+def _single_point_model(path: Path, units, point: tuple[float, float, float] = (0, 0, 0)) -> Path:
+    model = rhino3dm.File3dm()
+    model.Settings.ModelUnitSystem = units
+    layer = rhino3dm.Layer()
+    layer.Name = "Walls"
+    model.Layers.Add(layer)
+    attrs = rhino3dm.ObjectAttributes()
+    attrs.LayerIndex = 0
+    attrs.Name = "P"
+    model.Objects.AddPoint(rhino3dm.Point3d(*point), attrs)
+    assert model.Write(str(path), 8)
+    return path
+
+
+@pytest.mark.parametrize("units", ["Decimeters", "Microns", "Yards", "Miles"])
+def test_other_real_units_are_not_findings(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], units: str
+) -> None:
+    """Regression: only six units were accepted, so Decimeters or Yards were flagged."""
+    path = _single_point_model(tmp_path / "m.3dm", getattr(rhino3dm.UnitSystem, units))
+    assert tool.main([str(path), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["units"] == units
+
+
+def test_missing_units_is_a_finding(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = _single_point_model(tmp_path / "m.3dm", getattr(rhino3dm.UnitSystem, "None"))
+    assert tool.main([str(path), "--format", "json"]) == 1
+    assert "units" in {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+
+
+def test_far_from_origin_in_z_is_a_finding(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Regression: the large-coordinates check ignored Z."""
+    path = _single_point_model(tmp_path / "m.3dm", rhino3dm.UnitSystem.Meters, (0, 0, 20_000))
+    assert tool.main([str(path), "--format", "json"]) == 1
+    assert "large-coordinates" in {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+
+
+# ---------------------------------------------------------------- design/area-calculation
+
+area = load_script("plugins/design/skills/area-calculation/scripts/area_check.py")
+
+
+def build_space_model(
+    path: Path, spaces: list[dict], schema: str = "IFC4", qto_name: str = "Qto_SpaceBaseQuantities"
+) -> Path:
+    """Millimetre lengths with square-metre areas: a wrong (length scale squared) unit
+    conversion would be off by a factor of a million."""
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    model = ifcopenshell.file(schema=schema)
+    new = ifcopenshell.guid.new
+    mm = model.createIfcSIUnit(None, "LENGTHUNIT", "MILLI", "METRE")
+    m2 = model.createIfcSIUnit(None, "AREAUNIT", None, "SQUARE_METRE")
+    project = model.createIfcProject(new(), Name="P", UnitsInContext=model.createIfcUnitAssignment([mm, m2]))
+    storeys: dict[str, object] = {}
+    for spec in spaces:
+        storey_name = spec.get("storey")
+        space = model.createIfcSpace(new(), Name=spec["name"], ObjectType=spec.get("type"))
+        if storey_name:
+            if storey_name not in storeys:
+                storeys[storey_name] = model.createIfcBuildingStorey(new(), Name=storey_name)
+                model.createIfcRelAggregates(
+                    new(), RelatingObject=project, RelatedObjects=[storeys[storey_name]]
+                )
+            model.createIfcRelAggregates(new(), RelatingObject=storeys[storey_name], RelatedObjects=[space])
+        quantities = [
+            model.createIfcQuantityArea(name, None, None, value)
+            for name, value in (("NetFloorArea", spec.get("net")), ("GrossFloorArea", spec.get("gross")))
+            if value is not None
+        ]
+        if quantities:
+            qto = model.createIfcElementQuantity(new(), Name=qto_name, Quantities=quantities)
+            model.createIfcRelDefinesByProperties(
+                new(), RelatedObjects=[space], RelatingPropertyDefinition=qto
+            )
+    model.write(str(path))
+    return path
+
+
+def test_area_totals_per_storey_in_square_metres(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = build_space_model(
+        tmp_path / "spaces.ifc",
+        [
+            {"name": "101", "storey": "L1", "type": "Office", "net": 20.0, "gross": 22.0},
+            {"name": "102", "storey": "L1", "type": "Office", "net": 30.0, "gross": 33.0},
+            {"name": "201", "storey": "L2", "type": "Core", "net": 10.5, "gross": 12.0},
+        ],
+    )
+    assert area.main([str(path), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["total_m2"] == pytest.approx(60.5)
+    assert {r["storey"]: r["area_m2"] for r in info["groups"]} == {"L1": 50.0, "L2": 10.5}
+    assert (
+        area.main([str(path), "--quantity", "GrossFloorArea", "--group-by", "type", "--format", "json"]) == 0
+    )
+    info = json.loads(capsys.readouterr().out)
+    assert {r["type"]: r["area_m2"] for r in info["groups"]} == {"Office": 55.0, "Core": 12.0}
+
+
+def test_area_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = build_space_model(
+        tmp_path / "bad.ifc",
+        [
+            {"name": "101", "storey": "L1", "net": 25.0, "gross": 20.0},  # net > gross
+            {"name": "102", "storey": "L1"},  # no quantities
+            {"name": "X", "net": 5.0},  # no storey
+        ],
+    )
+    assert area.main([str(path), "--expect-total", "100", "--format", "json"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert rules == {"net-exceeds-gross", "missing-quantity", "no-storey", "total-mismatch"}
+
+
+def test_area_no_spaces_is_a_finding_and_bad_input_exits_2(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    empty = build_space_model(tmp_path / "empty.ifc", [])
+    assert area.main([str(empty)]) == 1
+    assert "no-spaces" in capsys.readouterr().err
+    assert area.main([str(tmp_path / "missing.ifc")]) == 2
+    broken = tmp_path / "broken.ifc"
+    broken.write_text("not an ifc", encoding="utf-8")
+    assert area.main([str(broken)]) == 2
+    assert area.main([str(empty), "--type-from", "pset:NoDot"]) == 2
+
+
+def test_area_ifc2x3_base_quantities(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = build_space_model(
+        tmp_path / "x3.ifc",
+        [{"name": "1", "storey": "L1", "net": 7.0}],
+        schema="IFC2X3",
+        qto_name="BaseQuantities",
+    )
+    assert area.main([str(path), "--format", "csv"]) == 0
+    assert "L1,1,7.0" in capsys.readouterr().out

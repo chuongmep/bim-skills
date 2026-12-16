@@ -2,7 +2,10 @@
 
 Lets an MCP client (Claude Code, Codex, Cursor, VS Code, OpenCode) read and change a live
 Revit model by sending short Python programs. Source:
-[docs.pyrevitlabs.io/latest/agent-runtime](https://docs.pyrevitlabs.io/latest/agent-runtime/).
+[docs.pyrevitlabs.io/latest/agent-runtime](https://docs.pyrevitlabs.io/latest/agent-runtime/)
+and `docs/agent-runtime.md` in the pyRevit repository (develop branch, read December 2026,
+when the latest release was 7.1; commands marked 7.2.0+ need a newer build). Tool names
+and error codes come from that one page: re-read it after updating pyRevit.
 
 The feature is **experimental and off by default**. The docs give no minimum pyRevit or
 Revit version for the runtime as a whole, so check your installed version. It runs on
@@ -87,13 +90,17 @@ result = {"count": walls.GetElementCount()}
 
 ```python
 # run_modify: the script opens and closes its own transaction
+updated, failed = 0, []
 t = DB.Transaction(doc, "Set comments")
 t.Start()
 for element_id in uidoc.Selection.GetElementIds():
-    doc.GetElement(element_id).get_Parameter(
-        DB.BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS
-    ).Set(inputs["text"])
+    p = doc.GetElement(element_id).get_Parameter(DB.BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
+    if p is None or p.IsReadOnly or not p.Set(inputs["text"]):
+        failed.append(element_id.Value)        # Revit 2024+; 64-bit id
+    else:
+        updated += 1
 t.Commit()
+result = {"updated": updated, "failed": failed}
 ```
 
 * Lengths are in internal feet. Use `ElementId.Value` on Revit 2024 and later.

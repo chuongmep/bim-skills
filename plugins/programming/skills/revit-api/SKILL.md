@@ -14,13 +14,14 @@ the one home for the rules of correct Revit API code.
 | Package and deploy (MSI with WixSharp/WiX, EXE with Inno Setup/NSIS, .bundle) | [references/deployment.md](references/deployment.md) |
 | Find a parameter, class or value in a live model (RevitLookup, RevitDBExplorer) | [references/lookup.md](references/lookup.md) |
 | Reload without restarting (RevitAddInManager), unit and integration tests (Nice3point.TUnit.Revit), CI | [references/testing.md](references/testing.md) |
+| Port to a newer Revit: .NET 8/10, removed APIs by year, dependency clashes | [references/porting.md](references/porting.md) |
 | Units, parameters, transactions, coordinates in depth | [references/units.md](references/units.md), [parameters.md](references/parameters.md), [transactions.md](references/transactions.md), [coordinates.md](references/coordinates.md) |
 | Run code in an open model through a Revit MCP server | Test with a rolled-back transaction first (see Review procedure) |
 
 ## The checklist
-Confirm a value you are unsure of in a live model with [references/lookup.md](references/lookup.md), and lock
-it in with a test from [references/testing.md](references/testing.md).
 
+Confirm a value you are unsure of in a live model with [references/lookup.md](references/lookup.md),
+and lock it in with a test from [references/testing.md](references/testing.md).
 
 ### Units ([references/units.md](references/units.md))
 
@@ -102,11 +103,12 @@ it in with a test from [references/testing.md](references/testing.md).
 
 ### Versions
 
-- [ ] `ElementId.Value` (`long`, Revit 2024+) instead of `IntegerValue`; ids stored as
-      `long`, never as `int`.
+- [ ] `ElementId.Value` (`long`, Revit 2024+) instead of `IntegerValue`, which is removed
+      in Revit 2026; ids stored as `long`, never as `int`.
 - [ ] Target frameworks: .NET Framework 4.8 up to Revit 2024, .NET 8 for 2025-2026,
-      .NET 10 for 2027 (per the Nice3point SDK); no packages that conflict with the
-      assemblies Revit ships.
+      .NET 10 for 2027 (Autodesk "Migrating Revit to .NET 10"); no packages that
+      conflict with the assemblies Revit ships. Porting steps and removed APIs by year:
+      [references/porting.md](references/porting.md).
 - [ ] Version-specific code behind `#if REVIT2025_OR_GREATER`-style symbols (see
       [references/scaffold.md](references/scaffold.md)), not runtime version checks scattered in code.
 - [ ] Deprecated API warnings treated as work items: they are removed in a later release.

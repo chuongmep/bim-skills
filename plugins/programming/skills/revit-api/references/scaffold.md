@@ -159,7 +159,7 @@ a single command under External Tools instead of an application.
 2. Pure logic in a separate project with unit tests; Revit tests in a *Revit Test* project.
 3. Ribbon buttons have 16/32 px icons, tooltips and a help link.
 4. Code passes the checklist in [SKILL.md](../SKILL.md) (units, parameters, transactions, threading).
-5. Modeless UI uses external events (Toolkit `ActionEventHandler`).
+5. Modeless UI uses external events (Toolkit `ExternalEvent<T>` or `AsyncExternalEvent`).
 6. Build for each version and launch Revit from the IDE (`LaunchRevit`) before release;
    during development reload commands with RevitAddInManager instead of restarting Revit
    (see [testing.md](testing.md)).

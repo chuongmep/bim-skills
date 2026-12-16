@@ -46,6 +46,10 @@ Render at final size with the passes you will need (set them up in `render-engin
   in glass must show it too.
 * **Licence:** use only entourage with a licence that allows the use (commercial, competition).
   Record the source.
+* **Generative Fill / Generative Expand** (Adobe Firefly) may add sky, planting,
+  entourage or extend a canvas, never change the architecture itself. Label the image as
+  AI-assisted and keep the confidentiality rules (`ai-render` §1 and §6); check that the
+  team's Adobe plan and Firefly terms cover commercial use of generated content.
 
 ## 4. Collage style
 
