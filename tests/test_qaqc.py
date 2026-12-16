@@ -138,10 +138,12 @@ def test_ids_prohibited_specification_produces_issues(ids_validate, sample_ifc, 
     assert "prohibited" in data["issues"][0]["description"]
 
 
-def test_ids_invalid_file_returns_2(ids_validate, tmp_path):
+def test_ids_invalid_file_fails_the_check(ids_validate, tmp_path):
     bad = tmp_path / "bad.ids"
     bad.write_text("<ids>not valid</ids>", encoding="utf-8")
-    assert ids_validate.main([str(bad), "--check-ids"]) == 2
+    assert ids_validate.main([str(bad), "--check-ids"]) == 1  # same code as ids_from_spec --check
+    assert ids_validate.main([str(tmp_path / "missing.ids"), "--check-ids"]) == 2
+    assert ids_validate.main([str(bad), str(tmp_path / "missing.ifc")]) == 2
 
 
 # --- naming-convention-check -------------------------------------------------------
@@ -261,6 +263,67 @@ def test_completeness_min_percent_gate(completeness, sample_ifc):
 # --- qaqc-report -------------------------------------------------------------------
 
 
+def _write_req(tmp_path: Path, cls: str, props: list | None = None) -> Path:
+    path = tmp_path / f"req-{cls}.json"
+    req = {"requirements": [{"ifc_class": cls, "properties": props or [{"pset": "P", "name": "X"}]}]}
+    path.write_text(json.dumps(req), encoding="utf-8")
+    return path
+
+
+def test_completeness_typo_class_is_an_input_error(completeness, sample_ifc, tmp_path, capsys):
+    args = [str(sample_ifc), "--requirements", str(_write_req(tmp_path, "IfcWal"))]
+    assert completeness.main(args) == 2
+    assert completeness.main(args + ["--min-percent", "0"]) == 2
+    assert "not an IFC class" in capsys.readouterr().err
+
+
+def test_completeness_zero_checks_never_pass(completeness, sample_ifc, ifc2x3_model, tmp_path, capsys):
+    # Valid class, no elements of it in the model: warn and fail the gate.
+    req = _write_req(tmp_path, "IfcRamp")
+    assert completeness.main([str(sample_ifc), "--requirements", str(req), "--min-percent", "0"]) == 1
+    assert "no IfcRamp elements" in capsys.readouterr().err
+    # IFC4-only class on an IFC2X3 model: skipped with a warning, not a crash.
+    req = _write_req(tmp_path, "IfcElectricDistributionBoard")
+    assert completeness.main([str(ifc2x3_model), "--requirements", str(req)]) == 1
+    assert "does not exist in IFC2X3" in capsys.readouterr().err
+
+
+def test_completeness_range_uses_si_quantities(completeness, tmp_path):
+    import ifcopenshell
+    import ifcopenshell.api
+
+    f = ifcopenshell.file(schema="IFC4")
+    run = ifcopenshell.api.run
+    run("root.create_entity", f, ifc_class="IfcProject", name="P")
+    units = [
+        run("unit.add_si_unit", f, unit_type="LENGTHUNIT", prefix="MILLI"),
+        run("unit.add_si_unit", f, unit_type="AREAUNIT"),
+        run("unit.add_si_unit", f, unit_type="VOLUMEUNIT"),
+    ]
+    run("unit.assign_unit", f, units=units)
+    for name, width, volume in (("thin", 50.0, 0.4), ("ok", 200.0, 1.6)):
+        wall = run("root.create_entity", f, ifc_class="IfcWall", name=name)
+        qto = run("pset.add_qto", f, product=wall, name="Qto_WallBaseQuantities")
+        run("pset.edit_qto", f, qto=qto, properties={"Width": width, "NetVolume": volume})
+    path = tmp_path / "mm.ifc"
+    f.write(str(path))
+    req = {
+        "requirements": [
+            {
+                "ifc_class": "IfcWall",
+                "properties": [
+                    {"pset": "Qto_WallBaseQuantities", "name": "Width", "min": 0.1},
+                    {"pset": "Qto_WallBaseQuantities", "name": "NetVolume", "min": 0.5, "max": 2.0},
+                ],
+            }
+        ]
+    }
+    result = completeness.evaluate(path, req)
+    problems = {g["element"]["name"]: g["problems"] for g in result["gaps"]}
+    assert set(problems) == {"thin"}  # 200 mm = 0.2 m passes; 1.6 m3 is not cubed away
+    assert any("below min 0.1" in p for p in problems["thin"])
+
+
 def test_report_merges_all_checks(health, names, completeness, ids_validate, report, sample_ifc, tmp_path):
     files = {
         "health": tmp_path / "health.json",
@@ -324,3 +387,171 @@ def test_report_rejects_foreign_json(report, tmp_path):
     other = tmp_path / "other.json"
     other.write_text("{}", encoding="utf-8")
     assert report.main([str(other), "--md", str(tmp_path / "r.md")]) == 2
+
+
+def _issues_file(path: Path, source: str, issues: list[dict]) -> Path:
+    path.write_text(
+        json.dumps(
+            {"schema": "bim-skills/issues@1", "source": source, "models": ["m.ifc"], "issues": issues}
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def _qa_issue(iid: str, category: str, guid: str, severity: str = "major") -> dict:
+    return {
+        "id": iid,
+        "title": f"{category} on {guid}",
+        "category": category,
+        "severity": severity,
+        "status": "open",
+        "elements": [{"guid": guid, "ifc_class": "IfcWall", "name": guid}],
+    }
+
+
+def test_report_scores_the_same_finding_once(report, tmp_path, capsys):
+    ids = _issues_file(
+        tmp_path / "ids.json", "coordination/ids-validation", [_qa_issue("IDS-1", "data", "W1")]
+    )
+    pc = _issues_file(
+        tmp_path / "pc.json",
+        "coordination/parameter-completeness",
+        [_qa_issue("PC-1", "data", "W1"), _qa_issue("PC-2", "data", "W2")],
+    )
+    md = tmp_path / "qa.md"
+    assert report.main([str(ids), str(pc), "--md", str(md)]) == 0
+    assert "Score 90.0/100" in capsys.readouterr().out  # W1 once (5) + W2 (5), not 15
+    assert "scored once" in md.read_text(encoding="utf-8")
+
+
+def test_report_merged_subfolder_keys_and_no_self_count(report, tmp_path, capsys):
+    src = _issues_file(
+        tmp_path / "h.json", "coordination/model-health-check", [_qa_issue("HC-1", "geometry", "C1")]
+    )
+    merged = tmp_path / "new" / "sub" / "qa-issues.json"
+    assert report.main([str(src), "--merged", str(merged)]) == 0
+    first = json.loads(merged.read_text(encoding="utf-8"))["issues"][0]
+    assert first["data"]["key"]
+    # A second run over out/*.json that includes the merged file does not count it again.
+    capsys.readouterr()
+    again = tmp_path / "again.json"
+    assert report.main([str(src), str(merged), "--merged", str(again)]) == 0
+    out = capsys.readouterr()
+    assert "skipped" in out.err and "Score 95.0/100" in out.out
+    assert json.loads(again.read_text(encoding="utf-8"))["issues"][0]["data"]["key"] == first["data"]["key"]
+
+
+def test_report_fail_on_gate(report, tmp_path):
+    src = _issues_file(tmp_path / "h.json", "x", [_qa_issue("A", "data", "W1", "major")])
+    assert report.main([str(src), "--fail-on", "critical"]) == 0
+    assert report.main([str(src), "--fail-on", "major"]) == 1
+
+
+def _health_model(tmp_path: Path, name: str, build) -> Path:
+    import ifcopenshell
+    import ifcopenshell.api
+
+    f = ifcopenshell.file(schema="IFC4")
+    run = ifcopenshell.api.run
+    project = run("root.create_entity", f, ifc_class="IfcProject", name="P")
+    run("unit.assign_unit", f, units=[run("unit.add_si_unit", f, unit_type="LENGTHUNIT")])
+    site = run("root.create_entity", f, ifc_class="IfcSite", name="S")
+    run("aggregate.assign_object", f, products=[site], relating_object=project)
+    build(f, run, site)
+    path = tmp_path / name
+    f.write(str(path))
+    return path
+
+
+def test_health_georeference_levels(health, tmp_path):
+    def latlong(lat, lon):
+        def build(f, run, site):
+            site.RefLatitude, site.RefLongitude = lat, lon
+
+        return build
+
+    approx = _health_model(tmp_path, "approx.ifc", latlong((48, 8, 0), (11, 34, 0)))
+    zero = _health_model(tmp_path, "zero.ifc", latlong((0, 0, 0), (0, 0, 0)))
+    h02 = lambda p: next(c for c in health.run_checks(p, use_geometry=False)["checks"] if c["id"] == "H02")  # noqa: E731
+    assert h02(approx)["status"] == "info"
+    assert h02(approx)["findings"][0]["severity"] == "info"
+    assert h02(zero)["status"] == "fail"
+
+
+def test_health_skips_assemblies_whose_parts_have_geometry(health, sample_ifc, tmp_path):
+    import ifcopenshell
+    import ifcopenshell.api
+
+    model = ifcopenshell.open(str(sample_ifc))
+    walls = model.by_type("IfcWall")[:2]
+    assembly = ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcElementAssembly", name="ASM")
+    ifcopenshell.api.run("aggregate.assign_object", model, products=walls, relating_object=assembly)
+    path = tmp_path / "asm.ifc"
+    model.write(str(path))
+    checks = {c["id"]: c for c in health.run_checks(path, use_geometry=False)["checks"]}
+    for cid in ("H06", "H07"):
+        assert not any("ASM" in f["title"] for f in checks[cid]["findings"])
+
+
+def test_health_duplicates_across_rounding_boundary(health):
+    class El:
+        def __init__(self, n):
+            self.n = n
+
+        def id(self):
+            return self.n
+
+        def is_a(self):
+            return "IfcColumn"
+
+    a, b = El(1), El(2)
+    # 0.0149 and 0.0151 round to different 10 mm buckets but are 0.2 mm apart.
+    boxes = {1: ((0.0149, 0, 0), (1, 1, 3)), 2: ((0.0151, 0, 0), (1, 1, 3))}
+    groups = health.duplicate_groups([a, b], boxes, 0.01)
+    assert [sorted(e.n for e in g) for g in groups] == [[1, 2]]
+
+
+# --- transmittal: issue set against the register ----------------------------------
+def test_issue_set_against_register(tmp_path, capsys):
+    tool = load_script(f"{SKILLS}/transmittal/scripts/check_issue_set.py")
+    register = tmp_path / "register.csv"
+    register.write_text(
+        "document_number,title,revision,format\n"
+        "PRJ-ABC-ZZ-01-DR-A-0001,Plan,P02,pdf;dwg\n"
+        "PRJ-ABC-ZZ-01-DR-A-0002,Section,P01,pdf\n"
+        "PRJ-ABC-ZZ-01-DR-A-0003,Detail,P01,pdf\n",
+        encoding="utf-8",
+    )
+    folder = tmp_path / "issue"
+    folder.mkdir()
+    for name in (
+        "PRJ-ABC-ZZ-01-DR-A-0001-P02.pdf",
+        "PRJ-ABC-ZZ-01-DR-A-0002_P01.pdf",
+        "PRJ-ABC-ZZ-01-DR-A-0002_P00.pdf",  # superseded copy left behind
+        "PRJ-ABC-ZZ-01-DR-A-00012.pdf",  # not a revision of 0001
+    ):
+        (folder / name).write_text("x", encoding="utf-8")
+    assert tool.main([str(folder), str(register), "--format", "json"]) == 1
+    problems = {(p["problem"].split(":")[0], p["document"]) for p in json.loads(capsys.readouterr().out)}
+    assert ("no .dwg file", "PRJ-ABC-ZZ-01-DR-A-0001") in problems
+    assert ("several revisions in the set", "PRJ-ABC-ZZ-01-DR-A-0002") in problems
+    assert ("revision P00 in file name, register says P01", "PRJ-ABC-ZZ-01-DR-A-0002") in problems
+    assert ("missing file", "PRJ-ABC-ZZ-01-DR-A-0003") in problems
+    assert ("not on register", "") in problems
+    clean = tmp_path / "clean"
+    clean.mkdir()
+    (clean / "PRJ-ABC-ZZ-01-DR-A-0003.pdf").write_text("x", encoding="utf-8")
+    one = tmp_path / "one.csv"
+    one.write_text("document_number,revision\nPRJ-ABC-ZZ-01-DR-A-0003,P01\n", encoding="utf-8")
+    assert tool.main([str(clean), str(one)]) == 0
+    assert tool.main([str(clean), str(tmp_path / "missing.csv")]) == 2
+
+
+def test_ids_writes_bcf(ids_validate, sample_ifc, tmp_path):
+    import zipfile
+
+    bcf = tmp_path / "ids.bcf"
+    assert ids_validate.main([str(IDS_TEMPLATE), str(sample_ifc), "--bcf", str(bcf)]) == 1
+    assert zipfile.is_zipfile(bcf)
+    assert any(n.endswith("markup.bcf") for n in zipfile.ZipFile(bcf).namelist())

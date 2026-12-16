@@ -70,28 +70,10 @@ schema   bim.gold     completeness, counts, quantities, clash and issue trends p
 Two steps: a Python task parses new IFC files into Parquet rows, then a Lakeflow Spark
 Declarative Pipeline ingests them with Auto Loader and builds silver and gold.
 
-**Parse (job task, Python with `ifcopenshell` in its environment):**
-
-```python
-from pathlib import Path
-import ifcopenshell, ifcopenshell.util.element as eu
-from pyspark.sql import Row
-
-def parse(path, project, revision, export_date):
-    f = ifcopenshell.open(str(path))
-    for el in f.by_type("IfcElement"):
-        st, ty = eu.get_container(el), eu.get_type(el)
-        props = {f"{ps}.{k}": str(v) for ps, d in eu.get_psets(el, psets_only=True).items()
-                 for k, v in d.items() if k != "id"}
-        yield Row(project=project, model=path.stem, revision=revision, export_date=export_date,
-                  guid=el.GlobalId,
-                  ifc_class=el.is_a(), name=el.Name, type_name=ty.Name if ty else None,
-                  storey=st.Name if st else None, props=props)
-
-day = Path("/Volumes/bim/raw/models/P001/2026-12-16")    # volumes are mounted as paths
-rows = [r for p in sorted(day.glob("*.ifc")) for r in parse(p, "P001", "C03", day.name)]
-spark.createDataFrame(rows).write.mode("append").parquet("/Volumes/bim/raw/exports/elements/")
-```
+**Parse (job task, Python with `ifcopenshell` in its environment):** one row per element
+(properties as a map) to `raw/exports/elements/`, and one row per quantity, converted to SI
+with each kind's own unit and keeping `unit`, `raw_value` and `factor`, to
+`raw/exports/quantities/`. Code: [references/parse-task.md](references/parse-task.md).
 
 * IfcOpenShell loads the whole file in memory: size the task for the largest model, and
   parse one file at a time. For many files, distribute the file list across workers.
@@ -105,16 +87,31 @@ CREATE OR REFRESH STREAMING TABLE bim.bronze.elements (
   CONSTRAINT has_guid EXPECT (guid IS NOT NULL) ON VIOLATION DROP ROW
 ) AS SELECT * FROM STREAM read_files('/Volumes/bim/raw/exports/elements/', format => 'parquet');
 
+CREATE OR REFRESH MATERIALIZED VIEW bim.silver.elements AS
+SELECT project, model, revision, export_date, guid, ifc_class, name, type_name, storey
+FROM bim.bronze.elements;
+
+-- split at the first dot only: property names may contain dots
 CREATE OR REFRESH MATERIALIZED VIEW bim.silver.properties AS
-SELECT project, model, export_date, guid, ifc_class,
-       split_part(kv.key, '.', 1) AS pset, split_part(kv.key, '.', 2) AS name, kv.value
+SELECT project, model, revision, export_date, guid, ifc_class,
+       substring(kv.key, 1, instr(kv.key, '.') - 1) AS pset,
+       substring(kv.key, instr(kv.key, '.') + 1) AS name, kv.value
 FROM bim.bronze.elements LATERAL VIEW explode(props) kv AS key, value;
 
 CREATE OR REFRESH MATERIALIZED VIEW bim.gold.completeness AS
-SELECT project, export_date, ifc_class, name AS property, count(*) AS filled
-FROM bim.silver.properties WHERE value IS NOT NULL AND value <> ''
-GROUP BY ALL;
+WITH totals AS (
+  SELECT project, model, revision, export_date, ifc_class, count(DISTINCT guid) AS elements
+  FROM bim.silver.elements GROUP BY ALL),
+filled AS (
+  SELECT project, model, revision, export_date, ifc_class, pset, name AS property,
+         count(DISTINCT guid) AS filled
+  FROM bim.silver.properties WHERE value IS NOT NULL AND trim(value) <> '' GROUP BY ALL)
+SELECT f.*, t.elements, round(100.0 * f.filled / t.elements, 1) AS pct
+FROM filled f JOIN totals t USING (project, model, revision, export_date, ifc_class);
 ```
+
+Quantities land in `raw/exports/quantities/` and become `bronze.quantities` and
+`silver.quantities` the same way (already SI, with `unit`).
 
 * Use `CREATE OR REFRESH`, not `CREATE OR REPLACE`, and `FROM STREAM read_files(...)` for
   incremental ingestion. Without `STREAM` it is a one-off batch read.
@@ -148,13 +145,23 @@ volume. A complete `databricks.yml` with the job, the pipeline, the environment 
 
 * Point Databricks SQL dashboards or Power BI (`powerbi-bim`) at the `gold` tables through
   a SQL warehouse.
-* Check a table from the CLI:
-  `databricks experimental aitools tools query "SELECT * FROM bim.gold.completeness LIMIT 10" --profile bim-dev`.
+* Check a table from the CLI with the SQL Statement Execution API (needs a SQL warehouse
+  id from `databricks warehouses list`):
+
+```bash
+databricks api post /api/2.0/sql/statements --profile bim-dev --json '{
+  "warehouse_id": "<id>", "wait_timeout": "30s",
+  "statement": "SELECT * FROM bim.gold.completeness LIMIT 10"}'
+```
 * Cross-check one gold number per release against the same model in `sqlite-bim`.
 
 ## Units
 
-* General unit checks: `cad-interop`.
+* Convert quantities in the parse step, each kind with its own unit
+  (`calculate_unit_scale(f, "AREAUNIT")`, `"VOLUMEUNIT"`), never the length factor
+  squared or cubed: a Revit export has mm lengths but m2 and m3.
+* Keep `unit`, `raw_value` and `factor` in silver, and add an expectation that `unit` is
+  not null for quantities.
 
 ## Resources
 

@@ -8,7 +8,7 @@ ones, not the full enumerations. Check the schema documentation for the rest.
 | Element | Class | Useful `PredefinedType` values | Type class |
 |---|---|---|---|
 | Wall, partition, parapet | `IfcWall` | `STANDARD`, `PARTITIONING`, `SHEAR`, `PARAPET`, `SOLIDWALL`, `PLUMBINGWALL` | `IfcWallType` |
-| Curtain wall (assembly) | `IfcCurtainWall` + parts `IfcPlate`, `IfcMember` | `MULLION`, `PLATE` (members) | `IfcCurtainWallType` |
+| Curtain wall (assembly) | `IfcCurtainWall` + parts `IfcPlate`, `IfcMember` | `MULLION` (IfcMember), `CURTAIN_PANEL` (IfcPlate) | `IfcCurtainWallType` |
 | Floor, roof slab, landing | `IfcSlab` | `FLOOR`, `ROOF`, `LANDING`, `BASESLAB` | `IfcSlabType` |
 | Roof (assembly) | `IfcRoof` aggregating `IfcSlab` | `FLAT_ROOF`, `GABLE_ROOF`, `HIP_ROOF` | `IfcRoofType` |
 | Column | `IfcColumn` | `COLUMN`, `PILASTER` | `IfcColumnType` |

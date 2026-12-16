@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["ifcopenshell>=0.8.4", "ifctester>=0.8.4"]
+# dependencies = ["ifcopenshell>=0.8.4,<0.9", "ifctester>=0.8.4,<0.9"]
 # ///
 """Build a buildingSMART IDS 1.0 file from a compact JSON specification.
 
@@ -40,6 +40,25 @@ NUMERIC_BASES = {
     "IFCNORMALISEDRATIOMEASURE",
     "IFCTHERMALTRANSMITTANCEMEASURE",
 }
+# Measures whose values are not a single number.
+NON_NUMERIC_MEASURES = {"IFCDESCRIPTIVEMEASURE", "IFCCOMPOUNDPLANEANGLEMEASURE", "IFCCOUNTMEASURE"}
+
+
+def is_numeric(data_type: str | None) -> bool:
+    """IfcReal and every single-number *Measure type (power, mass, angle, flow ...) is a double."""
+    upper = (data_type or "").upper()
+    return upper in NUMERIC_BASES or (upper.endswith("MEASURE") and upper not in NON_NUMERIC_MEASURES)
+
+
+def boolean_value(value):
+    """IDS booleans are the uppercase strings TRUE / FALSE; lower case fails conformant checkers."""
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+        return value.strip().upper()
+    if isinstance(value, dict) and "enumeration" in value:
+        return {**value, "enumeration": [boolean_value(v) for v in value["enumeration"]]}
+    return value
 
 
 def restriction(value, data_type: str | None = None):
@@ -47,7 +66,7 @@ def restriction(value, data_type: str | None = None):
     if value is None or not isinstance(value, dict):
         return value
     base = "string"
-    if data_type and data_type.upper() in NUMERIC_BASES:
+    if is_numeric(data_type):
         base = "double"
     elif data_type and data_type.upper() in ("IFCINTEGER", "IFCCOUNTMEASURE"):
         base = "integer"
@@ -93,10 +112,13 @@ def facet(item: dict, *, applicability: bool):
         if not name:
             raise ValueError(f"property must be 'Pset.Name', got {item['property']!r}")
         data_type = item.get("datatype")
+        value = item.get("value")
+        if (data_type or "").upper() == "IFCBOOLEAN":
+            value = boolean_value(value)
         return ids.Property(
             propertySet=pset,
             baseName=name,
-            value=restriction(item.get("value"), data_type),
+            value=restriction(value, data_type),
             dataType=data_type.upper() if data_type else None,
             instructions=instructions,
             **card,
@@ -136,8 +158,8 @@ def build(spec: dict) -> ids.Ids:
             description=spec_item.get("description"),
             instructions=spec_item.get("instructions"),
         )
-        # "required" (default): applicable elements must exist; "optional": may be absent;
-        # "prohibited": applicable elements must not exist.
+        # "optional" (default): applicable elements may be absent; "required": at least one
+        # must exist; "prohibited": applicable elements must not exist.
         occurs = spec_item.get("occurs", "optional")
         specification.minOccurs, specification.maxOccurs = {
             "required": (1, "unbounded"),
@@ -158,6 +180,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-o", "--output", type=Path, help="output .ids path")
     parser.add_argument("--check", action="store_true", help="only validate an existing .ids against the XSD")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if not args.input.is_file():
         print(f"error: {args.input} not found", file=sys.stderr)
@@ -167,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
             document = ids.open(str(args.input), validate=True)
         except Exception as exc:
             print(f"invalid IDS: {exc}", file=sys.stderr)
-            return 1
+            return 1  # same exit code as ids_validate.py --check-ids in ids-validation
         print(f"valid IDS: {len(document.specifications)} specification(s)")
         return 0
     if not args.output:

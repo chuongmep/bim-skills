@@ -1,6 +1,6 @@
 ---
 name: bcf-workflow
-description: Creates, reads and converts BCF (BIM Collaboration Format, .bcf/.bcfzip) issue files - turning clash or QA results into BCF topics with viewpoints and element selections, listing topics, statuses and comments from a BCF someone sent, and converting BCF back to JSON for tracking. Use when the user mentions BCF, issues to send to a designer, BIMcollab, Revizto, Solibri, Navisworks or ACC issue exchange, or wants to track issue status across coordination rounds.
+description: Creates, reads and converts BCF (BIM Collaboration Format, .bcf/.bcfzip) issue files - turning clash or QA results into BCF topics with viewpoints and element selections, listing topics, statuses and comments from a BCF someone sent, and converting BCF back to JSON for tracking. Use when the user mentions BCF, issues to send to a designer, BIMcollab, Revizto, Solibri, Navisworks or ACC issue exchange, or wants to track issue status across coordination rounds. Not for grouping or assigning clashes (clash-triage) or keeping the meeting tracker (coordination-meeting).
 ---
 
 # BCF workflow
@@ -13,7 +13,7 @@ tool imports BCF 2.1; BCF 3.0 is supported by fewer tools.
 
 ```bash
 # issues JSON (from clash, QA/QC or hand-written) -> BCF 2.1
-uv run scripts/bcf_tool.py from-issues issues.json -o round-03.bcf --author coordinator@example.com
+uv run scripts/bcf_tool.py from-issues triaged.json -o round-03.bcf --project P001 --author coordinator@example.com
 
 # what is in a BCF someone sent?
 uv run scripts/bcf_tool.py list returned.bcf
@@ -26,22 +26,23 @@ uv run scripts/bcf_tool.py to-issues returned.bcf -o returned.json
 No dependencies: the script only uses the Python standard library.
 
 Input format: the shared issues JSON described in the repository's `docs/conventions.md`
-(`schema: bim-skills/issues@1`). Minimum per issue: `id`, `title`. Recommended:
-`description`, `category`, `severity`, `status`, `elements[].guid`, `location`
-(metres, world coordinates), `assigned_to`, `labels`.
+(`schema: bim-skills/issues@1`; anything else exits 2). Minimum per issue: `id`, `title`.
+Recommended: `data.key`, `description`, `category`, `severity`, `status`,
+`elements[].guid`, `location` (metres, world coordinates), `assigned_to`, `labels`.
 
 What the script writes, per issue:
 
 | Issue field | BCF |
 |---|---|
-| `id` | Stable topic GUID (UUID5 of the id), and `[id]` at the start of the description, so re-exports update the same topic and `to-issues` recovers the id |
+| `data.key` (+ `--project`) | Topic GUID = UUID5 of project and key, and a `key: ...` line at the end of the description, so the next round updates the same topic and `to-issues` recovers the key. `clash-detection`, `clash-triage` and `qaqc-report` write a stable `key` |
+| `id` | `[id]` at the start of the description. Without `data.key` the GUID falls back to `source:id` with a warning: ids such as `CL-0001` are renumbered every run, so round 2 could overwrite an unrelated round-1 topic |
 | `title` | `Title` (max 255 chars) |
 | `status` open / in-progress / resolved / closed | `TopicStatus` Open / In Progress / Resolved / Closed |
 | `severity` critical / major / minor / info | `Priority` Critical / Major / Minor / Normal |
 | `category` | `TopicType` (Clash or Issue) and a label |
 | `labels` | `Labels` |
 | `elements[].guid` | viewpoint `Selection` components |
-| `location` | perspective camera 6 m away looking at the point |
+| `location` | perspective camera 6.4 m away looking at the point; `to-issues` recovers it from the camera |
 | `models` (document level) | `Header/File` entries |
 
 ## Coordination round routine
@@ -51,8 +52,14 @@ What the script writes, per issue:
    `clash-triage` skill).
 3. `from-issues` and send the `.bcf` with the models it refers to. Name it with the
    project's ISO 19650 container naming, for example `PRJ-ABC-ZZ-ZZ-CO-X-0003.bcf`.
-4. When it comes back, `to-issues` and compare: closed, still open, new comments.
-5. Keep one BCF per round as the audit trail. Do not reuse topic GUIDs for different problems.
+4. When it comes back, `to-issues` and compare by `data.key`: closed, still open, new comments.
+5. Keep one BCF per round as the audit trail. Do not reuse topic GUIDs for different
+   problems: always export issues that carry `data.key`, and pass the same `--project` code
+   every round (a different code gives new GUIDs).
+
+`to-issues` restores id, key, status, priority, labels, assignee, element GUIDs and the
+location. It cannot restore `ifc_class`, `name` or `model` of the elements (BCF stores only
+the GUID); join them back from the models (`ifc`) when you need them.
 
 ## Interoperability notes
 
@@ -70,5 +77,5 @@ What the script writes, per issue:
 ## Units
 
 * BCF viewpoint camera positions are in metres in project coordinates; when a viewer jumps
-  to an empty place, check the model's units and coordinate base.
-* General unit checks: `cad-interop`.
+  to an empty place, check the model's units and coordinate base. Navisworks clash points
+  can be in a different base than the IFC (see `navisworks-clash`).

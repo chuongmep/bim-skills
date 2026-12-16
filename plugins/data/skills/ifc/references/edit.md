@@ -32,7 +32,9 @@ uv run scripts/ifc_bulk_edit.py arch.ifc "IfcFurniture + IfcFurnishingElement" -
 ```
 
 `--set-property` creates the property set when it does not exist, and edits an existing
-`Qto_` quantity when the name points to one.
+`Qto_` quantity when the name points to one. `true`/`false` become booleans and plain
+numbers become numbers; values with a leading zero (`007`, `0042`) stay text, and a
+`str:` prefix forces text (`ACME_Asset.Code=str:12`).
 
 ## Edits that need Python
 

@@ -14,14 +14,24 @@ Rules (all overridable with ``--rules rules.json``):
 * **Responsible discipline** for a clash is the one with the *lower* priority rank:
   the more flexible system moves. Default ranks: STR 100 > ARC 80 > DRN 70 > HVAC 60 >
   PLU 50 > FP 40 > ELE 30 > OTHER 10. Same discipline on both sides = internal clash.
+* **Name keywords** (``name_overrides``) only re-classify distribution elements
+  (``IfcPipe*``, ``IfcFlow*``, ``IfcDistribution*``...), proxies and elements without an IFC
+  class (Navisworks items): a wall named "WAL-FIRE-200" stays ARC.
+* **Walls and slabs** take the discipline token of their model file name when it has one
+  (``PRJ-STR-01.ifc`` -> STR), because load-bearing walls and slabs belong to structure.
 * **Severity** of hard clashes from penetration depth: >= 0.10 m critical, >= 0.025 m major,
-  otherwise minor. Clearance clashes are minor, duplicates major.
+  otherwise minor. Clearance clashes are minor, duplicates major. Any clash with an element
+  of a ``critical_classes`` class (empty by default) is critical.
 * **Grouping**: ``element`` puts each clash under the element it shares with the most
   other clashes (one beam hit by 12 ducts = one issue); ``cell`` buckets clashes in a
   spatial grid (``--cell`` m in plan, ``--cell-z`` m in height); ``none`` keeps one issue
   per clash.
   Closed and resolved clashes are never grouped: they pass through with their own id
   and status.
+* **Stable keys**: every output issue has ``data.key`` (kept from the clash for single
+  issues, a hash of the anchor element or cell for groups) and ``data.member_keys``. Ids
+  (``CG-0001``) are renumbered each run; use ``key`` to follow an issue across runs and as
+  the BCF topic GUID source.
 * **Project rules**: ``disciplines`` and ``name_overrides`` entries from ``--rules`` are
   checked before the defaults. Name keywords match the element name (case-insensitive),
   not the model file name.
@@ -39,8 +49,10 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import math
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -109,7 +121,6 @@ DEFAULT_RULES: dict[str, Any] = {
             "IfcOutlet",
             "IfcSwitchingDevice",
             "IfcJunctionBox",
-            "IfcDistributionBoard",
             "IfcProtectiveDevice",
             "IfcCommunicationsAppliance",
             "IfcAlarm",
@@ -117,7 +128,23 @@ DEFAULT_RULES: dict[str, Any] = {
         ],
     },
     # Element-name keywords that override the class-based discipline (case-insensitive).
-    "name_overrides": {"DRN": ["drain", "sewer", "waste", "soil", "storm"], "FP": ["sprinkler", "fire"]},
+    # Only applied to the classes below, to proxies and to elements without an IFC class: a
+    # wall called "WAL-FIRE-200" is still architecture.
+    "name_overrides": {"DRN": ["drain", "sewer", "waste", "soil", "storm"], "FP": ["sprinkler", "fp-"]},
+    "name_override_classes": [
+        "IfcPipe",
+        "IfcFlow",
+        "IfcDistribution",
+        "IfcFireSuppression",
+        "IfcSanitary",
+        "IfcWaste",
+        "IfcValve",
+        "IfcBuildingElementProxy",
+    ],
+    # For these classes a discipline token in the model file name wins (STR walls and slabs).
+    "model_first_classes": ["IfcWall", "IfcSlab"],
+    # Any clash that involves one of these classes is critical (e.g. ["IfcColumn", "IfcBeam"]).
+    "critical_classes": [],
     "severity": {"critical": 0.10, "major": 0.025},
 }
 
@@ -128,10 +155,16 @@ DONE_STATUSES = {"closed", "resolved"}
 ORDERED_RULES = ("disciplines", "name_overrides")
 
 
+class RulesError(ValueError):
+    """A --rules file with missing or malformed keys."""
+
+
 def load_rules(path: Path | None) -> dict[str, Any]:
     rules = json.loads(json.dumps(DEFAULT_RULES))
     if path:
         user = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(user, dict):
+            raise RulesError("rules file must be a JSON object")
         for key, value in user.items():
             if isinstance(value, dict) and key in ORDERED_RULES and isinstance(rules.get(key), dict):
                 rules[key] = {**value, **{k: v for k, v in rules[key].items() if k not in value}}
@@ -139,25 +172,50 @@ def load_rules(path: Path | None) -> dict[str, Any]:
                 rules[key].update(value)
             else:
                 rules[key] = value
+    validate_rules(rules)
     return rules
 
 
+def validate_rules(rules: dict[str, Any]) -> None:
+    for key in ("ranks", "disciplines", "name_overrides", "severity"):
+        if not isinstance(rules.get(key), dict):
+            raise RulesError(f"'{key}' must be an object")
+    for key in ("critical", "major"):
+        if not isinstance(rules["severity"].get(key), (int, float)):
+            raise RulesError(f"'severity.{key}' must be a number (metres)")
+    for key in ("name_override_classes", "model_first_classes", "critical_classes"):
+        if not isinstance(rules.get(key), list):
+            raise RulesError(f"'{key}' must be a list of IFC class names")
+    for key in ("disciplines", "name_overrides"):
+        for disc, words in rules[key].items():
+            if not isinstance(words, list):
+                raise RulesError(f"'{key}.{disc}' must be a list")
+
+
+def model_discipline(element: dict[str, Any], rules: dict[str, Any]) -> str | None:
+    """Discipline token in the model file name ("PRJ-STR-01.ifc" -> STR), whole tokens only."""
+    tokens = set(re.split(r"[^A-Z0-9]+", str(element.get("model") or "").upper()))
+    return next((d for d in rules["ranks"] if d != "OTHER" and d in tokens), None)
+
+
 def discipline(element: dict[str, Any], rules: dict[str, Any]) -> str:
-    # Only the element's own name: a model file name such as "Firestation-STR.ifc" says nothing
-    # about the element.
-    text = str(element.get("name") or "").lower()
-    for disc, words in rules["name_overrides"].items():
-        if any(str(w).lower() in text for w in words):
-            return disc
     cls = str(element.get("ifc_class") or "")
+    is_ifc = cls.lower().startswith("ifc")
+    # Name keywords only for distribution elements, proxies and non-IFC items (Navisworks
+    # "Solid"); only the element's own name, never the model file name.
+    if not is_ifc or any(cls.startswith(p) for p in rules["name_override_classes"]):
+        text = str(element.get("name") or "").lower()
+        for disc, words in rules["name_overrides"].items():
+            if any(str(w).lower() in text for w in words):
+                return disc
+    if any(cls.startswith(p) for p in rules["model_first_classes"]):
+        from_model = model_discipline(element, rules)
+        if from_model:
+            return from_model
     for disc, prefixes in rules["disciplines"].items():
         if any(cls.startswith(p) for p in prefixes):
             return disc
-    model = str(element.get("model") or "").upper()
-    for disc in rules["ranks"]:
-        if disc != "OTHER" and disc in model:
-            return disc
-    return "OTHER"
+    return model_discipline(element, rules) or "OTHER"
 
 
 def responsible(discs: list[str], rules: dict[str, Any]) -> str:
@@ -169,6 +227,10 @@ def severity_for(issue: dict[str, Any], rules: dict[str, Any]) -> str:
     data = issue.get("data") or {}
     mode = str(data.get("mode") or "").lower()
     dist = data.get("distance")
+    critical = tuple(rules.get("critical_classes") or ())
+    classes = [str(e.get("ifc_class") or "") for e in issue.get("elements", [])]
+    if critical and any(c.startswith(critical) for c in classes):
+        return "critical"
     if mode.startswith("dup"):
         return "major"
     if mode.startswith("clearance"):
@@ -243,11 +305,31 @@ def group_by_cell(
     return groups
 
 
+def member_key(issue: dict[str, Any]) -> str:
+    """The stable key of one clash: ``data.key`` from the clash run, else its elements."""
+    key = (issue.get("data") or {}).get("key")
+    if key:
+        return str(key)
+    idents = sorted(k for k, _ in issue_elements(issue))
+    return hashlib.sha1("|".join(idents or [str(issue.get("id"))]).encode()).hexdigest()[:12]
+
+
+def group_key(name: str, by: str) -> str:
+    return hashlib.sha1(f"group:{by}:{name}".encode()).hexdigest()[:12]
+
+
 def collapse(name: str, members: list[dict[str, Any]], n: int, by: str) -> dict[str, Any]:
+    keys = [member_key(m) for m in members]
     if len(members) == 1:
         single = dict(members[0])
         single["id"] = f"CG-{n:04d}"
-        single["data"] = {**single.get("data", {}), "group": name, "members": [members[0]["id"]]}
+        single["data"] = {
+            **single.get("data", {}),
+            "key": keys[0],
+            "group": name,
+            "members": [members[0]["id"]],
+            "member_keys": keys,
+        }
         return single
     severity = max((m["severity"] for m in members), key=lambda s: SEVERITY_ORDER.get(s, 0))
     owners = Counter(m["data"]["responsible"] for m in members)
@@ -279,18 +361,30 @@ def collapse(name: str, members: list[dict[str, Any]], n: int, by: str) -> dict[
         "labels": labels,
         "assigned_to": owner,
         "data": {
+            "key": group_key(name, by),
             "group": name,
             "grouped_by": by,
             "responsible": owner,
             "members": [m["id"] for m in members],
+            "member_keys": keys,
             "max_distance": max((abs(m["data"].get("distance") or 0) for m in members), default=None),
         },
     }
 
 
+def is_clash(issue: dict[str, Any]) -> bool:
+    mode = str((issue.get("data") or {}).get("mode") or "")
+    return issue.get("category", "clash") == "clash" or mode.startswith("dup")
+
+
 def triage(doc: dict[str, Any], rules: dict[str, Any], by: str, cell: float, cell_z: float) -> dict[str, Any]:
-    issues = [i for i in doc.get("issues", []) if i.get("category", "clash") == "clash"]
+    issues = [i for i in doc.get("issues", []) if is_clash(i)]
+    dropped = len(doc.get("issues", [])) - len(issues)
+    if dropped:
+        print(f"warning: {dropped} non-clash issue(s) left out (category is not 'clash')", file=sys.stderr)
     annotate(issues, rules)
+    for issue in issues:
+        issue["data"]["key"] = member_key(issue)
     if by == "none":
         out = issues
     else:
@@ -349,11 +443,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--format", choices=("issues", "table"), default="issues")
     p.add_argument("--output", type=Path, help="write to this file instead of stdout")
     args = p.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     try:
         doc = json.loads(args.issues.read_text(encoding="utf-8"))
         rules = load_rules(args.rules)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, json.JSONDecodeError, RulesError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     if doc.get("schema") != "bim-skills/issues@1":

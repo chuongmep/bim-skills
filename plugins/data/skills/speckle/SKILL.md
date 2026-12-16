@@ -49,7 +49,8 @@ from specklepy.transports.server import ServerTransport
 client = SpeckleClient(host="app.speckle.systems")
 client.authenticate_with_token(os.environ["SPECKLE_TOKEN"])  # personal access token
 project_id, version_id = "abc123", "def456"
-version = client.version.get(version_id, project_id)
+version = client.version.get(version_id, project_id)  # argument order differs between
+                                                       # specklepy releases (unverified)
 transport = ServerTransport(stream_id=project_id, client=client)
 root = operations.receive(version.referencedObject, transport)
 
@@ -67,12 +68,21 @@ for obj, d in walk(root):
 
 * Never put the token in code or repos; use an env var or secret store, narrowest scopes.
 
+## Verify an exchange
+
+* Count objects per `speckle_type` on both sides with `walk` above
+  (`collections.Counter(o.speckle_type for o, _ in walk(root))`) and compare with the
+  element count in the authoring tool or the IFC.
+* Check `units` on a few objects and one known dimension (a wall length) after receive.
+* Record the version id you received, and check it is the latest one you meant to take.
+
 ## Server, automations, Power BI
 
 * Hosted app.speckle.systems (formerly speckle.xyz) or self-hosted open-source server;
   check current plans, limits and data residency.
 * **Automate**: functions that run on new versions (checks, reports); check your plan.
-* **Power BI**: the connector loads a version as a table plus 3D visual; see `powerbi-bim`.
+* **Power BI**: the connector loads a version as a table plus 3D visual; report design
+  and the other data sources: `powerbi-bim`.
 
 ## Permissions and privacy
 
@@ -94,7 +104,6 @@ Many teams do both: Speckle for iterations, IFC at milestones.
 * Every object carries `units`; connectors scale on receive, but custom code must read
   `units` and convert. Large coordinates far from the origin lose precision; agree a base
   point first (`shared-coordinates`).
-* General unit checks: `cad-interop`.
 
 ## Resources
 

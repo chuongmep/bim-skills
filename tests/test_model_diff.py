@@ -102,3 +102,40 @@ def test_enumerated_property_change(
     assert diff.main([str(a), str(b), "--format", "json"]) == 1
     changes = [c for e in json.loads(capsys.readouterr().out)["changed"] for c in e["changes"]]
     assert {"field": "Custom_Status.Status", "old": ["NEW"], "new": ["DEMOLISH"]} in changes
+
+
+def _wall_model(path: Path, prefix: str | None, length: float, volume: float, grid: bool = False) -> Path:
+    """One wall with Qto values, in a file whose length unit is metres or millimetres."""
+    f = ifcopenshell.file(schema="IFC4")
+    run = ifcopenshell.api.run
+    run("root.create_entity", f, ifc_class="IfcProject", name="P")
+    units = [
+        run("unit.add_si_unit", f, unit_type="LENGTHUNIT", prefix=prefix),
+        run("unit.add_si_unit", f, unit_type="AREAUNIT"),
+        run("unit.add_si_unit", f, unit_type="VOLUMEUNIT"),
+    ]
+    run("unit.assign_unit", f, units=units)
+    wall = run("root.create_entity", f, ifc_class="IfcWall", name="W")
+    wall.GlobalId = "0VA39624vBIxhRAWxx_WMZ"
+    qto = run("pset.add_qto", f, product=wall, name="Qto_WallBaseQuantities")
+    run("pset.edit_qto", f, qto=qto, properties={"Length": length, "NetVolume": volume})
+    if grid:
+        wall.ObjectPlacement = f.createIfcGridPlacement()
+    f.write(str(path))
+    return path
+
+
+def test_unit_change_is_not_a_quantity_change(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    metres = _wall_model(tmp_path / "m.ifc", None, 5.0, 2.4)
+    millimetres = _wall_model(tmp_path / "mm.ifc", "MILLI", 5000.0, 2.4)
+    assert diff.main([str(metres), str(millimetres), "--format", "json"]) == 0
+    capsys.readouterr()
+    longer = _wall_model(tmp_path / "mm2.ifc", "MILLI", 5500.0, 2.4)
+    assert diff.main([str(millimetres), str(longer), "--format", "json"]) == 1
+    changes = [c for e in json.loads(capsys.readouterr().out)["changed"] for c in e["changes"]]
+    assert changes == [{"field": "Qto_WallBaseQuantities.Length", "old": 5.0, "new": 5.5}]
+
+
+def test_unresolvable_placement_does_not_stop_the_run(tmp_path: Path) -> None:
+    a = _wall_model(tmp_path / "a.ifc", None, 5.0, 2.4, grid=True)
+    assert diff.main([str(a), str(a)]) == 0

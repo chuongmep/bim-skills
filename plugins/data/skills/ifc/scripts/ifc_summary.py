@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["ifcopenshell>=0.8.4"]
+# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
 # ///
 """Summarise an IFC model: header, units, spatial structure and element counts.
 
@@ -154,10 +154,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("ifc", type=Path, help="path to the .ifc file")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not args.ifc.is_file():
         print(f"error: {args.ifc} not found", file=sys.stderr)
         return 2
-    summary = summarise(args.ifc)
+    try:
+        summary = summarise(args.ifc)
+    except Exception as exc:  # IfcOpenShell raises several error types on broken files
+        print(f"error: cannot read {args.ifc}: {exc}", file=sys.stderr)
+        return 2
     if args.format == "json":
         print(json.dumps(summary, indent=2, default=str))
     else:

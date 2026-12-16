@@ -43,9 +43,10 @@ manufacturer data override them.
 
 | Penetration / gap | Severity |
 |---|---|
-| hard >= 100 mm, or any clash on a primary structure member | critical |
+| hard >= 100 mm, or any clash on a primary structure member (set `critical_classes`) | critical |
 | hard 25-100 mm | major |
 | hard < 25 mm, any clearance | minor |
 | duplicates | major (data quality) |
 
-The `clash-triage` skill applies these thresholds by default.
+The `clash-triage` skill applies the depth thresholds by default. The primary-structure
+rule needs `"critical_classes": ["IfcColumn", "IfcBeam"]` in its `--rules` file.

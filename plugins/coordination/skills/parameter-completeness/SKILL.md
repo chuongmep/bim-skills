@@ -1,6 +1,6 @@
 ---
 name: parameter-completeness
-description: Measures information completeness of IFC models against a JSON requirements list (per IFC class - required attributes and Pset properties, optional allowed values and regex patterns), reporting percent filled per class and per field plus a gap list or bim-skills issues JSON. Use when the user asks how complete the data in a model is, to check LOD/LOIN or EIR/AIR property requirements, COBie readiness, or which elements are missing parameters.
+description: Measures information completeness of IFC models against a JSON requirements list (per IFC class - required attributes and Pset properties, optional allowed values and regex patterns), reporting percent filled per class and per field plus a gap list or bim-skills issues JSON. Use when the user asks how complete the data in a model is, to check LOD/LOIN or EIR/AIR property requirements, COBie readiness, or which elements are missing parameters. Not for .ids files (ids-validation, ids-authoring) or naming rules (naming-convention-check).
 ---
 
 # Parameter completeness
@@ -22,8 +22,10 @@ uv run scripts/check_completeness.py model.ifc --requirements req.json --format 
 uv run scripts/check_completeness.py model.ifc --requirements req.json --min-percent 95   # gate
 ```
 
-Exit `0` = all requirements met (or overall % reaches `--min-percent`), `1` = gaps,
-`2` = bad input.
+Exit `0` = all requirements met (or overall % reaches `--min-percent`), `1` = gaps or
+nothing checked, `2` = bad input. A class name that is in no IFC schema (`IfcWal`) exits 2;
+a class from another schema or with no elements is reported on stderr, and a run with zero
+checks fails even with `--min-percent`, so a typo cannot pass a QA gate.
 
 ## Requirements file
 
@@ -38,7 +40,7 @@ Start from [templates/requirements.json](templates/requirements.json):
       "attributes": ["Name"],
       "properties": [
         {"pset": "Pset_WallCommon", "name": "FireRating", "allowed": ["REI 60", "REI 120"]},
-        {"pset": "Qto_WallBaseQuantities", "name": "NetVolume"},
+        {"pset": "Qto_WallBaseQuantities", "name": "NetVolume", "min": 0.01},
         {"pset": "ePset_Project", "name": "AssetCode", "pattern": "^[A-Z]{2}\\d{4}$"}
       ]
     }
@@ -52,7 +54,10 @@ Start from [templates/requirements.json](templates/requirements.json):
 - `properties` read property sets **and** quantity sets, with type inheritance: a value
   on the type counts for every occurrence.
 - Empty strings and `None` count as missing. `allowed` and `pattern` also validate
-  the value.
+  the value; `min`/`max` check numbers. Quantities are converted to SI (m, m2, m3, kg)
+  with the file's own unit for their kind before the range check; property values
+  (U-value, thickness in a custom Pset) are compared as stored, so state their unit in
+  the requirement or use an IDS range (`ids-authoring`), where values are SI.
 
 ## Building requirements from a LOIN table
 

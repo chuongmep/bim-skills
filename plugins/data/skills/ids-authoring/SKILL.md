@@ -1,6 +1,6 @@
 ---
 name: ids-authoring
-description: Writes buildingSMART IDS (Information Delivery Specification, .ids) files that define machine-checkable information requirements - applicability and requirement facets for entity, attribute, property, classification, material and partOf, with value restrictions (pattern, enumeration, range). Use when the user wants to turn EIR/LOIN requirements or a property checklist into an IDS, edit or fix an IDS file, or explain what an IDS specification checks.
+description: Writes buildingSMART IDS (Information Delivery Specification, .ids) files that define machine-checkable information requirements - applicability and requirement facets for entity, attribute, property, classification, material and partOf, with value restrictions (pattern, enumeration, range). Use when the user wants to turn EIR/LOIN requirements or a property checklist into an IDS, edit or fix an IDS file, or explain what an IDS specification checks. Not for running an IDS against a model (ids-validation) or JSON property checklists (parameter-completeness).
 ---
 
 # IDS authoring
@@ -20,8 +20,11 @@ model, use the `ids-validation` skill in the coordination plugin.
 
    ```bash
    uv run scripts/ids_from_spec.py requirements.json -o requirements.ids
-   uv run scripts/ids_from_spec.py existing.ids --check        # validate a file someone sent
+   uv run scripts/ids_from_spec.py existing.ids --check        # XSD check only, exit 1 if invalid
    ```
+
+   `--check` is a shortcut for the same XSD check as `ids-validation`
+   (`ids_validate.py --check-ids`, same exit codes); validation against models lives there.
 
 4. **Test it** on a known-good and a known-bad model (`ids-validation`). Most IDS bugs
    are wrong data types or Pset names, and they show up as 100% failures.
@@ -39,7 +42,7 @@ See [templates/ids-spec.json](templates/ids-spec.json) for a full example.
       "identifier": "ARC-001",
       "ifc_version": ["IFC4"],
       "occurs": "optional",
-      "applicability": [{"entity": "IfcWall"}, {"property": "Pset_WallCommon.IsExternal", "datatype": "IfcBoolean", "value": "true"}],
+      "applicability": [{"entity": "IfcWall"}, {"property": "Pset_WallCommon.IsExternal", "datatype": "IfcBoolean", "value": "TRUE"}],
       "requirements": [
         {"property": "Pset_WallCommon.FireRating", "datatype": "IfcLabel", "value": {"pattern": "REI [0-9]+"}}
       ]
@@ -74,8 +77,12 @@ Value forms: exact string, `{"pattern": regex}`, `{"enumeration": [...]}`,
   `references/common-psets.md`.
 * **Patterns are XML Schema regex**: implicitly anchored, no `^`/`$`, no lookarounds,
   use `[0-9]` rather than relying on `\d` across tools.
-* **Booleans** are written `true`/`false` (XML Schema boolean). Some checkers also accept
-  upper case, but lower case is what the IDS documentation uses.
+* **Booleans** are the uppercase strings `TRUE`/`FALSE`. The buildingSMART IDS test cases
+  fail lower-case booleans, even though IfcTester accepts them. The script upper-cases
+  `true`/`false` (and JSON `true`/`false`) when `datatype` is `IfcBoolean`.
+* **Numeric restrictions** (`min`/`max`, numeric enumerations) on any single-number
+  `*Measure` type (`IfcPowerMeasure`, `IfcMassMeasure`, `IfcPlaneAngleMeasure` ...) are
+  written with an `xs:double` base.
 * **Numeric values are in SI units** (metres, m²), whatever the model unit.
 * **Property sets from Revit exports** are often named after the parameter group
   (`Dimensions`, `Identity Data`) unless a mapping file was used. Require the standard
@@ -94,7 +101,6 @@ If you must write XML directly, keep the IDS 1.0 namespace
   expects, and confirm your checker converts the model's units: otherwise a 3000 mm wall
   fails a `3.0` length check.
 * For ranges, allow for rounding of exported values.
-* General unit checks: `cad-interop`.
 
 ## Resources
 

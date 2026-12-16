@@ -56,10 +56,13 @@ wide = grid.pivot(on="property", index="ifc_class", values="pct")  # pivot is un
 
 ## Quantities in SI units
 
+`quantities.value` is already SI (`sqlite-bim` converts each quantity with the file's own
+LENGTHUNIT, AREAUNIT or VOLUMEUNIT). Filter on `unit` so lengths and volumes never mix.
+Never derive an area or volume factor from `length_unit_m` (a Revit mm export has m2 and m3).
+
 ```python
-vol = (qtos.filter(pl.col("name") == "NetVolume")
-           .join(models.select("model", "length_unit_m"), on="model")
-           .with_columns((pl.col("value") * pl.col("length_unit_m") ** 3).alias("m3"))
+vol = (qtos.filter((pl.col("name") == "NetVolume") & (pl.col("unit") == "m3"))
+           .with_columns(pl.col("value").alias("m3"))
            .join(elements.select("model", "guid", "type_name"), on=["model", "guid"])
            .group_by("type_name").agg(pl.col("m3").sum().round(2), pl.len().alias("n"))
            .sort("m3", descending=True))

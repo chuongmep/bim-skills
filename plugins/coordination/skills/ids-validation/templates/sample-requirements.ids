@@ -9,7 +9,7 @@
         <milestone>Design development</milestone>
     </info>
     <specifications>
-        <specification name="External walls declare a fire rating" ifcVersion="IFC4" identifier="REQ-WAL-01" description="Every wall must state Pset_WallCommon.IsExternal and FireRating" instructions="Fill FireRating with the REI class from the fire strategy">
+        <specification name="Walls declare IsExternal and a fire rating" ifcVersion="IFC4" identifier="REQ-WAL-01" description="Every wall must state Pset_WallCommon.IsExternal and FireRating" instructions="Fill FireRating with the REI class from the fire strategy">
             <applicability minOccurs="0" maxOccurs="unbounded">
                 <entity>
                     <name>

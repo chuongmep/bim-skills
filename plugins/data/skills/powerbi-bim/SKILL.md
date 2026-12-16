@@ -1,6 +1,6 @@
 ---
 name: powerbi-bim
-description: Builds Power BI reports and dashboards on BIM data - choosing the data source (CSV or Parquet in SharePoint, SQLite, Databricks, ACC data exports), a star schema for elements, properties, quantities, issues and clashes, DAX measures for BIM KPIs (completeness, clash and issue trends, QA score, quantities), Power Query steps, refresh and sharing. Use when the user wants a Power BI dashboard or report on model data, clash or issue tracking, QA/QC results or quantities. Not for preparing the data itself (sqlite-bim, databricks-bim).
+description: Builds Power BI reports and dashboards on BIM data - choosing the data source (CSV or Parquet in SharePoint, SQLite, Databricks, ACC data exports), a star schema for elements, properties, quantities, issues and clashes, DAX measures for BIM KPIs (completeness, clash and issue trends, QA score, quantities), Power Query steps, refresh and sharing. Use when the user wants a Power BI dashboard or report on model data, clash or issue tracking, QA/QC results or quantities. Not for preparing the data itself (sqlite-bim, databricks-bim) or charts in Python (bim-data-analysis).
 ---
 
 # Power BI for BIM
@@ -13,6 +13,8 @@ description: Builds Power BI reports and dashboards on BIM data - choosing the d
 | SQLite file | Needs an SQLite ODBC driver, and an on-premises gateway to refresh online | Desktop-only analysis |
 | Databricks SQL warehouse (Azure Databricks connector) | Works without a gateway | Many projects, large models, scheduled pipelines |
 | ACC / BIM 360 Data Connector extracts (CSV) | Depends on where you store the extracts | Issues, RFIs and model coordination data from ACC |
+| Speckle Power BI connector (Speckle's own data connector and 3D visual) | Check the Speckle docs for gateway needs (unverified) | Model data already sent to Speckle (`speckle`) |
+| `bim-skills/issues@1` JSON files (clash, QA/QC, triage output) in a folder | Works without a gateway from SharePoint | Clash and issue trends (Power Query below) |
 | Python script source | Needs a personal gateway | Avoid for shared reports |
 
 Keep the exports in one folder per project, with the date in the file or folder name,
@@ -29,6 +31,27 @@ so history builds up for trend charts.
 * Pivot only the few properties the report needs (Power Query → Pivot Column on
   `pset.name`). Keep the rest in long format.
 
+**Load issues JSON** (one file per run, kept in one folder; use `SharePoint.Files` online):
+
+```m
+let
+    Files  = Table.SelectRows(Folder.Files("C:\BIM\P001\issues"), each [Extension] = ".json"),
+    Docs   = Table.AddColumn(Files, "doc", each Json.Document([Content])),
+    Runs   = Table.AddColumn(Docs, "run_date", each Date.From(DateTimeZone.From([doc][generated]))),
+    Rows   = Table.ExpandListColumn(Table.AddColumn(Runs, "issue", each [doc][issues]), "issue"),
+    Wide   = Table.ExpandRecordColumn(Rows, "issue",
+               {"id", "title", "category", "severity", "status", "labels", "elements", "data"}),
+    Keyed  = Table.AddColumn(Wide, "key", each try [data][key] otherwise [id], type text),
+    Issues = Table.SelectColumns(Keyed,
+               {"Name", "run_date", "key", "id", "title", "category", "severity", "status", "elements"})
+in
+    Issues
+```
+
+Use `key` (stable across runs) to follow one issue over time, not `id` (renumbered every
+run). Expand `elements` into a separate `issue_elements` table (key, guid, model) to
+relate issues to the `elements` dimension.
+
 ## 3. DAX measures
 
 ```DAX
@@ -39,19 +62,22 @@ Filled = CALCULATE ( DISTINCTCOUNT ( properties[ElementKey] ),
 
 Completeness % = DIVIDE ( [Filled], [Elements] )       -- slice by property name and class
 
-Open Clashes = CALCULATE ( COUNTROWS ( clashes ), clashes[status] IN { "new", "active" } )
+Open Issues = CALCULATE ( COUNTROWS ( issues ), issues[status] IN { "open", "in-progress" } )
 
-Clashes Closed (period) =
-    CALCULATE ( COUNTROWS ( clashes ), clashes[status] = "resolved",
-                USERELATIONSHIP ( clashes[resolved_date], 'Date'[Date] ) )
+Closed (period) =
+    CALCULATE ( COUNTROWS ( tracker ), tracker[status] IN { "resolved", "closed" },
+                USERELATIONSHIP ( tracker[closed], 'Date'[Date] ) )
 
-Net Volume m3 = SUMX ( FILTER ( quantities, quantities[name] = "NetVolume" ),
-                       quantities[value] * RELATED ( models[volume_to_m3] ) )
+Net Volume m3 = CALCULATE ( SUM ( quantities[value] ),
+                            quantities[name] = "NetVolume", quantities[unit] = "m3" )
 ```
 
-`volume_to_m3` is a column you add to `models` in Power Query (the cube of
-`length_unit_m` for volumes). Never sum quantities from models with different units
-without it.
+Statuses are the `bim-skills/issues@1` values (`open`, `in-progress`, `resolved`,
+`closed`); map Navisworks `new`/`active`/`reviewed`/`approved` in Power Query first.
+Issues JSON has no resolved date: take it from the `closed` column of the clash tracker
+that `coordination-meeting` (`update_tracker.py`) keeps, which stamps the run date when an
+issue's key disappears. `quantities[value]` from `sqlite-bim` is already SI (m, m2, m3),
+converted per quantity kind; never derive volume factors by cubing `length_unit_m`.
 
 ## 4. Pages that BIM teams use
 
@@ -73,9 +99,10 @@ without it.
 
 ## Units
 
-* Convert units in the data model (Power Query) before visuals, not in individual measures,
-  so every visual uses the same SI values.
-* General unit checks: `cad-interop`.
+* `sqlite-bim` and `databricks-bim` deliver quantities in SI with a `unit` column. Slice
+  or filter on `unit` so a measure never sums m2 with m3.
+* Data from other sources (ACC extracts, Speckle) keeps its own units: convert in Power
+  Query before visuals, not in individual measures.
 
 ## Resources
 

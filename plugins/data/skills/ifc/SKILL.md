@@ -37,7 +37,7 @@ Edits always go to a copy first and are verified with a new summary.
    | `IfcRelDefinesByProperties` | object and a Pset/Qto | `get_psets` |
    | `IfcRelAssociatesMaterial` | object/type and material, layer set or profile set | `get_material` |
    | `IfcRelAssociatesClassification` | object and a classification code (Uniclass, OmniClass) | `ifcopenshell.util.classification.get_references` |
-   | `IfcRelVoidsElement` / `IfcRelFillsElement` | wall and opening, opening and door/window | `get_voids` / `get_filled_void` |
+   | `IfcRelVoidsElement` / `IfcRelFillsElement` | wall and opening, opening and door/window | `get_openings` (openings in a wall), `get_voided_element` (wall of an opening), `get_filled_void` (opening of a door/window) |
    | `IfcRelAssignsToGroup` | element and a system/zone/group | `get_groups` |
 
 3. **Spatial structure is a strict tree.** `IfcProject > IfcSite > IfcBuilding >
@@ -60,7 +60,8 @@ Edits always go to a copy first and are verified with a new summary.
 | IFC4 ADD2 TC1 | Default for buildings: better types, materials, quantities, IDS support |
 | IFC4X3 ADD2 | Infrastructure (roads, rail, bridges, ports) and alignment; ISO 16739-1:2024 |
 
-IFC2X3 differences that break scripts: no `IfcWallStandardCase` merge (both exist),
+IFC2X3 differences that break scripts: `IfcWallStandardCase` exists in IFC2X3 and IFC4
+(deprecated there) and is removed in IFC4X3, so select `IfcWall` (it includes subclasses);
 `IfcDoorStyle`/`IfcWindowStyle` instead of `IfcDoorType`/`IfcWindowType`, no
 `IfcMapConversion` (georeferencing via `IfcSite.RefLatitude` or property sets), and
 `PredefinedType` is missing on many classes.
@@ -79,8 +80,9 @@ IFC2X3 differences that break scripts: no `IfcWallStandardCase` merge (both exis
 
 `GlobalId` is a 22-character base64-compressed GUID. It must be unique in the file and
 **stable across re-exports**: issue tracking (BCF), COBie and clash history depend on it.
-Revit keeps it stable through the `IfcGUID` parameter; deleting and re-creating an
-element gives it a new one.
+Revit derives it from the element's UniqueId, so it survives re-exports of the same
+element; deleting and re-creating an element gives it a new one (more causes in
+[references/export-mapping.md](references/export-mapping.md)).
 
 ## Answering "why is my data missing?"
 
@@ -98,8 +100,7 @@ stripping it.
 * IFC2X3 exports from imperial projects often use conversion-based units (feet, inches);
   always read units instead of assuming mm or m.
 * Quantity sets can come from different tools with different units in a federated set;
-  normalise to SI before summing.
-* General unit checks: `cad-interop`.
+  normalise to SI before summing (`ifc_query.py --si`).
 
 ## References
 

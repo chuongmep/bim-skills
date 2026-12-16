@@ -12,7 +12,7 @@ BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS author
 | [powerbi-bim](skills/powerbi-bim/SKILL.md) | Power BI model, DAX measures and pages for BIM KPIs |
 | [databricks-bim](skills/databricks-bim/SKILL.md) | Bronze/silver/gold Delta pipelines for many projects |
 | [speckle](skills/speckle/SKILL.md) | Speckle projects, connectors, SpecklePy and Power BI |
-| [schedule-excel-roundtrip](skills/schedule-excel-roundtrip/SKILL.md) | Revit schedules to Excel and back, safely keyed by UniqueId |
+| [schedule-excel-roundtrip](skills/schedule-excel-roundtrip/SKILL.md) | Revit schedules to Excel and back, keyed by UniqueId, with a dry-run diff |
 
 * Commands: `/ifc-summary`
 

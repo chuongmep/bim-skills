@@ -190,7 +190,7 @@ def test_diff_by_guid(sample_ifc: Path, tmp_path: Path, capsys) -> None:
     got = {(r["ifc_class"], r["change"]): r["elements"] for r in rows}
     assert got[("IfcFurniture", "removed")] == 1
     assert not any(change == "added" for _, change in got)
-    assert got[("IfcWall", "unchanged")] >= 1
+    assert got[("IfcWall", "kept")] >= 1
 
 
 def test_chart_bad_input(sample_ifc: Path, tmp_path: Path) -> None:
@@ -203,3 +203,125 @@ def test_chart_bad_input(sample_ifc: Path, tmp_path: Path) -> None:
     not_db = tmp_path / "not.sqlite"
     not_db.write_text("plain text", encoding="utf-8")
     assert charts.main([str(not_db), "counts"]) == 2
+
+
+def _mm_model(path: Path) -> Path:
+    """Revit-style units: mm lengths, m2 areas, m3 volumes; a wall placed inside a space."""
+    import ifcopenshell.api
+
+    f = ifcopenshell.file(schema="IFC4")
+    run = ifcopenshell.api.run
+    project = run("root.create_entity", f, ifc_class="IfcProject", name="P")
+    units = [
+        run("unit.add_si_unit", f, unit_type="LENGTHUNIT", prefix="MILLI"),
+        run("unit.add_si_unit", f, unit_type="AREAUNIT"),
+        run("unit.add_si_unit", f, unit_type="VOLUMEUNIT"),
+    ]
+    run("unit.assign_unit", f, units=units)
+    site = run("root.create_entity", f, ifc_class="IfcSite", name="S")
+    storey = run("root.create_entity", f, ifc_class="IfcBuildingStorey", name="Level 2")
+    storey.Elevation = 3000.0
+    space = run("root.create_entity", f, ifc_class="IfcSpace", name="101")
+    run("aggregate.assign_object", f, products=[site], relating_object=project)
+    run("aggregate.assign_object", f, products=[storey], relating_object=site)
+    run("aggregate.assign_object", f, products=[space], relating_object=storey)
+    wall = run("root.create_entity", f, ifc_class="IfcWall", name="W")
+    run("spatial.assign_container", f, products=[wall], relating_structure=space)
+    qto = run("pset.add_qto", f, product=wall, name="Qto_WallBaseQuantities")
+    run("pset.edit_qto", f, qto=qto, properties={"Length": 5000.0, "NetSideArea": 12.0, "NetVolume": 2.4})
+    f.write(str(path))
+    return path
+
+
+def test_quantities_stored_in_si_by_their_own_unit(tmp_path: Path) -> None:
+    model = _mm_model(tmp_path / "mm.ifc")
+    db = tmp_path / "mm.sqlite"
+    assert tool.main([str(model), "-o", str(db)]) == 0
+    con = sqlite3.connect(db)
+    got = {
+        name: (round(value, 6), kind, unit)
+        for name, value, kind, unit in con.execute("SELECT name, value, kind, unit FROM quantities")
+    }
+    # A length-scale cube would give 2.4e-9 m3: the volume must keep its own (m3) unit.
+    assert got == {
+        "Length": (5.0, "length", "m"),
+        "NetSideArea": (12.0, "area", "m2"),
+        "NetVolume": (2.4, "volume", "m3"),
+    }
+    units = con.execute("SELECT length_unit_m, area_unit_m2, volume_unit_m3 FROM models").fetchone()
+    assert units == (0.001, 1.0, 1.0)
+    storey, elevation, container = con.execute(
+        "SELECT storey, storey_elevation, container FROM elements WHERE ifc_class='IfcWall'"
+    ).fetchone()
+    assert (storey, elevation, container) == ("Level 2", 3.0, "101")
+
+
+def test_charts_survive_cp1252_stdout(sample_ifc: Path, tmp_path: Path) -> None:
+    """An agent's pipe on Windows is cp1252: the table must print and the chart must exist."""
+    import os
+    import subprocess
+    import sys
+
+    db = _export(sample_ifc, tmp_path)
+    out = tmp_path / "counts.png"
+    script = Path(charts.__file__)
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+    result = subprocess.run(
+        [sys.executable, str(script), str(db), "counts", "--by", "storey", "--out", str(out)],
+        capture_output=True,
+        env=env,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+# --- schedule-excel-roundtrip: dry-run diff ----------------------------------------
+excel_diff = load_script("plugins/data/skills/schedule-excel-roundtrip/scripts/excel_diff.py")
+
+
+def _workbook(path: Path, rows: list[list]) -> Path:
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Doors"
+    for row in rows:
+        ws.append(row)
+    wb.save(path)
+    return path
+
+
+def test_excel_diff_reports_changes_and_problems(tmp_path: Path, capsys) -> None:
+    import json
+
+    header = ["UniqueId", "Mark", "Fire Rating", "Area [m2] [RO]"]
+    exported = _workbook(
+        tmp_path / "a.xlsx",
+        [header, ["u1", "D01", "EI 30", 2.1], ["u2", "D02", None, 2.1], ["u3", "D03", "EI 60", 2.0]],
+    )
+    edited = _workbook(
+        tmp_path / "b.xlsx",
+        [
+            header,
+            ["u1", "D01", "EI 60", 2.1],  # changed
+            ["u2", "D02", "", 2.5],  # read-only edited; "" equals empty
+            ["u2", "D02b", None, 2.1],  # duplicate key
+            ["u9", "D09", None, 1.0],  # not in export
+        ],
+    )
+    assert excel_diff.main([str(exported), str(edited), "--format", "json"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["changes"] == [
+        {"sheet": "Doors", "key": "u1", "parameter": "Fire Rating", "old": "EI 30", "new": "EI 60"}
+    ]
+    problems = {(p["key"], p["problem"].split(":")[0].split(" (")[0]) for p in out["problems"]}
+    assert {
+        ("u2", "read-only edited"),
+        ("u2", "duplicate key"),
+        ("u9", "row not in export"),
+        ("u3", "row deleted"),
+    } <= problems
+    assert excel_diff.main([str(exported), str(exported)]) == 0
+    assert excel_diff.main([str(exported), str(tmp_path / "missing.xlsx")]) == 2
+    assert excel_diff.main([str(exported), str(edited), "--key", "GUID"]) == 2

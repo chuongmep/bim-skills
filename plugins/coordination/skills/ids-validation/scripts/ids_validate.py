@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["ifcopenshell>=0.8.4", "ifctester>=0.8.4"]
+# dependencies = ["ifcopenshell>=0.8.4,<0.9", "ifctester>=0.8.4,<0.9"]
 # ///
 """Validate an IFC model against an IDS (Information Delivery Specification) file.
 
@@ -188,6 +188,8 @@ def main(argv: list[str] | None = None) -> int:
         help="skip specifications whose ifcVersion does not match the model schema",
     )
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if not args.ids.is_file():
         print(f"error: {args.ids} not found", file=sys.stderr)
@@ -197,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
             specs = load_ids(args.ids)
         except Exception as exc:
             print(f"INVALID IDS {args.ids}: {exc}", file=sys.stderr)
-            return 2
+            return 1  # the check ran and found the file invalid (same as ids_from_spec.py --check)
         print(f"VALID IDS {args.ids}: {len(specs.specifications)} specification(s)")
         return 0
     if args.model is None or not args.model.is_file():

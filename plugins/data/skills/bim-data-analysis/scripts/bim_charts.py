@@ -27,7 +27,7 @@ import polars as pl
 
 TABLES = ("models", "elements", "properties")
 CHART_SUFFIXES = {".png", ".svg", ".pdf"}
-DIFF_COLOURS = {"removed": "#d55e00", "added": "#0072b2", "unchanged": "#bbbbbb"}  # colour-blind safe
+DIFF_COLOURS = {"removed": "#d55e00", "added": "#0072b2", "kept": "#bbbbbb"}  # colour-blind safe
 
 
 class InputError(Exception):
@@ -152,12 +152,15 @@ def completeness(
 
 
 def diff(base: dict[str, pl.DataFrame], other: dict[str, pl.DataFrame]) -> pl.DataFrame:
-    """Elements added, removed and kept per IFC class, matched by GlobalId."""
+    """Elements added, removed and kept per IFC class, matched by GlobalId.
+
+    "kept" only means the GlobalId exists in both; attribute changes need model-diff.
+    """
     a = base["elements"].select("guid", "ifc_class").unique("guid")
     b = other["elements"].select("guid", "ifc_class").unique("guid")
     removed = a.join(b, on="guid", how="anti").with_columns(pl.lit("removed").alias("change"))
     added = b.join(a, on="guid", how="anti").with_columns(pl.lit("added").alias("change"))
-    kept = b.join(a.select("guid"), on="guid", how="semi").with_columns(pl.lit("unchanged").alias("change"))
+    kept = b.join(a.select("guid"), on="guid", how="semi").with_columns(pl.lit("kept").alias("change"))
     return (
         pl.concat([removed, added, kept])
         .group_by("ifc_class", "change")
@@ -234,7 +237,13 @@ def emit(data: pl.DataFrame, fmt: str) -> None:
     elif fmt == "json":
         print(json.dumps(data.to_dicts(), indent=2))
     else:
-        with pl.Config(tbl_rows=-1, tbl_cols=-1, tbl_hide_dataframe_shape=True, fmt_str_lengths=80):
+        with pl.Config(
+            tbl_rows=-1,
+            tbl_cols=-1,
+            tbl_hide_dataframe_shape=True,
+            fmt_str_lengths=80,
+            tbl_formatting="ASCII_FULL_CONDENSED",  # box-drawing characters break cp1252 consoles
+        ):
             print(data)
 
 
@@ -275,6 +284,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--against", type=Path, help="diff: the newer SQLite file or CSV folder")
     parser.add_argument("--title", help="chart title")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if args.out and args.out.suffix.lower() not in CHART_SUFFIXES:
         print(f"error: --out must end in one of {sorted(CHART_SUFFIXES)}", file=sys.stderr)
@@ -297,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
             data = diff(frames, other)
             title = args.title or f"Change by IFC class: {args.input.stem} to {args.against.stem}"
             note = source_note(frames, other)
-            if data.filter(pl.col("change") == "unchanged").height == 0:
+            if data.filter(pl.col("change") == "kept").height == 0:
                 print(
                     "warning: no GlobalId is shared between the two inputs; the exporter may "
                     "regenerate GUIDs, so 'added' and 'removed' are not reliable",
@@ -310,10 +321,10 @@ def main(argv: list[str] | None = None) -> int:
         print("error: no data matched the filters", file=sys.stderr)
         return 2
 
-    emit(data, args.format)
-    if args.out:
+    if args.out:  # chart first: a console error while printing must not lose the file
         plot(args.chart, data, args.out, title, note, args.by)
         print(f"wrote {args.out}", file=sys.stderr)
+    emit(data, args.format)
     return 0
 
 
