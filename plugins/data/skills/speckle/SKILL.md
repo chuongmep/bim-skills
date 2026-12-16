@@ -95,3 +95,7 @@ Many teams do both: Speckle for iterations, IFC at milestones.
   `units` and convert. Large coordinates far from the origin lose precision; agree a base
   point first (`shared-coordinates`).
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

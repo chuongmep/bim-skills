@@ -90,3 +90,7 @@ and `guid` keys.
 * Normalise all length, area and volume columns to SI in the silver layer and keep the
   source unit and factor as columns for audit.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

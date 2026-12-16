@@ -76,3 +76,7 @@ without it.
 * Convert units in the data model (Power Query) before visuals, not in individual measures,
   so every visual uses the same SI values.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

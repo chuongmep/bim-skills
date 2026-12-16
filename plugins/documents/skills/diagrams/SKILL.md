@@ -62,3 +62,7 @@ npx -y @mermaid-js/mermaid-cli -i diagram.mmd -o diagram.svg   # or .png; fails 
 
 Hand over the source (`.mmd` or `.drawio`) together with the image, so the diagram can be
 updated later.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

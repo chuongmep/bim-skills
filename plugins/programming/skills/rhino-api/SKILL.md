@@ -79,3 +79,7 @@ Exit code 1 means there are findings.
 
 Sources: developer.rhino3d.com (scripting guides), rhino3dm on PyPI (9.2.0, MIT), read
 December 2026. Check the RhinoCommon API reference for your Rhino version.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

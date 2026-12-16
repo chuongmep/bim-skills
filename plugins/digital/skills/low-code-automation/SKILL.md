@@ -64,3 +64,7 @@ or a data platform (`databricks-bim`) when the flow:
 * is business-critical and needs version control, tests and code review;
 * has grown past what one page of documentation can explain;
 * hits licensing or rate limits that cost more than development.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

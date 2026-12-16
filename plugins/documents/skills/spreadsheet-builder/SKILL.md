@@ -72,3 +72,7 @@ Hand over with:
 * the inputs the user must fill;
 * the assumptions;
 * the results of the check and the hand tests.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

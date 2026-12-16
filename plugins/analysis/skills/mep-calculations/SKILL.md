@@ -73,3 +73,7 @@ Then:
 * Keep flow, pressure and power units explicit (L/s vs m³/h, Pa vs kPa, W vs kW) and
   convert at input; state units on every result.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

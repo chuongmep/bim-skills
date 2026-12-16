@@ -64,3 +64,7 @@ Keep the results to show the trend from one milestone to the next.
 * Check Project Units against the standard, and look for imported CAD with wrong units
   (huge extents, tiny or kilometre-sized geometry).
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

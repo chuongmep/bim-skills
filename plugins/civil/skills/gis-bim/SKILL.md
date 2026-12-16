@@ -68,3 +68,7 @@ between files (exit code 1).
 * GIS layers in geographic CRS use degrees; project to a metric CRS before measuring
   lengths or areas.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

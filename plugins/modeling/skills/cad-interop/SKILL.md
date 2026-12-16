@@ -74,3 +74,7 @@ Before trusting any received file or extracted data:
    text or blocks.
 4. **Appearance:** line weights, fonts and hatches in the target tool.
 5. Record the export settings with the file, so the next exchange gives the same result.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

@@ -74,3 +74,7 @@ import ifcopenshell, ifcopenshell.util.element as uel
 m = ifcopenshell.open("model.ifc")
 orphans = [e for e in m.by_type("IfcElement") if uel.get_container(e) is None]
 ```
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

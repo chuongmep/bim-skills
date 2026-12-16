@@ -109,3 +109,7 @@ stripping it.
   often required in EIRs.
 * Official documentation: <https://ifc43-docs.standards.buildingsmart.org/> and
   <https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/>.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

@@ -92,3 +92,7 @@ The Revit API rules (transactions, units, parameters) are in the `revit-api` ski
 
 Sources: rhino3d.com/inside/revit/1.0 (Getting Started, Grasshopper in Revit, Rhino to
 Revit, Scripting API, Release Notes), read December 2026.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

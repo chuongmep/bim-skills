@@ -67,3 +67,7 @@ the numbers, names and dates with the source.
 
 Hand over the translated file, the updated glossary (with new terms added), the open
 `[TBC]` items and the check result.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

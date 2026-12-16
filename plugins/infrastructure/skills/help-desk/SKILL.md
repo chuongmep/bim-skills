@@ -77,3 +77,7 @@ Recurring incidents (e.g. 3+ with the same symptom in a month) open a **problem*
 | Top categories and repeat requesters | Problems, training, KB gaps |
 
 Weekly 30-minute review: SLA breaches, oldest tickets, top 5 categories, new problems, KB articles to write, one improvement action with an owner.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

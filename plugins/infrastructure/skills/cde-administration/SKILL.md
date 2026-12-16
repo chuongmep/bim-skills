@@ -59,3 +59,7 @@ Export activity logs (uploads, downloads, permission changes, deletions) on a sc
 3. Export: files with folder structure and metadata, issues/RFIs/reviews reports, models in native and IFC, audit logs. Verify the export (file counts, open samples).
 4. Store in the firm's archive with retention per contract (`backup-security`).
 5. Remove external users; downgrade or close the project to release licences/storage per the platform's terms.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

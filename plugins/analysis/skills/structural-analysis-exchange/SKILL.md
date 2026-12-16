@@ -66,3 +66,7 @@ of record is responsible for the analysis; the exchange only moves data.
   wrong unit system scales loads silently. Check one support reaction and one member length
   after import.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

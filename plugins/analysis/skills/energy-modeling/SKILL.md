@@ -71,3 +71,7 @@ limitations. Keep the model files with the report.
 * gbXML declares units on the root (for example `lengthUnit`, `areaUnit`); check them, and
   keep SI vs IP consistent in inputs (W/m²K vs Btu/h·ft²·°F for U-values).
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

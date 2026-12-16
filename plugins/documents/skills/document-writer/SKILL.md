@@ -72,3 +72,7 @@ or empty headings, leftover placeholders and an empty Title property. Fix them. 
    placeholders.
 
 Never accept or reject reviewers' tracked changes without the user's say-so.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

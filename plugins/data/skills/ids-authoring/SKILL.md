@@ -95,3 +95,7 @@ If you must write XML directly, keep the IDS 1.0 namespace
   fails a `3.0` length check.
 * For ranges, allow for rounding of exported values.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

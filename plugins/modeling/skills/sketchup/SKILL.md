@@ -61,3 +61,7 @@ Do these steps in order:
   and some exporters see inches, so set the export unit explicitly in DWG, FBX and IFC
   exports.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

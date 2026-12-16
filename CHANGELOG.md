@@ -15,6 +15,10 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
   nodes, Zero-Touch C# guides and repositories, DesignScript guides, packages, launchers,
   courses), partly from Awesome-Dynamo.
 
+* 55 skills gain `references/resources.md`: 191 curated open-source repositories (SDKs,
+  official samples, libraries, tools), linked from a new `## Resources` section in each
+  SKILL.md.
+
 * `validate_repo.py` rejects links in a skill's Markdown that point outside the skill
   folder, since skills are installed one by one.
 

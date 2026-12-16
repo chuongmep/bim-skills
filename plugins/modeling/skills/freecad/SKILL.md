@@ -81,3 +81,7 @@ can be lost.
 * FreeCAD stores lengths in mm internally whatever the unit schema shows; Python scripts
   get mm values (or `Quantity` objects), so convert explicitly.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

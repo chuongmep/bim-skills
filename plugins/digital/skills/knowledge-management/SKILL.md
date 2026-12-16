@@ -54,3 +54,7 @@ notes and decisions on the wiki.
 * Report: pages past review, most searched terms with no result, most viewed pages.
 * Retire or redirect outdated pages; staff stop trusting a wiki that holds old answers.
 * Write pages in plain language; long guides can be drafted with `document-writer`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

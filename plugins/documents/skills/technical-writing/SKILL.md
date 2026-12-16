@@ -56,3 +56,7 @@ of options loses the learner. Put each fact in one place and link to it.
 * [ ] Matches the product's actual behaviour, names and defaults
 * [ ] Prerequisites, errors and rollback covered
 * [ ] Links work; owner and last-reviewed date set
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

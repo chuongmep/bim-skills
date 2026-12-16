@@ -102,3 +102,7 @@ run clash tests and export reports without a user.
 
 Sources: Navisworks .NET API documentation and the SDK samples (Autodesk). Check member
 names and the target framework against the SDK for your Navisworks release.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

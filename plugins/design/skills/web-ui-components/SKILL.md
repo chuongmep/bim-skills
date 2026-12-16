@@ -68,3 +68,7 @@ IFC engines), not a general canvas library.
 * Keyboard, focus and screen-reader labels still work after restyling (`ui-ux-design`).
 * Reduced-motion and dark mode tested.
 * Copied component code reviewed, typed and owned like your own code.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

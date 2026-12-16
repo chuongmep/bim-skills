@@ -1,0 +1,26 @@
+# Resources
+
+Open-source repositories worth knowing for this skill. Check that a project is
+maintained and matches your software version and license needs before depending on it.
+
+## Core
+
+| Repository | Use |
+|---|---|
+| [Nice3point/RevitToolkit](https://github.com/Nice3point/RevitToolkit) | Toolkit for Revit plugin development, pairs with Nice3point templates |
+
+## Also useful
+
+| Repository | Use |
+|---|---|
+| [openmcdf/openmcdf](https://github.com/openmcdf/openmcdf) | Read compound-file storage, e.g. RVT file metadata without Revit |
+| [CodeCavePro/revitless-toolkit](https://github.com/CodeCavePro/revitless-toolkit) | Read .rvt/.rfa metadata without Revit |
+| [HOKGroup/HOK-Revit-Addins](https://github.com/HOKGroup/HOK-Revit-Addins) | Large open-source collection of production Revit add-ins |
+| [zahmadsaleem/revit-webview2-demo](https://github.com/zahmadsaleem/revit-webview2-demo) | WebView2 web UI inside Revit add-ins |
+| [ara3d/bowerbird](https://github.com/ara3d/bowerbird) | Scripted C# plug-in framework for Revit |
+| [ricaun-io/RevitTest](https://github.com/ricaun-io/RevitTest) | Samples for ricaun.RevitTest testing framework |
+| [WhiteSharq/RevitTask](https://github.com/WhiteSharq/RevitTask) | Async/await pattern for Revit external events |
+| [dosymep/RevitCoreConsole](https://github.com/dosymep/RevitCoreConsole) | Headless command-line processing of RVT/RFA files |
+| [Nice3point/revit-skills](https://github.com/Nice3point/revit-skills) | Agent skills for Revit add-in development |
+| [lookup-foundation/LookupEngine](https://github.com/lookup-foundation/LookupEngine) | Reflection engine powering RevitLookup inspection |
+| [BIM-Advantage/RevitVSExtension](https://github.com/BIM-Advantage/RevitVSExtension) | Visual Studio templates for Revit add-ins 2018+ |

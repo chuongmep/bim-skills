@@ -65,3 +65,7 @@ For facades and free-form surfaces:
 * Write a short study report with the `document-writer` skill, or a deck with
   `presentation-deck`. Include the question, the method, the options and metrics, and
   the recommendation.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

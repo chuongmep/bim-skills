@@ -63,3 +63,7 @@ description: Models and documents in Graphisoft Archicad to a BIM standard - tem
 * Set working units in *Options > Project Preferences > Working Units*, and check the units
   set in the IFC translator, which can differ from the project.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

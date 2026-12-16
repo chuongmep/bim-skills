@@ -96,3 +96,7 @@ Sources: aps.autodesk.com documentation (OAuth v2, Data Management, Model Deriva
 Viewer, ACC, AEC Data Model, Design Automation, SSA). APS changes often and the ACC to
 Forma rename (March 2026) is still reaching the docs: check the reference page of each
 endpoint before relying on details here.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

@@ -106,3 +106,25 @@ Ribbon and launcher tools that run `.dyn` files for end users:
   [Pandamo](https://github.com/SHKnudsen/Pandamo) (pandas), [DynamoOpenCV](https://github.com/Sancerio/DynamoOpenCV).
 * Generative Design: [Generative Design primer](https://www.generativedesign.org/).
 * Blogs: [The Building Coder](https://thebuildingcoder.typepad.com/) (Revit API).
+
+## More open-source repositories
+
+### Core
+
+| Repository | Use |
+|---|---|
+| [DynamoDS/RefineryPrimer](https://github.com/DynamoDS/RefineryPrimer) | Official primer on generative design with Dynamo |
+| [johnpierson/Relay](https://github.com/johnpierson/Relay) | Adds Dynamo graphs as Revit ribbon buttons; deployment pattern |
+
+### Also useful
+
+| Repository | Use |
+|---|---|
+| [andydandy74/Journalysis](https://github.com/andydandy74/Journalysis) | Dynamo package analysing Revit journals and worksharing logs |
+| [DynamoDS/DynamoWorkshops](https://github.com/DynamoDS/DynamoWorkshops) | Official Dynamo workshop material and sample code |
+| [Amoursol/dynamoDesignScript](https://github.com/Amoursol/dynamoDesignScript) | DesignScript workflow examples for Dynamo |
+| [DynamoDS/Dynamo-Advance-Steel](https://github.com/DynamoDS/Dynamo-Advance-Steel) | Official Dynamo libraries for Advance Steel |
+| [andydandy74/Monito](https://github.com/andydandy74/Monito) | Dynamo view extension; example for extension development |
+| [DynamoDS/DynamoDictionary](https://github.com/DynamoDS/DynamoDictionary) | Official Dynamo node dictionary source |
+| [DynamoDS/DSIronPython3](https://github.com/DynamoDS/DSIronPython3) | Official IronPython3 engine package/extension for Dynamo |
+| [DynamoDS/ExportSampleImagesViewExtension](https://github.com/DynamoDS/ExportSampleImagesViewExtension) | Official Dynamo view extension sample |

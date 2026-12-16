@@ -81,3 +81,7 @@ Keep the stack non-destructive until the end.
 * [awesome-blender](https://github.com/agmmnn/awesome-blender): curated list of Blender
   add-ons, tools, tutorials, asset libraries and community resources. Check an add-on's
   supported Blender version and licence before using it on a project.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

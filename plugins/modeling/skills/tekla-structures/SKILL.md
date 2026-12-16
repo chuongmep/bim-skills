@@ -59,3 +59,7 @@ description: Models steel and concrete structures in Tekla Structures for detail
 * Tekla works in mm. When inserting reference models (DWG, IFC, DGN) set the scale or unit
   on insert and check a known dimension; IFC from Tekla is normally in mm.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

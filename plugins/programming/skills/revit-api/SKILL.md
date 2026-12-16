@@ -123,3 +123,7 @@ it in with a test from [references/testing.md](references/testing.md).
 Sources: Revit API documentation and Developer's Guide (Autodesk), revitapidocs.com,
 Nice3point SDK README. API members change between releases: confirm against the API docs
 for the target Revit version.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

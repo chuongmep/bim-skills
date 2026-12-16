@@ -70,3 +70,7 @@ design in both tools.
 * Set the units (metric or imperial) in FormIt settings before sketching; check a known
   dimension after sending the model to Revit or importing SketchUp/DWG.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

@@ -81,3 +81,7 @@ every element look new, so check this with a known unchanged element first.
 * Never sum `quantities.value` across models without joining `models.length_unit_m` and
   converting (area and volume by the square and cube).
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

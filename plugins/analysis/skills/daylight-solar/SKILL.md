@@ -68,3 +68,7 @@ changes.
 * Illuminance in lux vs foot-candles; check the Rhino/model unit before analysis, as grid
   size and sensor height are in model units.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

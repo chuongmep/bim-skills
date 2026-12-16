@@ -87,3 +87,7 @@ no rapid flashing; sufficient text contrast and on-screen time; transcript on th
 * Releases signed by everyone recognisable on camera; permission to film on site; client
   approval for their projects, logos and staff.
 * AEC/BIM: model flythroughs and walkthroughs come from `render-engines`; edit them here.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

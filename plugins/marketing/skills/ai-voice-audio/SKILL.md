@@ -62,3 +62,7 @@ whisper talk.mp4 --model medium --task translate      # to English text
 * [ ] No clipped words, artefacts or sudden level changes
 * [ ] Synthetic voice disclosed where required
 * [ ] Source recordings and generated files stored with the project, not on personal accounts
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

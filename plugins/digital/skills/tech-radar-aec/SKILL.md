@@ -68,3 +68,7 @@ Adopt only after the pilot report.
 
 Use `presentation-deck` for the quarterly briefing and `document-writer` for the note.
 Strategic fit comes from `digital-strategy`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

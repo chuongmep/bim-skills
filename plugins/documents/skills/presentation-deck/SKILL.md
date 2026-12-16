@@ -82,3 +82,7 @@ Content rules:
    come from the master.
 3. Check that the numbers match their sources, and that dates and names are right.
 4. Hand over the file path, the template used, and the open points to confirm.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

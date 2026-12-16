@@ -1,0 +1,17 @@
+# Resources
+
+Open-source repositories worth knowing for this skill. Check that a project is
+maintained and matches your software version and license needs before depending on it.
+
+## Core
+
+| Repository | Use |
+|---|---|
+| [NatLabRockies/OpenStudio](https://github.com/NatLabRockies/OpenStudio) | OpenStudio SDK for EnergyPlus whole-building energy modeling |
+
+## Also useful
+
+| Repository | Use |
+|---|---|
+| [ladybug-tools/butterfly](https://github.com/ladybug-tools/butterfly) | Python API for OpenFOAM CFD building simulations |
+| [eddes/buildingphysics](https://github.com/eddes/buildingphysics) | Book code: building physics applications in Python |

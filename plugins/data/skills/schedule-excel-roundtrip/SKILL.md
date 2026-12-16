@@ -72,3 +72,7 @@ Instance vs type, StorageType and the return value of `Set`:
   from display formats); import by converting from that unit to internal feet with
   `UnitUtils`. Never round-trip `AsValueString()` text.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

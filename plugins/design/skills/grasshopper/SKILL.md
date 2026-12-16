@@ -105,3 +105,7 @@ README (PyPI 1.5.5), read December 2026.
   break when the file is mm instead of m. Read `RhinoDoc.ModelUnitSystem` or set units
   explicitly in shared definitions.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

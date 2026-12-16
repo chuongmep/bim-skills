@@ -67,3 +67,7 @@ Rotate on staff leaving and at a fixed interval; enable secret scanning and push
 | Build logs | As the firm's audit policy requires |
 
 Store released artefacts outside the CI system as well (release share or package feed), so a pipeline platform change does not lose them.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

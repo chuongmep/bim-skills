@@ -80,3 +80,7 @@ tr.Commit();
 
 Sources: Civil 3D .NET API reference and Developer's Guide (Autodesk), Dynamo for Civil 3D
 documentation. Check the members against the reference for your Civil 3D release.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

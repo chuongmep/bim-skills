@@ -59,3 +59,7 @@ A diff is only meaningful when the same element keeps its GlobalId between expor
 * The script converts placements to metres; property and quantity values are compared as
   stored, so a changed export unit shows every length quantity as changed.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

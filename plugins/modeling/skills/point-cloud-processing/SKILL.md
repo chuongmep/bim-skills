@@ -75,3 +75,7 @@ Deliverable spec checklist:
 * E57 and LAS store coordinates in metres; Revit internal units are feet, so check the insertion and scale on link.
 * Scanner software may export in the session's display units (mm, ft) for PTS/XYZ; the file does not say, so record it.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

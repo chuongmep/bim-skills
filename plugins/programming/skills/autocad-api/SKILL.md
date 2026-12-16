@@ -92,3 +92,7 @@ description: Programs AutoCAD - the .NET API in C# (project references, commands
 
 Sources: AutoCAD .NET Developer's Guide and ObjectARX SDK (Autodesk). Check the target
 framework and API changes for each AutoCAD release.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

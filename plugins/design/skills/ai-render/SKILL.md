@@ -79,3 +79,7 @@ cut off.
 * [ ] Control images from the approved camera; geometry checked by overlay
 * [ ] Seed and settings logged; set looks consistent
 * [ ] Images labelled as AI-assisted; nothing misrepresented
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

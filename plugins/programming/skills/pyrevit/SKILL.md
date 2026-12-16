@@ -95,3 +95,7 @@ signed installer point to a C# add-in (`revit-api`). Graph-based one-off work: `
   `DB.UnitUtils.ConvertFromInternalUnits(v, DB.UnitTypeId.Millimeters)`; details in the
   `references/units.md` in the `revit-api` skill.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

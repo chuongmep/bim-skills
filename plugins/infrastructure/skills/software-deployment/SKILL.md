@@ -61,3 +61,7 @@ Report weekly from Intune/SCCM: product, version, update level, machine, last us
 - [ ] Add-ins and content paths load
 - [ ] Pilot sign-off from each discipline
 - [ ] Rollback package ready; users told about timing and reboots
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

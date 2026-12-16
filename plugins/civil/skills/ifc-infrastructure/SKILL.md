@@ -60,3 +60,7 @@ breaks, vertical discontinuities and length mismatch (exit code 1). Then:
 * [ ] Georeferenced with IfcMapConversion and an EPSG code
 * [ ] Elements classified and with the property sets required by the client
 * [ ] Viewed in at least two independent viewers before issue
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

@@ -57,3 +57,7 @@ activities to it by ID, or use a tool that holds both.
 8. Codes, WBS and resource totals present.
 9. Run `schedule-quality-check` on both and compare the results.
 10. Record the conversion settings and the differences accepted.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

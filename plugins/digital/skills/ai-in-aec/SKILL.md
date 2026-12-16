@@ -69,3 +69,7 @@ no practical check (structural sizing, code compliance sign-off).
 
 Record promising tools in the firm radar (`tech-radar-aec`) and take a shortlisted use
 case to a pilot with `innovation-proposal`.
+
+## Resources
+
+Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
