@@ -1,6 +1,6 @@
 {
   "name": "coordination",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Model QA/QC and coordination: model health, IDS validation, naming and completeness checks, clash detection and triage, coordination meetings and a scored report.",
   "author": {
     "name": "bim-skills contributors"

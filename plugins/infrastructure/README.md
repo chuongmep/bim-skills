@@ -12,6 +12,7 @@ IT infrastructure for AEC offices: DevOps and CI/CD, IT support for BIM/CAD work
 | [it-support](skills/it-support/SKILL.md) | Troubleshoots workstations running BIM and CAD software (Revit, AutoCAD, Civil 3D, Navisworks, MicroStation, Archicad, Tekla, SketchUp) | – |
 | [it-governance](skills/it-governance/SKILL.md) | Decision rights, IT policies, change management, risk register, compliance, KPIs | – |
 | [license-management](skills/license-management/SKILL.md) | Manages design software licences as software asset management | – |
+| [prompt-injection-scan](skills/prompt-injection-scan/SKILL.md) | Scans incoming files (IFC, BCF, Office, PDF, e-mail, text) for prompt injection before an agent reads them | `scan_injection.py` |
 | [software-deployment](skills/software-deployment/SKILL.md) | Packages and mass-deploys design software on Windows | – |
 | [workstation-standards](skills/workstation-standards/SKILL.md) | Defines hardware and OS baselines for BIM, CAD, rendering and visualisation workstations | – |
 
