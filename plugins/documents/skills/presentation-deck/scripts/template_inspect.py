@@ -34,6 +34,8 @@ EMU_PER_CM = 360000
 
 def convert_potx(source: Path, target: Path) -> Path:
     """Copy a .potx to a .pptx by switching the main content type (python-pptx rejects .potx)."""
+    if target.exists() and target.resolve() == source.resolve():
+        raise ValueError(f"output must differ from the input: {target}")
     with zipfile.ZipFile(source) as zin, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
             data = zin.read(item.filename)

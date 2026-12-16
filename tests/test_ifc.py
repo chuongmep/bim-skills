@@ -234,6 +234,27 @@ def test_bcf_topic_guids_are_stable(tmp_path: Path) -> None:
     ]
 
 
+def test_bcf_duplicate_issue_ids_rejected(tmp_path: Path) -> None:
+    issues_path, bcf_path = tmp_path / "i.json", tmp_path / "dup.bcf"
+    duplicate = {**ISSUES["issues"][1], "id": "CL-0001"}
+    issues_path.write_text(
+        json.dumps({**ISSUES, "issues": [ISSUES["issues"][0], duplicate]}), encoding="utf-8"
+    )
+    assert bcf_tool.main(["from-issues", str(issues_path), "-o", str(bcf_path)]) == 2
+    assert not bcf_path.exists()
+
+
+def test_bcf_issue_without_id_folder_matches_topic_guid(tmp_path: Path) -> None:
+    issues_path, bcf_path = tmp_path / "i.json", tmp_path / "noid.bcf"
+    issue = {k: v for k, v in ISSUES["issues"][1].items() if k != "id"}
+    issues_path.write_text(json.dumps({**ISSUES, "issues": [issue]}), encoding="utf-8")
+    assert bcf_tool.main(["from-issues", str(issues_path), "-o", str(bcf_path)]) == 0
+    (topic,) = bcf_tool.read_topics(bcf_path)
+    with zipfile.ZipFile(bcf_path) as zf:
+        folders = {n.split("/")[0] for n in zf.namelist() if "/" in n}
+    assert folders == {topic["guid"]}
+
+
 def test_bcf_rejects_non_zip(tmp_path: Path) -> None:
     fake = tmp_path / "fake.bcf"
     fake.write_text("not a zip", encoding="utf-8")
@@ -268,3 +289,51 @@ def test_cobie_extract_csv(sample_ifc: Path, tmp_path: Path) -> None:
     assert [r["Name"] for r in rows] == ["Chair"]
     gaps = list(csv.DictReader((out / "Gaps.csv").open(encoding="utf-8")))
     assert {g["Field"] for g in gaps if g["Name"] == "Chair"} == {"TypeName", "Space", "SerialNumber"}
+
+
+def _mm_model(area_unit_prefix: str | None) -> ifcopenshell.file:
+    """A millimetre model with one storey, one space and one warranted chair."""
+    import ifcopenshell.api
+
+    f = ifcopenshell.file(schema="IFC4")
+    run = ifcopenshell.api.run
+    project = run("root.create_entity", f, ifc_class="IfcProject", name="P")
+    units = [run("unit.add_si_unit", f, unit_type="LENGTHUNIT", prefix="MILLI")]
+    if area_unit_prefix != "none":
+        units.append(run("unit.add_si_unit", f, unit_type="AREAUNIT", prefix=area_unit_prefix))
+    run("unit.assign_unit", f, units=units)
+    building = run("root.create_entity", f, ifc_class="IfcBuilding", name="B")
+    storey = run("root.create_entity", f, ifc_class="IfcBuildingStorey", name="L1")
+    space = run("root.create_entity", f, ifc_class="IfcSpace", name="S1")
+    run("aggregate.assign_object", f, products=[building], relating_object=project)
+    run("aggregate.assign_object", f, products=[storey], relating_object=building)
+    run("aggregate.assign_object", f, products=[space], relating_object=storey)
+    storey.Elevation = 3000.0
+    qto = run("pset.add_qto", f, product=storey, name="Qto_BuildingStoreyBaseQuantities")
+    run("pset.edit_qto", f, qto=qto, properties={"GrossHeight": 3500.0})
+    area = 20.0 if area_unit_prefix is None else 20_000_000.0  # 20 m2
+    qto = run("pset.add_qto", f, product=space, name="Qto_SpaceBaseQuantities")
+    run(
+        "pset.edit_qto",
+        f,
+        qto=qto,
+        properties={"FinishCeilingHeight": 2700.0, "GrossFloorArea": area, "NetFloorArea": area},
+    )
+    chair = run("root.create_entity", f, ifc_class="IfcFurniture", name="Chair")
+    pset = run("pset.add_pset", f, product=chair, name="Pset_Warranty")
+    run("pset.edit_pset", f, pset=pset, properties={"WarrantyStartDate": "2025-01-01"})
+    return f
+
+
+@pytest.mark.parametrize("area_unit_prefix", [None, "MILLI", "none"])
+def test_cobie_converts_lengths_and_areas_to_si(area_unit_prefix: str | None) -> None:
+    """None: area unit m2; MILLI: mm2; "none": no area unit, so (length unit)^2 = mm2."""
+    sheets = cobie.extract(_mm_model(area_unit_prefix), "fm@example.com", ["IfcFurniture"])
+    (floor,) = sheets["Floor"]
+    assert floor["Elevation"] == 3.0 and floor["Height"] == 3.5
+    (space,) = sheets["Space"]
+    assert space["UsableHeight"] == 2.7
+    assert space["GrossArea"] == 20.0 and space["NetArea"] == 20.0
+    (chair,) = sheets["Component"]
+    assert chair["WarrantyStartDate"] == "2025-01-01"
+    assert chair["InstallationDate"] == ""  # not the warranty start date

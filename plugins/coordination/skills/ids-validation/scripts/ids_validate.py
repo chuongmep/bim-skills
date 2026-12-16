@@ -61,6 +61,23 @@ def to_issues(results: dict[str, Any], model_name: str) -> dict[str, Any]:
                 key = failed.get("global_id") or str(failed.get("id"))
                 entry = per_element.setdefault(key, {"entity": failed, "reasons": []})
                 entry["reasons"].append(f"{req.get('label')}: {failed.get('reason')}")
+        # A prohibited specification (applicability maxOccurs="0") fails because elements
+        # apply to it at all; there are no failed requirements, so report the applicable ones.
+        if not spec["status"] and not per_element and spec.get("total_applicable", 0) > 0:
+            reason = (
+                "prohibited specification: element must not be present"
+                if spec.get("cardinality") == "prohibited"
+                else "element fails the specification"
+            )
+            for entity in spec.get("applicable_entities") or []:
+                key = entity.get("global_id") or str(entity.get("id"))
+                per_element.setdefault(key, {"entity": entity, "reasons": [reason]})
+            if not per_element:
+                per_element["(summary)"] = {
+                    "entity": {"class": "Specification", "name": spec["name"]},
+                    "reasons": [f"{spec.get('total_applicable')} applicable element(s): {reason}"],
+                    "summary": True,
+                }
         for entry in per_element.values():
             e = entry["entity"]
             issues.append(
@@ -72,7 +89,9 @@ def to_issues(results: dict[str, Any], model_name: str) -> dict[str, Any]:
                     "severity": "major",
                     "status": "open",
                     "location": None,
-                    "elements": [
+                    "elements": []
+                    if entry.get("summary")
+                    else [
                         {
                             "guid": e.get("global_id"),
                             "ifc_class": e.get("class"),

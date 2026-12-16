@@ -44,6 +44,8 @@ import ifcopenshell
 
 SOURCE = "coordination/naming-convention-check"
 CHECKED_ROOTS = ("IfcElement", "IfcTypeObject", "IfcSpatialElement")
+# IfcSpatialElement is IFC4+; IFC2X3 only has IfcSpatialStructureElement.
+IFC2X3_ROOTS = ("IfcElement", "IfcTypeObject", "IfcSpatialStructureElement")
 
 
 def load_rules(path: Path) -> dict[str, Any]:
@@ -97,7 +99,8 @@ def check(model_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
-    entities = [e for root in CHECKED_ROOTS for e in model.by_type(root)]
+    roots = IFC2X3_ROOTS if model.schema == "IFC2X3" else CHECKED_ROOTS
+    entities = [e for root in roots for e in model.by_type(root)]
     for e in entities:
         if e.is_a("IfcFeatureElement"):
             continue

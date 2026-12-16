@@ -217,6 +217,87 @@ def test_triage_element_grouping(triage, tmp_path):
     assert len(cells["issues"]) == 2
 
 
+def _clash(cid: str, elements: list[dict], status: str = "open", distance: float = 0.03, loc=None) -> dict:
+    return {
+        "id": cid,
+        "category": "clash",
+        "severity": "major",
+        "status": status,
+        "location": loc or [0, 0, 0],
+        "elements": elements,
+        "labels": [],
+        "data": {"mode": "intersection", "distance": distance},
+    }
+
+
+def _write_issues(path: Path, issues: list[dict]) -> Path:
+    path.write_text(
+        json.dumps({"schema": "bim-skills/issues@1", "models": [], "issues": issues}), encoding="utf-8"
+    )
+    return path
+
+
+def test_triage_keeps_closed_clashes_out_of_groups(triage, tmp_path):
+    beam = {"guid": "B1", "ifc_class": "IfcBeam", "name": "B1", "model": "s.ifc"}
+    duct = lambda i: {"guid": f"D{i}", "ifc_class": "IfcDuctSegment", "name": f"D{i}", "model": "m.ifc"}  # noqa: E731
+    issues = [
+        _clash("CL-1", [beam, duct(1)], "open", 0.03),
+        _clash("CL-2", [beam, duct(2)], "open", 0.03),
+        _clash("CL-3", [beam, duct(3)], "closed", 0.5),
+        _clash("CL-4", [beam, duct(4)], "Resolved", 0.5),
+    ]
+    src = _write_issues(tmp_path / "in.json", issues)
+    for by in ("element", "cell"):
+        _, doc = _run_json(triage, [str(src), "--group-by", by], tmp_path / f"{by}.json")
+        group = next(i for i in doc["issues"] if i["id"].startswith("CG-"))
+        assert group["data"]["members"] == ["CL-1", "CL-2"]
+        assert group["severity"] == "major"  # the closed 0.5 m clashes do not make it critical
+        passed = {i["id"]: i["status"] for i in doc["issues"] if not i["id"].startswith("CG-")}
+        assert passed == {"CL-3": "closed", "CL-4": "Resolved"}
+
+
+def test_triage_does_not_merge_elements_by_type_name(triage, tmp_path):
+    def wall(model: str = "a.ifc") -> dict:
+        return {"ifc_class": "IfcWall", "name": "Basic Wall: Generic 200mm", "model": model}
+
+    pipe = lambda i: {"guid": f"P{i}", "ifc_class": "IfcPipeSegment", "name": f"P{i}", "model": "m.ifc"}  # noqa: E731
+    issues = [_clash(f"CL-{i}", [wall(), pipe(i)], loc=[i * 100, 0, 0]) for i in range(3)]
+    src = _write_issues(tmp_path / "in.json", issues)
+    _, doc = _run_json(triage, [str(src)], tmp_path / "g.json")
+    assert sorted(len(i["data"]["members"]) for i in doc["issues"]) == [1, 1, 1]
+    # A path still identifies an element without guid or element_id.
+    issues = [
+        _clash(f"CL-{i}", [{**wall(), "path": "Level 1/W-7"}, pipe(i)], loc=[i, 0, 0]) for i in range(3)
+    ]
+    src = _write_issues(tmp_path / "in2.json", issues)
+    _, doc = _run_json(triage, [str(src)], tmp_path / "g2.json")
+    assert [len(i["data"]["members"]) for i in doc["issues"]] == [3]
+
+
+def test_triage_project_rules_take_precedence(triage, tmp_path):
+    plate = {"guid": "PL1", "ifc_class": "IfcPlate", "name": "Panel", "model": "Firestation-STR.ifc"}
+    pipe = {"guid": "P1", "ifc_class": "IfcPipeSegment", "name": "SAN-100", "model": "Firestation-MEP.ifc"}
+    src = _write_issues(tmp_path / "in.json", [_clash("CL-1", [plate, pipe])])
+    rules = tmp_path / "rules.json"
+    rules.write_text(
+        json.dumps(
+            {
+                "ranks": {"FAC": 85},
+                "disciplines": {"FAC": ["IfcCurtainWall", "IfcPlate"]},
+                "name_overrides": {"DRN": ["drain", "SAN-"]},
+            }
+        ),
+        encoding="utf-8",
+    )
+    _, doc = _run_json(triage, [str(src), "--group-by", "none", "--rules", str(rules)], tmp_path / "t.json")
+    # IfcPlate -> FAC (project rule beats default STR); "SAN-" matches "SAN-100"; the
+    # "Fire" in the model file name does not turn either element into FP.
+    assert doc["issues"][0]["data"]["disciplines"] == ["FAC", "DRN"]
+    assert doc["issues"][0]["assigned_to"] == "DRN"
+    _, doc = _run_json(triage, [str(src), "--group-by", "none"], tmp_path / "d.json")
+    assert doc["issues"][0]["data"]["disciplines"] == ["STR", "PLU"]
+
+
 def test_triage_rejects_foreign_json(triage, tmp_path):
     src = tmp_path / "x.json"
     src.write_text('{"foo": 1}', encoding="utf-8")

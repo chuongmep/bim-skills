@@ -4,6 +4,8 @@
 # ///
 """Extract COBie-style handover worksheets (Facility, Floor, Space, Type, Component) from IFC.
 
+Lengths and areas are converted from model units to metres and square metres.
+
 This produces a COBie 2.4-shaped workbook to *review and complete* the asset data
 before handover. It is not a certified COBie export: confirm the result with the
 appointing party's COBie checker before you submit it.
@@ -152,6 +154,29 @@ def _prop(psets: dict, *candidates: str) -> str:
     return ""
 
 
+def _area_scale(model: ifcopenshell.file, length_scale: float) -> float:
+    """Factor from model area units to square metres (length scale squared if none is declared)."""
+    project = (model.by_type("IfcProject") or [None])[0]
+    context = getattr(project, "UnitsInContext", None)
+    unit = next(
+        (u for u in (context.Units if context else []) if getattr(u, "UnitType", None) == "AREAUNIT"), None
+    )
+    if unit is None:
+        return length_scale**2
+    if unit.is_a("IfcSIUnit"):  # the prefix applies to the metre, so it is squared
+        return ifcopenshell.util.unit.get_prefix_multiplier(unit.Prefix) ** 2
+    return ifcopenshell.util.unit.calculate_unit_scale(model, "AREAUNIT")
+
+
+def _measure(psets: dict, factor: float, *candidates: str) -> float | str:
+    """First quantity found, converted to SI units with ``factor`` (blank if none)."""
+    value = _prop(psets, *candidates)
+    try:
+        return round(float(value) * factor, 3)
+    except ValueError:
+        return value
+
+
 def _space_of(element) -> str:
     container = ifcopenshell.util.element.get_container(element)
     return container.Name if container is not None and container.is_a("IfcSpace") else ""
@@ -161,6 +186,7 @@ def extract(model: ifcopenshell.file, created_by: str, component_classes: list[s
     created_on = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     base = {"CreatedBy": created_by, "CreatedOn": created_on}
     scale = ifcopenshell.util.unit.calculate_unit_scale(model)
+    area_scale = _area_scale(model, scale)
     authoring = getattr(model.header.file_name, "originating_system", "") or ""
     sheets: dict[str, list[dict]] = {name: [] for name in SHEETS}
 
@@ -197,7 +223,7 @@ def extract(model: ifcopenshell.file, created_by: str, component_classes: list[s
                 "ExtIdentifier": storey.GlobalId,
                 "Description": storey.Description or storey.LongName or storey.Name,
                 "Elevation": round((storey.Elevation or 0.0) * scale, 3),
-                "Height": _prop(psets, "Qto_BuildingStoreyBaseQuantities.GrossHeight"),
+                "Height": _measure(psets, scale, "Qto_BuildingStoreyBaseQuantities.GrossHeight"),
             }
         )
 
@@ -215,11 +241,14 @@ def extract(model: ifcopenshell.file, created_by: str, component_classes: list[s
                 "ExtObject": "IfcSpace",
                 "ExtIdentifier": space.GlobalId,
                 "RoomTag": _prop(psets, "Pset_SpaceCommon.Reference"),
-                "UsableHeight": _prop(
-                    psets, "Qto_SpaceBaseQuantities.FinishCeilingHeight", "Qto_SpaceBaseQuantities.Height"
+                "UsableHeight": _measure(
+                    psets,
+                    scale,
+                    "Qto_SpaceBaseQuantities.FinishCeilingHeight",
+                    "Qto_SpaceBaseQuantities.Height",
                 ),
-                "GrossArea": _prop(psets, "Qto_SpaceBaseQuantities.GrossFloorArea"),
-                "NetArea": _prop(psets, "Qto_SpaceBaseQuantities.NetFloorArea"),
+                "GrossArea": _measure(psets, area_scale, "Qto_SpaceBaseQuantities.GrossFloorArea"),
+                "NetArea": _measure(psets, area_scale, "Qto_SpaceBaseQuantities.NetFloorArea"),
             }
         )
 
@@ -274,7 +303,9 @@ def extract(model: ifcopenshell.file, created_by: str, component_classes: list[s
                 "ExtObject": component.is_a(),
                 "ExtIdentifier": component.GlobalId,
                 "SerialNumber": _prop(psets, "Pset_ManufacturerOccurrence.SerialNumber"),
-                "InstallationDate": _prop(psets, "Pset_Warranty.WarrantyStartDate"),
+                "InstallationDate": _prop(
+                    psets, "COBie_Component.InstallationDate", "Pset_ConstructionOccurence.InstallationDate"
+                ),
                 "WarrantyStartDate": _prop(psets, "Pset_Warranty.WarrantyStartDate"),
                 "TagNumber": getattr(component, "Tag", "") or "",
                 "BarCode": _prop(psets, "Pset_ManufacturerOccurrence.BarCode"),

@@ -14,6 +14,8 @@ and the IfcSite reference latitude, longitude and elevation. Flags:
   crs-mismatch   files with different CRS names
   offset-mismatch / rotation-mismatch
                  files whose map conversions differ by more than the tolerances
+                 (offsets converted to metres with each file's map unit; the project
+                 length unit when no map unit is given)
 
 Examples::
 
@@ -42,17 +44,47 @@ def dms(value) -> float | None:
     return round(sign * (d + m / 60 + (s + micro / 1e6) / 3600), 8)
 
 
+def named_unit_scale(unit) -> float | None:
+    """Metres per unit of an IfcNamedUnit (SI with prefix, or conversion based)."""
+    import ifcopenshell.util.unit as uu
+
+    scale = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        factor = unit.ConversionFactor
+        scale *= factor.ValueComponent.wrappedValue
+        unit = factor.UnitComponent
+    if unit is None or not unit.is_a("IfcSIUnit") or unit.Name != "METRE":
+        return None
+    return scale * uu.get_prefix_multiplier(unit.Prefix)
+
+
+def unit_name_scale(text: str) -> float | None:
+    """Metres per unit for an IFC2X3 ePSet_ProjectedCRS.MapUnit label such as MILLIMETRE."""
+    import ifcopenshell.util.unit as uu
+
+    label = text.upper().replace("METER", "METRE").replace("_", " ").strip()
+    if label.endswith("METRE"):
+        prefix = label[: -len("METRE")].strip()
+        if not prefix:
+            return 1.0
+        return uu.prefixes.get(prefix)
+    return uu.si_conversions.get(label.lower()) if label.lower() in ("inch", "foot", "mile") else None
+
+
 def read(path: Path) -> dict:
     import ifcopenshell
     import ifcopenshell.util.element as ue
+    import ifcopenshell.util.unit as uu
 
     model = ifcopenshell.open(str(path))
+    project_scale = uu.calculate_unit_scale(model)
     info = {
         "file": str(path),
         "schema": model.schema_identifier,
         "map_conversion": None,
         "crs": None,
         "site": None,
+        "project_unit_in_metres": project_scale,
     }
     if model.schema_identifier != "IFC2X3":
         conversions = model.by_type("IfcMapConversion")
@@ -68,11 +100,15 @@ def read(path: Path) -> dict:
                 "scale": mc.Scale if mc.Scale is not None else 1.0,
             }
             crs = mc.TargetCRS
+            unit = getattr(crs, "MapUnit", None)
             info["crs"] = {
                 "name": crs.Name,
                 "geodetic_datum": getattr(crs, "GeodeticDatum", None),
                 "vertical_datum": getattr(crs, "VerticalDatum", None),
-                "map_unit": crs.MapUnit.Name if getattr(crs, "MapUnit", None) else None,
+                "map_unit": (uu.get_full_unit_name(unit) if unit.is_a("IfcSIUnit") else unit.Name)
+                if unit
+                else None,
+                "map_unit_in_metres": named_unit_scale(unit) if unit else project_scale,
             }
     else:
         for owner in model.by_type("IfcProject") + model.by_type("IfcSite"):
@@ -95,6 +131,9 @@ def read(path: Path) -> dict:
                     "geodetic_datum": crs.get("GeodeticDatum"),
                     "vertical_datum": crs.get("VerticalDatum"),
                     "map_unit": crs.get("MapUnit"),
+                    "map_unit_in_metres": unit_name_scale(str(crs["MapUnit"]))
+                    if crs.get("MapUnit")
+                    else project_scale,
                 }
     sites = model.by_type("IfcSite")
     if sites:
@@ -105,6 +144,10 @@ def read(path: Path) -> dict:
             "elevation": s.RefElevation,
         }
     return info
+
+
+def map_unit_scale(info: dict) -> float | None:
+    return (info["crs"] or {}).get("map_unit_in_metres", info.get("project_unit_in_metres"))
 
 
 def compare(infos: list[dict], offset_tol: float, angle_tol: float) -> list[dict]:
@@ -129,12 +172,21 @@ def compare(infos: list[dict], offset_tol: float, angle_tol: float) -> list[dict
                     f"{(ref['crs'] or {}).get('name')}",
                 }
             )
-        deltas = [abs((a[k] or 0.0) - (b[k] or 0.0)) for k in ("eastings", "northings", "height")]
+        sa, sb = map_unit_scale(ref), map_unit_scale(i)
+        if sa is None or sb is None:  # unknown unit: compare as written
+            sa = sb = 1.0
+            unit = " (map units; unit not known)"
+        else:
+            unit = " m"
+        deltas = [abs((a[k] or 0.0) * sa - (b[k] or 0.0) * sb) for k in ("eastings", "northings", "height")]
         if max(deltas) > offset_tol:
             findings.append(
-                {"rule": "offset-mismatch", "detail": f"{i['file']}: differs by up to {max(deltas):.4f}"}
+                {
+                    "rule": "offset-mismatch",
+                    "detail": f"{i['file']}: differs by up to {max(deltas):.4f}{unit}",
+                }
             )
-        if abs(a["rotation_deg"] - b["rotation_deg"]) > angle_tol:
+        if abs((a["rotation_deg"] - b["rotation_deg"] + 180) % 360 - 180) > angle_tol:
             findings.append(
                 {
                     "rule": "rotation-mismatch",
@@ -147,7 +199,7 @@ def compare(infos: list[dict], offset_tol: float, angle_tol: float) -> list[dict
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("ifc", type=Path, nargs="+")
-    parser.add_argument("--offset-tolerance", type=float, default=0.001, help="in map units (default 0.001)")
+    parser.add_argument("--offset-tolerance", type=float, default=0.001, help="in metres (default 0.001)")
     parser.add_argument("--angle-tolerance", type=float, default=0.0001, help="degrees (default 0.0001)")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)

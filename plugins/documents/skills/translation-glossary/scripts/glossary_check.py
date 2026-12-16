@@ -8,7 +8,8 @@ The glossary is a CSV with columns ``term`` (source language), ``translation`` (
 approved target term) and optional ``avoid`` (rejected translations, separated by ``;``).
 
 Findings:
-  avoided-term          a rejected translation appears in the target document
+  avoided-term          a rejected translation appears in the target document (not counting
+                        where it is part of an approved translation)
   missing-translation   a glossary term is used in the source (``--source``) but its
                         approved translation never appears in the target
 
@@ -84,11 +85,21 @@ def load_glossary(path: Path) -> list[dict]:
         ]
 
 
+def without_approved(target: str, bad: str, translations: list[str]) -> str:
+    """Blank out approved translations that contain ``bad``, e.g. 'model' in 'building information model'."""
+    rx = pattern(bad)
+    for approved in sorted(translations, key=len, reverse=True):
+        if approved.casefold() != bad.casefold() and rx.search(approved):
+            target = pattern(approved).sub(" ", target)
+    return target
+
+
 def check(target: str, entries: list[dict], source: str | None) -> list[dict]:
     findings = []
+    translations = [e["translation"] for e in entries if e["translation"]]
     for e in entries:
         for bad in e["avoid"]:
-            hits = len(pattern(bad).findall(target))
+            hits = len(pattern(bad).findall(without_approved(target, bad, translations)))
             if hits:
                 findings.append(
                     {

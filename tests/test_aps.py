@@ -128,6 +128,60 @@ def test_upload_signed_s3_flow(server: FakeAps, tmp_path: Path, capsys: pytest.C
     assert json.loads(server.sent("POST", key_path)[0].data) == {"uploadKey": "UK"}
 
 
+def test_upload_requests_signed_urls_in_batches(
+    server: FakeAps, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(aps, "PART_SIZE", 1)  # one byte per part: 60 parts -> batches of 25, 25, 10
+    payload = bytes(range(60))
+    (tmp_path / "big.rvt").write_bytes(payload)
+    server.on("POST", "/oss/v2/buckets", (409, {"reason": "exists"}))
+    key_path = "/oss/v2/buckets/b/objects/big.rvt/signeds3upload"
+    urls = [f"https://s3.example.com/p{n}" for n in range(1, 61)]
+    server.on(
+        "GET",
+        key_path,
+        (200, {"uploadKey": "UK", "urls": urls[:25]}),
+        (200, {"uploadKey": "UK", "urls": urls[25:40]}),  # fewer than asked: ask again for the rest
+        (200, {"uploadKey": "UK", "urls": urls[40:50]}),
+        (200, {"urls": urls[50:]}),
+    )
+    for url in urls:
+        server.on("PUT", url, (200, b""))
+    server.on("POST", key_path, (200, {"objectId": "urn:adsk.objects:os.object:b/big.rvt"}))
+
+    assert aps.main(["upload", str(tmp_path / "big.rvt"), "--bucket", "b"], client=client()) == 0
+    queries = [
+        urllib.parse.parse_qs(urllib.parse.urlsplit(r.full_url).query) for r in server.sent("GET", key_path)
+    ]
+    assert [(q["firstPart"][0], q["parts"][0]) for q in queries] == [
+        ("1", "25"),
+        ("26", "25"),
+        ("41", "20"),
+        ("51", "10"),
+    ]
+    assert "uploadKey" not in queries[0] and all(q["uploadKey"] == ["UK"] for q in queries[1:])
+    puts = server.sent("PUT", "s3.example.com")
+    assert [p.full_url for p in puts] == urls
+    assert b"".join(p.data for p in puts) == payload
+    assert json.loads(server.sent("POST", key_path)[0].data) == {"uploadKey": "UK"}
+
+
+def test_upload_is_not_completed_without_all_urls(server: FakeAps, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(aps, "PART_SIZE", 1)
+    (tmp_path / "big.rvt").write_bytes(b"abc")
+    server.on("POST", "/oss/v2/buckets", (409, {"reason": "exists"}))
+    key_path = "/oss/v2/buckets/b/objects/big.rvt/signeds3upload"
+    server.on(
+        "GET",
+        key_path,
+        (200, {"uploadKey": "UK", "urls": ["https://s3.example.com/p1"]}),
+        (200, {"urls": []}),
+    )
+    server.on("PUT", "https://s3.example.com/p1", (200, b""))
+    assert aps.main(["upload", str(tmp_path / "big.rvt"), "--bucket", "b"], client=client()) == 2
+    assert not server.sent("POST", key_path)
+
+
 def test_upload_reports_other_bucket_errors(server: FakeAps, tmp_path: Path) -> None:
     (tmp_path / "a.ifc").write_text("x")
     server.on("POST", "/oss/v2/buckets", (400, {"reason": "invalid bucket key"}))
@@ -229,6 +283,18 @@ def test_graphql_region_header_and_errors(server: FakeAps, tmp_path: Path) -> No
     sent = server.sent("POST", "/aec/graphql")[0]
     assert sent.headers["Region"] == "AUS"
     assert json.loads(sent.data)["variables"] == {"id": "EG1"}
+
+
+def test_graphql_long_inline_query(server: FakeAps) -> None:
+    query = (
+        "query { hubs { results { id name "
+        + "alternativeIdentifiers { dataManagementAPIHubId } " * 10
+        + "} } }"
+    )
+    assert len(query) > 255  # longer than a file name may be
+    server.on("POST", "/aec/graphql", (200, {"data": {"hubs": {"results": []}}}))
+    assert aps.main(["graphql", query], client=aps.Client(token="USER", sleep=lambda s: None)) == 0
+    assert json.loads(server.sent("POST", "/aec/graphql")[0].data)["query"] == query
 
 
 def test_missing_credentials_exit_2(

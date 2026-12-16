@@ -6,7 +6,8 @@
 
 ``inspect`` reports page setup per section, heading and custom paragraph styles, headers
 and footers, document properties and placeholders still to fill ([Project name], {{...}},
-content controls), so a document can be written in the template's own styles.
+content controls that are empty or still show their placeholder text), so a document can
+be written in the template's own styles.
 ``check`` reviews a finished .docx: styles that are not in the template, headings faked
 with bold Normal text, skipped heading levels, empty headings and leftover placeholders.
 ``convert`` writes a .docx copy of a .dotx (python-docx cannot open .dotx).
@@ -17,6 +18,8 @@ Examples::
     uv run scripts/docx_template.py inspect template.docx --format json > template.json
     uv run scripts/docx_template.py check report.docx --template "Company Report.dotx"
     uv run scripts/docx_template.py convert "Company Report.dotx" base.docx
+
+Exit codes: 0 success (``check``: no findings), 1 ``check`` findings, 2 usage or read error.
 """
 
 from __future__ import annotations
@@ -39,6 +42,8 @@ PAPER = {(210, 297): "A4", (297, 420): "A3", (216, 279): "Letter", (148, 210): "
 
 def convert_dotx(source: Path, target: Path) -> Path:
     """Copy a .dotx to a .docx by switching the main content type."""
+    if target.exists() and target.resolve() == source.resolve():
+        raise ValueError(f"output must differ from the input: {target}")
     with zipfile.ZipFile(source) as zin, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
             data = zin.read(item.filename)
@@ -87,6 +92,16 @@ def placeholders(doc) -> list[dict]:
             for match in PLACEHOLDER.findall(paragraph.text):
                 found.append({"where": where, "text": match})
     for sdt in doc.element.body.iter(f"{W}sdt"):
+        props = sdt.find(f"{W}sdtPr")
+        if props is not None and (
+            props.find(f"{W}docPartObj") is not None or props.find(f"{W}docPartList") is not None
+        ):
+            continue  # building-block galleries: table of contents, page numbers, cover pages
+        content = sdt.find(f"{W}sdtContent")
+        text = "".join(t.text or "" for t in content.iter(f"{W}t")) if content is not None else ""
+        showing_placeholder = props is not None and props.find(f"{W}showingPlcHdr") is not None
+        if text.strip() and not showing_placeholder:
+            continue  # filled in
         alias = sdt.find(f"{W}sdtPr/{W}alias")
         tag = sdt.find(f"{W}sdtPr/{W}tag")
         name = alias if alias is not None else tag

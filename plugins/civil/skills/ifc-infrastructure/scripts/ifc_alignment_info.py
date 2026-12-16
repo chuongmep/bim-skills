@@ -14,7 +14,8 @@ lengths, minimum radius and grade range. Checks:
   tangency             a horizontal segment does not start in the direction the previous
                        one ends (LINE, CIRCULARARC and CLOTHOID; angles in radians)
   vertical-continuity  a vertical segment does not start where the previous one ends
-                       (distance along or height)
+                       (distance along or height; the height is checked after
+                       CONSTANTGRADIENT, PARABOLICARC and CIRCULARARC segments only)
   length-mismatch      horizontal and vertical layouts differ in length
 
 Examples::
@@ -79,6 +80,18 @@ def check_horizontal(name: str, segs: list, tol: float, findings: list) -> dict:
     }
 
 
+def vertical_rise(p) -> float | None:
+    """Height gained over a vertical segment, or None when it needs the full geometry."""
+    length, g1, g2 = p.HorizontalLength, p.StartGradient, p.EndGradient
+    if p.PredefinedType in ("CONSTANTGRADIENT", "PARABOLICARC"):
+        return length * (g1 + g2) / 2
+    if p.PredefinedType == "CIRCULARARC":
+        # On a circle the tangent angle t runs from atan(g1) to atan(g2); dx = R cos t dt and
+        # dz = R sin t dt, so rise / length = tan of the mean tangent angle (crest or sag).
+        return length * math.tan((math.atan(g1) + math.atan(g2)) / 2)
+    return None  # CLOTHOID and others: the end height is not checked
+
+
 def check_vertical(name: str, segs: list, tol: float, findings: list) -> dict:
     params = [s.DesignParameters for s in segs if s.DesignParameters]
     types = Counter(p.PredefinedType for p in params)
@@ -86,17 +99,19 @@ def check_vertical(name: str, segs: list, tol: float, findings: list) -> dict:
     for i, p in enumerate(params):
         if end is not None:
             dist, height = end
-            if abs(p.StartDistAlong - dist) > tol or abs(p.StartHeight - height) > tol:
+            if abs(p.StartDistAlong - dist) > tol or (
+                height is not None and abs(p.StartHeight - height) > tol
+            ):
+                ends_at = f"{dist:.3f}, {height:.3f}" if height is not None else f"{dist:.3f}, ?"
                 findings.append(
                     {
                         "rule": "vertical-continuity",
                         "detail": f"{name}: vertical segment {i + 1} starts at "
-                        f"({p.StartDistAlong:.3f}, {p.StartHeight:.3f}), previous ends at "
-                        f"({dist:.3f}, {height:.3f})",
+                        f"({p.StartDistAlong:.3f}, {p.StartHeight:.3f}), previous ends at ({ends_at})",
                     }
                 )
-        rise = p.HorizontalLength * (p.StartGradient + p.EndGradient) / 2  # exact for lines and parabolas
-        end = (p.StartDistAlong + p.HorizontalLength, p.StartHeight + rise)
+        rise = vertical_rise(p)
+        end = (p.StartDistAlong + p.HorizontalLength, None if rise is None else p.StartHeight + rise)
     grades = [g for p in params for g in (p.StartGradient, p.EndGradient)]
     return {
         "segments": dict(types),

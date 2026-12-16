@@ -68,6 +68,21 @@ def test_clean_model_passes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert "Findings (0)" in capsys.readouterr().out
 
 
+def test_block_definition_geometry_is_not_a_model_object(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = build_model(tmp_path / "blocks.3dm", tagged=True)
+    model = rhino3dm.File3dm.Read(str(path))
+    # untagged, far-away geometry that lives only inside a block definition
+    geometry = [rhino3dm.Point(rhino3dm.Point3d(20_000_000, 0, 0))]
+    assert model.InstanceDefinitions.Add("Door", "", "", "", rhino3dm.Point3d(0, 0, 0), geometry, []) >= 0
+    assert model.Write(str(path), 8)
+    assert tool.main([str(path), "--require-key", "IfcClass", "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["objects"] == 3 and info["blocks"] == ["Door"]
+    assert info["bounding_box"][3] == 5000
+
+
 def test_rejects_bad_input(tmp_path: Path) -> None:
     assert tool.main([str(tmp_path / "missing.3dm")]) == 2
     broken = tmp_path / "broken.3dm"

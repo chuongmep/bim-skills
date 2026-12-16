@@ -82,6 +82,11 @@ def read_tidp(path: Path) -> list[dict[str, str]]:
             raise InputError(f"{path.name}: missing required columns: {', '.join(missing)}")
         rows = []
         for line_no, row in enumerate(reader, start=2):
+            if None in row:  # DictReader keeps surplus fields under the key None
+                raise InputError(
+                    f"{path.name} line {line_no}: {len(row[None])} more field(s) than the header "
+                    "(an unquoted comma?)"
+                )
             clean = {(k or "").strip(): (v or "").strip() for k, v in row.items()}
             if not any(clean.values()):
                 continue

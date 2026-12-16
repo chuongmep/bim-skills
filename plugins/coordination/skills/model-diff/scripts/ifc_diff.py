@@ -65,13 +65,22 @@ def snapshot(model: ifcopenshell.file, classes: list[str], psets: bool) -> dict[
             rec["origin"] = [round(float(m[i][3]) * scale, 6) for i in range(3)]
         if psets:
             rec["props"] = {
-                f"{ps}.{k}": v
+                f"{ps}.{k}": _plain(v)
                 for ps, props in uel.get_psets(e).items()
                 for k, v in props.items()
-                if k != "id" and not isinstance(v, (dict, list))
+                if k != "id"
             }
         out[e.GlobalId] = rec
     return out
+
+
+def _plain(value: Any) -> Any:
+    """Enumerated, list, bounded, table and complex values: drop the nested ``id`` keys."""
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items() if k != "id"}
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    return value
 
 
 def _num_equal(a: Any, b: Any) -> bool:

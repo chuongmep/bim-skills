@@ -15,7 +15,9 @@ and header `x-ads-region: US` (or `EMEA`, `AUS`, ... as the OSS docs list).
 ## Upload (signed S3)
 
 1. `GET /oss/v2/buckets/{bucket}/objects/{key}/signeds3upload?parts=N&minutesExpiration=60`
-   returns `uploadKey` and `urls` (one per part).
+   returns `uploadKey` and `urls` (one per part). One request hands out at most 25 URLs:
+   for more parts ask again with `firstPart=26&parts=...&uploadKey=...` (same upload key),
+   and check you got one URL per part before completing. `aps.py upload` does this.
 2. `PUT` each part to its URL, no `Authorization` header. Parts are at least 5 MB except
    the last; ask for more URLs (`firstPart`) if they expire.
 3. `POST /oss/v2/buckets/{bucket}/objects/{key}/signeds3upload` with `{"uploadKey": "..."}`.
