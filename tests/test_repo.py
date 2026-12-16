@@ -57,3 +57,30 @@ def test_sample_model_has_planted_defects(sample_ifc: Path) -> None:
     assert model.by_type("IfcDuctSegment") and model.by_type("IfcBeam")
     chair = model.by_type("IfcFurniture")[0]
     assert not chair.ContainedInStructure
+
+
+def test_not_for_names_must_exist(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(validate, "ROOT", tmp_path)
+    skill = tmp_path / "plugins" / "p" / "skills" / "a-skill"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text(
+        "---\nname: a-skill\ndescription: Does a. Use when a. Not for b (b-skill) or c (gone-skill).\n---\n",
+        encoding="utf-8",
+    )
+    report = validate.Report()
+    validate.check_cross_references({"a-skill": skill}, {"b-skill"}, report)
+    assert len(report.warnings) == 1 and "gone-skill" in report.warnings[0]
+
+
+def test_stale_last_verified_warns(tmp_path: Path, monkeypatch) -> None:
+    from datetime import date
+
+    monkeypatch.setattr(validate, "ROOT", tmp_path)
+    skill = tmp_path / "plugins" / "p" / "skills" / "a"
+    (skill / "references").mkdir(parents=True)
+    (skill / "references" / "law.md").write_text("# Law\n\nLast verified: 2025-06.\n", encoding="utf-8")
+    report = validate.Report()
+    validate.check_freshness({"a": skill}, report, today=date(2026, 5, 1))
+    assert report.warnings == []
+    validate.check_freshness({"a": skill}, report, today=date(2026, 6, 1))
+    assert len(report.warnings) == 1 and "2025-06" in report.warnings[0]
