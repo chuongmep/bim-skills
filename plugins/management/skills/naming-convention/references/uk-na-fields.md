@@ -38,6 +38,10 @@ Delimiter: hyphen `-`. Only upper-case letters A-Z, digits and the hyphen. No sp
 | M3 | 3D model | VS | Visualisation |
 | MI | Minutes / action notes | | |
 
+Some project standards add further codes (for example CO, correspondence); whether a
+given code is in Table NA.2 of the edition you use is unverified here, so check the
+project information standard.
+
 ## Role codes
 
 | Code | Role | Code | Role |
@@ -54,31 +58,12 @@ Delimiter: hyphen `-`. Only upper-case letters A-Z, digits and the hyphen. No sp
 | | | Y | Specialist designer |
 | | | Z | General (non-disciplinary) |
 
-## Status (suitability) codes - metadata
+## Status (suitability) and revision codes - metadata
 
-| Code | Meaning | CDE state |
-|---|---|---|
-| S0 | Initial status / work in progress | WIP |
-| S1 | Suitable for coordination | Shared |
-| S2 | Suitable for information | Shared |
-| S3 | Suitable for review and comment | Shared |
-| S4 | Suitable for stage approval | Shared |
-| S6 | Suitable for PIM authorization | Shared |
-| S7 | Suitable for AIM authorization | Shared |
-| A1 ... An | Authorized and accepted (n = stage) | Published |
-| B1 ... Bn | Partially authorized and accepted, with comments | Published |
-| CR | As-constructed record | Published |
-
-S5 appears in older guidance but is withdrawn in current editions; do not use it on new
-projects unless the project standard requires it.
-
-## Revision codes - metadata
-
-| Pattern | Meaning |
-|---|---|
-| `P01.01`, `P01.02` | WIP versions |
-| `P01`, `P02` | Preliminary revisions (Shared) |
-| `C01`, `C02` | Contractual revisions (Published) |
+The UK NA status codes (Table NA.1), CDE states and revision convention live in the
+`iso-19650` skill (`references/process-and-cde.md`). The machine-readable copy used by
+the script is `status_rules` in `templates/naming-config.json`: keep it in step with the
+project's information standard.
 
 ## Examples
 

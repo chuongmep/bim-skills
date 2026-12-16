@@ -1,6 +1,6 @@
 ---
 name: naming-convention
-description: Validates and generates ISO 19650 information container names (for example PRJ1-ABC-ZZ-01-DR-A-0001) using the field structure of the UK National Annex - project, originator, volume/system, level/location, type, role, number - plus status/suitability and revision codes. Field code lists are configurable per project. Use when the user asks to check file names, drawing numbers, document numbering, a naming convention or naming standard, a document register, or to create the next drawing or model number.
+description: Validates and generates ISO 19650 information container names (for example PRJ1-ABC-ZZ-01-DR-A-0001) using the field structure of the UK National Annex - project, originator, volume/system, level/location, type, role, number - plus status/suitability and revision codes. Field code lists are configurable per project. Use when the user asks to check file names, drawing numbers, document numbering, a naming convention or naming standard, a document register, or to create the next drawing or model number, or to check status and revision codes in a document register. Not for element, type, level or room names inside an IFC model (see naming-convention-check).
 ---
 
 # ISO 19650 naming convention
@@ -21,7 +21,7 @@ PRJ1 - ABC - ZZ - 01 - DR - A - 0001
 ```
 
 Status/suitability (S0-S7, A, B, CR) and revision (P01, C01) are **metadata** on the
-container, not part of the name. Field codes and meanings:
+container, not part of the name; their meanings are in `iso-19650`. Field codes:
 [references/uk-na-fields.md](references/uk-na-fields.md).
 
 ## Validate names
@@ -32,12 +32,26 @@ uv run scripts/iso19650_name.py validate --file register.txt --format csv > nami
 uv run scripts/iso19650_name.py --config my-project.json validate --file register.txt
 ```
 
-File extensions (`.pdf`, `.ifc`, `.rvt`) are ignored. Exit code 1 if any name is invalid.
+Known file extensions (`.pdf`, `.ifc`, `.rvt` ..., list `extensions` in the config) are
+ignored; anything else after a dot, such as `.P01`, makes the name invalid. Exit code 1 if
+any name is invalid.
 To check every file in a folder, list it first:
 
 ```bash
 ls exports/ > register.txt      # PowerShell: Get-ChildItem exports -Name > register.txt
 ```
+
+## Check a document register (status and revision)
+
+```bash
+uv run scripts/iso19650_name.py validate --register register.csv \
+    --name-col container_name --status-col status --revision-col revision --format csv
+```
+
+Each row's name, status code and revision code are checked, and the pair must fit
+(`status_rules` in the config; UK NA defaults): S0 with WIP versions (`P01.01`),
+S1-S4/S6/S7 with preliminary revisions (`P01`), A1..An and CR with contractual revisions
+(`C01`), B1..Bn with preliminary revisions. S5 and unknown codes are rejected.
 
 ## Generate the next number
 
@@ -64,8 +78,9 @@ structure with local code lists. Always confirm the project's information standa
 
 ## Checking names in other places
 
-* Revit sheets/views and model file names: export lists from Revit (or use the
-  `coordination` plugin's naming check) and run `validate --file`.
+* Revit sheets/views and model file names: export lists from Revit and run
+  `validate --file`. Names of elements, types, levels and rooms inside a model are
+  checked by `naming-convention-check`.
 * CDE: most platforms can export a document register to CSV; pass the name column.
 
 ## Related skills

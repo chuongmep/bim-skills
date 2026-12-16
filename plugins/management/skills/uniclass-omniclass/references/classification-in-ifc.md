@@ -12,7 +12,11 @@ IfcRelAssociatesClassification          (links the reference to objects)
 ```
 
 * IFC4 / IFC4.3: the code is `IfcClassificationReference.Identification`.
-* IFC2X3: the code is `IfcClassificationReference.ItemReference`.
+* IFC2X3: the code is `IfcClassificationReference.ItemReference`. `IfcClassification`
+  needs `Source`, `Edition` and `Name`; `IfcRelAssociatesClassification` needs an
+  `OwnerHistory` and can only point to a reference (or notation), so the classification
+  itself cannot be linked to `IfcProject` as in IFC4. `ifcopenshell.api.classification`
+  helpers do not fill these for you in IFC2X3.
 * A reference can point to a parent reference (`ReferencedSource` = another
   `IfcClassificationReference`) to express the hierarchy; most tools write a flat list.
 * Assign to the **type** (`IfcWallType`) when all occurrences share the code; occurrences

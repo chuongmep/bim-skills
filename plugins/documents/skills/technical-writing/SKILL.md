@@ -21,12 +21,12 @@ of options loses the learner. Put each fact in one place and link to it.
 
 | Document | Must contain |
 |---|---|
-| README | What it is, who it is for, install, a minimal working example, where to go next, licence |
+| README | What it is, who it is for, install, a minimal working example, where to go next, licence. Start from [templates/readme.md](templates/readme.md) |
 | Installation guide | Supported platforms and versions, prerequisites, steps, verify, uninstall, common errors |
 | User guide | Tasks in the order users meet them, screenshots only where the UI is unclear |
 | API / CLI reference | Every endpoint or command: purpose, syntax, parameters (type, default, required), example, output, errors, exit codes |
 | Architecture / design doc | Context, goals and non-goals, components and data flow (`diagrams`), interfaces, alternatives considered, risks, open questions |
-| ADR | Context, decision, options, consequences, status, date; one decision per record |
+| ADR | Context, decision, options, consequences, status, date; one decision per record. Start from [templates/adr.md](templates/adr.md) |
 | Runbook | Trigger, impact, checks, step-by-step fix, rollback, escalation, verification |
 | Release notes | Per version: added, changed, fixed, removed, breaking changes with migration steps |
 
@@ -51,11 +51,18 @@ of options loses the learner. Put each fact in one place and link to it.
 
 ## 5. Review before publishing
 
+```bash
+npx -y markdownlint-cli2 "docs/**/*.md" README.md     # Markdown style
+lychee --offline docs/ README.md                      # internal links; drop --offline for web links
+# or: npx -y markdown-link-check README.md
+```
+
+* [ ] Every fenced command was run in a clean shell (new container or fresh virtual
+      environment), and the output shown is the real output pasted from that run
 * [ ] Followed by someone new to it, on a clean machine, without help
-* [ ] Every command and example runs as written; versions and paths are current
-* [ ] Matches the product's actual behaviour, names and defaults
+* [ ] Matches the product's actual behaviour, names and defaults; versions and paths are current
 * [ ] Prerequisites, errors and rollback covered
-* [ ] Links work; owner and last-reviewed date set
+* [ ] Link and lint checks pass; owner and last-reviewed date set
 
 ## Resources
 

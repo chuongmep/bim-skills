@@ -1,6 +1,6 @@
 ---
 name: meeting-notes
-description: Prepares and records meetings so decisions and actions are not lost - agenda with outcomes and time boxes, pre-reads, note-taking during the meeting, minutes with decisions, actions (owner, due date) and open issues, turning a transcript or rough notes into clean minutes, action logs carried between recurring meetings, and the follow-up email. Use when the user writes an agenda, takes or cleans up notes, summarises a meeting transcript or recording, writes minutes, or tracks actions across a meeting series. Not for long reports (document-writer) or composing other emails (email-writer).
+description: Prepares and records meetings so decisions and actions are not lost - agenda with outcomes and time boxes, pre-reads, note-taking during the meeting, minutes with decisions, actions (owner, due date) and open issues, turning a transcript or rough notes into clean minutes, action logs carried between recurring meetings, and the follow-up email. Use when the user writes an agenda, takes or cleans up notes, summarises a meeting transcript or recording, writes minutes, or tracks actions across a meeting series. Not for long reports (document-writer), composing other emails (email-writer) or BIM coordination and clash review meetings (coordination-meeting).
 ---
 
 # Meeting notes
@@ -29,7 +29,7 @@ D1  [what was decided, scope, condition]            - decided by [name/role]
 
 Actions
 #   Action (verb first)                 Owner     Due
-A1  Issue revised drawing set to ...    [name]    [date]
+A1  Send revised proposal to ...        [name]    [date]
 
 Discussion (only what the decisions and actions need)
 1. [topic] - [key points, options, reasons]

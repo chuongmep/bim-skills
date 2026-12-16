@@ -38,7 +38,7 @@ the XER and can clash with the receiver's database.
 |---|---|---|
 | Out-of-sequence progress | Retained logic, unless the contract says otherwise | Progress override hides logic problems |
 | Critical activities | Longest path | Total float ≤ 0 misleads with constraints and calendars |
-| Total float calculated as | Most critical | Shows the worst case of start and finish float |
+| Compute total float as | Smallest of Start Float and Finish Float | Shows the worst case of start and finish float (they differ with SS/FF lags and in-progress activities) |
 | Calendar for lags | Predecessor or 24-hour, as the specification says | Lags change with the calendar used |
 | Open ends | Report them; do not ignore | Use `schedule-quality-check` |
 

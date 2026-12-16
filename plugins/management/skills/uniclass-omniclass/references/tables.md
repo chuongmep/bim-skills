@@ -22,6 +22,10 @@ External walls). Deeper levels refine the parent.
 | RO | Roles | Project roles | Responsibility matrices |
 | PC | Properties and characteristics | Properties used to describe objects | Data templates |
 
+NBS adds and retires tables over time (a Materials table, prefix `Ma`, has been reported;
+unverified). Check the current table list at https://uniclass.thenbs.com before naming a
+table in a BEP or EIR.
+
 Examples verified on uniclass.thenbs.com (December 2026); NBS revises tables regularly,
 so re-check before use:
 

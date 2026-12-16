@@ -55,6 +55,8 @@ See {{container_name}} or Appendix B. Every MIDP deliverable has one accountable
 
 ### 3.4 Level of information need
 
+Build the matrix with the `lod-loin-guide` skill; reference the IDS files from `ids-authoring`.
+
 | Stage | Element group | Geometry | Alphanumeric | Documentation | Reference |
 |---|---|---|---|---|---|
 | {{stage}} | {{walls}} | {{detail, dimensionality, location, appearance}} | {{properties / Psets}} | {{documents}} | {{LOIN ref / IDS file}} |
@@ -94,8 +96,8 @@ See {{container_name}} or Appendix B. Every MIDP deliverable has one accountable
 
 | Exchange | Format and version | MVD / spec | Frequency | Recipient |
 |---|---|---|---|---|
-| Discipline models | IFC {{4 / 4.3}} | {{Reference View / Design Transfer View}} | {{weekly}} | {{all}} |
-| Issues | BCF {{2.1 / 3.0}} | - | as raised | {{all}} |
+| Discipline models | IFC {{4.3 ADD2 / 4 ADD2 TC1}} | {{Reference View}} | {{weekly}} | {{all}} |
+| Issues | BCF {{3.0 (2.1 if a tool requires it)}} | - | as raised | {{all}} |
 | Asset data | COBie {{version}} | - | handover | appointing party |
 | Drawings | PDF | - | per milestone | appointing party |
 

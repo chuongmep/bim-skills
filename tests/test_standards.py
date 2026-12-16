@@ -86,6 +86,46 @@ def test_custom_config(tmp_path: Path) -> None:
     assert naming.main(["--config", str(config_path), "validate", "ABC-001"]) == 1
 
 
+def test_dotted_revision_suffix_is_not_an_extension(capsys: pytest.CaptureFixture[str]) -> None:
+    config = naming.load_config(None)
+    assert not naming.validate_name("PRJ1-ABC-ZZ-01-DR-A-0001.P01", config)["valid"]
+    assert naming.validate_name("PRJ1-ABC-ZZ-01-DR-A-0001.PDF", config)["valid"]
+    assert naming.main(["validate", "PRJ1-ABC-ZZ-01-DR-A-0001.P01"]) == 1
+    capsys.readouterr()
+
+
+def test_register_checks_status_and_revision_pairing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    register = tmp_path / "register.csv"
+    register.write_text(
+        "container_name,title,status,revision\n"
+        "PRJ1-ABC-ZZ-01-DR-A-0001,Plan,S2,P02\n"  # ok
+        "PRJ1-ABC-ZZ-01-DR-A-0002,Plan,S0,P01.03\n"  # ok: WIP version
+        "PRJ1-ABC-ZZ-01-DR-A-0003,Plan,A2,C01\n"  # ok
+        "PRJ1-ABC-ZZ-01-DR-A-0004,Plan,B1,P03\n"  # ok: B keeps P revisions
+        "PRJ1-ABC-ZZ-01-DR-A-0005,Plan,A1,P02\n"  # A needs a C revision
+        "PRJ1-ABC-ZZ-01-DR-A-0006,Plan,S3,C01\n"  # shared with a contractual revision
+        "PRJ1-ABC-ZZ-01-DR-A-0007,Plan,S5,P01\n"  # S5 withdrawn
+        "PRJ1-ABC-ZZ-01-DR-A-0008,Plan,S1,X9\n",  # bad revision
+        encoding="utf-8",
+    )
+    args = ["validate", "--register", str(register), "--status-col", "status", "--revision-col", "revision"]
+    assert naming.main([*args, "--format", "json"]) == 1
+    results = {r["name"][-4:]: r for r in json.loads(capsys.readouterr().out)}
+    assert [k for k, r in results.items() if r["valid"]] == ["0001", "0002", "0003", "0004"]
+    assert "does not pair" in results["0005"]["errors"][0]
+    assert "does not pair" in results["0006"]["errors"][0]
+    assert "not an allowed status" in results["0007"]["errors"][0]
+    assert "not a valid revision" in results["0008"]["errors"][0]
+
+
+def test_register_missing_column_is_input_error(tmp_path: Path) -> None:
+    register = tmp_path / "register.csv"
+    register.write_text("name\nPRJ1-ABC-ZZ-01-DR-A-0001\n", encoding="utf-8")
+    assert naming.main(["validate", "--register", str(register)]) == 2
+
+
 # --- midp-tidp ----------------------------------------------------------------------
 
 
@@ -166,6 +206,40 @@ def test_midp_row_with_extra_fields_is_input_error(
     assert "extra.csv line 2" in capsys.readouterr().err
 
 
+def test_midp_dependency_and_production_checks(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "tidp.csv"
+    path.write_text(
+        "container_name,title,task_team,stage,production_start,planned_date,predecessor\n"
+        "PRJ1-ARC-ZZ-01-DR-A-0001,Plan | GA,ARC,3,2027-05-10,2027-05-01,\n"  # starts after delivery
+        "PRJ1-ARC-ZZ-01-DR-A-0002,Section,ARC,3,,2027-04-01,PRJ1-ARC-ZZ-01-DR-A-0001\n"  # pred later
+        "PRJ1-ARC-ZZ-01-DR-A-0003,Loop A,ARC,3,,2027-06-01,PRJ1-ARC-ZZ-01-DR-A-0004\n"
+        "PRJ1-ARC-ZZ-01-DR-A-0004,Loop B,ARC,,,2027-06-01,PRJ1-ARC-ZZ-01-DR-A-0003\n",  # no stage
+        encoding="utf-8",
+    )
+    assert midp.main([str(path), "--as-of", "2027-01-01", "--format", "json"]) == 1
+    titles = [i["title"] for i in json.loads(capsys.readouterr().out)["issues"]]
+    assert "Production starts after delivery: PRJ1-ARC-ZZ-01-DR-A-0001" in titles
+    assert "Predecessor planned after successor: PRJ1-ARC-ZZ-01-DR-A-0002" in titles
+    assert sum(t.startswith("Dependency cycle") for t in titles) == 1
+    assert "No milestone: PRJ1-ARC-ZZ-01-DR-A-0004" in titles
+
+    report = tmp_path / "midp.md"
+    midp.main([str(path), "--as-of", "2027-01-01", "--format", "md", "--output", str(report)])
+    assert "Plan \\| GA" in report.read_text(encoding="utf-8")
+
+
+def test_midp_output_in_input_folder_is_skipped(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    folder = tmp_path / "tidps"
+    folder.mkdir()
+    write_tidp(folder / "a.csv", ["PRJ1-ARC-ZZ-01-DR-A-0001,Plan,ARC,Ann,2027-05-01,,"])
+    out = folder / "midp.csv"
+    assert midp.main([str(folder), "--as-of", "2027-04-01", "--output", str(out)]) == 0
+    assert midp.main([str(folder), "--as-of", "2027-04-01", "--format", "json"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["issues"] == []
+    assert "skipping midp.csv" in captured.err
+
+
 # --- uniclass-omniclass -------------------------------------------------------------
 
 
@@ -191,10 +265,17 @@ def test_apply_mapping_writes_references(
     for element in model.by_type("IfcElement"):
         by_name.setdefault(element.Name, []).append(rows[element.GlobalId]["references"])
 
-    assert by_name["WAL-EXT-200-01"][0] == [
-        {"system": "Uniclass 2015", "code": "EF_25_10_25", "title": "External walls"}
-    ]
-    assert by_name["Wall"][0][0]["code"] == "EF_25_10"  # generic rule, name does not contain EXT
+    external = [{"system": "Uniclass 2015", "code": "EF_25_10_25", "title": "External walls"}]
+    assert by_name["WAL-EXT-200-01"][0] == external
+    # default target "auto": the code sits on the type WAL-EXT-200 and every occurrence inherits it
+    assert by_name["Wall"][0] == external
+    (wall_type,) = model.by_type("IfcWallType")
+    assert [
+        r.Identification for r in classify.ifcopenshell.util.classification.get_references(wall_type)
+    ] == ["EF_25_10_25"]
+    assert not classify.ifcopenshell.util.classification.get_references(
+        model.by_type("IfcWall")[0], should_inherit=False
+    )
     assert by_name["SLB-200-L2"][0][0]["code"] == "EF_30_20"
     assert by_name["Chair"][0] == []  # no rule for furniture
     assert len(model.by_type("IfcClassification")) == 1
@@ -256,3 +337,133 @@ def test_apply_same_code_in_two_systems_stays_separate(sample_ifc: Path, tmp_pat
     (wall_row,) = [r for r in classify.list_rows(model) if r["guid"] == wall.GlobalId]
     systems = {ref["system"] for ref in wall_row["references"]}
     assert systems == {"SystemA", "SystemB"}
+
+
+def test_apply_occurrences_matches_occurrence_names(sample_ifc: Path) -> None:
+    model = ifcopenshell.open(str(sample_ifc))
+    stats = classify.apply_mapping(model, classify.read_mapping(MAPPING), target="occurrences")
+    assert stats["types"] == 0
+    rows = {r["name"]: r for r in classify.list_rows(model)}
+    assert rows["WAL-EXT-200-01"]["references"][0]["code"] == "EF_25_10_25"
+    assert rows["Wall"]["references"][0]["code"] == "EF_25_10"  # generic rule, name has no EXT
+    assert not classify.ifcopenshell.util.classification.get_references(model.by_type("IfcWallType")[0])
+
+
+def test_apply_types_only_skips_untyped(sample_ifc: Path) -> None:
+    model = ifcopenshell.open(str(sample_ifc))
+    stats = classify.apply_mapping(model, classify.read_mapping(MAPPING), target="types")
+    assert stats["types"] == 1 and stats["classified"] == 4  # the four walls via their type
+    assert stats["untyped"] > 0  # slab, columns, beam, duct have no type
+    rows = {r["name"]: r for r in classify.list_rows(model)}
+    assert rows["SLB-200-L2"]["references"] == []
+
+
+def _ifc2x3_with_types(path: Path) -> Path:
+    """A schema-valid IFC2X3 file: owner history, project, storey, a typed wall and an untyped slab."""
+    import ifcopenshell.guid
+
+    model = ifcopenshell.file(schema="IFC2X3")
+    new = ifcopenshell.guid.new
+    person = model.createIfcPerson(FamilyName="Tester")
+    org = model.createIfcOrganization(Name="Org")
+    user = model.createIfcPersonAndOrganization(person, org)
+    app = model.createIfcApplication(org, "1", "Test", "test")
+    history = model.createIfcOwnerHistory(user, app, None, "ADDED", None, None, None, 0)
+    metre = model.createIfcSIUnit(None, "LENGTHUNIT", None, "METRE")
+    origin = model.createIfcAxis2Placement3D(model.createIfcCartesianPoint((0.0, 0.0, 0.0)), None, None)
+    context = model.createIfcGeometricRepresentationContext(None, "Model", 3, 1.0e-5, origin, None)
+    project = model.createIfcProject(
+        new(),
+        history,
+        "P",
+        RepresentationContexts=[context],
+        UnitsInContext=model.createIfcUnitAssignment([metre]),
+    )
+    storey = model.createIfcBuildingStorey(new(), history, "Level 1", CompositionType="ELEMENT")
+    model.createIfcRelAggregates(new(), history, RelatingObject=project, RelatedObjects=[storey])
+    wall_type = model.createIfcWallType(new(), history, "WAL-EXT-200", PredefinedType="STANDARD")
+    walls = [model.createIfcWallStandardCase(new(), history, f"W-{i}") for i in range(2)]
+    slab = model.createIfcSlab(new(), history, "SLB-01")
+    model.createIfcRelDefinesByType(new(), history, RelatedObjects=walls, RelatingType=wall_type)
+    model.createIfcRelContainedInSpatialStructure(
+        new(), history, RelatedElements=[*walls, slab], RelatingStructure=storey
+    )
+    model.write(str(path))
+    return path
+
+
+def _validation_errors(path: Path) -> list[str]:
+    import ifcopenshell.validate
+
+    logger = ifcopenshell.validate.json_logger()
+    ifcopenshell.validate.validate(str(path), logger)
+    return [
+        f"{s.get('attribute')}: {s.get('message')}" for s in logger.statements if s.get("level") != "info"
+    ]
+
+
+def test_apply_writes_valid_ifc2x3(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    source = _ifc2x3_with_types(tmp_path / "in2x3.ifc")
+    assert _validation_errors(source) == []
+    out = tmp_path / "out2x3.ifc"
+    args = ["apply", str(source), "--mapping", str(MAPPING), "--output", str(out), "--edition", "2024-07"]
+    assert classify.main(args) == 0
+    assert "3 elements classified (1 types written)" in capsys.readouterr().out
+    assert _validation_errors(out) == []
+
+    model = ifcopenshell.open(str(out))
+    (system,) = model.by_type("IfcClassification")
+    assert (system.Source, system.Edition, system.Name) == ("NBS", "2024-07", "Uniclass 2015")
+    rels = model.by_type("IfcRelAssociatesClassification")
+    assert rels and all(r.RelatingClassification.is_a("IfcClassificationReference") for r in rels)
+    assert all(r.OwnerHistory == model.by_type("IfcOwnerHistory")[0] for r in rels)
+    assert len(model.by_type("IfcOwnerHistory")) == 1  # reused, not duplicated
+    rows = {r["name"]: r["references"] for r in classify.list_rows(model)}
+    assert (
+        rows["W-0"]
+        == rows["W-1"]
+        == [{"system": "Uniclass 2015", "code": "EF_25_10_25", "title": "External walls"}]
+    )
+    assert rows["SLB-01"][0]["code"] == "EF_30_20"
+
+
+def test_apply_ifc2x3_without_owner_history_creates_one(tmp_path: Path, ifc2x3_model: Path) -> None:
+    model = ifcopenshell.open(str(ifc2x3_model))
+    classify.apply_mapping(model, classify.read_mapping(MAPPING))
+    (rel,) = model.by_type("IfcRelAssociatesClassification")
+    assert rel.OwnerHistory is not None and rel.OwnerHistory.is_a("IfcOwnerHistory")
+    (system,) = model.by_type("IfcClassification")
+    assert system.Source == "NBS" and system.Edition == "unknown"
+
+
+def test_apply_missing_mapping_is_input_error(sample_ifc: Path, tmp_path: Path) -> None:
+    out = tmp_path / "x.ifc"
+    args = ["apply", str(sample_ifc), "--mapping", str(tmp_path / "none.csv"), "--output", str(out)]
+    assert classify.main(args) == 2
+
+
+# --- freshness of legal and standards references ------------------------------------
+
+
+def test_legal_references_carry_a_recent_last_verified_date() -> None:
+    """Files that state laws or national-annex codes say when they were last checked.
+
+    A date older than six months only warns: the facts may still hold, but need a re-check.
+    """
+    import re
+    import warnings
+    from datetime import date
+
+    required = [
+        "vietnam-bim/references/legal-framework.md",
+        "vietnam-bim/SKILL.md",
+        "iso-19650/references/process-and-cde.md",
+    ]
+    today = date.today()
+    for relative in required:
+        text = (ROOT / SKILLS / relative).read_text(encoding="utf-8")
+        found = re.search(r"[Ll]ast verified:\s*(\d{4})-(\d{2})", text)
+        assert found, f"{relative} has no 'Last verified: YYYY-MM' line"
+        year, month = int(found.group(1)), int(found.group(2))
+        if (today.year - year) * 12 + today.month - month > 6:
+            warnings.warn(f"{relative}: last verified {year}-{month:02d}, re-check it", stacklevel=1)

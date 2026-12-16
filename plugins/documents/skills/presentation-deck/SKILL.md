@@ -75,11 +75,23 @@ Content rules:
 
 ## Step 4: check and hand over
 
-1. Render every slide to an image and look at each one. Check for overflowing text,
-   empty placeholders and substituted fonts (a substituted font means the template font
-   is missing).
-2. Check template compliance: only template layouts are used, and the logo and footer
-   come from the master.
+1. Run the check (exit 1 = findings): layouts not in the template, empty placeholders,
+   fonts outside the theme, sample slides left over, and text that probably overflows
+   (a rough estimate, so confirm it on the rendered slide).
+
+   ```bash
+   uv run scripts/template_inspect.py check deck.pptx --template template.potx
+   ```
+
+2. Render every slide to an image and look at each one, for overflow, overlaps and
+   substituted fonts (a substituted font means the template font is missing):
+
+   ```bash
+   soffice --headless --convert-to pdf deck.pptx        # LibreOffice
+   pdftoppm -png -r 80 deck.pdf slide                    # poppler: slide-01.png, ...
+   ```
+
+   Check that the logo and footer come from the master.
 3. Check that the numbers match their sources, and that dates and names are right.
 4. Hand over the file path, the template used, and the open points to confirm.
 

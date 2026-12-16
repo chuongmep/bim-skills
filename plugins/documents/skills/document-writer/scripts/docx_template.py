@@ -5,7 +5,7 @@
 """Inspect a company Word template (.docx/.dotx) and check a finished document against it.
 
 ``inspect`` reports page setup per section, heading and custom paragraph styles, headers
-and footers, document properties and placeholders still to fill ([Project name], {{...}},
+and footers, document properties and placeholders still to fill ([Project name], [CLIENT], {{...}},
 content controls that are empty or still show their placeholder text), so a document can
 be written in the template's own styles.
 ``check`` reviews a finished .docx: styles that are not in the template, headings faked
@@ -37,6 +37,14 @@ DOCUMENT_TYPE = b"wordprocessingml.document.main+xml"
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 EMU_PER_MM = 36000
 PLACEHOLDER = re.compile(r"\[[A-Z][^\]\n]{1,60}\]|\{\{[^}\n]{1,60}\}\}|<<[^>\n]{1,60}>>|\bTBC\b|\bXXX+\b")
+# A [bracketed] text counts as a placeholder only when it is in capitals ([CLIENT NAME]) or
+# names something to fill in ([Project name], [Date]); citations such as [ISO 9001] or
+# [Note] are left alone.
+FILL_WORDS = re.compile(
+    r"\b(name|date|insert|enter|add|tbc|tbd|todo|client|company|project|title|number|no\.|ref|"
+    r"address|amount|value|author|version|rev|description|details|text|here|x+)\b",
+    re.IGNORECASE,
+)
 PAPER = {(210, 297): "A4", (297, 420): "A3", (216, 279): "Letter", (148, 210): "A5"}
 
 
@@ -81,7 +89,17 @@ def all_paragraphs(doc):
                 yield from cell.paragraphs
 
 
-def placeholders(doc) -> list[dict]:
+def is_placeholder(text: str, ignore: list[re.Pattern]) -> bool:
+    if any(rx.search(text) for rx in ignore):
+        return False
+    if not text.startswith("["):
+        return True
+    inner = text[1:-1]
+    return bool(FILL_WORDS.search(inner)) or bool(re.fullmatch(r"[A-Z][A-Z _/-]+", inner))
+
+
+def placeholders(doc, ignore: list[re.Pattern] | None = None) -> list[dict]:
+    ignore = ignore or []
     found = []
     for where, paragraphs in [("body", all_paragraphs(doc))] + [
         (f"section {i} {part}", getattr(section, part).paragraphs)
@@ -90,7 +108,8 @@ def placeholders(doc) -> list[dict]:
     ]:
         for paragraph in paragraphs:
             for match in PLACEHOLDER.findall(paragraph.text):
-                found.append({"where": where, "text": match})
+                if is_placeholder(match, ignore):
+                    found.append({"where": where, "text": match})
     for sdt in doc.element.body.iter(f"{W}sdt"):
         props = sdt.find(f"{W}sdtPr")
         if props is not None and (
@@ -151,7 +170,7 @@ def inspect(path: Path) -> dict:
         }
 
 
-def check(path: Path, template: Path | None) -> list[dict]:
+def check(path: Path, template: Path | None, ignore: list[re.Pattern] | None = None) -> list[dict]:
     findings: list[dict] = []
     with tempfile.TemporaryDirectory() as tmp:
         allowed = None
@@ -192,7 +211,7 @@ def check(path: Path, template: Path | None) -> list[dict]:
                         "detail": f"bold {style} text, use a Heading style: {text[:60]}",
                     }
                 )
-        for item in placeholders(doc):
+        for item in placeholders(doc, ignore):
             findings.append(
                 {"rule": "placeholder-left", "paragraph": None, "detail": f"{item['where']}: {item['text']}"}
             )
@@ -213,10 +232,23 @@ def main(argv: list[str] | None = None) -> int:
     p_check.add_argument("file", type=Path)
     p_check.add_argument("--template", type=Path, help="template whose styles are allowed")
     p_check.add_argument("--format", choices=["table", "json"], default="table")
+    p_check.add_argument(
+        "--ignore-pattern",
+        action="append",
+        default=[],
+        help="regex for bracketed text that is not a placeholder, e.g. '^\\[ISO' (repeatable)",
+    )
     p_convert = sub.add_parser("convert", help="write a .docx copy of a .dotx")
     p_convert.add_argument("file", type=Path)
     p_convert.add_argument("output", type=Path)
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        ignore = [re.compile(rx) for rx in getattr(args, "ignore_pattern", [])]
+    except re.error as exc:
+        print(f"error: bad --ignore-pattern: {exc}", file=sys.stderr)
+        return 2
 
     for path in [args.file] + ([args.template] if getattr(args, "template", None) else []):
         if not path.is_file():
@@ -233,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "inspect":
             info = inspect(args.file)
         else:
-            findings = check(args.file, args.template)
+            findings = check(args.file, args.template, ignore)
     except Exception as exc:  # BadZipFile, python-docx package errors, malformed XML
         print(f"error: cannot read {args.file}: {exc}", file=sys.stderr)
         return 2

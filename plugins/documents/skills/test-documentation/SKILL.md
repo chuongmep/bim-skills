@@ -29,6 +29,9 @@ schedule, roles, tools, deliverables.
 
 ## 3. Test cases
 
+Start from [templates/test-cases.csv](templates/test-cases.csv) (one row per case) and
+list the requirements in [templates/traceability.csv](templates/traceability.csv).
+
 | Field | Rule |
 |---|---|
 | ID and title | `TC-<area>-<nnn>`; title states the behaviour: "Rejects export when no view is selected" |
@@ -42,6 +45,16 @@ schedule, roles, tools, deliverables.
 Cover the normal path, invalid input, boundaries (empty, maximum, units, special
 characters, large files), permissions, and recovery after errors. A tester other than
 the author must be able to run it without asking.
+
+### Check traceability
+
+```bash
+uv run scripts/traceability_check.py test-cases.csv --requirements traceability.csv --matrix matrix.csv
+```
+
+Exit 1 lists requirements with no test case, test cases with no or an unknown requirement,
+and duplicate IDs. `matrix.csv` gives each requirement its test cases, results and status
+(not covered, not run, failing, passed) for the summary report.
 
 ## 4. Bug report
 
@@ -61,7 +74,7 @@ One defect per report; reproduce it before filing; attach the smallest file that
 
 * Scope and build tested; deviations from the plan.
 * Metrics: cases planned, run, passed, failed, blocked; defects by severity and status;
-  requirement coverage from the traceability matrix.
+  requirement coverage from `matrix.csv`.
 * Open risks and known issues with workarounds.
 * Recommendation: release, release with conditions, or do not release, with reasons.
 

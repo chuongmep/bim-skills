@@ -1,6 +1,6 @@
 ---
 name: eir-air-oir
-description: Writes and reviews ISO 19650 information requirements for an appointing party - organizational (OIR), asset (AIR), project (PIR) and exchange information requirements (EIR) - and explains how they cascade into the AIM and PIM. Provides fill-in templates and turns requirements into measurable checks (LOIN tables, IDS specifications). Use when the user is a client, owner or information manager asking to define BIM requirements, write an EIR or employer's information requirements, an AIR for facility management, OIR, PIR, client BIM brief, or to review whether requirements are complete and testable.
+description: Writes and reviews ISO 19650 information requirements for an appointing party - organizational (OIR), asset (AIR), project (PIR) and exchange information requirements (EIR) - and explains how they cascade into the AIM and PIM. Provides fill-in templates and turns requirements into measurable checks (LOIN tables, IDS specifications). Use when the user is a client, owner or information manager asking to define BIM requirements, write an EIR or employer's information requirements, an AIR for facility management, OIR, PIR, client BIM brief, or to review whether requirements are complete and testable. Not for the BEP response (see bep-builder), LOD/LOIN matrices (see lod-loin-guide) or collecting asset register data (see fm-asset-data, cobie-handover).
 ---
 
 # Information requirements: OIR, AIR, PIR, EIR
@@ -61,8 +61,7 @@ Report reviews as a table: requirement ID, problem, severity, suggested rewrite.
 
 ## Pitfalls
 
-* "LOD 300/400" alone is ambiguous. Use LOIN tables or name the LOD specification
-  (for example BIMForum LOD Specification year) explicitly.
+* "LOD 300/400" alone is ambiguous: specify LOIN (see `lod-loin-guide`).
 * Copying a generic EIR without removing irrelevant BIM uses inflates cost.
 * Forgetting the security assessment (ISO 19650-5) for sensitive assets.
 * Not defining the coordinate system and units; this breaks federation later.
