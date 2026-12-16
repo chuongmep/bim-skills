@@ -5,11 +5,17 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
 ### Added
 
-* Install with `npx skills add chuongmep/bim-skills` (the open `skills` CLI) for any agent.
-  CI checks that the CLI finds every skill and installs them on Linux and Windows; the
-  release checks an install from the new tag.
+* planning: `primavera-p6` gains `references/resources.md` with open-source XER readers (MPXJ,
+  xerparser), minimal examples and the XER table layout; `scheduling-tools` lists xerparser.
+
+* programming: `pyrevit` covers the pyRevit Agent Runtime (MCP setup, tools, script contract,
+  guard errors, security) in `references/agent-runtime.md`, and more extension features (smart,
+  URL and invoke buttons, WPF windows, output charts, hooks, Routes, admin CLI) in
+  `references/extension-features.md`; resources gain the official docs.
 
 * programming: `dynamo` gains `references/resources.md`, curated links (official docs, Python
   nodes, Zero-Touch C# guides and repositories, DesignScript guides, packages, launchers,
@@ -18,6 +24,18 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 * 55 skills gain `references/resources.md`: 191 curated open-source repositories (SDKs,
   official samples, libraries, tools), linked from a new `## Resources` section in each
   SKILL.md.
+
+* 36 skills gain a "New projects (second half of 2026)" section in `references/resources.md`:
+  90 open-source repositories created since June 2026 (MCP servers for Revit, AutoCAD,
+  Navisworks, Archicad, SketchUp, P6; file readers; takeoff tools), screened for activity.
+
+## [0.2.0] - 2026-12-16
+
+### Added
+
+* Install with `npx skills add chuongmep/bim-skills` (the open `skills` CLI) for any agent.
+  CI checks that the CLI finds every skill and installs them on Linux and Windows; the
+  release checks an install from the new tag.
 
 * `validate_repo.py` rejects links in a skill's Markdown that point outside the skill
   folder, since skills are installed one by one.
