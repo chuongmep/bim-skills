@@ -5,6 +5,8 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
 Fixes from the full skill review of 2026-12-17 (20 P0, 89 P1, 205 P2, 100 P3 items). All
 plugins at 0.8.0.
 
