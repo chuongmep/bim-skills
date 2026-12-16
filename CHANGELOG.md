@@ -5,6 +5,13 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
+### Changed
+
+* CI and release: macOS runners removed from the installer matrices; GitHub-hosted macOS
+  runners were not being acquired and held runs in the queue.
+
 ### Added
 
 * 40 skills: the "New projects" section in `references/resources.md` now covers all of 2026
