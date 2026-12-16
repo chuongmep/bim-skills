@@ -58,6 +58,22 @@ description: Models and documents in Graphisoft Archicad to a BIM standard - tem
 3. Export only the elements needed (layer combination or filter), and check the file
    with the data and coordination plugins before you share it.
 
+## Automation (JSON / Python API)
+
+* Use **Tapir** (free add-on, Archicad 25-30): it adds 800+ commands to Archicad's JSON
+  API for elements, properties, classifications, attributes, views, layouts and issues.
+  Install it with the Tapir Installer, or from the Rhino Package Manager (`tapir`) for
+  Grasshopper.
+* Archicad answers JSON on `http://127.0.0.1:19723` (more instances: 19724, 19725, ...)
+  with a project open. Tapir commands go through `API.ExecuteAddOnCommand` with
+  `commandNamespace: "TapirCommand"`; the standard library (`urllib.request`) is enough.
+* For larger scripts use `multiconn_archicad` (Python 3.12+), the official typed client
+  for both Tapir and official commands.
+* Read before you write: run commands that delete or change with `"dryRun": true` first,
+  check `wouldDelete` / `wouldChange`, then run for real on a copy of the project.
+* AI assistants: the Tapir MCP server lets an agent call the commands directly; the
+  command list for writing scripts is at `https://archicad-api.com/commands.md`.
+
 ## Units
 
 * Set working units in *Options > Project Preferences > Working Units*, and check the units

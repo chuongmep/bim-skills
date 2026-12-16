@@ -7,7 +7,9 @@ maintained and matches your software version and license needs before depending 
 
 | Repository | Use |
 |---|---|
-| [ENZYME-APD/tapir-archicad-automation](https://github.com/ENZYME-APD/tapir-archicad-automation) | Archicad JSON/Python API automation toolkit |
+| [ENZYME-APD/tapir-archicad-automation](https://github.com/ENZYME-APD/tapir-archicad-automation) | Add-on with 800+ extra JSON commands, Python palette, Grasshopper plugin (MIT, weekly releases, AC 25-30) |
+| [SzamosiMate/multiconn_archicad](https://github.com/SzamosiMate/multiconn_archicad) | Official typed Python client for Tapir and Archicad JSON commands |
+| [SzamosiMate/tapir-archicad-MCP](https://github.com/SzamosiMate/tapir-archicad-MCP) | MCP server exposing Tapir commands to AI assistants |
 | [GRAPHISOFT/archicad-addon-cmake](https://github.com/GRAPHISOFT/archicad-addon-cmake) | Official CMake template for Archicad add-ons |
 
 ## Also useful

@@ -14,6 +14,10 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 * README: four badges instead of eleven.
 
+* modeling: `archicad` gains an "Automation (JSON / Python API)" section on Tapir (port,
+  `ExecuteAddOnCommand`, `multiconn_archicad`, `dryRun`, MCP server); resources add
+  multiconn_archicad and tapir-archicad-MCP.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added
