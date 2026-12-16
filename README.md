@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="bim-skills overview: 142 skills in 16 plugins, from modelling and coordination to construction, operations and the office" width="100%">
+<img src="docs/assets/banner.svg" alt="bim-skills: 140+ AI agent skills for BIM, AEC and the office" width="100%">
 
 <p>
   <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/chuongmep/bim-skills/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&labelColor=151515&color=b8281e"></a>
