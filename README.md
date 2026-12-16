@@ -13,7 +13,7 @@
 Query and fix IFC, write IDS, run QA/QC and clash detection, hand over BCF and COBie, plan to ISO 19650,
 from modelling to facility management, in any agent that reads [Agent Skills](https://agentskills.io).
 
-[Install](#install) · [Plugins](#plugins) · [Docs](docs/installation.md) · [Roadmap](docs/catalog.md)
+[Install](#install) · [Update](#update) · [Plugins](#plugins) · [Docs](docs/installation.md) · [Roadmap](docs/catalog.md)
 
 </div>
 
@@ -42,7 +42,7 @@ irm https://github.com/chuongmep/bim-skills/releases/latest/download/install.ps1
 ```
 
 The installer finds the agents on your machine and copies the skills into each one's
-skills folder. Run it again to update. Pick agents or plugins with `--agent` and `--plugin`
+skills folder. Pick agents or plugins with `--agent` and `--plugin`
 (`-Agent`, `-Plugin` on Windows), or install into a project with `--project`.
 
 | Agent | How |
@@ -52,6 +52,19 @@ skills folder. Run it again to update. Pick agents or plugins with `--agent` and
 | **Codex · Gemini CLI · Copilot · Cursor · OpenCode** | `npx skills add chuongmep/bim-skills -a codex`, or the installer, e.g. `… \| bash -s -- --agent codex --agent gemini` |
 
 Per-tool folders, options, offline install and uninstall: **[docs/installation.md](docs/installation.md)**.
+
+## Update
+
+Update the same way you installed. See what changed in [CHANGELOG.md](CHANGELOG.md).
+
+| Installed with | Update with |
+|---|---|
+| **`npx skills`** | `npx skills update -g` (user) or `npx skills update -p` (project) |
+| **Installer** | Run the install command again with the same options; bim-skills folders are replaced, other skills are left alone. Add `--version v0.5.0` (`-Version v0.5.0`) to pin a release |
+| **Claude Code plugin** | `/plugin marketplace update bim-skills`, then `/plugin update coordination@bim-skills` for each installed plugin, then restart Claude Code. Check versions with `/plugin` or `claude plugin list` |
+| **Claude.ai / Desktop** | Remove the old skill in *Customize > Skills*, then upload the new `<skill>.zip` from [Releases](https://github.com/chuongmep/bim-skills/releases/latest) |
+
+Restart your agent after updating so it loads the new skills.
 
 ## Plugins
 
