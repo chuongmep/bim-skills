@@ -98,3 +98,8 @@ OUT = walls
   show values in the project's display units. Convert in Python with `UnitUtils`; see
   `references/units.md` in the `revit-api` skill.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Official docs, Python nodes, Zero-Touch (C#) guides and repos, DesignScript, packages,
+launchers and courses: [references/resources.md](references/resources.md).

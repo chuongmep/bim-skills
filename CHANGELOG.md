@@ -11,6 +11,10 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
   CI checks that the CLI finds every skill and installs them on Linux and Windows; the
   release checks an install from the new tag.
 
+* programming: `dynamo` gains `references/resources.md`, curated links (official docs, Python
+  nodes, Zero-Touch C# guides and repositories, DesignScript guides, packages, launchers,
+  courses), partly from Awesome-Dynamo.
+
 * `validate_repo.py` rejects links in a skill's Markdown that point outside the skill
   folder, since skills are installed one by one.
 
