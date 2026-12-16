@@ -1,0 +1,91 @@
+"""Tests for the documents plugin office scripts (spreadsheet and glossary checks)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from conftest import load_script
+from docx import Document
+from openpyxl import Workbook
+
+xlsx = load_script("plugins/documents/skills/spreadsheet-builder/scripts/xlsx_check.py")
+glossary = load_script("plugins/documents/skills/translation-glossary/scripts/glossary_check.py")
+
+
+def make_workbook(path: Path, *, broken: bool) -> Path:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Calc"
+    ws.append(["Qty", "Rate", "Amount"])
+    for r in range(2, 8):
+        ws.append([r, 10, f"=A{r}*B{r}"])
+    ws["C8"] = "=SUM(C2:C7)"  # total below the block: different pattern, not a finding
+    if broken:
+        ws["C5"] = 42  # overwritten formula
+        ws["C6"] = "=A6*B5"  # wrong row
+        ws["D2"] = "#DIV/0!"
+        ws["E2"] = "='[Other.xlsx]Sheet1'!A1"
+    wb.save(path)
+    return path
+
+
+def test_xlsx_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = make_workbook(tmp_path / "broken.xlsx", broken=True)
+    assert xlsx.main([str(path), "--format", "json"]) == 1
+    found = {(f["rule"], f["cell"]) for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert ("constant-in-formulas", "C5") in found
+    assert ("inconsistent-formula", "C6") in found
+    assert ("error-value", "D2") in found
+    assert ("external-link", "E2") in found
+    assert not any(cell == "C8" for _, cell in found)
+
+
+def test_xlsx_clean(tmp_path: Path) -> None:
+    assert xlsx.main([str(make_workbook(tmp_path / "ok.xlsx", broken=False))]) == 0
+
+
+def test_xlsx_bad_input(tmp_path: Path) -> None:
+    assert xlsx.main([str(tmp_path / "missing.xlsx")]) == 2
+    bad = tmp_path / "bad.xlsx"
+    bad.write_text("x", encoding="utf-8")
+    assert xlsx.main([str(bad)]) == 2
+
+
+def write_glossary(path: Path) -> Path:
+    path.write_text(
+        "term,translation,avoid\n"
+        "bản vẽ thi công,shop drawing,construction drawing\n"
+        "chủ đầu tư,client,investor;owner\n"
+        "nhà thầu,contractor,\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_glossary_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    terms = write_glossary(tmp_path / "glossary.csv")
+    source = tmp_path / "source.md"
+    source.write_text("Chủ đầu tư phê duyệt bản vẽ thi công. Nhà thầu nộp hồ sơ.", encoding="utf-8")
+    doc = Document()
+    doc.add_paragraph("The investor approves the shop drawings.")
+    target = tmp_path / "target.docx"
+    doc.save(target)
+    args = [str(target), "--glossary", str(terms), "--source", str(source), "--format", "json"]
+    assert glossary.main(args) == 1
+    found = {(f["rule"], f["term"]) for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert ("avoided-term", "investor") in found
+    assert ("missing-translation", "contractor") in found
+    assert not any(term == "shop drawing" for _, term in found)
+
+
+def test_glossary_clean_and_bad_input(tmp_path: Path) -> None:
+    terms = write_glossary(tmp_path / "glossary.csv")
+    target = tmp_path / "target.txt"
+    target.write_text("The client and the contractor signed.", encoding="utf-8")
+    assert glossary.main([str(target), "--glossary", str(terms)]) == 0
+    assert glossary.main([str(tmp_path / "none.docx"), "--glossary", str(terms)]) == 2
+    bad = tmp_path / "bad.csv"
+    bad.write_text("wrong,headers\n", encoding="utf-8")
+    assert glossary.main([str(target), "--glossary", str(bad)]) == 2

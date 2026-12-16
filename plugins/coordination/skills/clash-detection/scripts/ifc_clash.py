@@ -1,0 +1,494 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
+# ///
+"""Clash detection for one or more IFC models with IfcOpenShell.
+
+Modes
+-----
+intersection  hard clashes: solids that overlap by more than ``--tolerance`` (m)
+clearance     soft clashes: solids closer than ``--clearance`` (m) to each other
+duplicates    elements of the same IFC class whose bounding boxes match within
+              ``--dup-tolerance`` (m): copy/paste errors, double-loaded links
+
+Selections
+----------
+``--a`` / ``--b`` take an IfcOpenShell selector query, e.g. ``"IfcBeam, IfcColumn"`` or
+``'IfcWall, Name="WAL-EXT-200-01"'``. ``--a-models`` / ``--b-models`` restrict a set to
+model files whose name matches a glob (``"*MEP*"``). Without ``--b`` the A set is
+checked against itself.
+
+``--config tests.json`` runs several named tests (see templates/clash-matrix.json in the
+clash-matrix skill and SKILL.md for the format).
+
+Examples::
+
+    uv run scripts/ifc_clash.py arch.ifc mep.ifc --a IfcBeam --b "IfcDuctSegment, IfcPipeSegment"
+    uv run scripts/ifc_clash.py model.ifc --mode clearance --clearance 0.05 --a IfcDuctSegment --b IfcSlab
+    uv run scripts/ifc_clash.py model.ifc --mode duplicates --format issues --output dup.json
+    uv run scripts/ifc_clash.py *.ifc --config clash-matrix.json --format issues --output clashes.json
+
+Exit codes: 0 no clashes, 1 clashes found, 2 usage or input error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import fnmatch
+import hashlib
+import json
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+MODES = ("intersection", "clearance", "duplicates")
+CLASH_TYPES = {0: "protrusion", 1: "pierce", 2: "collision", 3: "clearance"}
+# Elements that are never meaningful clash participants by default.
+ALWAYS_EXCLUDED = ("IfcOpeningElement", "IfcVirtualElement", "IfcSpace", "IfcAnnotation", "IfcGrid")
+DEFAULT_SEVERITY = {"intersection": "major", "clearance": "minor", "duplicates": "major"}
+
+
+class UsageError(Exception):
+    """Bad arguments, bad config or unreadable input."""
+
+
+@dataclass
+class Selection:
+    query: str | None = None  # selector query; None = all IfcElement
+    models: list[str] | None = None  # glob patterns on model file names; None = all
+
+
+@dataclass
+class ClashTest:
+    name: str
+    mode: str = "intersection"
+    a: Selection = field(default_factory=Selection)
+    b: Selection | None = None
+    tolerance: float = 0.002
+    clearance: float = 0.05
+    dup_tolerance: float = 0.001
+    severity: str | None = None
+    labels: list[str] = field(default_factory=list)
+
+
+@dataclass
+class LoadedModel:
+    path: Path
+    ifc: Any  # ifcopenshell.file
+
+    @property
+    def name(self) -> str:
+        return self.path.name
+
+
+def _log(msg: str) -> None:
+    print(msg, file=sys.stderr)
+
+
+# --------------------------------------------------------------------------- selection
+def select(models: list[LoadedModel], sel: Selection) -> list[tuple[LoadedModel, Any]]:
+    import ifcopenshell.util.selector
+
+    out: list[tuple[LoadedModel, Any]] = []
+    for m in models:
+        if sel.models and not any(fnmatch.fnmatch(m.name.lower(), p.lower()) for p in sel.models):
+            continue
+        if sel.query:
+            try:
+                elements = ifcopenshell.util.selector.filter_elements(m.ifc, sel.query)
+            except Exception as exc:  # selector raises various parser errors
+                raise UsageError(f"invalid selector query {sel.query!r}: {exc}") from exc
+        else:
+            elements = m.ifc.by_type("IfcElement")
+        for el in elements:
+            if any(el.is_a(c) for c in ALWAYS_EXCLUDED):
+                continue
+            if not getattr(el, "Representation", None):
+                continue
+            out.append((m, el))
+    return out
+
+
+# --------------------------------------------------------------------------- geometry
+class GeometryIndex:
+    """Triangulated geometry of selected elements: a clash tree plus world bounding boxes."""
+
+    def __init__(self) -> None:
+        import ifcopenshell.geom
+
+        self.tree = ifcopenshell.geom.tree()
+        self.bbox: dict[tuple[int, int], tuple[tuple[float, ...], tuple[float, ...], int]] = {}
+        self._done: set[tuple[int, int]] = set()
+
+    def add(self, model: LoadedModel, elements: list[Any]) -> None:
+        import ifcopenshell.geom
+        import ifcopenshell.util.shape
+
+        todo = [e for e in elements if (id(model.ifc), e.id()) not in self._done]
+        if not todo:
+            return
+        settings = ifcopenshell.geom.settings()
+        iterator = ifcopenshell.geom.iterator(settings, model.ifc, 1, include=todo)
+        if not iterator.initialize():
+            _log(f"warning: no geometry could be generated for {len(todo)} element(s) in {model.name}")
+            return
+        while True:
+            shape = iterator.get()
+            self.tree.add_element(shape)
+            matrix = ifcopenshell.util.shape.get_shape_matrix(shape)
+            verts = ifcopenshell.util.shape.get_vertices(shape.geometry)
+            if len(verts):
+                world = verts @ matrix[:3, :3].T + matrix[:3, 3]
+                lo, hi = world.min(axis=0), world.max(axis=0)
+                self.bbox[(id(model.ifc), shape.id)] = (
+                    tuple(float(x) for x in lo),
+                    tuple(float(x) for x in hi),
+                    int(len(verts)),
+                )
+            self._done.add((id(model.ifc), shape.id))
+            if not iterator.next():
+                break
+
+
+# --------------------------------------------------------------------------- results
+def _element_ref(model: LoadedModel, el: Any) -> dict[str, Any]:
+    return {
+        "guid": getattr(el, "GlobalId", None),
+        "ifc_class": el.is_a(),
+        "name": getattr(el, "Name", None),
+        "model": model.name,
+        "step_id": el.id(),
+    }
+
+
+def _clash_key(test: str, refs: list[dict[str, Any]]) -> str:
+    ids = sorted(f"{r['model']}:{r['guid']}" for r in refs)
+    return hashlib.sha1("|".join([test, *ids]).encode()).hexdigest()[:12]
+
+
+def run_test(test: ClashTest, models: list[LoadedModel], geo: GeometryIndex) -> list[dict[str, Any]]:
+    set_a = select(models, test.a)
+    set_b = select(models, test.b) if test.b else set_a
+    self_check = test.b is None
+    _log(f"[{test.name}] {test.mode}: A={len(set_a)} B={len(set_b)} element(s)")
+    if not set_a or not set_b:
+        return []
+
+    for m in models:
+        geo.add(m, [e for mm, e in set_a + set_b if mm is m])
+
+    if test.mode == "duplicates":
+        return _duplicates(test, set_a if self_check else set_a + set_b, geo)
+
+    # Map wrapper file pointers back to our models so multi-model results resolve correctly.
+    by_pointer = {m.ifc.wrapped_data.file_pointer(): m for m in models}
+    raw_a = [e for _, e in set_a]
+    raw_b = [e for _, e in set_b]
+    if test.mode == "intersection":
+        clashes = geo.tree.clash_intersection_many(raw_a, raw_b, tolerance=test.tolerance, check_all=True)
+    elif test.mode == "clearance":
+        clashes = geo.tree.clash_clearance_many(raw_a, raw_b, clearance=test.clearance, check_all=False)
+    else:
+        raise UsageError(f"unknown mode {test.mode!r}; choose from {', '.join(MODES)}")
+
+    results: list[dict[str, Any]] = []
+    seen: set[frozenset] = set()
+    for c in clashes:
+        ma, mb = by_pointer.get(c.a.file_pointer()), by_pointer.get(c.b.file_pointer())
+        if ma is None or mb is None:
+            continue
+        ea, eb = ma.ifc.by_id(c.a.id()), mb.ifc.by_id(c.b.id())
+        pair = frozenset({(ma.name, ea.id()), (mb.name, eb.id())})
+        if len(pair) < 2 or (self_check and pair in seen):
+            continue  # same element, or B-vs-A repeat of an A-vs-B self-check result
+        seen.add(pair)
+        p1, p2 = [float(x) for x in c.p1], [float(x) for x in c.p2]
+        refs = [_element_ref(ma, ea), _element_ref(mb, eb)]
+        results.append(
+            {
+                "test": test.name,
+                "mode": test.mode,
+                "clash_type": CLASH_TYPES.get(int(c.clash_type), str(c.clash_type)),
+                "distance": round(float(c.distance), 6),
+                "p1": p1,
+                "p2": p2,
+                "location": [round((a + b) / 2, 4) for a, b in zip(p1, p2, strict=False)],
+                "a": refs[0],
+                "b": refs[1],
+                "key": _clash_key(test.name, refs),
+                "severity": test.severity or DEFAULT_SEVERITY[test.mode],
+                "labels": list(test.labels),
+            }
+        )
+    return results
+
+
+def _duplicates(test: ClashTest, items: list[tuple[LoadedModel, Any]], geo: GeometryIndex) -> list[dict]:
+    tol = test.dup_tolerance
+    boxed = []
+    for m, el in items:
+        bb = geo.bbox.get((id(m.ifc), el.id()))
+        if bb:
+            boxed.append((bb[0][0], m, el, bb))
+    boxed.sort(key=lambda t: t[0])
+    results: list[dict[str, Any]] = []
+    seen: set[frozenset] = set()
+    for i, (x0, ma, ea, ba) in enumerate(boxed):
+        for x1, mb, eb, bb in boxed[i + 1 :]:
+            if x1 - x0 > tol:
+                break
+            if ea.is_a() != eb.is_a():
+                continue
+            if all(abs(p - q) <= tol for p, q in zip(ba[0] + ba[1], bb[0] + bb[1], strict=False)):
+                pair = frozenset({(ma.name, ea.id()), (mb.name, eb.id())})
+                if len(pair) < 2 or pair in seen:
+                    continue
+                seen.add(pair)
+                refs = [_element_ref(ma, ea), _element_ref(mb, eb)]
+                lo, hi = ba[0], ba[1]
+                results.append(
+                    {
+                        "test": test.name,
+                        "mode": "duplicates",
+                        "clash_type": "duplicate",
+                        "distance": 0.0,
+                        "p1": list(lo),
+                        "p2": list(hi),
+                        "location": [round((a + b) / 2, 4) for a, b in zip(lo, hi, strict=False)],
+                        "a": refs[0],
+                        "b": refs[1],
+                        "key": _clash_key(test.name, refs),
+                        "severity": test.severity or DEFAULT_SEVERITY["duplicates"],
+                        "labels": list(test.labels),
+                        "vertex_counts": [ba[2], bb[2]],
+                    }
+                )
+    return results
+
+
+def _pair(r: dict[str, Any]) -> frozenset:
+    return frozenset({(r["a"]["model"], r["a"]["step_id"]), (r["b"]["model"], r["b"]["step_id"])})
+
+
+def drop_clearance_repeats(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Drop clearance results for pairs already reported as hard clashes in any test."""
+    hard = {_pair(r) for r in results if r["mode"] == "intersection"}
+    return [r for r in results if r["mode"] != "clearance" or _pair(r) not in hard]
+
+
+def _label(ref: dict[str, Any]) -> str:
+    return f"{ref['ifc_class']} {ref['name'] or ref['guid']}"
+
+
+def to_issues(results: list[dict[str, Any]], models: list[LoadedModel]) -> dict[str, Any]:
+    issues = []
+    for n, r in enumerate(results, start=1):
+        a, b = r["a"], r["b"]
+        if r["mode"] == "duplicates":
+            description = f"Duplicate {a['ifc_class']}: identical bounding box (test '{r['test']}')"
+        elif r["mode"] == "clearance":
+            description = f"Clearance clash, distance {r['distance']:.3f} m (test '{r['test']}')"
+        else:
+            description = (
+                f"Hard clash ({r['clash_type']}), penetration {r['distance']:.3f} m (test '{r['test']}')"
+            )
+        issues.append(
+            {
+                "id": f"CL-{n:04d}",
+                "title": f"{_label(a)} x {_label(b)}",
+                "description": description,
+                "category": "clash",
+                "severity": r["severity"],
+                "status": "open",
+                "location": r["location"],
+                "elements": [a, b],
+                "labels": r["labels"],
+                "assigned_to": None,
+                "data": {
+                    "test": r["test"],
+                    "mode": r["mode"],
+                    "clash_type": r["clash_type"],
+                    "distance": r["distance"],
+                    "p1": r["p1"],
+                    "p2": r["p2"],
+                    "key": r["key"],
+                },
+            }
+        )
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": "coordination/clash-detection",
+        "generated": dt.datetime.now(dt.timezone.utc)
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z"),
+        "models": [m.name for m in models],
+        "issues": issues,
+    }
+
+
+def to_table(results: list[dict[str, Any]]) -> str:
+    if not results:
+        return "No clashes found."
+    head = ["#", "test", "type", "dist (m)", "A", "B", "location (m)"]
+    rows = []
+    for n, r in enumerate(results, 1):
+        a, b = r["a"], r["b"]
+        rows.append(
+            [
+                str(n),
+                r["test"],
+                r["clash_type"],
+                f"{r['distance']:.3f}",
+                f"{a['ifc_class']} {a['name'] or ''} [{a['model']}]",
+                f"{b['ifc_class']} {b['name'] or ''} [{b['model']}]",
+                "(" + ", ".join(f"{v:.2f}" for v in r["location"]) + ")",
+            ]
+        )
+    widths = [max(len(x) for x in col) for col in zip(head, *rows, strict=False)]
+    line = lambda cells: "  ".join(c.ljust(w) for c, w in zip(cells, widths, strict=False))  # noqa: E731
+    summary: dict[str, int] = {}
+    for r in results:
+        summary[r["test"]] = summary.get(r["test"], 0) + 1
+    out = [line(head), line(["-" * w for w in widths]), *[line(r) for r in rows], ""]
+    out += [f"{count} clash(es) in test '{name}'" for name, count in summary.items()]
+    return "\n".join(out)
+
+
+# --------------------------------------------------------------------------- config
+def _selection(raw: Any, where: str) -> Selection | None:
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        return Selection(query=raw)
+    if not isinstance(raw, dict):
+        raise UsageError(f"{where}: expected a selector string or an object with 'query'/'models'")
+    models = raw.get("models")
+    if isinstance(models, str):
+        models = [models]
+    return Selection(query=raw.get("query"), models=models)
+
+
+def load_config(path: Path) -> list[ClashTest]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise UsageError(f"cannot read config {path}: {exc}") from exc
+    raw_tests = data.get("tests") if isinstance(data, dict) else None
+    if not isinstance(raw_tests, list) or not raw_tests:
+        raise UsageError(f"{path}: expected an object with a non-empty 'tests' list")
+    defaults = data.get("defaults", {})
+    tests = []
+    for i, raw in enumerate(raw_tests):
+        if raw.get("enabled", True) is False:
+            continue
+        merged = {**defaults, **raw}
+        mode = merged.get("mode", "intersection")
+        if mode not in MODES:
+            raise UsageError(f"{path}: test #{i + 1} has unknown mode {mode!r}")
+        tests.append(
+            ClashTest(
+                name=merged.get("name") or f"test-{i + 1}",
+                mode=mode,
+                a=_selection(merged.get("a"), f"test #{i + 1} 'a'") or Selection(),
+                b=_selection(merged.get("b"), f"test #{i + 1} 'b'"),
+                tolerance=float(merged.get("tolerance", 0.002)),
+                clearance=float(merged.get("clearance", 0.05)),
+                dup_tolerance=float(merged.get("dup_tolerance", 0.001)),
+                severity=merged.get("severity"),
+                labels=list(merged.get("labels", [])),
+            )
+        )
+    return tests
+
+
+# --------------------------------------------------------------------------- CLI
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        description="Clash detection for IFC models (hard, clearance and duplicate checks).",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=__doc__.split("Examples::", 1)[1] if "Examples::" in __doc__ else None,
+    )
+    p.add_argument("models", nargs="+", type=Path, help="IFC file(s) to federate")
+    p.add_argument("--config", type=Path, help="JSON file with named clash tests (overrides --a/--b/--mode)")
+    p.add_argument("--mode", choices=MODES, default="intersection")
+    p.add_argument("--a", help="selector query for set A (default: all IfcElement)")
+    p.add_argument("--b", help="selector query for set B (default: A against itself)")
+    p.add_argument("--a-models", nargs="*", help="glob(s) of model file names for set A")
+    p.add_argument("--b-models", nargs="*", help="glob(s) of model file names for set B")
+    p.add_argument("--tolerance", type=float, default=0.002, help="intersection: min penetration in m")
+    p.add_argument("--clearance", type=float, default=0.05, help="clearance: required gap in m")
+    p.add_argument("--dup-tolerance", type=float, default=0.001, help="duplicates: bbox tolerance in m")
+    p.add_argument("--name", default=None, help="test name used in reports")
+    p.add_argument(
+        "--keep-overlaps",
+        action="store_true",
+        help="keep clearance results for pairs that are also hard clashes (dropped by default)",
+    )
+    p.add_argument("--format", choices=("table", "json", "issues"), default="table")
+    p.add_argument("--output", type=Path, help="write the report to this file instead of stdout")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        import ifcopenshell
+
+        models: list[LoadedModel] = []
+        for path in args.models:
+            if not path.is_file():
+                raise UsageError(f"model not found: {path}")
+            try:
+                models.append(LoadedModel(path, ifcopenshell.open(str(path))))
+            except Exception as exc:
+                raise UsageError(f"cannot open {path}: {exc}") from exc
+
+        if args.config:
+            tests = load_config(args.config)
+        else:
+            b = None
+            if args.b or args.b_models:
+                b = Selection(args.b, args.b_models)
+            tests = [
+                ClashTest(
+                    name=args.name or args.mode,
+                    mode=args.mode,
+                    a=Selection(args.a, args.a_models),
+                    b=b,
+                    tolerance=args.tolerance,
+                    clearance=args.clearance,
+                    dup_tolerance=args.dup_tolerance,
+                )
+            ]
+
+        geo = GeometryIndex()
+        results: list[dict[str, Any]] = []
+        for test in tests:
+            results.extend(run_test(test, models, geo))
+        if not args.keep_overlaps:
+            results = drop_clearance_repeats(results)
+    except UsageError as exc:
+        _log(f"error: {exc}")
+        return 2
+
+    if args.format == "table":
+        text = to_table(results)
+    elif args.format == "json":
+        text = json.dumps(results, indent=2)
+    else:
+        text = json.dumps(to_issues(results, models), indent=2)
+
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(text + "\n", encoding="utf-8")
+        _log(f"wrote {len(results)} result(s) to {args.output}")
+    else:
+        print(text)
+    return 1 if results else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

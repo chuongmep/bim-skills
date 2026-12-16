@@ -1,0 +1,2 @@
+id,key,title,test,area,severity,responsible,assigned_to,status,raised,due,closed,decision,bcf_guid,notes
+CG-0001,3f9a1c2b7d10,IfcBeam BEA-300x500-01 x IfcDuctSegment DUC-400x300-01,01 STR x HVAC (hard),"L1, B-2/3",critical,HVAC,,open,2026-12-16,2026-12-23,,,,example row: delete before use

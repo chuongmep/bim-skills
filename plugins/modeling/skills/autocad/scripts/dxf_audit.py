@@ -1,0 +1,185 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["ezdxf>=1.3"]
+# ///
+"""Audit a DXF drawing against common CAD standards (convert DWG to DXF first).
+
+Reports version, units, extents, layers, blocks, xrefs and entity counts, and flags:
+  units-unset        $INSUNITS is 0 (unitless)
+  objects-on-layer-0 model-space objects drawn on layer 0
+  layer-name         layer names that do not match --layer-pattern
+  unused-layers      layers with no objects anywhere (purge candidates)
+  unused-blocks      block definitions never inserted (purge candidates)
+  missing-xref       xref files that cannot be found next to the drawing
+  proxy-objects      proxy entities from vertical products or plug-ins
+  far-from-origin    geometry more than 10 km from 0,0
+  audit-errors       structural errors found by the ezdxf auditor
+
+Examples::
+
+    uv run scripts/dxf_audit.py plan.dxf
+    uv run scripts/dxf_audit.py plan.dxf --layer-pattern "^[A-Z]-[A-Z]{4}(-[A-Z0-9]{4})*$" --format json
+
+Exit codes: 0 no findings, 1 findings, 2 usage or read error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+FAR_M = 10_000.0
+# $INSUNITS code -> metres per drawing unit (common codes only)
+METRES = {1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1.0, 7: 1000.0}
+UNIT_NAMES = {
+    0: "unitless",
+    1: "inches",
+    2: "feet",
+    4: "millimetres",
+    5: "centimetres",
+    6: "metres",
+    7: "kilometres",
+}
+SYSTEM_LAYERS = {"0", "Defpoints"}
+
+
+def audit(path: Path, layer_pattern: str | None) -> dict:
+    import ezdxf
+    from ezdxf import bbox
+
+    doc = ezdxf.readfile(str(path))
+    auditor = doc.audit()
+    msp = doc.modelspace()
+    units = doc.header.get("$INSUNITS", 0)
+
+    used_layers: Counter[str] = Counter()
+    inserted: set[str] = set()
+    proxies = 0
+    by_type: Counter[str] = Counter()
+    for layout in doc.layouts:
+        for e in layout:
+            used_layers[e.dxf.layer] += 1
+            if layout.is_modelspace:
+                by_type[e.dxftype()] += 1
+            if e.dxftype() == "INSERT":
+                inserted.add(e.dxf.name)
+            if e.dxftype() == "ACAD_PROXY_ENTITY":
+                proxies += 1
+    user_blocks = [b for b in doc.blocks if not b.name.startswith("*") and not b.block.is_xref]
+    for block in user_blocks:  # nested inserts and layers used inside blocks
+        for e in block:
+            used_layers[e.dxf.layer] += 1
+            if e.dxftype() == "INSERT":
+                inserted.add(e.dxf.name)
+    xrefs = [
+        {"name": b.name, "path": b.block.dxf.get("xref_path", ""), "overlay": b.block.is_xref_overlay}
+        for b in doc.blocks
+        if b.block.is_xref
+    ]
+    layers = [
+        {
+            "name": la.dxf.name,
+            "objects": used_layers.get(la.dxf.name, 0),
+            "on": la.is_on(),
+            "frozen": la.is_frozen(),
+            "locked": la.is_locked(),
+        }
+        for la in doc.layers
+    ]
+    extents = bbox.extents(msp, fast=True)
+    ext = [list(extents.extmin), list(extents.extmax)] if extents.has_data else None
+
+    findings: list[dict] = []
+
+    def add(rule: str, detail: str) -> None:
+        findings.append({"rule": rule, "detail": detail})
+
+    if units == 0:
+        add("units-unset", "set INSUNITS (UNITS command) to the drawing unit")
+    on_zero = sum(1 for e in msp if e.dxf.layer == "0")
+    if on_zero:
+        add("objects-on-layer-0", f"{on_zero} model-space object(s) on layer 0")
+    if layer_pattern:
+        rx = re.compile(layer_pattern)
+        bad = [
+            la["name"]
+            for la in layers
+            if la["name"] not in SYSTEM_LAYERS and not rx.search(la["name"]) and "|" not in la["name"]
+        ]
+        if bad:
+            add("layer-name", f"{len(bad)} layer(s) break the standard: {', '.join(bad[:10])}")
+    unused = [
+        la["name"]
+        for la in layers
+        if la["objects"] == 0 and la["name"] not in SYSTEM_LAYERS and "|" not in la["name"]
+    ]
+    if unused:
+        add("unused-layers", f"{len(unused)}: {', '.join(unused[:10])}")
+    unused_blocks = [b.name for b in user_blocks if b.name not in inserted and not b.name.startswith("_")]
+    if unused_blocks:
+        add("unused-blocks", f"{len(unused_blocks)}: {', '.join(unused_blocks[:10])}")
+    for x in xrefs:
+        target = (path.parent / x["path"]) if x["path"] else None
+        if target is None or not (target.exists() or Path(x["path"]).exists()):
+            add("missing-xref", f"{x['name']} -> {x['path'] or '(no path)'}")
+    if proxies:
+        add("proxy-objects", f"{proxies} proxy entit(y/ies); explode or export to plain AutoCAD")
+    if ext and units in METRES:
+        reach = max(abs(v) for v in ext[0][:2] + ext[1][:2]) * METRES[units]
+        if reach > FAR_M:
+            add("far-from-origin", f"extents reach {reach / 1000:.1f} km from 0,0")
+    if auditor.has_errors:
+        add("audit-errors", f"{len(auditor.errors)} error(s) found by the auditor")
+
+    return {
+        "file": str(path),
+        "version": doc.dxfversion,
+        "units": UNIT_NAMES.get(units, f"code {units}"),
+        "extents": ext,
+        "entities": dict(by_type.most_common()),
+        "layers": layers,
+        "blocks": len(user_blocks),
+        "xrefs": xrefs,
+        "layouts": [lay.name for lay in doc.layouts if not lay.is_modelspace],
+        "findings": findings,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("drawing", type=Path, help=".dxf file")
+    parser.add_argument("--layer-pattern", help="regular expression every layer name must match")
+    parser.add_argument("--format", choices=["table", "json"], default="table")
+    args = parser.parse_args(argv)
+    if not args.drawing.is_file() or args.drawing.suffix.lower() != ".dxf":
+        print(
+            f"error: {args.drawing} is not an existing .dxf file (convert DWG with ODA File Converter)",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        info = audit(args.drawing, args.layer_pattern)
+    except Exception as exc:  # ezdxf.DXFStructureError, IOError, bad regex
+        print(f"error: cannot read {args.drawing}: {exc}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps(info, indent=2))
+    else:
+        print(f"{info['file']}: {info['version']}, {info['units']}, extents {info['extents']}")
+        print("Entities: " + ", ".join(f"{k} {v}" for k, v in info["entities"].items()))
+        print(
+            f"Layers {len(info['layers'])}, blocks {info['blocks']}, xrefs {len(info['xrefs'])}, "
+            f"layouts {', '.join(info['layouts']) or '-'}"
+        )
+        for f in info["findings"]:
+            print(f"  [{f['rule']}] {f['detail']}")
+        print(f"{len(info['findings'])} finding(s)")
+    return 1 if info["findings"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

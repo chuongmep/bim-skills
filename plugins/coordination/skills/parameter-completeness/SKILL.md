@@ -1,0 +1,71 @@
+---
+name: parameter-completeness
+description: Measures information completeness of IFC models against a JSON requirements list (per IFC class - required attributes and Pset properties, optional allowed values and regex patterns), reporting percent filled per class and per field plus a gap list or bim-skills issues JSON. Use when the user asks how complete the data in a model is, to check LOD/LOIN or EIR/AIR property requirements, COBie readiness, or which elements are missing parameters.
+---
+
+# Parameter completeness
+
+Answers "how much of the required information is filled in?" with percentages a
+project manager can track, plus the exact elements that are missing data.
+
+Use this when you need a fast, editable checklist. When the appointing party issues an
+IDS file, use `ids-validation` instead - IDS is the formal, exchangeable equivalent.
+
+## Run it
+
+From this skill folder:
+
+```bash
+uv run scripts/check_completeness.py model.ifc --requirements templates/requirements.json
+uv run scripts/check_completeness.py model.ifc --requirements req.json --format json -o completeness.json
+uv run scripts/check_completeness.py model.ifc --requirements req.json --format issues -o completeness-issues.json
+uv run scripts/check_completeness.py model.ifc --requirements req.json --min-percent 95   # gate
+```
+
+Exit `0` = all requirements met (or overall % reaches `--min-percent`), `1` = gaps,
+`2` = bad input.
+
+## Requirements file
+
+Start from [templates/requirements.json](templates/requirements.json):
+
+```json
+{
+  "name": "LOIN - Stage 4",
+  "requirements": [
+    {
+      "ifc_class": "IfcWall",
+      "attributes": ["Name"],
+      "properties": [
+        {"pset": "Pset_WallCommon", "name": "FireRating", "allowed": ["REI 60", "REI 120"]},
+        {"pset": "Qto_WallBaseQuantities", "name": "NetVolume"},
+        {"pset": "ePset_Project", "name": "AssetCode", "pattern": "^[A-Z]{2}\\d{4}$"}
+      ]
+    }
+  ]
+}
+```
+
+- `ifc_class` includes subclasses (`IfcWall` covers `IfcWallStandardCase`).
+- `attributes` are direct IFC attributes (`Name`, `Description`, `ObjectType`, `Tag`,
+  `LongName` on spaces).
+- `properties` read property sets **and** quantity sets, with type inheritance: a value
+  on the type counts for every occurrence.
+- Empty strings and `None` count as missing. `allowed` and `pattern` also validate
+  the value.
+
+## Building requirements from a LOIN table
+
+1. Take the LOIN / property matrix from the EIR or BEP for the current stage.
+2. Map each row to an IFC class and a `Pset_*`/`Qto_*` property. Prefer the standard
+   buildingSMART property sets; put project-specific data in one agreed custom set
+   (e.g. `ePset_Project`), never in `Pset_` names you invent.
+3. Add `allowed` lists only where values come from a controlled vocabulary.
+4. Run on the latest model and share the per-class table.
+
+## Reporting
+
+- Lead with the overall % and the worst three fields (lowest "filled" percentage).
+- Group gaps by field, not by element: "FireRating missing on 37 of 120 walls,
+  mostly on Level 03" is actionable; 37 rows are not.
+- Track the overall % per submission to show progress.

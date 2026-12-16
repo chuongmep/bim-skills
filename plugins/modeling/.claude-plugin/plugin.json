@@ -1,0 +1,16 @@
+{
+  "name": "modeling",
+  "version": "0.2.0",
+  "description": "Model authoring for BIM: native IFC modelling in Bonsai (BlenderBIM).",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "modeling",
+    "bonsai",
+    "blenderbim",
+    "ifc",
+    "authoring"
+  ]
+}

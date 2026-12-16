@@ -1,0 +1,73 @@
+---
+name: eir-air-oir
+description: Writes and reviews ISO 19650 information requirements for an appointing party - organizational (OIR), asset (AIR), project (PIR) and exchange information requirements (EIR) - and explains how they cascade into the AIM and PIM. Provides fill-in templates and turns requirements into measurable checks (LOIN tables, IDS specifications). Use when the user is a client, owner or information manager asking to define BIM requirements, write an EIR or employer's information requirements, an AIR for facility management, OIR, PIR, client BIM brief, or to review whether requirements are complete and testable.
+---
+
+# Information requirements: OIR, AIR, PIR, EIR
+
+## How they relate (ISO 19650-1, clause 5)
+
+```
+OIR  organizational information requirements   (why the organization needs information)
+ |-- AIR  asset information requirements        -> satisfied by the AIM (asset information model)
+ |-- PIR  project information requirements      -> key decisions during the project
+        \
+         EIR  exchange information requirements  (per appointment: what, when, how, to what level)
+                -> answered by the BEP, delivered through the MIDP/TIDP into the PIM
+                -> the PIM feeds the AIM at handover
+```
+
+* OIR and AIR live at organization / portfolio level and outlast any project.
+* PIR is project specific: the questions the client must answer at each decision point.
+* An EIR is written **per appointment** (client to lead appointed party, and again from a
+  lead appointed party to each of its appointed parties). It combines the relevant AIR
+  and PIR with the commercial, management and technical rules for that appointment.
+
+Templates: [templates/oir-template.md](templates/oir-template.md),
+[templates/air-template.md](templates/air-template.md),
+[templates/pir-template.md](templates/pir-template.md),
+[templates/eir-template.md](templates/eir-template.md).
+
+## Workflow: writing requirements
+
+1. **Start from purposes, not from BIM.** For each requirement ask "which decision or
+   activity uses this information?" If nobody uses it, drop it.
+2. **OIR**: list business functions (strategic planning, asset management, finance,
+   compliance, H&S) and the information each needs.
+3. **AIR**: per asset type, list the attributes operations needs (identity, location,
+   classification, manufacturer, warranty, maintenance, spares, condition), the source
+   (design, construction, commissioning) and the target system (CAFM/CMMS, GIS, ERP).
+4. **PIR**: per project stage / key decision point, list the questions and the evidence
+   needed (cost plan, area schedule, energy performance, compliance report).
+5. **EIR**: assemble the template sections; express information needs as **level of
+   information need** per stage and element group (EN ISO 7817-1: geometry,
+   alphanumeric, documentation). Wherever possible attach an IDS file so the requirement
+   is machine-checkable (see the `ids-authoring` skill in the `data` plugin).
+6. **Acceptance criteria**: state how each delivery is checked (IDS pass rate, clash
+   count, naming compliance, CDE status) and who accepts it.
+
+## Reviewing requirements: quality checklist
+
+| Check | Bad example | Good example |
+|---|---|---|
+| Purpose stated | "Provide a LOD 400 model" | "Provide door data so FM can plan maintenance: see AIR-DOOR-01" |
+| Measurable | "Model must be accurate" | "Element location tolerance +/- 25 mm relative to survey grid" |
+| Owner and timing | "Provide COBie" | "COBie (Facility, Floor, Space, Type, Component) at stage 6 handover, S7 then A6" |
+| Format and version | "IFC" | "IFC 4 ADD2 TC1, Reference View; IFC 4.3 for infrastructure" |
+| No solution lock-in without reason | "Use software X" | "Native files compatible with X version N or later (reason: client CAFM import)" |
+| Traceable | requirement with no ID | every requirement has an ID that the BEP compliance matrix can reference |
+
+Report reviews as a table: requirement ID, problem, severity, suggested rewrite.
+
+## Pitfalls
+
+* "LOD 300/400" alone is ambiguous. Use LOIN tables or name the LOD specification
+  (for example BIMForum LOD Specification year) explicitly.
+* Copying a generic EIR without removing irrelevant BIM uses inflates cost.
+* Forgetting the security assessment (ISO 19650-5) for sensitive assets.
+* Not defining the coordinate system and units; this breaks federation later.
+
+## Related skills
+
+`bep-builder` (the response to the EIR), `midp-tidp` (delivery planning),
+`naming-convention`, `uniclass-omniclass`, `iso-19650`.

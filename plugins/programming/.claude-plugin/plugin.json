@@ -1,0 +1,19 @@
+{
+  "name": "programming",
+  "version": "0.2.0",
+  "description": "Programming for AEC tools: Revit add-ins (Nice3point scaffold, correct Revit API C#, RevitLookup and RevitDBExplorer, TUnit tests, installers) and Rhino (RhinoCommon, rhino3dm, Rhino MCP).",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "programming",
+    "revit-api",
+    "csharp",
+    "nice3point",
+    "revitlookup",
+    "rhinocommon",
+    "rhino3dm",
+    "mcp"
+  ]
+}

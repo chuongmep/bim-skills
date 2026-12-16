@@ -1,0 +1,77 @@
+---
+name: sqlite-bim
+description: Turns IFC models into a SQLite database (elements, properties, quantities, materials, one row per value) and answers BIM questions with SQL - counts by class and storey, property completeness, value distributions, cross-model comparison and version-to-version change. Use when the user wants to analyse model data with SQL, build a dataset for Power BI, Databricks or pandas, or compare models or exports in tables. Not for single quick lookups in one model (ifc-query) or rule-based checking (coordination skills).
+---
+
+# SQLite for BIM data
+
+SQLite is the hand-off format of this plugin. Power BI (`powerbi-bim`) and Databricks
+(`databricks-bim`) both read what this skill produces.
+
+## 1. Export
+
+```bash
+uv run scripts/ifc_to_sqlite.py arch.ifc str.ifc mep.ifc -o project.sqlite
+uv run scripts/ifc_to_sqlite.py model.ifc -o model.sqlite --csv out/ --overwrite
+```
+
+| Table / view | Grain | Key columns |
+|---|---|---|
+| `models` | One row per file | `model` (the file stem), `schema`, `length_unit_m` |
+| `elements` | One row per element or spatial element | `model, guid`, `ifc_class`, `name`, `type_name`, `storey`, `storey_elevation` |
+| `properties` | One row per property value | `pset`, `name`, `value` (text), `num` (numeric or boolean as 0/1), `source` (instance/type) |
+| `quantities` | One row per quantity | `qset`, `name`, `value` in the model's own units |
+| `materials` | One row per element and material | `material` |
+| `v_counts`, `v_props` | Views | Counts by class and storey; elements joined to properties |
+
+Instance values override type values. Quantities are only as good as the exporter, so
+check that `Qto_*` sets exist before you trust a sum. Convert lengths with
+`models.length_unit_m`. Areas and volumes need the matching unit scale.
+
+## 2. Query recipes
+
+```sql
+-- Elements per class and storey
+SELECT ifc_class, storey, SUM(n) AS n FROM v_counts GROUP BY 1, 2 ORDER BY 1, 2;
+
+-- Completeness of one property, by class (share of elements with a non-empty value)
+SELECT e.ifc_class,
+       COUNT(*) AS elements,
+       SUM(p.value IS NOT NULL AND p.value <> '') AS filled,
+       ROUND(100.0 * SUM(p.value IS NOT NULL AND p.value <> '') / COUNT(*), 1) AS pct
+FROM elements e
+LEFT JOIN properties p ON p.model = e.model AND p.guid = e.guid
+     AND p.pset = 'Pset_WallCommon' AND p.name = 'FireRating'
+WHERE e.ifc_class = 'IfcWall'
+GROUP BY 1;
+
+-- Value distribution
+SELECT value, COUNT(*) FROM properties WHERE name = 'FireRating' GROUP BY 1 ORDER BY 2 DESC;
+
+-- Quantity takeoff (check units in models first)
+SELECT e.type_name, SUM(q.value) AS net_volume
+FROM quantities q JOIN elements e USING (model, guid)
+WHERE q.name = 'NetVolume' GROUP BY 1 ORDER BY 2 DESC;
+```
+
+**Version-to-version change:** export two issues to two databases, then:
+
+```sql
+ATTACH 'model_v2.sqlite' AS v2;
+SELECT 'removed' AS change, guid, ifc_class, name FROM elements
+ WHERE guid NOT IN (SELECT guid FROM v2.elements)
+UNION ALL
+SELECT 'added', guid, ifc_class, name FROM v2.elements
+ WHERE guid NOT IN (SELECT guid FROM elements);
+```
+
+Changes are tracked by GlobalId. Authoring tools that regenerate GUIDs on export make
+every element look new, so check this with a known unchanged element first.
+
+## 3. Rules
+
+* Make the output reproducible. Keep the export command, and record the model file names
+  and revisions in the report.
+* Report numbers with their unit and their denominator ("312 of 340 walls, 92%").
+* Large models: the export runs once, and queries are fast. For anything over a few
+  million rows, move to Databricks.

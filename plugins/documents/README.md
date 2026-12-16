@@ -1,0 +1,18 @@
+# documents
+
+Office work on an organisation's own templates: Word documents, PowerPoint decks, Excel workbooks, work emails, diagrams and glossary-checked translations, each with a final quality check.
+
+| Skill | What it does | Check script |
+|---|---|---|
+| [document-writer](skills/document-writer/SKILL.md) | Reports, proposals, procedures, policies, memos, specifications and minutes on the Word template | `docx_template.py` |
+| [presentation-deck](skills/presentation-deck/SKILL.md) | Decks on the PowerPoint template, one message per slide | `template_inspect.py` |
+| [spreadsheet-builder](skills/spreadsheet-builder/SKILL.md) | Workbooks with separate input, calculation and output sheets, formulas instead of typed numbers, and validation | `xlsx_check.py` |
+| [email-writer](skills/email-writer/SKILL.md) | Work emails in Vietnamese or English, by type, tone and pre-send check (drafts only) | – |
+| [diagrams](skills/diagrams/SKILL.md) | Flowcharts, swimlanes, org charts, timelines and architecture diagrams in Mermaid, with one visual language | – |
+| [translation-glossary](skills/translation-glossary/SKILL.md) | Translation with a glossary, in-place editing and locale rules | `glossary_check.py` |
+
+All skills are general purpose: nothing in them depends on BIM. The files themselves
+are built with Anthropic's Apache-2.0 document skills
+(`/plugin install document-skills@anthropic-agent-skills`).
+
+Install: `/plugin install documents@bim-skills`.

@@ -1,0 +1,34 @@
+{
+  "name": "Sample LOIN - technical design",
+  "description": "Minimum alphanumeric information per element class. Derive yours from the appointing party's EIR/AIR and the LOIN table in the BEP.",
+  "requirements": [
+    {
+      "ifc_class": "IfcWall",
+      "attributes": ["Name"],
+      "properties": [
+        {"pset": "Pset_WallCommon", "name": "IsExternal"},
+        {"pset": "Pset_WallCommon", "name": "LoadBearing"},
+        {"pset": "Pset_WallCommon", "name": "FireRating", "allowed": ["REI 30", "REI 60", "REI 90", "REI 120", "EI 60", "EI 120"]}
+      ]
+    },
+    {
+      "ifc_class": "IfcColumn",
+      "attributes": ["Name"],
+      "properties": [
+        {"pset": "Pset_ColumnCommon", "name": "LoadBearing"}
+      ]
+    },
+    {
+      "ifc_class": "IfcSpace",
+      "attributes": ["Name", "LongName"],
+      "properties": []
+    },
+    {
+      "ifc_class": "IfcDuctSegment",
+      "attributes": ["Name"],
+      "properties": [
+        {"pset": "Pset_DuctSegmentTypeCommon", "name": "Reference"}
+      ]
+    }
+  ]
+}

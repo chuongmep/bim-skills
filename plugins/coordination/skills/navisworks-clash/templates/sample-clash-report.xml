@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SYNTHETIC EXAMPLE. Hand-written to mirror the structure of a Navisworks Clash Detective
+  XML report (Report Format "XML"). It is not exported from a real project and Autodesk
+  does not publish the schema, so element names may differ slightly between versions.
+  Used by tests and as a reference for navisworks_xml_to_issues.py.
+-->
+<exchange units="m" filename="Federated-Model.nwf" filepath="C:\Projects\Sample">
+  <batchtest name="Coordination" internal_name="Coordination" units="m">
+    <clashtests>
+      <clashtest name="STR vs MEP" test_type="hard" status="ok" tolerance="0.010" merge_composites="1">
+        <linkage mode="none"/>
+        <left>
+          <clashselection selfintersect="0" primtypes="1">
+            <locator>lcop_selection_set_tree/STR - Beams and Columns</locator>
+          </clashselection>
+        </left>
+        <right>
+          <clashselection selfintersect="0" primtypes="1">
+            <locator>lcop_selection_set_tree/MEP - Ducts</locator>
+          </clashselection>
+        </right>
+        <rules/>
+        <summary total="2" new="1" active="1" reviewed="0" approved="0" resolved="0">
+          <testtype>Hard</testtype>
+          <teststatus>OK</teststatus>
+        </summary>
+        <clashresults>
+          <clashresult name="Clash1" guid="0f1b9e5a-1d2c-4a8e-9b51-000000000001" href="files\Clash1.jpg" status="new" distance="-0.300">
+            <description>Hard</description>
+            <resultstatus>New</resultstatus>
+            <clashpoint>
+              <pos3f x="5.000" y="2.850" z="2.750"/>
+            </clashpoint>
+            <gridlocation>B-2 : Level 1</gridlocation>
+            <createddate>
+              <date year="2026" month="12" day="10" hour="9" minute="30" second="0"/>
+            </createddate>
+            <clashobjects>
+              <clashobject>
+                <objectattribute>
+                  <name>Element ID</name>
+                  <value>412345</value>
+                </objectattribute>
+                <layer>Level 1</layer>
+                <pathlink>
+                  <node>File</node>
+                  <node>STR.ifc</node>
+                  <node>Level 1</node>
+                  <node>BEA-300x500-01</node>
+                </pathlink>
+                <smarttags>
+                  <smarttag><name>Item Name</name><value>BEA-300x500-01</value></smarttag>
+                  <smarttag><name>Item Type</name><value>IfcBeam</value></smarttag>
+                  <smarttag><name>IfcGUID</name><value>2eSZkOSunEBRS_XXWF$6df</value></smarttag>
+                </smarttags>
+              </clashobject>
+              <clashobject>
+                <objectattribute>
+                  <name>Element ID</name>
+                  <value>598311</value>
+                </objectattribute>
+                <layer>Level 1</layer>
+                <pathlink>
+                  <node>File</node>
+                  <node>MEP.ifc</node>
+                  <node>Level 1</node>
+                  <node>DUC-400x300-01</node>
+                </pathlink>
+                <smarttags>
+                  <smarttag><name>Item Name</name><value>DUC-400x300-01</value></smarttag>
+                  <smarttag><name>Item Type</name><value>IfcDuctSegment</value></smarttag>
+                </smarttags>
+              </clashobject>
+            </clashobjects>
+          </clashresult>
+          <clashgroup name="Riser shaft" guid="0f1b9e5a-1d2c-4a8e-9b51-0000000000g1" status="active">
+            <clashresults>
+              <clashresult name="Clash2" guid="0f1b9e5a-1d2c-4a8e-9b51-000000000002" status="active" distance="-0.015">
+                <description>Hard</description>
+                <resultstatus>Active</resultstatus>
+                <clashpoint>
+                  <pos3f x="1.200" y="4.400" z="2.900"/>
+                </clashpoint>
+                <gridlocation>A-3 : Level 1</gridlocation>
+                <assignedto>MEP Coordinator</assignedto>
+                <clashobjects>
+                  <clashobject>
+                    <pathlink><node>File</node><node>STR.ifc</node><node>SLB-200-L2</node></pathlink>
+                    <smarttags>
+                      <smarttag><name>Item Name</name><value>SLB-200-L2</value></smarttag>
+                      <smarttag><name>Item Type</name><value>IfcSlab</value></smarttag>
+                    </smarttags>
+                  </clashobject>
+                  <clashobject>
+                    <pathlink><node>File</node><node>MEP.ifc</node><node>PIP-DN100-07</node></pathlink>
+                    <smarttags>
+                      <smarttag><name>Item Name</name><value>PIP-DN100-07</value></smarttag>
+                      <smarttag><name>Item Type</name><value>IfcPipeSegment</value></smarttag>
+                    </smarttags>
+                  </clashobject>
+                </clashobjects>
+              </clashresult>
+            </clashresults>
+          </clashgroup>
+        </clashresults>
+      </clashtest>
+      <clashtest name="MEP clearance" test_type="clearance" status="ok" tolerance="0.050">
+        <summary total="1" new="0" active="0" reviewed="0" approved="0" resolved="1"/>
+        <clashresults>
+          <clashresult name="Clash1" guid="0f1b9e5a-1d2c-4a8e-9b51-000000000003" status="resolved" distance="0.030">
+            <description>Clearance</description>
+            <resultstatus>Resolved</resultstatus>
+            <clashpoint><pos3f x="7.000" y="1.000" z="2.700"/></clashpoint>
+            <clashobjects>
+              <clashobject>
+                <pathlink><node>File</node><node>MEP.ifc</node><node>CT-300-02</node></pathlink>
+                <smarttags>
+                  <smarttag><name>Item Name</name><value>CT-300-02</value></smarttag>
+                  <smarttag><name>Item Type</name><value>IfcCableCarrierSegment</value></smarttag>
+                </smarttags>
+              </clashobject>
+              <clashobject>
+                <pathlink><node>File</node><node>MEP.ifc</node><node>DUC-400x300-01</node></pathlink>
+                <smarttags>
+                  <smarttag><name>Item Name</name><value>DUC-400x300-01</value></smarttag>
+                  <smarttag><name>Item Type</name><value>IfcDuctSegment</value></smarttag>
+                </smarttags>
+              </clashobject>
+            </clashobjects>
+          </clashresult>
+        </clashresults>
+      </clashtest>
+    </clashtests>
+  </batchtest>
+</exchange>

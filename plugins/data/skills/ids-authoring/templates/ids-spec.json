@@ -1,0 +1,48 @@
+{
+  "title": "Example information requirements - architecture, Stage 4",
+  "version": "1.0",
+  "author": "info-manager@example.com",
+  "purpose": "Technical design model delivery",
+  "milestone": "Stage 4",
+  "specifications": [
+    {
+      "name": "Walls carry fire rating and external flag",
+      "identifier": "ARC-001",
+      "ifc_version": ["IFC4"],
+      "description": "Every wall states whether it is external and its fire resistance.",
+      "applicability": [{"entity": "IfcWall"}],
+      "requirements": [
+        {"property": "Pset_WallCommon.IsExternal", "datatype": "IfcBoolean"},
+        {"property": "Pset_WallCommon.FireRating", "datatype": "IfcLabel", "value": {"pattern": "(REI|EI) [0-9]+"}}
+      ]
+    },
+    {
+      "name": "Wall names follow the type-based convention",
+      "identifier": "ARC-002",
+      "ifc_version": ["IFC4"],
+      "applicability": [{"entity": "IfcWall"}],
+      "requirements": [
+        {"attribute": "Name", "value": {"pattern": "WAL-(EXT|INT)-[0-9]{3}-[0-9]{2}"}}
+      ]
+    },
+    {
+      "name": "Spaces have a long name",
+      "identifier": "ARC-003",
+      "ifc_version": ["IFC4"],
+      "occurs": "required",
+      "applicability": [{"entity": "IfcSpace"}],
+      "requirements": [
+        {"attribute": "LongName"}
+      ]
+    },
+    {
+      "name": "No building element proxies",
+      "identifier": "GEN-001",
+      "ifc_version": ["IFC4"],
+      "occurs": "prohibited",
+      "description": "Proxies hide the real element class; map them in the export settings.",
+      "applicability": [{"entity": "IfcBuildingElementProxy"}],
+      "requirements": []
+    }
+  ]
+}

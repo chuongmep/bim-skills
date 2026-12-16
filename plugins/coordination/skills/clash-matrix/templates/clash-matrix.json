@@ -1,0 +1,99 @@
+{
+  "schema": "bim-skills/clash-config@1",
+  "description": "Starter clash matrix for a building project. Copy it, then adjust the model globs ('models') to your file names and the tolerances to your BEP. Runs as-is with ifc_clash.py --config. Tests whose 'models' globs match no loaded file are skipped automatically.",
+  "defaults": {
+    "tolerance": 0.01,
+    "clearance": 0.05
+  },
+  "tests": [
+    {
+      "name": "01 STR x HVAC (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcBeam, IfcColumn, IfcSlab, IfcFooting, IfcMember"},
+      "b": {"query": "IfcDuctSegment, IfcDuctFitting, IfcAirTerminal"},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["STR", "HVAC"]
+    },
+    {
+      "name": "02 STR x PLU/FP (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcBeam, IfcColumn, IfcSlab, IfcFooting, IfcMember"},
+      "b": {"query": "IfcPipeSegment, IfcPipeFitting, IfcValve, IfcFireSuppressionTerminal"},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["STR", "PLU"]
+    },
+    {
+      "name": "03 STR x ELE (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcBeam, IfcColumn, IfcSlab, IfcMember"},
+      "b": {"query": "IfcCableCarrierSegment, IfcCableCarrierFitting, IfcLightFixture"},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["STR", "ELE"]
+    },
+    {
+      "name": "04 ARC x STR (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcDoor, IfcWindow, IfcStair, IfcRamp, IfcRailing, IfcCurtainWall"},
+      "b": {"query": "IfcBeam, IfcColumn, IfcMember"},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["ARC", "STR"]
+    },
+    {
+      "name": "05 ARC x MEP (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcDoor, IfcWindow, IfcStair, IfcCovering"},
+      "b": {"query": "IfcDuctSegment, IfcPipeSegment, IfcCableCarrierSegment"},
+      "tolerance": 0.01,
+      "severity": "minor",
+      "labels": ["ARC", "MEP"]
+    },
+    {
+      "name": "06 HVAC x PLU (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcDuctSegment, IfcDuctFitting"},
+      "b": {"query": "IfcPipeSegment, IfcPipeFitting"},
+      "tolerance": 0.005,
+      "severity": "major",
+      "labels": ["HVAC", "PLU"]
+    },
+    {
+      "name": "07 HVAC x ELE (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcDuctSegment, IfcDuctFitting"},
+      "b": {"query": "IfcCableCarrierSegment, IfcCableCarrierFitting"},
+      "tolerance": 0.005,
+      "severity": "major",
+      "labels": ["HVAC", "ELE"]
+    },
+    {
+      "name": "08 PLU x ELE (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcPipeSegment, IfcPipeFitting"},
+      "b": {"query": "IfcCableCarrierSegment, IfcCableCarrierFitting"},
+      "tolerance": 0.005,
+      "severity": "major",
+      "labels": ["PLU", "ELE"]
+    },
+    {
+      "name": "09 MEP x slab soffit (clearance 50 mm)",
+      "mode": "clearance",
+      "a": {"query": "IfcDuctSegment, IfcPipeSegment, IfcCableCarrierSegment"},
+      "b": {"query": "IfcSlab, IfcBeam"},
+      "clearance": 0.05,
+      "severity": "minor",
+      "labels": ["MEP", "STR", "clearance"]
+    },
+    {
+      "name": "10 Duplicates (all disciplines)",
+      "mode": "duplicates",
+      "a": {"query": "IfcElement"},
+      "dup_tolerance": 0.001,
+      "severity": "major",
+      "labels": ["model-health"]
+    }
+  ]
+}

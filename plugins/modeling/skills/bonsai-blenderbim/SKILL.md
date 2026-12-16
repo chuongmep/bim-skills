@@ -1,0 +1,70 @@
+---
+name: bonsai-blenderbim
+description: Guides native IFC authoring and editing in Bonsai (formerly BlenderBIM, the IfcOpenShell add-on for Blender) - installing, opening and saving IFC directly, spatial tree, types and classes, property sets, drawings and sheets, clash, IDS and BCF panels, and scripting Bonsai with Python. Use when the user works in Blender or Bonsai, wants a free/open-source IFC authoring tool, or asks how to do an IFC task in Bonsai.
+---
+
+# Bonsai (BlenderBIM)
+
+Bonsai edits **IFC natively**: the `.ifc` file is the document, there is no import or
+export step. Everything you change is an IfcOpenShell API call, so scripts written for
+the `ifc-edit` / `ifc-create` skills work inside Bonsai too.
+
+## Install
+
+Blender 4.2+ : *Edit > Preferences > Get Extensions*, search **Bonsai**, install
+(from the extensions.blender.org repository). For daily builds, add the repository
+`https://raw.githubusercontent.com/IfcOpenShell/bonsai_unstable_repo/main/index.json`
+(Preferences > Get Extensions > Repositories). Docs: <https://docs.bonsaibim.org/>.
+
+## Map of the interface (Properties editor tabs and BIM sidebar)
+
+| Task | Where |
+|---|---|
+| New project / open / save IFC | *File > New IFC Project*, *File > Open IFC Project*, Ctrl+S saves the IFC |
+| Spatial tree (site, building, storeys) | Project Overview tab > Spatial Decomposition |
+| Element class, predefined type, attributes | Object Information tab > IFC Class, Attributes |
+| Property sets and quantities | Object Information tab > Property Sets / Quantity Sets |
+| Types (create, assign, edit) | Type Manager (toolbar) / Object Information > Type |
+| Materials, layer sets, profiles | Object Information > Materials, Project Overview > Profiles |
+| Classification | Project Overview > Classifications |
+| Drawings, sheets, schedules | Drawings & Documents tab |
+| Clash detection | Quality & Coordination tab > Clash Detection (IfcClash) |
+| IDS validation | Quality & Coordination tab > Quality Control (IfcTester) |
+| BCF | Quality & Coordination tab > BCF |
+| Georeferencing | Project Overview > Georeferencing |
+| Costing, scheduling (5D, 4D) | Facility Management / Construction tabs |
+
+Use the *Tool* shelf (wall, slab, door, window, column, beam tools) instead of plain
+Blender meshes: plain meshes become `IfcBuildingElementProxy` with mesh geometry.
+
+## Scripting inside Bonsai
+
+```python
+import bonsai.tool as tool
+import ifcopenshell.api.pset, ifcopenshell.util.selector as S
+
+model = tool.Ifc.get()                      # the open IFC file
+for wall in S.filter_elements(model, "IfcWall, Pset_WallCommon.FireRating=NULL"):
+    pset = ifcopenshell.api.pset.add_pset(model, product=wall, name="Pset_WallCommon")
+    ifcopenshell.api.pset.edit_pset(model, pset=pset, properties={"FireRating": "REI 60"})
+obj = tool.Ifc.get_object(model.by_type("IfcWall")[0])   # IFC element -> Blender object
+element = tool.Ifc.get_entity(obj)                        # Blender object -> IFC element
+```
+
+Run scripts from Blender's Scripting workspace. Prefer `ifcopenshell.api` calls: Bonsai
+listens to them and keeps the Blender scene in sync. Editing Blender objects directly
+and then saving can lose IFC data.
+
+## Good uses
+
+* Fix an IFC from another tool without a licence for that tool (rename, reclassify
+  proxies, add Psets, delete elements).
+* Produce IDS, BCF and clash runs in an open-source toolchain.
+* Teach IFC: what you see in the panels is the schema.
+
+## Limits to tell users about
+
+* Large federated models (several GB) are slow; use it per discipline.
+* Drawing production works but needs more set-up than Revit/Archicad.
+* The UI changes between releases. If a panel is not where this table says, check the
+  documentation for the installed version.

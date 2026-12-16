@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate structure and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Validate marketplace, plugins and skills
+        run: uv run scripts/validate_repo.py
+      - name: Ruff lint
+        run: uv run --group dev ruff check .
+      - name: Ruff format
+        run: uv run --group dev ruff format --check .
+
+  test:
+    name: Tests (Python ${{ matrix.python }}, ${{ matrix.os }})
+    needs: validate
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run tests
+        run: uv run --group dev pytest
+
+  standalone-scripts:
+    name: Scripts run standalone with uv (PEP 723)
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Every script answers --help in its own environment
+        run: |
+          set -e
+          for script in plugins/*/skills/*/scripts/*.py; do
+            echo "::group::$script"
+            uv run --no-project "$script" --help > /dev/null
+            echo "::endgroup::"
+          done
+      - name: Smoke-test on the sample model
+        run: |
+          uv run --no-project plugins/data/skills/ifc-query/scripts/ifc_summary.py examples/sample-model.ifc
+          uv run --no-project plugins/coordination/skills/clash-detection/scripts/ifc_clash.py examples/sample-model.ifc --help
+
+  package:
+    name: Package skills
+    needs: [test, standalone-scripts]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run scripts/package_skills.py --bundle dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skills
+          path: |
+            dist/skills/*.zip
+            dist/bim-skills.zip
+            dist/bim-skills.tar.gz
+
+  installer:
+    name: Installers (${{ matrix.os }})
+    needs: package
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: skills
+          path: bundle
+      - name: install.sh from the clone and from the bundle
+        if: runner.os != 'Windows'
+        run: |
+          bash -n install.sh
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME/.codex"
+          bash install.sh                                 # auto-detects codex
+          test -f "$HOME/.agents/skills/ifc-query/SKILL.md"
+          mkdir -p "$RUNNER_TEMP/b" && tar -xzf bundle/bim-skills.tar.gz -C "$RUNNER_TEMP/b"
+          bash install.sh --source "$RUNNER_TEMP/b" --agent all --plugin data
+          test -f "$HOME/.gemini/skills/ifc-query/SKILL.md"
+          test ! -e "$HOME/.gemini/skills/clash-detection"
+          bash install.sh --agent gemini --uninstall
+          test ! -e "$HOME/.gemini/skills/ifc-query"
+      - name: install.ps1 from the clone and from the bundle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $repo = (Get-Location).Path
+          $dir = Join-Path $env:RUNNER_TEMP "proj"; New-Item -ItemType Directory $dir | Out-Null; Set-Location $dir
+          & "$repo\install.ps1" -Project -Agent claude,codex
+          if (-not (Test-Path ".claude\skills\ifc-query\SKILL.md")) { throw "claude install failed" }
+          Expand-Archive "$repo\bundle\bim-skills.zip" "$env:RUNNER_TEMP\b"
+          & "$repo\install.ps1" -Project -Agent copilot -Plugin data -Source "$env:RUNNER_TEMP\b"
+          if (-not (Test-Path ".github\skills\ifc-query\SKILL.md")) { throw "copilot install failed" }
+          if (Test-Path ".github\skills\clash-detection") { throw "plugin filter failed" }
+          & "$repo\install.ps1" -Project -Agent claude -Uninstall
+          if (Test-Path ".claude\skills\ifc-query") { throw "uninstall failed" }
+          # Windows PowerShell 5.1 parses it too (irm | iex path)
+          powershell -NoProfile -Command "`$null = [scriptblock]::Create((Get-Content -Raw '$repo\install.ps1'))"

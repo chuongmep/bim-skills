@@ -1,0 +1,69 @@
+---
+name: naming-convention-check
+description: Checks names in IFC models against project naming rules - element, type, storey and space names by IFC class with regular expressions, uniqueness, and the ISO 19650 information-container file name - and reports violations as a table, JSON or bim-skills issues JSON. Use when the user asks to check naming conventions, BEP naming compliance, file naming, type naming, or room/level names in an .ifc model.
+---
+
+# Naming convention check
+
+Naming rules live in the BIM Execution Plan (BEP). This skill turns them into a JSON
+rules file and checks a model against it.
+
+## Run it
+
+From this skill folder:
+
+```bash
+uv run scripts/check_names.py model.ifc --rules templates/naming-rules.json
+uv run scripts/check_names.py model.ifc --rules rules.json --report-unmatched
+uv run scripts/check_names.py model.ifc --rules rules.json --format issues -o naming-issues.json
+```
+
+Exit `0` = compliant, `1` = violations, `2` = bad input or invalid rules file.
+
+## Rules file
+
+Start from [templates/naming-rules.json](templates/naming-rules.json).
+
+```json
+{
+  "name": "Project naming rules v1",
+  "file_name": {"pattern": "^...$", "description": "ISO 19650-2 container name"},
+  "rules": [
+    {"ifc_class": "IfcWallType", "pattern": "^WAL-(EXT|INT)-\\d{3}$"},
+    {"ifc_class": "IfcWall", "pattern": "^WAL-(EXT|INT)-\\d{3}-\\d{2}$",
+     "description": "WAL-<EXT|INT>-<thickness mm>-<nn>", "severity": "minor", "unique": false}
+  ]
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `ifc_class` | IFC class; subclasses match too unless `"include_subtypes": false` |
+| `pattern` | Python regex, must match the **whole** name |
+| `description` | human-readable form, shown as "expected" in the report |
+| `severity` | `critical`, `major`, `minor` (default) or `info` |
+| `unique` | flag names used by more than one entity of this rule |
+| `file_name` | optional rule for the model file name (without extension) |
+
+The **first** matching rule wins: list `IfcWallType` before `IfcWall`, and
+`IfcWallStandardCase` (IFC2X3) before `IfcWall`. Entities without a rule are not
+checked; `--report-unmatched` lists their classes so gaps in the rules are visible.
+
+## Writing rules from a BEP
+
+1. Collect the naming table from the BEP (file names, types, rooms, levels, views).
+2. Convert each field to a regex token: fixed codes become alternations
+   (`(EXT|INT)`), numbers become `\d{n}`, free text becomes `[A-Za-z0-9 ]+`.
+3. Test each regex on a handful of real names before running the full check.
+4. For ISO 19650-2 container names (UK National Annex form), the template pattern is
+   `Project-Originator-Volume-Level-Type-Role-Number`. Use the `naming-convention`
+   skill in `planning` for the field codes.
+
+## Interpreting results
+
+- Many violations from one class usually mean one wrong exporter mapping (for example
+  Revit exports `Family:Type:ID` as Name). Report the pattern, not 500 rows.
+- Revit's default IFC Name is `Family Name:Type Name:Element ID`; if the BEP expects
+  a different name, the exporter needs a parameter mapping or `IfcName` parameter.
+- Duplicate names of instances are often acceptable (e.g. many identical doors). Use
+  `unique` only where the BEP demands it (rooms, columns with grid marks, equipment tags).

@@ -1,0 +1,43 @@
+"""Repository-level checks: structure validator, packaging, sample model."""
+
+from __future__ import annotations
+
+import zipfile
+from pathlib import Path
+
+import ifcopenshell
+from conftest import load_script
+
+validate = load_script("scripts/validate_repo.py")
+package = load_script("scripts/package_skills.py")
+
+
+def test_repository_is_valid(capsys) -> None:
+    code = validate.main([])
+    output = capsys.readouterr().out
+    assert code == 0, output
+
+
+def test_every_skill_packages_with_skill_md_at_top(tmp_path: Path) -> None:
+    assert package.main(["--out", str(tmp_path)]) == 0
+    archives = sorted(tmp_path.glob("*.zip"))
+    assert len(archives) >= 20
+    for archive in archives:
+        with zipfile.ZipFile(archive) as zf:
+            names = zf.namelist()
+        assert f"{archive.stem}/SKILL.md" in names, archive.name
+        assert not any("__pycache__" in n for n in names)
+
+
+def test_package_rejects_unknown_plugin(tmp_path: Path) -> None:
+    assert package.main(["--plugin", "does-not-exist", "--out", str(tmp_path)]) == 2
+
+
+def test_sample_model_has_planted_defects(sample_ifc: Path) -> None:
+    model = ifcopenshell.open(str(sample_ifc))
+    names = [w.Name for w in model.by_type("IfcWall")]
+    assert "Wall" in names
+    assert [c.Name for c in model.by_type("IfcColumn")].count("COL-300x300-01") == 2
+    assert model.by_type("IfcDuctSegment") and model.by_type("IfcBeam")
+    chair = model.by_type("IfcFurniture")[0]
+    assert not chair.ContainedInStructure

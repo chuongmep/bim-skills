@@ -1,0 +1,64 @@
+---
+name: civil3d
+description: Models civil and site works in Autodesk Civil 3D - drawing set-up and coordinate system, points and description keys, surfaces (TIN from points, breaklines, boundaries), alignments, profiles and assemblies, corridors and sections, grading and feature lines, gravity and pressure pipe networks, data shortcuts between drawings, quantity takeoff, and exchange through LandXML, IFC and DWG - with a LandXML check script. Use when the user designs roads, site grading, drainage or utilities in Civil 3D, structures a Civil 3D project, or exchanges civil data with other tools. Not for IFC 4.3 rules (infrastructure plugin) or plain drafting (autocad).
+---
+
+# Civil 3D
+
+## Project structure
+
+* **Coordinate system first:** set it with the `MAPCSASSIGN` command or *Drawing Settings*
+  (EPSG/zone) before you import survey data. Agree it with the survey and the
+  other disciplines (see `shared-coordinates`).
+* **One object family per drawing, linked with data shortcuts:**
+  * `EG` (existing ground surface);
+  * `ALG` (alignments and profiles);
+  * `COR` (corridors);
+  * `PIPE` (networks);
+  * `SHEETS` (production).
+
+  Data shortcuts keep the drawings small and the ownership clear. Use xrefs for
+  background graphics only.
+* **Styles and label sets:** take them from the company template. Never format objects
+  by hand.
+
+## Core workflow
+
+| Step | Key points |
+|---|---|
+| Points | Description keys map survey codes to layers and styles. Use point groups to build surfaces |
+| Surfaces | Build from the point groups, then add breaklines (kerbs, ridges, ditches) and an outer boundary. Check for spikes and wrong triangles, edit them with rules not by hand, and set a sensible max triangle length |
+| Alignments | Use design criteria (speed, minimum radius, superelevation) and check them against the design standard. Station equations only when needed |
+| Profiles | Existing ground profile from the surface; the design profile with K-values and grades within the criteria |
+| Assemblies | Subassemblies (lanes, kerbs, daylight) with target parameters, kept in a shared tool palette |
+| Corridors | Regions and targets (width, elevation, surface). Use a frequency fine enough for curves. Build the corridor surfaces with boundaries |
+| Sections | Sample lines, then material lists, then cut/fill volumes by average end area. Compare them with a TIN-to-TIN volume surface |
+| Grading | Feature lines and grading groups for platforms and ponds. Check that the slopes close |
+| Pipes | Parts lists, then rules (cover, slope), then the network. Check for interference and the profile view clearances |
+
+## Exchange and check
+
+* **LandXML:** for surfaces, alignments, profiles and pipes to other tools (12d,
+  OpenRoads, InfraWorks, analysis tools). Check every export with:
+
+  ```bash
+  uv run scripts/landxml_summary.py corridor.xml
+  ```
+
+  It reports the units, coordinate system, surfaces (points, faces, Z range),
+  alignments (length, geometry elements, profiles) and pipe networks. It flags a
+  missing coordinate system, empty surfaces, alignments without a profile, and zero
+  length. Exit code 1 means there are findings.
+* **IFC:** check that your Civil 3D version can export IFC 4.3 for alignments and
+  facilities. Validate the result in the data and coordination plugins.
+* **DWG for others:** export to AutoCAD with *Export Civil 3D Drawing* (it explodes the
+  objects), and agree the layer mapping first.
+* **Dynamo for Civil 3D:** use it for repetitive placement and checks, such as
+  placing objects along alignments, or reports.
+
+## Before issue
+
+* Rebuild the surfaces and corridors and resolve any out-of-date data shortcuts.
+* Run a design criteria check on the alignments and profiles.
+* Report quantities by material, with their source and date.
+* Purge and audit the production drawings.

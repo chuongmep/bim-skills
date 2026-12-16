@@ -1,0 +1,287 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
+"""Merge bim-skills issues JSON files into one scored QA/QC report (Markdown and/or HTML).
+
+Inputs are any files in the ``bim-skills/issues@1`` format: model health, IDS
+validation, naming, completeness, clash results, ...
+
+    uv run scripts/build_report.py health.json ids.json naming.json \
+        --title "Tower A - Stage 4 QA" --project "PRJ01" --md qa-report.md --html qa-report.html
+
+Score: 100 minus a weighted penalty per open issue (critical 10, major 5, minor 2,
+info 0; change with --weights critical=10,major=5,minor=1), floored at 0.
+Grades: A >= 90, B >= 75, C >= 60, D >= 40, else F. The score is a trend indicator:
+compare it between submissions of the same model with the same checks.
+
+Exit codes: 0 report written, 2 usage or input error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import sys
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+SEVERITIES = ["critical", "major", "minor", "info"]
+DEFAULT_WEIGHTS = {"critical": 10.0, "major": 5.0, "minor": 2.0, "info": 0.0}
+OPEN_STATUSES = {"open", "in-progress"}
+GRADES = [(90, "A"), (75, "B"), (60, "C"), (40, "D"), (0, "F")]
+
+
+def parse_weights(text: str | None) -> dict[str, float]:
+    weights = dict(DEFAULT_WEIGHTS)
+    if text:
+        for part in text.split(","):
+            key, _, value = part.partition("=")
+            if key.strip() not in weights:
+                raise ValueError(f"unknown severity in --weights: {key}")
+            weights[key.strip()] = float(value)
+    return weights
+
+
+def load_issue_files(paths: list[Path]) -> tuple[list[dict[str, Any]], list[str], list[str]]:
+    issues: list[dict[str, Any]] = []
+    sources: list[str] = []
+    models: list[str] = []
+    for path in paths:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("schema") != "bim-skills/issues@1":
+            raise ValueError(f"{path} is not a bim-skills/issues@1 file")
+        source = data.get("source", path.stem)
+        sources.append(source)
+        models.extend(m for m in data.get("models", []) if m not in models)
+        for issue in data.get("issues", []):
+            issue = dict(issue)
+            issue.setdefault("severity", "minor")
+            issue.setdefault("status", "open")
+            issue.setdefault("category", "other")
+            issue["_source"] = source
+            issues.append(issue)
+    return issues, sources, models
+
+
+def score(issues: list[dict[str, Any]], weights: dict[str, float]) -> tuple[float, str]:
+    penalty = sum(weights.get(i["severity"], 0) for i in issues if i["status"] in OPEN_STATUSES)
+    value = max(0.0, round(100 - penalty, 1))
+    grade = next(g for threshold, g in GRADES if value >= threshold)
+    return value, grade
+
+
+def summarise(issues: list[dict[str, Any]], weights: dict[str, float]) -> dict[str, Any]:
+    open_issues = [i for i in issues if i["status"] in OPEN_STATUSES]
+    value, grade = score(issues, weights)
+    categories = sorted({i["category"] for i in issues})
+    matrix = {c: Counter(i["severity"] for i in open_issues if i["category"] == c) for c in categories}
+    return {
+        "total": len(issues),
+        "open": len(open_issues),
+        "by_severity": Counter(i["severity"] for i in open_issues),
+        "by_source": Counter(i["_source"] for i in open_issues),
+        "matrix": matrix,
+        "categories": categories,
+        "score": value,
+        "grade": grade,
+    }
+
+
+def element_text(issue: dict[str, Any], limit: int = 3) -> str:
+    els = issue.get("elements") or []
+    parts = [f"{e.get('ifc_class', '')} {e.get('name') or ''} ({e.get('guid') or '-'})".strip() for e in els]
+    text = "; ".join(parts[:limit])
+    if len(parts) > limit:
+        text += f"; +{len(parts) - limit} more"
+    return text
+
+
+def sorted_issues(issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    order = {s: n for n, s in enumerate(SEVERITIES)}
+    return sorted(issues, key=lambda i: (order.get(i["severity"], 9), i["category"], i.get("id", "")))
+
+
+def render_markdown(meta: dict[str, Any], summary: dict[str, Any], issues: list[dict[str, Any]]) -> str:
+    def cell(text: Any) -> str:
+        return str(text if text is not None else "").replace("|", "\\|").replace("\n", " ")
+
+    lines = [
+        f"# {meta['title']}",
+        "",
+        f"- **Project:** {meta['project'] or '-'}",
+        f"- **Models:** {', '.join(meta['models']) or '-'}",
+        f"- **Checks:** {', '.join(meta['sources'])}",
+        f"- **Generated:** {meta['generated']}",
+        "",
+        f"## Score: {summary['score']} / 100 (grade {summary['grade']})",
+        "",
+        f"{summary['open']} open issues of {summary['total']} total.",
+        "",
+        "| Category | " + " | ".join(SEVERITIES) + " |",
+        "|---|" + "---:|" * len(SEVERITIES),
+    ]
+    for cat in summary["categories"]:
+        row = summary["matrix"][cat]
+        lines.append(f"| {cat} | " + " | ".join(str(row.get(s, 0)) for s in SEVERITIES) + " |")
+    lines.append(
+        "| **Total** | " + " | ".join(f"**{summary['by_severity'].get(s, 0)}**" for s in SEVERITIES) + " |"
+    )
+    lines += [
+        "",
+        "## Issues",
+        "",
+        "| ID | Severity | Category | Title | Elements | Source |",
+        "|---|---|---|---|---|---|",
+    ]
+    for i in sorted_issues(issues):
+        lines.append(
+            f"| {cell(i.get('id'))} | {cell(i['severity'])} | {cell(i['category'])} | {cell(i.get('title'))} "
+            f"| {cell(element_text(i))} | {cell(i['_source'])} |"
+        )
+    lines += ["", "_Score = 100 minus weighted open issues; compare like-for-like submissions only._", ""]
+    return "\n".join(lines)
+
+
+CSS = """
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:2rem auto;max-width:1200px;
+color:#1f2933;padding:0 1rem}
+h1{margin-bottom:.2rem}.meta{color:#52606d;margin:0 0 1.5rem}
+.cards{display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0}
+.card{border:1px solid #d9e2ec;border-radius:8px;padding:.8rem 1.2rem;min-width:120px}
+.card b{display:block;font-size:1.8rem}
+.grade-A b{color:#2f8132}.grade-B b{color:#5b8c00}.grade-C b{color:#b7791f}
+.grade-D b,.grade-F b{color:#c53030}
+table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.9rem}
+th,td{border-bottom:1px solid #e4e7eb;padding:.4rem .5rem;text-align:left;vertical-align:top}
+th{background:#f5f7fa}td.n{text-align:right}
+.sev{border-radius:4px;padding:.1rem .4rem;font-size:.8rem;color:#fff}
+.critical{background:#c53030}.major{background:#dd6b20}.minor{background:#d69e2e}.info{background:#718096}
+input{padding:.4rem;width:320px;margin:.5rem 0}
+"""
+
+FILTER_JS = """
+document.getElementById('q').addEventListener('input',function(){var q=this.value.toLowerCase();
+document.querySelectorAll('#issues tbody tr').forEach(function(r){
+r.style.display=r.textContent.toLowerCase().indexOf(q)>-1?'':'none';});});
+"""
+
+
+def render_html(meta: dict[str, Any], summary: dict[str, Any], issues: list[dict[str, Any]]) -> str:
+    e = html.escape
+    cards = [
+        f'<div class="card grade-{summary["grade"]}">Score<b>{summary["score"]}</b>'
+        f"grade {summary['grade']}</div>",
+        f'<div class="card">Open issues<b>{summary["open"]}</b>of {summary["total"]}</div>',
+    ] + [
+        f'<div class="card">{s.capitalize()}<b>{summary["by_severity"].get(s, 0)}</b></div>'
+        for s in SEVERITIES
+    ]
+    matrix_rows = "".join(
+        f"<tr><td>{e(cat)}</td>"
+        + "".join(f'<td class="n">{summary["matrix"][cat].get(s, 0)}</td>' for s in SEVERITIES)
+        + "</tr>"
+        for cat in summary["categories"]
+    )
+    issue_rows = "".join(
+        "<tr>"
+        f"<td>{e(str(i.get('id', '')))}</td>"
+        f'<td><span class="sev {e(i["severity"])}">{e(i["severity"])}</span></td>'
+        f"<td>{e(i['category'])}</td><td>{e(i['status'])}</td>"
+        f"<td><b>{e(str(i.get('title', '')))}</b><br>{e(str(i.get('description') or ''))}</td>"
+        f"<td>{e(element_text(i, limit=5))}</td><td>{e(i['_source'])}</td>"
+        "</tr>"
+        for i in sorted_issues(issues)
+    )
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{e(meta["title"])}</title><style>{CSS}</style></head><body>
+<h1>{e(meta["title"])}</h1>
+<p class="meta">Project: {e(meta["project"] or "-")} &middot; Models: {e(", ".join(meta["models"]) or "-")}
+&middot; Generated: {e(meta["generated"])}<br>Checks: {e(", ".join(meta["sources"]))}</p>
+<div class="cards">{"".join(cards)}</div>
+<h2>Open issues by category</h2>
+<table><thead><tr><th>Category</th>{"".join(f'<th class="n">{s}</th>' for s in SEVERITIES)}</tr></thead>
+<tbody>{matrix_rows}</tbody></table>
+<h2>Issues</h2>
+<input id="q" placeholder="Filter issues..." aria-label="Filter issues">
+<table id="issues"><thead><tr><th>ID</th><th>Severity</th><th>Category</th><th>Status</th><th>Issue</th>
+<th>Elements</th><th>Source</th></tr></thead><tbody>{issue_rows}</tbody></table>
+<p class="meta">Score = 100 minus weighted open issues (weights: {e(json.dumps(meta["weights"]))}).
+Compare like-for-like submissions only.</p>
+<script>{FILTER_JS}</script>
+</body></html>
+"""
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("inputs", type=Path, nargs="+", help="issues JSON files (bim-skills/issues@1)")
+    parser.add_argument("--title", default="BIM QA/QC report")
+    parser.add_argument("--project", default="")
+    parser.add_argument("--md", type=Path, help="write a Markdown report")
+    parser.add_argument("--html", type=Path, help="write a self-contained HTML report")
+    parser.add_argument("--merged", type=Path, help="also write all issues as one issues JSON file")
+    parser.add_argument("--weights", help="e.g. critical=10,major=5,minor=2,info=0")
+    args = parser.parse_args(argv)
+
+    missing = [p for p in args.inputs if not p.is_file()]
+    if missing:
+        print(f"error: not found: {', '.join(map(str, missing))}", file=sys.stderr)
+        return 2
+    try:
+        weights = parse_weights(args.weights)
+        issues, sources, models = load_issue_files(args.inputs)
+    except (ValueError, json.JSONDecodeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    meta = {
+        "title": args.title,
+        "project": args.project,
+        "models": models,
+        "sources": sources,
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "weights": weights,
+    }
+    summary = summarise(issues, weights)
+
+    if args.md:
+        args.md.parent.mkdir(parents=True, exist_ok=True)
+        args.md.write_text(render_markdown(meta, summary, issues), encoding="utf-8")
+        print(f"wrote {args.md}", file=sys.stderr)
+    if args.html:
+        args.html.parent.mkdir(parents=True, exist_ok=True)
+        args.html.write_text(render_html(meta, summary, issues), encoding="utf-8")
+        print(f"wrote {args.html}", file=sys.stderr)
+    if args.merged:
+        merged = {
+            "schema": "bim-skills/issues@1",
+            "source": "coordination/qaqc-report",
+            "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "models": models,
+            "issues": [
+                {k: v for k, v in i.items() if k != "_source"}
+                | {
+                    "id": f"QA-{n:04d}",
+                    "data": (i.get("data") or {}) | {"source": i["_source"], "source_id": i.get("id")},
+                }
+                for n, i in enumerate(sorted_issues(issues), start=1)
+            ],
+        }
+        args.merged.write_text(json.dumps(merged, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"wrote {args.merged}", file=sys.stderr)
+
+    sev = ", ".join(f"{s} {summary['by_severity'].get(s, 0)}" for s in SEVERITIES)
+    print(f"Score {summary['score']}/100 (grade {summary['grade']}): {summary['open']} open issues ({sev})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

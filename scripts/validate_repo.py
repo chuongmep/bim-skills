@@ -1,0 +1,218 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["pyyaml>=6.0"]
+# ///
+"""Validate the repository structure: marketplace, plugin manifests, skills, commands, agents.
+
+Run from anywhere::
+
+    uv run scripts/validate_repo.py
+
+Exits 1 and lists every problem when something is wrong. CI runs this on every push.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+SEMVER = re.compile(r"^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$")
+LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+MAX_SKILL_LINES = 200
+
+
+class Report:
+    def __init__(self) -> None:
+        self.errors: list[str] = []
+        self.warnings: list[str] = []
+
+    def error(self, path: Path, message: str) -> None:
+        self.errors.append(f"{path.relative_to(ROOT).as_posix()}: {message}")
+
+    def warn(self, path: Path, message: str) -> None:
+        self.warnings.append(f"{path.relative_to(ROOT).as_posix()}: {message}")
+
+
+def frontmatter(path: Path, report: Report) -> tuple[dict, str] | None:
+    text = path.read_text(encoding="utf-8")
+    if not text.startswith("---\n"):
+        report.error(path, "must start with YAML frontmatter ('---' on the first line)")
+        return None
+    end = text.find("\n---", 4)
+    if end == -1:
+        report.error(path, "frontmatter is not closed with '---'")
+        return None
+    try:
+        meta = yaml.safe_load(text[4:end]) or {}
+    except yaml.YAMLError as exc:
+        report.error(path, f"invalid YAML frontmatter: {exc}")
+        return None
+    if not isinstance(meta, dict):
+        report.error(path, "frontmatter must be a mapping")
+        return None
+    return meta, text[end + 4 :]
+
+
+def check_links(path: Path, text: str, report: Report) -> None:
+    for target in LINK.findall(text):
+        if target.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        clean = target.split("#", 1)[0]
+        if clean and not (path.parent / clean).exists():
+            report.error(path, f"broken relative link: {target}")
+
+
+def check_skill(skill_dir: Path, report: Report) -> str | None:
+    skill_md = skill_dir / "SKILL.md"
+    if not skill_md.is_file():
+        report.error(skill_dir, "skill folder without SKILL.md")
+        return None
+    parsed = frontmatter(skill_md, report)
+    if parsed is None:
+        return None
+    meta, body = parsed
+    name, description = meta.get("name"), meta.get("description")
+    if name != skill_dir.name:
+        report.error(skill_md, f"name {name!r} must equal the folder name {skill_dir.name!r}")
+    if not isinstance(name, str) or not KEBAB.match(name) or len(name) > 64:
+        report.error(skill_md, "name must be kebab-case and at most 64 characters")
+    if not isinstance(description, str) or not description.strip():
+        report.error(skill_md, "description is required")
+    else:
+        if len(description) > 1024:
+            report.error(skill_md, f"description is {len(description)} characters (max 1024)")
+        if "<" in description or ">" in description:
+            report.error(
+                skill_md, "description must not contain angle brackets (rejected by Claude.ai upload)"
+            )
+        if "use when" not in description.lower():
+            report.warn(skill_md, "description should say when to use the skill ('Use when ...')")
+    extra = set(meta) - {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
+    if extra:
+        report.warn(skill_md, f"unknown frontmatter keys: {sorted(extra)}")
+    lines = body.count("\n")
+    if lines > MAX_SKILL_LINES:
+        report.warn(skill_md, f"{lines} lines; move detail to references/ (target < {MAX_SKILL_LINES})")
+    check_links(skill_md, body, report)
+
+    for script in sorted((skill_dir / "scripts").glob("*.py")) if (skill_dir / "scripts").is_dir() else []:
+        source = script.read_text(encoding="utf-8")
+        try:
+            tree = ast.parse(source, filename=str(script))
+        except SyntaxError as exc:
+            report.error(script, f"syntax error: {exc}")
+            continue
+        if not source.startswith("# /// script"):
+            report.error(script, "missing PEP 723 header ('# /// script' on the first line)")
+        if not any(isinstance(n, ast.FunctionDef) and n.name == "main" for n in tree.body):
+            report.error(script, "must define main(argv=None) so tests can call it")
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level > 0:
+                report.error(script, "relative imports are not allowed: skills must be self-contained")
+    for json_file in skill_dir.rglob("*.json"):
+        try:
+            json.loads(json_file.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            report.error(json_file, f"invalid JSON: {exc}")
+    return name if isinstance(name, str) else None
+
+
+def check_markdown_entries(folder: Path, required: tuple[str, ...], report: Report) -> None:
+    if not folder.is_dir():
+        return
+    for path in sorted(folder.glob("*.md")):
+        parsed = frontmatter(path, report)
+        if parsed is None:
+            continue
+        meta, _ = parsed
+        for key in required:
+            if not meta.get(key):
+                report.error(path, f"frontmatter needs '{key}'")
+        if "name" in required and meta.get("name") and meta["name"] != path.stem:
+            report.error(path, f"name {meta['name']!r} must equal the file name {path.stem!r}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    del argv
+    report = Report()
+    marketplace_path = ROOT / ".claude-plugin" / "marketplace.json"
+    try:
+        marketplace = json.loads(marketplace_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"error: cannot read {marketplace_path}: {exc}", file=sys.stderr)
+        return 1
+    for key in ("name", "owner", "plugins"):
+        if key not in marketplace:
+            report.error(marketplace_path, f"missing '{key}'")
+
+    listed: set[Path] = set()
+    seen_plugins: set[str] = set()
+    skill_names: dict[str, Path] = {}
+    for entry in marketplace.get("plugins", []):
+        name = entry.get("name", "")
+        if not KEBAB.match(name):
+            report.error(marketplace_path, f"plugin name {name!r} is not kebab-case")
+        if name in seen_plugins:
+            report.error(marketplace_path, f"duplicate plugin {name!r}")
+        seen_plugins.add(name)
+        source = (ROOT / entry.get("source", "")).resolve()
+        listed.add(source)
+        manifest_path = source / ".claude-plugin" / "plugin.json"
+        if not manifest_path.is_file():
+            report.error(marketplace_path, f"{name}: {manifest_path.relative_to(ROOT)} not found")
+            continue
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("name") != name:
+            report.error(
+                manifest_path, f"name {manifest.get('name')!r} differs from marketplace entry {name!r}"
+            )
+        if manifest.get("version") != entry.get("version"):
+            report.error(manifest_path, "version differs from the marketplace entry")
+        if not SEMVER.match(str(manifest.get("version", ""))):
+            report.error(manifest_path, "version must be semantic (MAJOR.MINOR.PATCH)")
+        if not manifest.get("description"):
+            report.error(manifest_path, "description is required")
+        readme = source / "README.md"
+        if not readme.is_file():
+            report.error(source, "plugin README.md is missing")
+        else:
+            check_links(readme, readme.read_text(encoding="utf-8"), report)
+
+        skills_dir = source / "skills"
+        if not skills_dir.is_dir():
+            report.error(source, "plugin has no skills/ folder")
+        for skill_dir in sorted(p for p in skills_dir.iterdir() if p.is_dir()) if skills_dir.is_dir() else []:
+            skill = check_skill(skill_dir, report)
+            if skill and skill in skill_names:
+                report.error(
+                    skill_dir, f"skill name {skill!r} already used by {skill_names[skill].relative_to(ROOT)}"
+                )
+            elif skill:
+                skill_names[skill] = skill_dir
+        check_markdown_entries(source / "commands", ("description",), report)
+        check_markdown_entries(source / "agents", ("name", "description"), report)
+
+    for plugin_dir in sorted((ROOT / "plugins").iterdir()):
+        if plugin_dir.is_dir() and plugin_dir.resolve() not in listed:
+            report.error(plugin_dir, "plugin folder is not listed in .claude-plugin/marketplace.json")
+
+    for warning in report.warnings:
+        print(f"warning: {warning}")
+    for error in report.errors:
+        print(f"error: {error}")
+    print(
+        f"\n{len(seen_plugins)} plugin(s), {len(skill_names)} skill(s): "
+        f"{len(report.errors)} error(s), {len(report.warnings)} warning(s)"
+    )
+    return 1 if report.errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

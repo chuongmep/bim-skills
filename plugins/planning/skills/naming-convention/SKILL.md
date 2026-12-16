@@ -1,0 +1,73 @@
+---
+name: naming-convention
+description: Validates and generates ISO 19650 information container names (for example PRJ1-ABC-ZZ-01-DR-A-0001) using the field structure of the UK National Annex - project, originator, volume/system, level/location, type, role, number - plus status/suitability and revision codes. Field code lists are configurable per project. Use when the user asks to check file names, drawing numbers, document numbering, a naming convention or naming standard, a document register, or to create the next drawing or model number.
+---
+
+# ISO 19650 naming convention
+
+ISO 19650-2 requires unique IDs for information containers built from agreed fields
+(set in the project information standard, clause 5.1.4) but does not define the fields. The
+most widely used scheme is the **UK National Annex** to BS EN ISO 19650-2:
+
+```
+PRJ1 - ABC - ZZ - 01 - DR - A - 0001
+ |      |     |    |    |    |    `-- number (sequential)
+ |      |     |    |    |    `------- role
+ |      |     |    |    `------------ type
+ |      |     |    `----------------- level / location
+ |      |     `---------------------- volume / system
+ |      `---------------------------- originator
+ `----------------------------------- project
+```
+
+Status/suitability (S0-S7, A, B, CR) and revision (P01, C01) are **metadata** on the
+container, not part of the name. Field codes and meanings:
+[references/uk-na-fields.md](references/uk-na-fields.md).
+
+## Validate names
+
+```bash
+uv run scripts/iso19650_name.py validate PRJ1-ABC-ZZ-01-DR-A-0001
+uv run scripts/iso19650_name.py validate --file register.txt --format csv > naming-report.csv
+uv run scripts/iso19650_name.py --config my-project.json validate --file register.txt
+```
+
+File extensions (`.pdf`, `.ifc`, `.rvt`) are ignored. Exit code 1 if any name is invalid.
+To check every file in a folder, list it first:
+
+```bash
+ls exports/ > register.txt      # PowerShell: Get-ChildItem exports -Name > register.txt
+```
+
+## Generate the next number
+
+```bash
+uv run scripts/iso19650_name.py next --project PRJ1 --originator ABC --volume ZZ \
+    --level 01 --type DR --role A --existing register.txt
+# -> PRJ1-ABC-ZZ-01-DR-A-0008
+```
+
+The script keeps the number width already used for that prefix.
+
+## Adapting to a project
+
+Copy [templates/naming-config.json](templates/naming-config.json), then:
+
+* set `pattern` for free fields (project, originator, volume, level);
+* replace `codes` lists with the project's agreed lists (an allowed list is stricter
+  and catches typos);
+* change `delimiter` or add/remove fields for non-UK schemes (the last field is always
+  treated as the sequential number by `next`).
+
+Many national and company standards (Vietnam projects included) adopt the UK NA
+structure with local code lists. Always confirm the project's information standard.
+
+## Checking names in other places
+
+* Revit sheets/views and model file names: export lists from Revit (or use the
+  `coordination` plugin's naming check) and run `validate --file`.
+* CDE: most platforms can export a document register to CSV; pass the name column.
+
+## Related skills
+
+`midp-tidp` (registers), `iso-19650` (status codes and CDE states), `bep-builder`.

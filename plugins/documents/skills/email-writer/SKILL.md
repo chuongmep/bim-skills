@@ -1,0 +1,63 @@
+---
+name: email-writer
+description: Drafts and improves work emails in Vietnamese or English - purpose in the first line, the action and deadline for the reader, structure and length by type (request, reply, follow-up, status update, escalation, decline, introduction, meeting request and recap), tone set by the relationship, and a pre-send check. Use when the user asks to write, reply to, shorten, translate or improve an email or a similar work message. Drafts only; the user sends.
+---
+
+# Email writer
+
+Write drafts only. Never send, schedule or forward on the user's behalf unless they ask
+for it explicitly in the chat. Ask before you add any recipient they did not name.
+
+## Before drafting
+
+Use what the user gave you. Ask only for what is missing:
+
+* the recipient and your relationship (client, manager, colleague, supplier, stranger);
+* the one outcome you want from this email;
+* the deadline, plus any facts or attachments to mention;
+* the language and how formal it should be.
+
+## Structure
+
+1. **Subject:** specific and searchable. Put the action and deadline in it when there
+   is one ("Approval needed: Level 3 drawings by Fri 20 Dec").
+2. **First line:** the purpose or the request. No warm-up paragraph.
+3. **Body:** only the context the reader needs to act. Use bullets for several items and
+   numbered points for questions you want answered.
+4. **Ask:** who does what, and by when.
+5. **Close:** one line, then the signature.
+
+Keep it under about 150 words. If it needs more, attach a document and summarise it.
+
+## By type
+
+| Type | Must contain |
+|---|---|
+| Request | What, why (one line), deadline, how to reply |
+| Reply | The answer first, then the reasons. Quote only the part you answer |
+| Follow-up | Reference to the earlier email (date or subject), what is still open, a new deadline. Neutral tone, no blame |
+| Status update | Status in one line (on track / at risk / late), progress, issues, decisions needed |
+| Escalation | Facts, impact, what has been tried, the decision or help needed, the deadline. No emotion |
+| Decline | Thanks, a clear no, a short reason, an alternative if there is one |
+| Meeting request | Purpose, the proposed times, duration, attendees, agenda |
+| Meeting recap | Decisions, actions with owners and dates, next meeting |
+
+## Tone
+
+* **Vietnamese:** use the correct form of address (Kính gửi Anh/Chị/Ông/Bà + name, or
+  "Chào anh/chị" for colleagues). Be polite but direct. Close with "Trân trọng," plus
+  the name and title.
+* **English:** "Dear …" or "Hi …" as the relationship allows. Prefer plain verbs
+  ("please confirm") to hedging ("I was wondering if…"). Close with "Best regards,".
+* Mirror the recipient's level of formality. With a new client or someone senior,
+  be more formal.
+* Use no emoji, no all-caps and no "urgent" unless it really is urgent. State the
+  deadline instead.
+
+## Pre-send check
+
+* [ ] Recipients, cc and bcc are right, and replies to many go to the right person
+* [ ] Every attachment mentioned is attached
+* [ ] Names, dates, numbers and amounts are correct
+* [ ] The subject matches the body, and the ask and deadline are explicit
+* [ ] There is no confidential content meant for other people (check forwarded threads)

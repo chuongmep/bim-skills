@@ -1,0 +1,18 @@
+{
+  "name": "coordination",
+  "version": "0.2.0",
+  "description": "Model QA/QC and coordination: model health, IDS validation, naming and completeness checks, clash detection and triage, coordination meetings and a scored report.",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "qaqc",
+    "model-checking",
+    "ids",
+    "clash-detection",
+    "navisworks",
+    "coordination",
+    "bcf"
+  ]
+}

@@ -1,0 +1,258 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["python-docx>=1.1"]
+# ///
+"""Inspect a company Word template (.docx/.dotx) and check a finished document against it.
+
+``inspect`` reports page setup per section, heading and custom paragraph styles, headers
+and footers, document properties and placeholders still to fill ([Project name], {{...}},
+content controls), so a document can be written in the template's own styles.
+``check`` reviews a finished .docx: styles that are not in the template, headings faked
+with bold Normal text, skipped heading levels, empty headings and leftover placeholders.
+``convert`` writes a .docx copy of a .dotx (python-docx cannot open .dotx).
+
+Examples::
+
+    uv run scripts/docx_template.py inspect "Company Report.dotx"
+    uv run scripts/docx_template.py inspect template.docx --format json > template.json
+    uv run scripts/docx_template.py check report.docx --template "Company Report.dotx"
+    uv run scripts/docx_template.py convert "Company Report.dotx" base.docx
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+TEMPLATE_TYPE = b"wordprocessingml.template.main+xml"
+DOCUMENT_TYPE = b"wordprocessingml.document.main+xml"
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+EMU_PER_MM = 36000
+PLACEHOLDER = re.compile(r"\[[A-Z][^\]\n]{1,60}\]|\{\{[^}\n]{1,60}\}\}|<<[^>\n]{1,60}>>|\bTBC\b|\bXXX+\b")
+PAPER = {(210, 297): "A4", (297, 420): "A3", (216, 279): "Letter", (148, 210): "A5"}
+
+
+def convert_dotx(source: Path, target: Path) -> Path:
+    """Copy a .dotx to a .docx by switching the main content type."""
+    with zipfile.ZipFile(source) as zin, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename == "[Content_Types].xml":
+                data = data.replace(TEMPLATE_TYPE, DOCUMENT_TYPE)
+            zout.writestr(item, data)
+    return target
+
+
+def open_document(path: Path, tmp: str):
+    from docx import Document
+
+    readable = convert_dotx(path, Path(tmp) / "template.docx") if path.suffix.lower() == ".dotx" else path
+    return Document(str(readable))
+
+
+def paper_name(width_mm: float, height_mm: float) -> str:
+    key = (round(min(width_mm, height_mm)), round(max(width_mm, height_mm)))
+    for (w, h), name in PAPER.items():
+        if abs(key[0] - w) <= 2 and abs(key[1] - h) <= 2:
+            return name
+    return f"{key[0]}x{key[1]} mm"
+
+
+def heading_level(style_name: str) -> int | None:
+    match = re.fullmatch(r"(?:Heading|heading) (\d)", style_name or "")
+    return int(match.group(1)) if match else None
+
+
+def all_paragraphs(doc):
+    yield from doc.paragraphs
+    for table in doc.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                yield from cell.paragraphs
+
+
+def placeholders(doc) -> list[dict]:
+    found = []
+    for where, paragraphs in [("body", all_paragraphs(doc))] + [
+        (f"section {i} {part}", getattr(section, part).paragraphs)
+        for i, section in enumerate(doc.sections, start=1)
+        for part in ("header", "footer")
+    ]:
+        for paragraph in paragraphs:
+            for match in PLACEHOLDER.findall(paragraph.text):
+                found.append({"where": where, "text": match})
+    for sdt in doc.element.body.iter(f"{W}sdt"):
+        alias = sdt.find(f"{W}sdtPr/{W}alias")
+        tag = sdt.find(f"{W}sdtPr/{W}tag")
+        name = alias if alias is not None else tag
+        label = name.get(f"{W}val") if name is not None else "content control"
+        found.append({"where": "content control", "text": label})
+    return found
+
+
+def inspect(path: Path) -> dict:
+    from docx.enum.style import WD_STYLE_TYPE
+
+    with tempfile.TemporaryDirectory() as tmp:
+        doc = open_document(path, tmp)
+        sections = []
+        for i, s in enumerate(doc.sections, start=1):
+            w, h = s.page_width / EMU_PER_MM, s.page_height / EMU_PER_MM
+            sections.append(
+                {
+                    "section": i,
+                    "paper": paper_name(w, h),
+                    "orientation": "landscape" if w > h else "portrait",
+                    "margins_mm": [
+                        round(m / EMU_PER_MM, 1)
+                        for m in (s.top_margin, s.right_margin, s.bottom_margin, s.left_margin)
+                    ],
+                    "header": " | ".join(p.text for p in s.header.paragraphs if p.text.strip()),
+                    "footer": " | ".join(p.text for p in s.footer.paragraphs if p.text.strip()),
+                }
+            )
+        paragraph_styles = [s for s in doc.styles if s.type == WD_STYLE_TYPE.PARAGRAPH]
+        used: dict[str, int] = {}
+        for p in all_paragraphs(doc):
+            used[p.style.name] = used.get(p.style.name, 0) + 1
+        props = doc.core_properties
+        return {
+            "file": str(path),
+            "sections": sections,
+            "headings": sorted({s.name for s in paragraph_styles if heading_level(s.name)}),
+            "custom_paragraph_styles": sorted(s.name for s in paragraph_styles if not s.builtin),
+            "table_styles": sorted(
+                s.name for s in doc.styles if s.type == WD_STYLE_TYPE.TABLE and not s.builtin
+            ),
+            "styles_used": dict(sorted(used.items(), key=lambda kv: -kv[1])),
+            "properties": {"title": props.title, "subject": props.subject, "author": props.author},
+            "placeholders": placeholders(doc),
+            "tables": len(doc.tables),
+        }
+
+
+def check(path: Path, template: Path | None) -> list[dict]:
+    findings: list[dict] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        allowed = None
+        if template is not None:
+            allowed = {s.name for s in open_document(template, tmp).styles}
+        doc = open_document(path, tmp)
+        previous = 0
+        for index, p in enumerate(doc.paragraphs, start=1):
+            text = p.text.strip()
+            style = p.style.name
+            level = heading_level(style)
+            if allowed is not None and style not in allowed:
+                findings.append({"rule": "style-not-in-template", "paragraph": index, "detail": style})
+            if level:
+                if not text:
+                    findings.append({"rule": "empty-heading", "paragraph": index, "detail": style})
+                if previous and level > previous + 1:
+                    findings.append(
+                        {
+                            "rule": "skipped-heading-level",
+                            "paragraph": index,
+                            "detail": f"Heading {previous} -> {style}: {text[:60]}",
+                        }
+                    )
+                previous = level
+            elif (
+                text
+                and len(text) < 80
+                and style in ("Normal", "Body Text")
+                and p.runs
+                and all(r.bold for r in p.runs if r.text.strip())
+                and not text.endswith((".", ":"))
+            ):
+                findings.append(
+                    {
+                        "rule": "fake-heading",
+                        "paragraph": index,
+                        "detail": f"bold {style} text, use a Heading style: {text[:60]}",
+                    }
+                )
+        for item in placeholders(doc):
+            findings.append(
+                {"rule": "placeholder-left", "paragraph": None, "detail": f"{item['where']}: {item['text']}"}
+            )
+        if not (doc.core_properties.title or "").strip():
+            findings.append(
+                {"rule": "no-title-property", "paragraph": None, "detail": "File > Info > Title is empty"}
+            )
+    return findings
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    p_inspect = sub.add_parser("inspect", help="describe a template or document")
+    p_inspect.add_argument("file", type=Path)
+    p_inspect.add_argument("--format", choices=["table", "json"], default="table")
+    p_check = sub.add_parser("check", help="check a finished document")
+    p_check.add_argument("file", type=Path)
+    p_check.add_argument("--template", type=Path, help="template whose styles are allowed")
+    p_check.add_argument("--format", choices=["table", "json"], default="table")
+    p_convert = sub.add_parser("convert", help="write a .docx copy of a .dotx")
+    p_convert.add_argument("file", type=Path)
+    p_convert.add_argument("output", type=Path)
+    args = parser.parse_args(argv)
+
+    for path in [args.file] + ([args.template] if getattr(args, "template", None) else []):
+        if not path.is_file():
+            print(f"error: {path} not found", file=sys.stderr)
+            return 2
+        if path.suffix.lower() not in (".docx", ".dotx"):
+            print(f"error: {path} is not a .docx or .dotx file", file=sys.stderr)
+            return 2
+    try:
+        if args.command == "convert":
+            convert_dotx(args.file, args.output)
+            print(f"wrote {args.output}", file=sys.stderr)
+            return 0
+        if args.command == "inspect":
+            info = inspect(args.file)
+        else:
+            findings = check(args.file, args.template)
+    except Exception as exc:  # BadZipFile, python-docx package errors, malformed XML
+        print(f"error: cannot read {args.file}: {exc}", file=sys.stderr)
+        return 2
+
+    if args.command == "inspect":
+        if args.format == "json":
+            print(json.dumps(info, indent=2, ensure_ascii=False))
+            return 0
+        print(f"Template: {info['file']}")
+        for s in info["sections"]:
+            print(
+                f"  Section {s['section']}: {s['paper']} {s['orientation']}, "
+                f"margins (T R B L) {s['margins_mm']} mm"
+            )
+            print(f"    header: {s['header'] or '-'}\n    footer: {s['footer'] or '-'}")
+        print(f"Heading styles: {', '.join(info['headings']) or '-'}")
+        print(f"Custom paragraph styles: {', '.join(info['custom_paragraph_styles']) or '-'}")
+        print(f"Custom table styles: {', '.join(info['table_styles']) or '-'}")
+        print("Styles in use: " + ", ".join(f"{k} ({v})" for k, v in info["styles_used"].items()))
+        print(f"Properties: {info['properties']}")
+        print(f"Placeholders to fill ({len(info['placeholders'])}):")
+        for item in info["placeholders"]:
+            print(f"  {item['where']}: {item['text']}")
+        return 0
+
+    if args.format == "json":
+        print(json.dumps({"file": str(args.file), "findings": findings}, indent=2, ensure_ascii=False))
+    else:
+        for f in findings:
+            where = f"para {f['paragraph']}" if f["paragraph"] else "document"
+            print(f"  [{f['rule']}] {where}: {f['detail']}")
+        print(f"{len(findings)} finding(s) in {args.file}")
+    return 1 if findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,127 @@
+{
+  "name": "bim-skills",
+  "owner": {
+    "name": "bim-skills contributors"
+  },
+  "plugins": [
+    {
+      "name": "modeling",
+      "source": "./plugins/modeling",
+      "description": "Model authoring for BIM: native IFC modelling in Bonsai (BlenderBIM).",
+      "version": "0.2.0",
+      "category": "modeling",
+      "keywords": [
+        "modeling",
+        "bonsai",
+        "blenderbim",
+        "ifc",
+        "authoring"
+      ]
+    },
+    {
+      "name": "design",
+      "source": "./plugins/design",
+      "description": "Design with Rhino and Grasshopper: Grasshopper definitions and Hops, Rhino.Inside.Revit, computational design studies.",
+      "version": "0.2.0",
+      "category": "design",
+      "keywords": [
+        "design",
+        "grasshopper",
+        "rhino",
+        "rhino-inside-revit",
+        "hops",
+        "computational-design"
+      ]
+    },
+    {
+      "name": "planning",
+      "source": "./plugins/planning",
+      "description": "Information management planning: ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming, classification and Vietnam BIM regulations.",
+      "version": "0.2.0",
+      "category": "planning",
+      "keywords": [
+        "planning",
+        "iso-19650",
+        "bep",
+        "eir",
+        "midp",
+        "naming",
+        "uniclass",
+        "omniclass"
+      ]
+    },
+    {
+      "name": "coordination",
+      "source": "./plugins/coordination",
+      "description": "Model QA/QC and coordination: model health, IDS validation, naming and completeness checks, clash detection and triage, coordination meetings and a scored report.",
+      "version": "0.2.0",
+      "category": "coordination",
+      "keywords": [
+        "qaqc",
+        "model-checking",
+        "ids",
+        "clash-detection",
+        "navisworks",
+        "coordination",
+        "bcf"
+      ]
+    },
+    {
+      "name": "data",
+      "source": "./plugins/data",
+      "description": "BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS authoring, BCF, COBie, IFC export mapping, and analytics with SQLite, Power BI and Databricks.",
+      "version": "0.2.0",
+      "category": "data",
+      "keywords": [
+        "ifc",
+        "ifcopenshell",
+        "ids",
+        "bcf",
+        "cobie",
+        "sqlite",
+        "power-bi",
+        "databricks"
+      ]
+    },
+    {
+      "name": "programming",
+      "source": "./plugins/programming",
+      "description": "Programming for AEC tools: Revit add-ins (Nice3point scaffold, correct Revit API C#, RevitLookup and RevitDBExplorer, TUnit tests, installers) and Rhino (RhinoCommon, rhino3dm, Rhino MCP).",
+      "version": "0.2.0",
+      "category": "programming",
+      "keywords": [
+        "programming",
+        "revit-api",
+        "csharp",
+        "nice3point",
+        "revitlookup",
+        "rhinocommon",
+        "rhino3dm",
+        "mcp"
+      ]
+    },
+    {
+      "name": "documents",
+      "source": "./plugins/documents",
+      "description": "Office work on an organisation's own templates: Word documents, PowerPoint decks, Excel workbooks, work emails, diagrams and glossary-checked translations, each with a final quality check.",
+      "version": "0.2.0",
+      "category": "documents",
+      "keywords": [
+        "documents",
+        "docx",
+        "pptx",
+        "xlsx",
+        "excel",
+        "email",
+        "diagrams",
+        "mermaid",
+        "translation",
+        "template"
+      ]
+    }
+  ],
+  "metadata": {
+    "description": "Agent skills and Claude Code plugins for BIM, openBIM and AEC daily work: IFC, QA/QC, clash detection and information-management standards.",
+    "version": "0.2.0"
+  }
+}

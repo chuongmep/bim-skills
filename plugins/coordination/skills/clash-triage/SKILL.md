@@ -1,0 +1,70 @@
+---
+name: clash-triage
+description: Triage clash results into actionable issues - group clashes by shared element or by spatial grid cell, assign the responsible discipline with priority rules (the more flexible system moves), set severity from penetration depth, and output grouped issues JSON and a summary per discipline. Use when the user has a clash report (from IFC clash runs or Navisworks) that is too long to act on, asks who should fix which clash, wants clashes prioritised or grouped, or needs to prepare clashes for BCF or a coordination meeting.
+---
+
+# Clash triage
+
+Raw clash runs produce hundreds of results for a handful of real problems. Triage turns
+them into a short list of issues, each with an owner and a severity.
+
+`scripts/triage_clashes.py` takes bim-skills issues JSON (from `ifc_clash.py --format
+issues` or `navisworks_xml_to_issues.py`) and returns issues JSON again.
+
+```bash
+uv run scripts/triage_clashes.py clashes.json --output triaged.json        # group by element (default)
+uv run scripts/triage_clashes.py clashes.json --group-by cell --cell 6 --format table
+uv run scripts/triage_clashes.py clashes.json --group-by none --output annotated.json   # annotate only
+uv run scripts/triage_clashes.py clashes.json --rules project-rules.json --output triaged.json
+```
+
+With `--output`, the summary table is also printed to stderr.
+
+## What it does
+
+1. **Discipline per element** from the IFC class (`IfcDuctSegment` -> HVAC, `IfcBeam` ->
+   STR). Element names or model names containing drain/sewer/waste/storm map to DRN,
+   sprinkler/fire to FP.
+2. **Responsible discipline** = the lower-ranked discipline of the pair (the more
+   flexible system moves): STR 100 > ARC 80 > DRN 70 > HVAC 60 > PLU 50 > FP 40 > ELE 30 > OTHER 10.
+   Both elements in one discipline = internal clash, that discipline fixes it.
+   An existing `assigned_to` (for example from Navisworks) is kept.
+3. **Severity** for hard clashes from `data.distance`: >= 0.10 m critical, >= 0.025 m
+   major, otherwise minor. Clearance = minor, duplicates = major.
+4. **Grouping**
+   * `element`: each clash goes to the element it shares with the most other clashes,
+     so one beam hit by twelve ducts becomes one issue.
+   * `cell`: clashes are bucketed by location in a grid (`--cell` m in plan, `--cell-z`
+     m vertically, default 5 m x 3 m): good for area-based meetings.
+   * `none`: one issue per clash, annotated only.
+5. Groups are sorted by severity, then size. Each group issue lists its members in
+   `data.members`, the responsible discipline in `assigned_to` (majority of members) and
+   the deepest penetration in `data.max_distance`.
+
+## Project rules
+
+Override any part with `--rules rules.json` (merged into the defaults):
+
+```json
+{
+  "ranks": {"STR": 100, "ARC": 90, "DRN": 75, "HVAC": 60, "PLU": 50, "FP": 45, "ELE": 30, "OTHER": 10},
+  "disciplines": {"FAC": ["IfcCurtainWall", "IfcPlate"]},
+  "name_overrides": {"DRN": ["drain", "sewer", "waste", "storm", "SAN-"]},
+  "severity": {"critical": 0.05, "major": 0.02}
+}
+```
+
+Take the ranks from the BEP or the clash matrix (`clash-matrix` skill) so automated
+triage matches what was agreed.
+
+## Review before publishing
+
+Automation proposes; the coordinator decides. Before sending issues out:
+
+* Read the critical groups and check the owner makes sense (a beam-duct clash at a
+  planned opening is a structural task, not HVAC).
+* Mark false positives (insulation, sleeves, connections) and fix the clash matrix so
+  they do not come back.
+* Merge groups that are one design decision (a duct run hitting five beams).
+* Then export to BCF (`bcf-workflow` skill in `data`, if installed) or to the tracker
+  in `coordination-meeting`.

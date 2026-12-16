@@ -1,0 +1,19 @@
+{
+  "name": "data",
+  "version": "0.2.0",
+  "description": "BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS authoring, BCF, COBie, IFC export mapping, and analytics with SQLite, Power BI and Databricks.",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "ifc",
+    "ifcopenshell",
+    "ids",
+    "bcf",
+    "cobie",
+    "sqlite",
+    "power-bi",
+    "databricks"
+  ]
+}

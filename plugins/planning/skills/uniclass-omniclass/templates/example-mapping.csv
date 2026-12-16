@@ -1,0 +1,7 @@
+ifc_class,name_pattern,code,title,system
+IfcWall,EXT,EF_25_10_25,External walls,Uniclass 2015
+IfcWall,,EF_25_10,Walls,Uniclass 2015
+IfcSlab,,EF_30_20,Floors,Uniclass 2015
+IfcColumn,,EF_20_10,Superstructure,Uniclass 2015
+IfcBeam,,EF_20_10,Superstructure,Uniclass 2015
+IfcDuctSegment,,EF_65_40,Ventilation,Uniclass 2015

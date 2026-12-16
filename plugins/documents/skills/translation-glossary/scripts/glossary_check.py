@@ -1,0 +1,144 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["python-docx>=1.1", "python-pptx>=1.0"]
+# ///
+"""Check a translated document against a terminology glossary.
+
+The glossary is a CSV with columns ``term`` (source language), ``translation`` (the
+approved target term) and optional ``avoid`` (rejected translations, separated by ``;``).
+
+Findings:
+  avoided-term          a rejected translation appears in the target document
+  missing-translation   a glossary term is used in the source (``--source``) but its
+                        approved translation never appears in the target
+
+Reads .docx (body, tables, headers, footers), .pptx (all text frames and tables),
+.txt and .md. Matching ignores case and respects word boundaries.
+
+Examples::
+
+    uv run scripts/glossary_check.py report-en.docx --glossary glossary.csv
+    uv run scripts/glossary_check.py deck-en.pptx --glossary glossary.csv --source deck-vi.pptx
+
+Exit codes: 0 no findings, 1 findings, 2 usage or read error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import sys
+from pathlib import Path
+
+SUFFIXES = (".docx", ".pptx", ".txt", ".md")
+
+
+def read_text(path: Path) -> str:
+    suffix = path.suffix.lower()
+    if suffix in (".txt", ".md"):
+        return path.read_text(encoding="utf-8")
+    if suffix == ".docx":
+        from docx import Document
+
+        doc = Document(str(path))
+        parts = [p.text for p in doc.paragraphs]
+        for table in doc.tables:
+            parts += [cell.text for row in table.rows for cell in row.cells]
+        for section in doc.sections:
+            parts += [p.text for p in section.header.paragraphs + section.footer.paragraphs]
+        return "\n".join(parts)
+    from pptx import Presentation
+
+    parts = []
+    for slide in Presentation(str(path)).slides:
+        for shape in slide.shapes:
+            if shape.has_text_frame:
+                parts.append(shape.text_frame.text)
+            if getattr(shape, "has_table", False) and shape.has_table:
+                parts += [cell.text for row in shape.table.rows for cell in row.cells]
+        if slide.has_notes_slide:
+            parts.append(slide.notes_slide.notes_text_frame.text)
+    return "\n".join(parts)
+
+
+def pattern(term: str) -> re.Pattern:
+    # \w is Unicode-aware, so Vietnamese diacritics count as word characters.
+    return re.compile(rf"(?<!\w){re.escape(term.strip())}(?:s|es)?(?!\w)", re.IGNORECASE)
+
+
+def load_glossary(path: Path) -> list[dict]:
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh)
+        if not reader.fieldnames or not {"term", "translation"} <= set(reader.fieldnames):
+            raise ValueError("glossary needs the columns term,translation[,avoid]")
+        return [
+            {
+                "term": row["term"].strip(),
+                "translation": row["translation"].strip(),
+                "avoid": [a.strip() for a in (row.get("avoid") or "").split(";") if a.strip()],
+            }
+            for row in reader
+            if row["term"].strip()
+        ]
+
+
+def check(target: str, entries: list[dict], source: str | None) -> list[dict]:
+    findings = []
+    for e in entries:
+        for bad in e["avoid"]:
+            hits = len(pattern(bad).findall(target))
+            if hits:
+                findings.append(
+                    {
+                        "rule": "avoided-term",
+                        "term": bad,
+                        "detail": f"{hits}x; use '{e['translation']}' for '{e['term']}'",
+                    }
+                )
+        if (
+            source is not None
+            and pattern(e["term"]).search(source)
+            and not pattern(e["translation"]).search(target)
+        ):
+            findings.append(
+                {
+                    "rule": "missing-translation",
+                    "term": e["translation"],
+                    "detail": f"'{e['term']}' is in the source but '{e['translation']}' is not in the target",
+                }
+            )
+    return findings
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("target", type=Path, help="translated document")
+    parser.add_argument("--glossary", type=Path, required=True, help="CSV: term,translation[,avoid]")
+    parser.add_argument("--source", type=Path, help="original document, to find missing translations")
+    parser.add_argument("--format", choices=["table", "json"], default="table")
+    args = parser.parse_args(argv)
+    for path in [args.target] + ([args.source] if args.source else []):
+        if not path.is_file() or path.suffix.lower() not in SUFFIXES:
+            print(f"error: {path} is not an existing {'/'.join(SUFFIXES)} file", file=sys.stderr)
+            return 2
+    try:
+        entries = load_glossary(args.glossary)
+        target = read_text(args.target)
+        source = read_text(args.source) if args.source else None
+    except Exception as exc:  # missing file, bad CSV, unreadable document
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    findings = check(target, entries, source)
+    if args.format == "json":
+        print(json.dumps({"file": str(args.target), "findings": findings}, indent=2, ensure_ascii=False))
+    else:
+        for f in findings:
+            print(f"  [{f['rule']}] {f['term']}: {f['detail']}")
+        print(f"{len(findings)} finding(s) in {args.target} ({len(entries)} glossary terms)")
+    return 1 if findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

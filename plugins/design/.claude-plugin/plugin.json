@@ -1,0 +1,17 @@
+{
+  "name": "design",
+  "version": "0.2.0",
+  "description": "Design with Rhino and Grasshopper: Grasshopper definitions and Hops, Rhino.Inside.Revit, computational design studies.",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "design",
+    "grasshopper",
+    "rhino",
+    "rhino-inside-revit",
+    "hops",
+    "computational-design"
+  ]
+}

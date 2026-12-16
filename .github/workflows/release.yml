@@ -1,0 +1,114 @@
+name: Release
+
+# Push a tag such as v0.2.0 (matching metadata.version in .claude-plugin/marketplace.json),
+# or run this workflow by hand with a tag name. It publishes:
+#   install.sh / install.ps1      one-line installers (repository name stamped in)
+#   bim-skills.tar.gz / .zip      every skill, used by the installers
+#   <skill>.zip                   one per skill, for Claude.ai / Claude Desktop upload
+#   SHA256SUMS.txt
+# then installs from the published release on Linux, macOS and Windows.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to create and release, e.g. v0.2.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Tag matches marketplace version
+        run: |
+          want="v$(jq -r .metadata.version .claude-plugin/marketplace.json)"
+          if [ "$TAG" != "$want" ]; then
+            echo "::error::tag $TAG does not match marketplace metadata.version ($want)"
+            exit 1
+          fi
+
+      - name: Validate and test
+        run: |
+          uv run scripts/validate_repo.py
+          uv run --group dev pytest -q
+
+      - name: Build release assets
+        run: |
+          uv run scripts/package_skills.py --bundle dist
+          sed "s|__REPO__|${GITHUB_REPOSITORY}|" install.sh > dist/install.sh
+          sed "s|__REPO__|${GITHUB_REPOSITORY}|" install.ps1 > dist/install.ps1
+          cp dist/skills/*.zip dist/
+          cd dist && sha256sum install.sh install.ps1 bim-skills.tar.gz *.zip > SHA256SUMS.txt
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Release notes: the CHANGELOG section for this version, else the Unreleased one.
+          ver="${TAG#v}"
+          awk -v v="$ver" '
+            /^## \[/ { if (on) exit; on = ($0 ~ "\\[" v "\\]") }
+            on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || awk '/^## \[/ { if (on) exit; on = /Unreleased/ } on' CHANGELOG.md > notes.md
+          cat >> notes.md <<EOF
+
+          ## Install
+
+          macOS / Linux: \`curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install.sh | bash\`
+
+          Windows: \`irm https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install.ps1 | iex\`
+
+          Claude Code: \`/plugin marketplace add ${GITHUB_REPOSITORY}\`
+          EOF
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip dist/*.tar.gz dist/install.* dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" dist/*.zip dist/*.tar.gz dist/install.* dist/SHA256SUMS.txt \
+              --title "$TAG" --notes-file notes.md --target "$GITHUB_SHA"
+          fi
+
+  verify:
+    name: Install from the release (${{ matrix.os }})
+    needs: release
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: install.sh
+        if: runner.os != 'Windows'
+        run: |
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install.sh" \
+            | bash -s -- --version "$TAG" --agent all
+          test -f "$HOME/.claude/skills/ifc-query/SKILL.md"
+          test -f "$HOME/.agents/skills/ifc-query/SKILL.md"
+          test -f "$HOME/.gemini/skills/ifc-query/SKILL.md"
+      - name: install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "proj"; New-Item -ItemType Directory $dir | Out-Null; Set-Location $dir
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/install.ps1"
+          & ([scriptblock]::Create((Invoke-RestMethod $url))) -Version $env:TAG -Agent all -Project
+          foreach ($p in ".claude\skills", ".agents\skills", ".gemini\skills", ".github\skills") {
+            if (-not (Test-Path (Join-Path $dir "$p\ifc-query\SKILL.md"))) { throw "missing $p" }
+          }

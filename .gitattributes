@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+# IFC/IDS/BCF files are data: never rewrite their line endings.
+*.ifc  -text
+*.ifczip binary
+*.ids  -text
+*.bcf  binary
+*.bcfzip binary
+*.png  binary
+*.jpg  binary
+*.xlsx binary
+*.zip  binary

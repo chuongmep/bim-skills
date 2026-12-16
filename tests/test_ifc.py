@@ -1,0 +1,270 @@
+"""Tests for the data plugin scripts, run against the sample model."""
+
+from __future__ import annotations
+
+import csv
+import json
+import zipfile
+from pathlib import Path
+
+import ifcopenshell
+import ifcopenshell.util.element
+import pytest
+from conftest import load_script
+
+SKILLS = "plugins/data/skills"
+summary = load_script(f"{SKILLS}/ifc-query/scripts/ifc_summary.py")
+query = load_script(f"{SKILLS}/ifc-query/scripts/ifc_query.py")
+bulk_edit = load_script(f"{SKILLS}/ifc-edit/scripts/ifc_bulk_edit.py")
+from_spec = load_script(f"{SKILLS}/ifc-create/scripts/ifc_from_spec.py")
+ids_build = load_script(f"{SKILLS}/ids-authoring/scripts/ids_from_spec.py")
+bcf_tool = load_script(f"{SKILLS}/bcf-workflow/scripts/bcf_tool.py")
+cobie = load_script(f"{SKILLS}/cobie-handover/scripts/cobie_extract.py")
+ROOT = Path(__file__).resolve().parents[1]
+
+
+# --------------------------------------------------------------------------- ifc-query
+def test_summary_reports_structure(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert summary.main([str(sample_ifc), "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["schema"] == "IFC4"
+    assert data["unit_scale_to_metre"] == 1.0
+    assert data["elements_by_class"]["IfcWall"] == 4
+    assert data["elements_by_class"]["IfcColumn"] == 3
+    building = data["spatial_structure"][0]["children"][0]["children"][0]
+    assert {s["name"] for s in building["children"]} == {"Level 1", "Level 2"}
+
+
+def test_summary_table_and_missing_file(sample_ifc: Path, tmp_path: Path) -> None:
+    assert summary.main([str(sample_ifc)]) == 0
+    assert summary.main([str(tmp_path / "nope.ifc")]) == 2
+
+
+def test_query_finds_missing_property(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code = query.main(
+        [str(sample_ifc), "IfcWall, Pset_WallCommon.FireRating=NULL", "-c", "Name", "--format", "json"]
+    )
+    assert code == 0
+    assert json.loads(capsys.readouterr().out) == [{"Name": "WAL-EXT-200-03"}]
+
+
+def test_query_group_by_and_count(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    query.main([str(sample_ifc), "IfcElement", "--group-by", "class", "--format", "json"])
+    groups = {row["class"]: row["count"] for row in json.loads(capsys.readouterr().out)}
+    assert groups["IfcWall"] == 4 and groups["IfcFurniture"] == 1
+    query.main([str(sample_ifc), 'IfcElement, location="Level 2"', "--count"])
+    assert capsys.readouterr().out.strip() == "1"
+
+
+def test_query_csv_output(sample_ifc: Path, tmp_path: Path) -> None:
+    out = tmp_path / "walls.csv"
+    columns = ["-c", "Name", "-c", "type.Name", "-c", "storey.Name"]
+    assert query.main([str(sample_ifc), "IfcWall", *columns, "--format", "csv", "-o", str(out)]) == 0
+    rows = list(csv.DictReader(out.open(encoding="utf-8")))
+    assert len(rows) == 4
+    assert {r["type.Name"] for r in rows} == {"WAL-EXT-200"}
+    assert {r["storey.Name"] for r in rows} == {"Level 1"}
+
+
+def test_query_rejects_bad_selector(sample_ifc: Path) -> None:
+    assert query.main([str(sample_ifc), "IfcWall, ===="]) == 2
+
+
+# --------------------------------------------------------------------------- ifc-edit
+def test_bulk_edit_sets_property_on_copy(sample_ifc_copy: Path, tmp_path: Path) -> None:
+    out = tmp_path / "fixed.ifc"
+    args = [
+        str(sample_ifc_copy),
+        "IfcWall, Pset_WallCommon.FireRating=NULL",
+        "--set-property",
+        "Pset_WallCommon.FireRating=REI 60",
+        "--set-property",
+        "ACME_QA.Checked=true",
+        "-o",
+        str(out),
+    ]
+    assert bulk_edit.main(args) == 0
+    model = ifcopenshell.open(str(out))
+    wall = next(w for w in model.by_type("IfcWall") if w.Name == "WAL-EXT-200-03")
+    psets = ifcopenshell.util.element.get_psets(wall)
+    assert psets["Pset_WallCommon"]["FireRating"] == "REI 60"
+    assert psets["ACME_QA"]["Checked"] is True
+    # the source file is untouched
+    source = ifcopenshell.open(str(sample_ifc_copy))
+    untouched = next(w for w in source.by_type("IfcWall") if w.Name == "WAL-EXT-200-03")
+    assert "FireRating" not in ifcopenshell.util.element.get_psets(untouched)["Pset_WallCommon"]
+
+
+def test_bulk_edit_attribute_delete_and_in_place(sample_ifc_copy: Path) -> None:
+    assert (
+        bulk_edit.main(
+            [
+                str(sample_ifc_copy),
+                "IfcWall, Name=Wall",
+                "--set-attribute",
+                "Name=WAL-EXT-200-04",
+                "--in-place",
+            ]
+        )
+        == 0
+    )
+    assert sample_ifc_copy.with_suffix(".ifc.bak").is_file()
+    assert bulk_edit.main([str(sample_ifc_copy), "IfcFurniture", "--delete", "--in-place"]) == 0
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    assert sorted(w.Name for w in model.by_type("IfcWall"))[-1] == "WAL-EXT-200-04"
+    assert model.by_type("IfcFurniture") == []
+
+
+def test_bulk_edit_guards(sample_ifc_copy: Path) -> None:
+    assert bulk_edit.main([str(sample_ifc_copy), "IfcWall", "--delete"]) == 2  # no output given
+    assert bulk_edit.main([str(sample_ifc_copy), "IfcWall"]) == 2  # nothing to do
+    assert bulk_edit.main([str(sample_ifc_copy), "IfcWall", "--delete", "--dry-run"]) == 0
+    assert len(ifcopenshell.open(str(sample_ifc_copy)).by_type("IfcWall")) == 4
+
+
+# --------------------------------------------------------------------------- ifc-create
+def test_from_spec_builds_valid_model(tmp_path: Path) -> None:
+    spec = ROOT / SKILLS / "ifc-create/templates/building-spec.json"
+    out = tmp_path / "spec.ifc"
+    assert from_spec.main([str(spec), "-o", str(out)]) == 0
+    model = ifcopenshell.open(str(out))
+    assert len(model.by_type("IfcWall")) == 5
+    assert len(model.by_type("IfcBuildingStorey")) == 2
+    level2 = next(s for s in model.by_type("IfcBuildingStorey") if s.Name == "Level 2")
+    assert level2.Elevation == pytest.approx(3500.0)  # spec uses mm as the file unit
+    wall = model.by_type("IfcWall")[0]
+    assert ifcopenshell.util.element.get_type(wall).Name == "WAL-EXT-250"
+    assert ifcopenshell.util.element.get_container(wall).Name == "Level 1"
+    assert {s.LongName for s in model.by_type("IfcSpace")} == {"Open Office", "Meeting Room"}
+
+
+def test_from_spec_reports_bad_input(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    assert from_spec.main([str(bad), "-o", str(tmp_path / "x.ifc")]) == 2
+
+
+# --------------------------------------------------------------------------- ids-authoring
+def test_ids_from_spec_is_valid_and_finds_defects(sample_ifc: Path, tmp_path: Path) -> None:
+    from ifctester import ids
+
+    out = tmp_path / "req.ids"
+    assert ids_build.main([str(ROOT / SKILLS / "ids-authoring/templates/ids-spec.json"), "-o", str(out)]) == 0
+    assert ids_build.main([str(out), "--check"]) == 0
+    document = ids.open(str(out), validate=True)
+    document.validate(ifcopenshell.open(str(sample_ifc)))
+    # ifctester 0.8 does not read `identifier` back (it is written to the XML), so key by name
+    assert 'identifier="ARC-001"' in out.read_text(encoding="utf-8")
+    results = {spec.name: spec.status for spec in document.specifications}
+    assert results["Walls carry fire rating and external flag"] is False  # WAL-EXT-200-03 has no FireRating
+    assert results["Wall names follow the type-based convention"] is False  # the wall called "Wall"
+    assert results["Spaces have a long name"] is True
+    assert results["No building element proxies"] is True
+
+
+def test_ids_check_rejects_invalid_file(tmp_path: Path) -> None:
+    broken = tmp_path / "broken.ids"
+    broken.write_text("<ids>not really</ids>", encoding="utf-8")
+    assert ids_build.main([str(broken), "--check"]) == 1
+
+
+# --------------------------------------------------------------------------- bcf-workflow
+ISSUES = {
+    "schema": "bim-skills/issues@1",
+    "source": "test",
+    "models": ["arch.ifc", "mep.ifc"],
+    "issues": [
+        {
+            "id": "CL-0001",
+            "title": "Beam x Duct",
+            "description": "Hard clash",
+            "category": "clash",
+            "severity": "major",
+            "status": "open",
+            "location": [5.0, 3.0, 2.75],
+            "elements": [{"guid": "0VA39624vBIxhRAWxx_WMZ"}, {"guid": "3rtOgwmaT8iwH0wtJaDv4U"}],
+            "labels": ["STR"],
+            "assigned_to": "mep@example.com",
+        },
+        {
+            "id": "DQ-0001",
+            "title": "Missing fire rating",
+            "category": "data",
+            "severity": "minor",
+            "status": "in-progress",
+            "elements": [],
+        },
+    ],
+}
+
+
+def test_bcf_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    issues_path, bcf_path, back = tmp_path / "i.json", tmp_path / "i.bcf", tmp_path / "back.json"
+    issues_path.write_text(json.dumps(ISSUES), encoding="utf-8")
+    assert (
+        bcf_tool.main(["from-issues", str(issues_path), "-o", str(bcf_path), "--author", "qa@example.com"])
+        == 0
+    )
+    with zipfile.ZipFile(bcf_path) as zf:
+        names = zf.namelist()
+        assert "bcf.version" in names
+        assert sum(n.endswith("markup.bcf") for n in names) == 2
+        assert sum(n.endswith("viewpoint.bcfv") for n in names) == 2
+    assert bcf_tool.main(["to-issues", str(bcf_path), "-o", str(back)]) == 0
+    restored = {i["id"]: i for i in json.loads(back.read_text(encoding="utf-8"))["issues"]}
+    assert set(restored) == {"CL-0001", "DQ-0001"}
+    clash = restored["CL-0001"]
+    assert clash["status"] == "open" and clash["severity"] == "major" and clash["category"] == "clash"
+    assert {e["guid"] for e in clash["elements"]} == {"0VA39624vBIxhRAWxx_WMZ", "3rtOgwmaT8iwH0wtJaDv4U"}
+    assert clash["assigned_to"] == "mep@example.com" and clash["labels"] == ["STR"]
+    assert restored["DQ-0001"]["status"] == "in-progress"
+    assert bcf_tool.main(["list", str(bcf_path)]) == 0
+    listing = capsys.readouterr().out
+    assert listing.index("Beam x Duct") < listing.index("Missing fire rating")
+
+
+def test_bcf_topic_guids_are_stable(tmp_path: Path) -> None:
+    issues_path = tmp_path / "i.json"
+    issues_path.write_text(json.dumps(ISSUES), encoding="utf-8")
+    first, second = tmp_path / "1.bcf", tmp_path / "2.bcf"
+    bcf_tool.main(["from-issues", str(issues_path), "-o", str(first)])
+    bcf_tool.main(["from-issues", str(issues_path), "-o", str(second)])
+    assert [t["guid"] for t in bcf_tool.read_topics(first)] == [
+        t["guid"] for t in bcf_tool.read_topics(second)
+    ]
+
+
+def test_bcf_rejects_non_zip(tmp_path: Path) -> None:
+    fake = tmp_path / "fake.bcf"
+    fake.write_text("not a zip", encoding="utf-8")
+    assert bcf_tool.main(["list", str(fake)]) == 2
+
+
+# --------------------------------------------------------------------------- cobie-handover
+def test_cobie_extract_xlsx(sample_ifc: Path, tmp_path: Path) -> None:
+    from openpyxl import load_workbook
+
+    out = tmp_path / "cobie.xlsx"
+    assert cobie.main([str(sample_ifc), "-o", str(out), "--created-by", "fm@example.com"]) == 0
+    workbook = load_workbook(out)
+    assert workbook.sheetnames == ["Facility", "Floor", "Space", "Type", "Component", "Gaps"]
+    floors = [row[0] for row in workbook["Floor"].iter_rows(min_row=2, values_only=True)]
+    assert floors == ["Level 1", "Level 2"]
+    components = {row[0] for row in workbook["Component"].iter_rows(min_row=2, values_only=True)}
+    assert components == {"DUC-400x300-01", "Chair"}
+    assert workbook["Space"]["E2"].value == "Level 1"  # FloorName
+    assert workbook["Gaps"].max_row > 1
+
+
+def test_cobie_extract_csv(sample_ifc: Path, tmp_path: Path) -> None:
+    out = tmp_path / "cobie"
+    assert (
+        cobie.main(
+            [str(sample_ifc), "-o", str(out), "--format", "csv", "--component-classes", "IfcFurniture"]
+        )
+        == 0
+    )
+    rows = list(csv.DictReader((out / "Component.csv").open(encoding="utf-8")))
+    assert [r["Name"] for r in rows] == ["Chair"]
+    gaps = list(csv.DictReader((out / "Gaps.csv").open(encoding="utf-8")))
+    assert {g["Field"] for g in gaps if g["Name"] == "Chair"} == {"TypeName", "Space", "SerialNumber"}

@@ -1,0 +1,131 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["openpyxl>=3.1"]
+# ///
+"""Check an Excel workbook (.xlsx/.xlsm) for the mistakes that break spreadsheets.
+
+Findings:
+  error-value            cells showing #REF!, #DIV/0!, #VALUE!, #N/A, #NAME?, #NUM!, #NULL!
+  broken-reference       formulas that contain #REF!
+  external-link          formulas that point to another workbook
+  constant-in-formulas   a typed number in a column that is otherwise formulas (an overwrite)
+  inconsistent-formula   a formula that differs from the pattern of its column
+
+Cached values exist only after the workbook was saved by Excel or recalculated.
+
+Examples::
+
+    uv run scripts/xlsx_check.py budget.xlsx
+    uv run scripts/xlsx_check.py model.xlsx --sheet Calc --format json
+
+Exit codes: 0 no findings, 1 findings, 2 usage or read error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ERRORS = {"#REF!", "#DIV/0!", "#VALUE!", "#N/A", "#NAME?", "#NUM!", "#NULL!"}
+REF = re.compile(r"(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\d(])")
+STRING = re.compile(r'"[^"]*"')
+EXTERNAL = re.compile(r"\[[^\]]+\.xls[xmb]?\]|\[\d+\]", re.IGNORECASE)
+MIN_PATTERN = 3  # formulas needed in a column before a pattern is trusted
+
+
+def col_index(letters: str) -> int:
+    n = 0
+    for ch in letters:
+        n = n * 26 + ord(ch) - 64
+    return n
+
+
+def relative(formula: str, row: int, col: int) -> str:
+    """Rewrite A1 references relative to the cell (like R1C1), so copied formulas compare equal."""
+    body = STRING.sub('""', formula)
+
+    def repl(m: re.Match) -> str:
+        c = m.group(2) if m.group(1) else f"C[{col_index(m.group(2)) - col}]"
+        r = m.group(4) if m.group(3) else f"R[{int(m.group(4)) - row}]"
+        return f"{r}{c}"
+
+    return REF.sub(repl, body)
+
+
+def check(path: Path, sheets: list[str] | None) -> list[dict]:
+    from openpyxl import load_workbook
+
+    wb_f = load_workbook(path, data_only=False)
+    wb_v = load_workbook(path, data_only=True)
+    findings: list[dict] = []
+
+    def add(rule: str, ws, cell, detail: str) -> None:
+        findings.append({"rule": rule, "sheet": ws.title, "cell": cell.coordinate, "detail": detail})
+
+    for ws in wb_f.worksheets:
+        if sheets and ws.title not in sheets:
+            continue
+        values = wb_v[ws.title]
+        columns: dict[int, list] = defaultdict(list)
+        for row in ws.iter_rows():
+            for cell in row:
+                v = cell.value
+                cached = values[cell.coordinate].value
+                if isinstance(cached, str) and cached in ERRORS:
+                    add("error-value", ws, cell, cached)
+                if isinstance(v, str) and v.startswith("="):
+                    if "#REF!" in v:
+                        add("broken-reference", ws, cell, v)
+                    if EXTERNAL.search(v):
+                        add("external-link", ws, cell, v)
+                    columns[cell.column].append((cell, relative(v[1:], cell.row, cell.column)))
+                elif isinstance(v, (int, float)) and not isinstance(v, bool):
+                    columns[cell.column].append((cell, None))
+        for entries in columns.values():
+            formulas = [pattern for _, pattern in entries if pattern is not None]
+            if len(formulas) < MIN_PATTERN:
+                continue
+            common, count = Counter(formulas).most_common(1)[0]
+            if count < MIN_PATTERN or count < len(formulas) / 2:
+                continue
+            rows = [c.row for c, p in entries if p == common]
+            first, last = min(rows), max(rows)
+            for cell, pattern in entries:
+                if not first <= cell.row <= last:
+                    continue  # header values or totals outside the formula block
+                if pattern is None:
+                    add("constant-in-formulas", ws, cell, f"typed value {cell.value} among formulas")
+                elif pattern != common:
+                    add("inconsistent-formula", ws, cell, f"{cell.value} (column pattern differs)")
+    return findings
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("workbook", type=Path)
+    parser.add_argument("--sheet", action="append", help="check only this sheet (repeatable)")
+    parser.add_argument("--format", choices=["table", "json"], default="table")
+    args = parser.parse_args(argv)
+    if not args.workbook.is_file() or args.workbook.suffix.lower() not in (".xlsx", ".xlsm"):
+        print(f"error: {args.workbook} is not an existing .xlsx/.xlsm file", file=sys.stderr)
+        return 2
+    try:
+        findings = check(args.workbook, args.sheet)
+    except Exception as exc:  # zip, XML or openpyxl errors
+        print(f"error: cannot read {args.workbook}: {exc}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps({"file": str(args.workbook), "findings": findings}, indent=2))
+    else:
+        for f in findings:
+            print(f"  [{f['rule']}] {f['sheet']}!{f['cell']}: {f['detail']}")
+        print(f"{len(findings)} finding(s) in {args.workbook}")
+    return 1 if findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
