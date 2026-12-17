@@ -1,8 +1,8 @@
 ---
 name: indesign
-description: "Lays out presentation boards, portfolios, design reports and competition panels in Adobe InDesign - document setup with bleed and slug, parent (master) pages, column and baseline grids, paragraph, character and object styles, linked images rather than embedded, live preflight, package, and PDF export presets (PDF/X-4, PDF/X-1a, screen PDF). Use when the user builds a board or portfolio template, places renders and drawings for print, checks a layout before sending to print or a competition upload, or exports a print-ready PDF. Not for editing images (photoshop), drawing graphics (illustrator) or slide decks (presentation-deck)."
+description: "Lays out presentation boards, portfolios, design reports and competition panels in Adobe InDesign - document setup with bleed and slug, parent (master) pages, column and baseline grids, paragraph, character and object styles, linked images rather than embedded, live preflight, package and font licences, output intent, and PDF export presets (PDF/X-4, PDF/X-1a, screen PDF), plus pdf_preflight.py to check page size, file size, embedded fonts and anonymity of the exported PDF. Use when the user builds a board or portfolio template, places renders and drawings for print, checks a layout before sending to print or a competition upload, or exports a print-ready PDF. Not for editing images (photoshop), drawing graphics (illustrator) or slide decks (presentation-deck)."
 license: MIT
-compatibility: "Needs Adobe InDesign."
+compatibility: "Needs Adobe InDesign; pdf_preflight.py needs uv and Python 3.10+."
 ---
 
 # InDesign for boards and portfolios
@@ -22,6 +22,9 @@ final PDF). InDesign owns typography and layout only; fix images and graphics at
 * Read the competition brief first: size, orientation, file size limit, required text, and
   anonymity (no names or logos on anonymous entries).
 * Background images and fills run to the bleed line; text stays inside the margins.
+* Very large panels and banners can exceed InDesign's maximum page size (5486.4 mm,
+  216 in, per side as documented by Adobe; not re-checked 2026-12-17): lay them out at
+  half or quarter scale and tell the printer the output scale.
 
 ## 2. Grid
 
@@ -66,17 +69,31 @@ final PDF). InDesign owns typography and layout only; fix images and graphics at
 * Turn on **live preflight** with an office profile: missing/modified links, overset text,
   low resolution, RGB in CMYK jobs if required, missing fonts.
 * *File > Package* for handover or printer: copies fonts, links and the IDML.
+  **Font licences** may forbid sending font files to third parties, and Adobe Fonts
+  (activated through Creative Cloud) are not copied by Package at all: check the licence,
+  or send a PDF/X instead of the package.
 * PDF presets:
 
 | Use | Preset | Notes |
 |---|---|---|
-| Print shop, modern RIP | PDF/X-4 | Keeps transparency and RGB with profiles; use the printer's output intent |
+| Print shop, modern RIP | PDF/X-4 | Keeps transparency and RGB with profiles. Set *Output > Output Intent* to the printer's profile (for example a FOGRA or GRACoL characterisation they name), not the default document CMYK |
 | Older RIP or printer demands it | PDF/X-1a | Flattens transparency, converts to CMYK |
 | Competition upload, email | *High Quality Print* as a base, saved as a custom preset | Compression: bicubic downsample colour/greyscale images to 150-200 ppi (above 225 ppi), JPEG quality High; check the file size against the upload limit and zoom 200 % on one render |
 
 * Include bleed and crop marks only when the printer asks; competition uploads usually want
   trim size without marks.
 * Open the PDF in Acrobat, check *Output Preview* and one page at 100% before sending.
+* Check the exported PDF against the brief:
+
+  ```bash
+  uv run scripts/pdf_preflight.py board.pdf --size 841x594 --max-mb 20
+  uv run scripts/pdf_preflight.py entry.pdf --size 594x841 --max-mb 20 --anonymous --forbid "Office Name" --format json
+  ```
+
+  It checks trim size (either orientation), file size, fonts without an embedded
+  program, and, with `--anonymous` and `--forbid`, names in the document metadata, the
+  XMP creator and the extractable text. Exit 1 on any finding. It does not check image
+  ppi, colour or output intent (Acrobat Preflight does).
 
 ## Checklist
 
@@ -86,6 +103,18 @@ final PDF). InDesign owns typography and layout only; fix images and graphics at
 * [ ] All images linked, up to date, effective ppi sufficient
 * [ ] Preflight shows no errors; package created for handover
 * [ ] PDF exported with the right preset and checked
+
+## Limits
+
+* InDesign does not edit images: colour, resolution and retouching are fixed at the
+  source (`photoshop`).
+* Colour after export depends on the profiles and output intent chosen; the screen is a
+  preview only.
+* Preflight finds technical problems (links, overset, fonts, resolution), not content
+  errors: an outdated image version or a repeated caption passes.
+* Anonymity checks on the PDF do not see metadata inside placed images (author names in
+  the XMP of a PSD or JPEG) or names drawn in images: clean the source files too
+  (*File > File Info* in Photoshop, or strip metadata on export).
 
 ## Pitfalls
 

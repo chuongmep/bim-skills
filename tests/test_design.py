@@ -332,3 +332,67 @@ def test_egress_rejects_bad_factors(tmp_path: Path) -> None:
     assert egress.main([str(model), "--factors", str(bad)]) == 2
     assert egress.main([str(model), "--factors", str(tmp_path / "none.csv")]) == 2
     assert egress.main([str(model), "--factors", str(bad), "--use-from", "pset:nodot"]) == 2
+
+
+# ---------------------------------------------------------------- indesign/pdf_preflight
+
+preflight = load_script("plugins/design/skills/indesign/scripts/pdf_preflight.py")
+
+
+def build_pdf(
+    path: Path, width_mm: float, height_mm: float, author: str | None = None, font: bool = False
+) -> Path:
+    from pypdf import PdfWriter
+    from pypdf.generic import DictionaryObject, NameObject
+
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=width_mm / 25.4 * 72, height=height_mm / 25.4 * 72)
+    if font:
+        arial = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/TrueType"),
+                NameObject("/BaseFont"): NameObject("/Arial"),
+            }
+        )
+        fonts = DictionaryObject({NameObject("/F1"): writer._add_object(arial)})
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): fonts})
+    if author:
+        writer.add_metadata({"/Author": author, "/Creator": "Adobe InDesign"})
+    with path.open("wb") as f:
+        writer.write(f)
+    return path
+
+
+def test_pdf_preflight_clean_board_passes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    pdf = build_pdf(tmp_path / "board.pdf", 841, 594)
+    assert (
+        preflight.main([str(pdf), "--size", "594x841", "--max-mb", "1", "--anonymous", "--format", "json"])
+        == 0
+    )
+    info = json.loads(capsys.readouterr().out)
+    assert info["pages"][0]["width_mm"] == pytest.approx(841, abs=0.2)
+
+
+def test_pdf_preflight_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    pdf = build_pdf(tmp_path / "entry.pdf", 420, 297, author="Jane Example Studio", font=True)
+    args = [str(pdf), "--size", "841x594", "--max-mb", "0.0001", "--anonymous", "--forbid", "example studio"]
+    assert preflight.main([*args, "--format", "json"]) == 1
+    rules = [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]]
+    assert set(rules) == {
+        "page-size",
+        "file-size",
+        "font-not-embedded",
+        "metadata-not-empty",
+        "forbidden-text",
+    }
+    assert rules.count("metadata-not-empty") == 1  # Author only; Creator is the application
+
+
+def test_pdf_preflight_bad_input(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    bad = tmp_path / "bad.pdf"
+    bad.write_bytes(b"not a pdf")
+    assert preflight.main([str(bad)]) == 2
+    assert preflight.main([str(tmp_path / "none.pdf")]) == 2
+    with pytest.raises(SystemExit):
+        preflight.main([str(bad), "--size", "A1"])
