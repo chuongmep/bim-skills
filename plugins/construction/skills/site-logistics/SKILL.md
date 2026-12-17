@@ -55,9 +55,7 @@ uv run scripts/crane_reach.py model.ifc --crane 25.0,40.0 --chart chart.csv \
   model, jib length, counterweight and reeving you will use.
 * The crane centre and hook height are in the model's engineering coordinates in metres
   (place the crane as an element and read its position, or take it from the site plan).
-* The pick radius often governs: a load picked from a truck bay or laydown area further
-  from the crane than its set-down point travels through the larger radius. Give the pick
-  point with `--pick X,Y`; capacity is then read at the larger of the two radii
+* `--pick X,Y` gives the pick point; capacity is then read at the larger of the two radii
   (`governing_radius_m`). Run once per pick point.
 * Radius goes to the element's bounding-box centre; mass comes from `NetWeight` or
   `GrossWeight` quantities (converted from the model's mass unit), else volume × `--density`
@@ -68,8 +66,6 @@ uv run scripts/crane_reach.py model.ifc --crane 25.0,40.0 --chart chart.csv \
   interpolation). Findings: `overload`, `out-of-reach`, `hook-height` (element top plus
   slings above the hook), `no-mass`. The output is sorted by utilisation, so the
   critical lifts come first.
-* Aggregates are checked by their parts; a part lifted as an assembled unit (a
-  prefabricated stair, a truss) needs the parent selected alone.
 
 Lifting plans and crane foundations are designed and approved by competent engineers;
 the script screens the model, it does not replace the plan.
@@ -93,3 +89,14 @@ each crane and hoist, with its expiry date, in the plan.
 One drawing or view per phase, with a legend, crane data (model, radius, capacities),
 key dates, and the list of permits and approvals needed. Update it when the phase
 changes and keep the issued versions.
+
+## Pitfalls
+
+* The pick radius often governs: a load picked from a truck bay or laydown area further
+  from the crane than its set-down point travels through the larger radius; pass `--pick`.
+* A load chart for another jib length, counterweight or reeving is a different crane: copy
+  the chart for the exact configuration.
+* One `--density` per run: steel and concrete in the same run get wrong masses; run them
+  separately or use elements with weight quantities.
+* Aggregates are checked by their parts: a unit lifted assembled (a prefabricated stair, a
+  truss) needs the parent selected alone.

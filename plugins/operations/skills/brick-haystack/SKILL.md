@@ -100,10 +100,19 @@ script gives the skeleton, not the full model.
   uv run --with brickschema python -c "import brickschema; g = brickschema.Graph(load_brick=True); g.load_file('building.ttl'); ok, _, report = g.validate(); print(ok); print(report)"
   ```
 
-  The report also lists violations inside the Brick ontology itself (QUDT quantity
-  kinds); read only the results whose focus node is in your namespace.
 * Query with SPARQL, for example all temperature sensors in rooms on floor 3, or all
   VAVs fed by AHU-1. Analytics apps and fault-detection rules run on these queries, so
   they work across buildings.
 * Keep the TTL in version control. When the model or BMS changes, regenerate the IFC part
   and re-merge the points; report the differences.
+
+## Pitfalls
+
+* The SHACL report also lists violations inside the Brick ontology itself (QUDT quantity
+  kinds): read only the results whose focus node is in your namespace.
+* Brick 1.3 and 1.4 differ (REC location classes, `rec:includes` for systems): write the
+  version the platform reads (`--brick-version 1.3`) and do not mix the two in one graph.
+* `IfcSensor` becomes a Brick point with no location of its own; link it to its equipment
+  with `brick:isPointOf` from the BMS data, not by containment.
+* Points and `feeds` added by hand are lost when the IFC part is regenerated into the same
+  file: keep them in a separate TTL and merge.

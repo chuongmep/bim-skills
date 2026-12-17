@@ -39,8 +39,7 @@ tolerance you check.
 ## 3. Register and align
 
 Register to the **project control network**, not to the model, and report the
-registration error: see `point-cloud-processing`. Aligning the cloud to the model by
-best fit hides real deviations; use it only for local checks and say so.
+registration error: see `point-cloud-processing`.
 
 ## 4. Analyse deviations
 
@@ -61,8 +60,6 @@ best fit hides real deviations; use it only for local checks and say so.
   mean and RMS. `--tolerance-minus` / `--tolerance-plus` (and `--warning-minus` /
   `--warning-plus`) set asymmetric limits. It exits 1 when points are out, or, with
   `--max-out-percent 5`, only when more than 5 % are out (the agreed acceptance rule).
-  Run it per element group or zone (crop the cloud first) so a good slab does not hide a
-  bad wall.
 * Check each out-of-tolerance area: is it a construction error, a design change not in
   the model, or a scan artefact?
 * Record each real deviation as an issue (BCF) with the location, measured value,
@@ -84,3 +81,14 @@ Before handover check:
 * the as-built information requirements (AIR) of the client, checked with IDS
   (coordination plugin);
 * that the model, the point clouds and the reports are in the CDE with their metadata.
+
+## Pitfalls
+
+* Aligning the cloud to the model by best fit hides real deviations: register to the
+  control network, and use best fit only for local checks, saying so in the report.
+* One run over the whole cloud lets a good slab hide a bad wall: crop the cloud and run
+  `deviation_classes.py` per element group or zone.
+* A model zone exported in internal coordinates or in mm puts every point out of
+  tolerance: export the OBJ in the scan's coordinates and unit.
+* A scan taken after the next trade covers the work cannot verify it: schedule the capture
+  before ceilings close and before pours.

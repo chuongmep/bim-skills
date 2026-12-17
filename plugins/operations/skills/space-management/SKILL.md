@@ -46,8 +46,7 @@ your project property). Findings (exit code 1):
 that is not enclosed), `no-storey`, `no-classification`; skip one with
 `--ignore`. Areas come from `Qto_SpaceBaseQuantities` (net, else gross), else from any
 other quantity set with those names (IFC2X3 exports often use `BaseQuantities`), in the
-quantity's or the file's area unit, or from `--area Pset.Prop`. The areas are what the authoring tool computed:
-they follow its boundary rules, not automatically your measurement standard.
+quantity's or the file's area unit, or from `--area Pset.Prop`.
 
 ## 3. Into the CAFM/IWMS
 
@@ -76,3 +75,14 @@ they follow its boundary rules, not automatically your measurement standard.
 Every refurbishment or change updates the model and the CAFM space data at closeout. Run
 a yearly check of areas against the plans; space data that drifts loses trust and is
 replaced by spreadsheets.
+
+## Pitfalls
+
+* Space areas are what the authoring tool computed with its boundary rules, not your
+  measurement standard: report areas by standard from Revit Areas with an area scheme, or
+  measure them to the standard's rules.
+* Totals measured to different standards (IPMS, BOMA, RICS) are not comparable: state the
+  standard on every report.
+* A `zero-area` space is typically a Revit room that is not enclosed: fix the room
+  bounding elements, not the number.
+* Utilisation reported per person is personal data: aggregate by space and team.

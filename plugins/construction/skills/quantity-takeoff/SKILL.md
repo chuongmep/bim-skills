@@ -43,9 +43,7 @@ a group means nothing. Each quantity name is counted once per element: from a st
 exported in both `Qto_WallBaseQuantities` and `BaseQuantities` is not doubled.
 Values are converted to SI per kind of quantity: lengths with the project LENGTHUNIT,
 areas with AREAUNIT, volumes with VOLUMEUNIT, weights with MASSUNIT (in kg), or with the
-quantity's own unit when it has one. A Revit export in millimetres usually has areas in
-m² and volumes in m³ already, so the length scale must never be squared or cubed. The
-column names carry the unit (`Length_m`, `NetArea_m2`, `NetVolume_m3`, `NetWeight_kg`).
+quantity's own unit when it has one. The column names carry the unit (`Length_m`, `NetArea_m2`, `NetVolume_m3`, `NetWeight_kg`).
 
 Aggregates are counted once, on their parts: when a curtain wall, stair, roof or
 `IfcElementAssembly` and its parts are both selected, the parent is left out (listed in
@@ -63,10 +61,6 @@ issue totals until they are resolved or excluded on purpose.
   floor area, against benchmarks of similar projects.
 * **Reconcile:** compare 3 to 5 major items with a manual or 2D takeoff. A difference
   above the agreed tolerance (for example 3 %) needs an explanation.
-* **Double counting:** finishes modelled both as layers and as separate elements;
-  structural and architectural models both containing the slabs; an aggregate and its
-  parts both carrying quantities (the script counts the parts only; check any other tool
-  does the same).
 
 ## 5. Report
 
@@ -79,6 +73,18 @@ Issue the quantities with:
 
 Hand the table to `cost-estimation`. Keep the CSV and the command used, so the takeoff
 can be rerun on the next model revision and compared.
+
+## Pitfalls
+
+* Never square or cube the length scale: a Revit export in millimetres usually has areas
+  in m² and volumes in m³ already. The script converts each kind with its own unit.
+* Double counting: finishes modelled both as layers and as separate elements, slabs in
+  both the structural and the architectural model, an aggregate and its parts both
+  carrying quantities (the script counts the parts only; check any other tool does too).
+* Net and gross in one bill item: pick per item what the measurement standard says and
+  never mix them.
+* Missing base quantities are not zero: elements listed as `missing-quantities` drop out
+  of the totals until fixed or excluded on purpose.
 
 ## Resources
 

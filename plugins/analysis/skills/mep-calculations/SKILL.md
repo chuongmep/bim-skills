@@ -50,8 +50,7 @@ diameters of the pipe series used:
 uv run scripts/mep_sizing.py pipe --flow 1.2 --material ppr --sizes 16.2,20.4,26,32.6,40.8
 ```
 
-Results with 2300 < Re < 4000 carry `"regime": "transitional"`: the friction factor is
-uncertain there, so prefer the next size. Batch rows accept `Duct`/`PIPE` in any case and
+Batch rows accept `Duct`/`PIPE` in any case and
 default to l/s when `flow_unit` is empty; errors name the CSV line.
 
 Then:
@@ -78,8 +77,7 @@ Then:
   uv run scripts/voltage_drop.py --batch circuits.csv --limit 5 --format json
   ```
 
-  It checks voltage drop only; current-carrying capacity and fault protection are separate
-  checks. In a batch, give catalogue resistances per row (`r_ohm_km` column with `size`);
+  In a batch, give catalogue resistances per row (`r_ohm_km` column with `size`);
   `--r-ohm-km` is for a single circuit. The default resistivity is corrected to the
   conductor temperature (copper PVC 0.0206 Ω mm²/m); `--rho iec-annex-g` uses the
   simplified IEC 60364-5-52 Annex G value (1.25 × ρ20, copper 0.0225), about 9 % more drop.
@@ -106,6 +104,20 @@ Then:
 
 * `mep_sizing.py` takes `l/s`, `m3/s`, `m3/h`, `cfm` or `gpm` and reports m/s and Pa/m;
   `voltage_drop.py` takes A or kW, m and mm². Keep units explicit on every result.
+
+## Pitfalls
+
+* `voltage_drop.py` checks voltage drop only: a cable that passes still needs the
+  current-carrying capacity (installation method, grouping, ambient) and fault protection
+  checks.
+* Plant sized from the sum of space peak loads is oversized: terminals use space peaks,
+  plant uses the block (coincident) load from the load tool.
+* Revit loads come from Spaces, not Rooms: a linked architectural model needs Spaces placed
+  in the MEP model; unplaced or unbounded spaces drop their loads without an error.
+* Results with 2300 < Re < 4000 carry `"regime": "transitional"`: the friction factor is
+  uncertain there, so take the next size.
+* Discharge units (EN 12056), loading units (EN 806) and US fixture units are different
+  scales: use one code's units and its flow conversion throughout.
 
 ## Resources
 

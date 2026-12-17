@@ -84,12 +84,6 @@ every finding before reporting.
   insulation) that make most of the total; focus design options on them.
 * **Compare options** with the same scope and factors: lower-carbon concrete mixes,
   structural grid and span changes, reuse of existing structure, timber or hybrid frames.
-* **Timber and other bio-based materials:** EPDs to EN 15804+A2 (with EN 16485 for wood)
-  declare biogenic carbon taken up as -1 in A1-A3 and released as +1 at end of life
-  (C3/C4), so it nets to zero over A-C. Compare timber options over A-C, never A1-A3
-  alone, and report biogenic carbon as its own line.
-* **Module D** (reuse, recycling, energy recovery credits) is reported separately and
-  never subtracted from the A-C total.
 * **Benchmarks:** compare per m² with benchmarks of the same building type and scope
   (for example LETI or RIBA targets); state the benchmark source.
 * **Certification tools** such as EDGE score materials in their own app with their own
@@ -107,3 +101,18 @@ carbon number without its scope and sources cannot be used.
 * Carbon factors are per declared unit (kg, m³, m², piece); the script converts model
   quantities to m³, m² and kg from the file's units (a mm² AREAUNIT or a tonne MASSUNIT is
   handled) and uses the `density` column to go from m³ to kg.
+
+## Pitfalls
+
+* Timber compared on A1-A3 alone looks carbon-negative: EPDs to EN 15804+A2 (EN 16485 for
+  wood) declare biogenic uptake as -1 in A1-A3 and its release as +1 in C3/C4. Compare
+  bio-based options over A-C and report biogenic carbon as its own line.
+* Module D (reuse, recycling, energy recovery credits) is reported separately and never
+  subtracted from the A-C total.
+* A factor in the wrong declared unit is off by the density or the thickness: check each
+  EPD's declared unit (m³, tonne, m² at a stated thickness) and modules before writing it
+  in the factors CSV.
+* Running the script on the architectural and the structural model and adding the totals
+  counts shared slabs, walls and columns twice: assess each element in one model only.
+* `--compute-volume` gives the gross modelled solid; say so in the report when Qto sets
+  were missing.

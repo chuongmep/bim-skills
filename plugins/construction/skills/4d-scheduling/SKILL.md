@@ -43,7 +43,7 @@ Dates are ISO (`2027-01-04`) by default; for other exports give a `strptime` pat
 P6 `01-Jan-27` is `--date-format %d-%b-%y`, MS Project `1/4/27` is `%m/%d/%y` (strip the
 weekday, such as `Mon `, first). A time after the date (P6 `01-Jan-27 08:00`) is dropped,
 so the same pattern works; use `%d-%b-%y %H:%M` only if you need the time. `--write-ifc`
-writes ScheduleStart, ScheduleFinish and ScheduleDuration (elapsed calendar days). Selectors compare booleans case-insensitively and numbers by
+writes ScheduleStart, ScheduleFinish and ScheduleDuration. Selectors compare booleans case-insensitively and numbers by
 value (`Width=200` matches 200.0).
 
 The script links leaf elements only: a curtain wall, stair or assembly is represented by
@@ -83,3 +83,15 @@ furniture is out of scope).
 
 A video or a set of dated snapshots per milestone, the link report from the script, and
 the list of accepted exceptions. Rerun the script on every schedule or model update.
+
+## Pitfalls
+
+* `ScheduleDuration` written by `--write-ifc` is elapsed calendar days; compared with P6 or
+  MS Project working-day durations it shows false differences.
+* The `sequence` finding only compares tasks of the same element class across storeys:
+  columns built after the slab they carry are not flagged, so review support logic in the
+  simulation.
+* Navisworks selection sets attached by element break when the model is re-exported;
+  attach with search sets on properties (the same selectors) or a task-id parameter.
+* Unlinked elements accepted without a recorded reason hide scope missing from the
+  schedule: list every exception in the delivery.

@@ -81,3 +81,14 @@ model links to assets and spaces.
 * LonWorks and Modbus are also unauthenticated: keep them behind the gateway.
 * Occupancy and badge data are personal data: minimise, aggregate and follow privacy
   law.
+
+## Pitfalls
+
+* Local timestamps without an offset repeat or skip an hour at daylight-saving changes:
+  store UTC and the time zone.
+* Averaging change-of-value logs as if they were interval samples weights the busy hours:
+  resample to a fixed interval first.
+* Polling many points fast over BACnet MS/TP (a slow serial bus) through a gateway can
+  load the trunk and the controllers: agree the poll rates with the BMS contractor.
+* A gateway that repeats the last value while a device is offline looks like valid data:
+  alert on flat lines as well as on gaps.

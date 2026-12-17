@@ -76,17 +76,16 @@ list and pass it with `--component-classes`.
    `Pset_ServiceLife.ServiceLifeDuration` as ISO 8601 durations (`P5Y`), not "5 years".
 4. **No manufacturer/serial**: these arrive late from the contractor. Agree a template
    (the `Type` and `Component` sheets of this output work) and merge it back with
-   `ifc_bulk_edit.py` or in the authoring tool, not by editing the spreadsheet only. The
-   model and COBie must agree.
+   `ifc_bulk_edit.py` or in the authoring tool.
 
-## Rules
+## Pitfalls
 
-* COBie dates are ISO 8601; `CreatedBy` and every guarantor must be an e-mail that
-  appears on the Contact sheet. The script lists them there; complete company and phone.
-* Names must be unique within a sheet. Duplicate type names are the most common
-  rejection reason; the `Gaps` sheet lists them.
-* Use "n/a" only where the client's COBie responsibility matrix allows it. Never fill
-  blanks with placeholders just to pass a checker.
-* For UK projects, follow the client's AIR and BS EN ISO 19650-3 for the operational
-  phase. COBie 2.4 is the version in use; check whether the client requires the US NBIMS
-  or UK variant.
+* Duplicate names within a sheet are the most common rejection, duplicate type names
+  above all: clear the `Gaps` sheet first.
+* `CreatedBy` and every guarantor must be an e-mail on the Contact sheet, and dates ISO
+  8601; the script lists the e-mails there, but company and phone are yours to complete.
+* "n/a" or placeholders that pass a checker but break the CMMS import: use "n/a" only where
+  the client's COBie responsibility matrix allows it.
+* Fixing values in the spreadsheet only makes the model and COBie disagree at the next
+  export: merge them back into the model.
+* COBie 2.4 has a US (NBIMS) and a UK variant: check which one the client's AIR requires.

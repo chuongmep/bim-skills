@@ -58,16 +58,12 @@ user licences for subcontractors, and data export at the end of the project.
      metre grid; rules in `gis-bim`), and prints the first point in local and map
      coordinates for a check. Most total-station software imports such a CSV after you
      map the columns.
-     The placement origin is the family's insertion point, which is not always the
-     setting-out point: a column may be inserted at a corner or at the top, a sleeve at
-     its face. Check one element of each family against its drawing, and export
-     dedicated setting-out points (or use the vendor add-ins below) where they differ.
    * **From Revit, with the vendor add-ins:** Trimble Field Points (place point families,
      export to the Trimble field software) or Leica Building Link (free Revit add-in that
      creates and exports layout points for Leica iCON build). Menu names and formats
      change by version: unverified, check the vendor documentation.
 3. Before setting out, check two or three exported points against known control or
-   built grid points; a wrong map conversion shifts every point by the same amount.
+   built grid points.
 4. Set out, record the as-set points, and send back the deviations above tolerance.
 
 ## 5. Issues and inspections
@@ -84,6 +80,19 @@ user licences for subcontractors, and data export at the end of the project.
 Short training per role, a single page "how we use the model on site", and a weekly
 check of open issues in the site meeting. The measure of success is decisions made from
 the model on site, not the number of tablets.
+
+## Pitfalls
+
+* The placement origin is the family's insertion point, not always the setting-out point
+  (a column inserted at a corner or at its top, a sleeve at its face): check one element of
+  each family against its drawing, and export dedicated setting-out points where they
+  differ.
+* A wrong map conversion shifts every point by the same amount, so points agree with each
+  other and still miss the site: check against known control points, not between exports.
+* Without an IfcMapConversion `setting_out.py` only warns and writes local coordinates:
+  read stderr before sending the CSV to the surveyor.
+* Tablets keep offline copies until they sync: a superseded sheet stays on site; check the
+  sync and revision in the site meeting.
 
 ## Resources
 
