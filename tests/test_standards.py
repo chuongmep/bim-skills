@@ -126,6 +126,47 @@ def test_register_missing_column_is_input_error(tmp_path: Path) -> None:
     assert naming.main(["validate", "--register", str(register)]) == 2
 
 
+@pytest.mark.parametrize("encoding", ["cp1252", "utf-16", "utf-8-sig"])
+def test_name_list_in_windows_encodings(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], encoding: str
+) -> None:
+    names = tmp_path / "names.txt"
+    # cp1252-only byte (Ã©) in a comment line, then a valid and an invalid name
+    names.write_text("# exportÃ©e\nPRJ1-ABC-ZZ-01-DR-A-0001\nbad name\n", encoding=encoding)
+    assert naming.main(["validate", "--file", str(names)]) == 1
+    assert "1/2 names valid" in capsys.readouterr().out
+    assert (
+        naming.main(
+            [
+                "next",
+                "--existing",
+                str(names),
+                "--project",
+                "PRJ1",
+                "--originator",
+                "ABC",
+                "--volume",
+                "ZZ",
+                "--level",
+                "01",
+                "--type",
+                "DR",
+                "--role",
+                "A",
+            ]
+        )
+        == 0
+    )
+    assert capsys.readouterr().out.strip() == "PRJ1-ABC-ZZ-01-DR-A-0002"
+
+
+def test_undecodable_name_list_is_input_error(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    names = tmp_path / "names.txt"
+    names.write_bytes(b"PRJ1-ABC-ZZ-01-DR-A-0001\n\x81\x8d\x90\n")  # undefined in cp1252
+    assert naming.main(["validate", "--file", str(names)]) == 2
+    assert capsys.readouterr().err.startswith("error: cannot decode")
+
+
 # --- midp-tidp ----------------------------------------------------------------------
 
 
