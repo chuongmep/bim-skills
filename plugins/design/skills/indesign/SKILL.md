@@ -46,6 +46,10 @@ final PDF). InDesign owns typography and layout only; fix images and graphics at
 
 * A `+` after a style name means local overrides: clear them before release.
 * Load styles from the office template (*Load All Text Styles*) so every project matches.
+* Repeated text from a table (panel numbers and titles, sheet registers, room data
+  sheets): use *Window > Utilities > Data Merge* with a CSV or TXT source instead of
+  typing it per page; for whole board sets built again and again, script InDesign
+  (ExtendScript or UXP) or generate IDML.
 
 ## 5. Links
 

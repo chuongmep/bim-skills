@@ -6,8 +6,8 @@ description: pyRevit tools for Revit - extension, tab, panel and pushbutton fold
 # pyRevit
 
 Open-source Revit add-in that turns folders of Python scripts into ribbon buttons. Names
-below were checked against the pyRevit source and docs (develop branch, latest release
-7.1, read December 2026); options change between versions, so check `pyrevit --help` and
+below were checked against the pyRevit source and docs (release v7.1.0, tag
+`v7.1.0.26319+1907` of 15 November 2026, and the develop branch; Last verified: 2026-12); options change between versions, so check `pyrevit --help` and
 docs.pyrevitlabs.io for yours.
 
 ## Folder structure
@@ -143,7 +143,7 @@ signed installer point to a C# add-in (`revit-api`). Graph-based one-off work: `
 * `AsDouble()` returns internal units (feet, square feet, radians). Convert with
   `DB.UnitUtils.ConvertFromInternalUnits(v, DB.UnitTypeId.Millimeters)`; details in the
   `references/units.md` in the `revit-api` skill.
-* General unit checks: `cad-interop`.
+* General unit rules (SI output, unit scales): `ifc`.
 
 ## Resources
 

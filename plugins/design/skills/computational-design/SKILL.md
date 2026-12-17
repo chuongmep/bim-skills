@@ -29,6 +29,11 @@ values. Agree the weighting with the user. Do not invent it.
   silence.
 * Keep the analysis simple enough for hundreds of runs: a coarse mesh and grid for
   daylight, area takeoffs instead of full detail.
+* Daylight and energy: Ladybug Tools in Grasshopper (Honeybee-Radiance for daylight,
+  Honeybee-Energy with EnergyPlus/OpenStudio for energy). Run the sweep at low fidelity
+  (coarse grid, few ambient bounces, simplified zoning), then re-run the top 3 options at
+  full fidelity and report the difference; if the ranking changes, the coarse metric is
+  not good enough.
 
 ## 3. Explore and optimise
 
@@ -60,8 +65,9 @@ For facades and free-form surfaces:
 
 * **Panelisation:** count the unique panel types. Two panels are the same type when
   their sorted edge lengths and both diagonals match within the fabrication tolerance
-  (for example ±2 mm); compare in a fixed order so mirrored panels are counted as the
-  manufacturer counts them. Report the count with a histogram of the deviations.
+  (for example ±2 mm). Sorted lengths merge a panel and its mirror image into one type;
+  keep handed (mirrored) panels as separate types only if the fabricator counts them
+  separately. Report the count with a histogram of the deviations.
 * **Planarity:** for a quad, measure the distance between the two diagonals (shortest
   line between them), or the distance of the fourth corner from the plane through the
   other three; report both the value and the panel size. In Grasshopper: *Plane Fit* of

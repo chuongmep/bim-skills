@@ -61,7 +61,7 @@ description: Models architecture in Rhino as a design tool (not code) - units an
   *Maintain source layers* on so lines land on predictable layers.
 * Use clipping planes and *Show hidden lines* on their own layer for beyond/overhead lines.
 * Output to a dedicated `M2D::<view>` layer; never edit the 3D source to fix a 2D line.
-* Rhino 8 also offers live section and hatch styles for clipping planes; check your version.
+* Rhino 8 also offers live section and hatch styles for clipping planes.
 
 ## 7. Exports
 
@@ -77,7 +77,7 @@ description: Models architecture in Rhino as a design tool (not code) - units an
 
 * Set units and absolute tolerance before modelling; changing units later rescales or
   reinterprets geometry, so choose deliberately.
-* General unit checks: `cad-interop`.
+* General unit rules (SI output, unit scales): `ifc`.
 
 ## Checklist
 

@@ -24,8 +24,9 @@ description: Programs AutoCAD - the .NET API in C# (project references, commands
   **.NET 8 for 2025-2026**, **.NET 10 for 2027** (and for the 2025/2026 updates that moved
   to .NET 10). Table for all Autodesk hosts: `references/porting.md` in the `revit-api`
   skill. To support several releases, multi-target one project
-  (`<TargetFrameworks>net48;net8.0-windows</TargetFrameworks>`) with one build per AutoCAD
-  reference set, or keep one project per release.
+  (`<TargetFrameworks>net48;net8.0-windows;net10.0-windows</TargetFrameworks>`) with one
+  AutoCAD reference set per target (conditional `ItemGroup` on `$(TargetFramework)`), or
+  keep one project per release.
 * Commands: `[CommandMethod("MYCMD")]`, with `CommandFlags.Modal` (default) or
   `CommandFlags.Session` for document switching. Start-up code goes in a class that
   implements `IExtensionApplication`.
@@ -88,11 +89,16 @@ description: Programs AutoCAD - the .NET API in C# (project references, commands
 one drawing and one script per call:
 
 ```powershell
-$acc = "C:\Program Files\Autodesk\AutoCAD 2026\accoreconsole.exe"
+$ver = 2027
+$acc = "C:\Program Files\Autodesk\AutoCAD $ver\accoreconsole.exe"
 New-Item -ItemType Directory -Force out, logs | Out-Null
 Get-ChildItem in\*.dwg | ForEach-Object {
     $copy = Copy-Item $_.FullName out\ -PassThru            # never run on the source
-    & $acc /i $copy.FullName /s run.scr /l en-US | Out-File "logs\$($_.BaseName).log" -Encoding utf8
+    $before = $copy.LastWriteTimeUtc
+    # accoreconsole writes UTF-16: strip the NUL characters or the grep below never matches
+    $log = (& $acc /i $copy.FullName /s run.scr /l en-US | Out-String) -replace "`0", ""
+    $log | Out-File "logs\$($_.BaseName).log" -Encoding utf8
+    if ((Get-Item $copy.FullName).LastWriteTimeUtc -le $before) { Write-Warning "$($_.Name): not saved" }
 }
 Select-String -Path logs\*.log -Pattern "error|Unknown command|failed"   # exit codes are not reliable
 ```

@@ -46,9 +46,15 @@ from Autodesk.Revit.DB import BuiltInParameter
 clr.AddReference('RevitServices')
 from RevitServices.Persistence import DocumentManager
 from RevitServices.Transactions import TransactionManager
+from System.Collections import IEnumerable
+
+def id_of(eid):                     # Value from Revit 2024; IntegerValue up to 2025
+    value = getattr(eid, "Value", None)
+    return value if value is not None else eid.IntegerValue
 
 doc = DocumentManager.Instance.CurrentDBDocument
-items = IN[0] if isinstance(IN[0], list) else [IN[0]]   # one wall or a list
+x = IN[0]                           # one wall, a Python list, or a .NET list (PythonNet3)
+items = list(x) if isinstance(x, (list, tuple, IEnumerable)) and not isinstance(x, str) else [x]
 walls, mark = UnwrapElement(items), IN[1]                # Dynamo wrappers -> API elements
 
 failed = []
@@ -56,11 +62,15 @@ TransactionManager.Instance.EnsureInTransaction(doc)
 for w in walls:
     p = w.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)  # not LookupParameter
     if p is None or p.IsReadOnly or not p.Set(mark):
-        failed.append([w.Id.Value, "Comments missing, read-only or not set"])  # Revit 2024+
+        failed.append([id_of(w.Id), "Comments missing, read-only or not set"])
 TransactionManager.Instance.TransactionTaskDone()
 
-OUT = IN[0], failed   # pass the Dynamo elements on, plus a report
+OUT = [IN[0], failed]   # a list, not a tuple: the same output on every engine
 ```
+
+* Written for CPython3 and PythonNet3 (input may arrive as a .NET list there, see
+  [references/python-engines.md](references/python-engines.md)); not yet run in
+  Revit 2027 (unverified): check `OUT` on a small model after switching engines.
 
 * Dynamo manages the transaction; do not open your own `Transaction`.
 * Return Dynamo elements (`IN[0]`) or plain data, not raw API elements. Parameter rules
@@ -117,7 +127,7 @@ OUT = wall.ToDSType(False)   # False: Dynamo owns it, so element binding updates
 * Revit API values in Python nodes are in internal units (feet, radians); Dynamo nodes
   show values in the project's display units. Convert in Python with `UnitUtils`; see
   `references/units.md` in the `revit-api` skill.
-* General unit checks: `cad-interop`.
+* General unit rules (SI output, unit scales): `ifc`.
 
 ## Resources
 

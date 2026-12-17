@@ -38,6 +38,9 @@ Base models and licences (read December 2026; check the licence file of the exac
 | FLUX.1 [schnell] | Apache-2.0 | Yours |
 | FLUX.1 [dev] | Non-commercial for the model; commercial hosting needs a BFL licence | May be used commercially, per its licence |
 
+Newer open-weight image models appear every few months: check for them, and apply the
+same licence check to the exact version before use.
+
 Rough VRAM for 1024 px images: SDXL 8 GB (12 GB comfortable), FLUX.1 12 GB with fp8
 weights, 24 GB at full precision (community figures, unverified).
 
@@ -84,7 +87,15 @@ cut off.
 * Log settings per image (ComfyUI embeds them in PNG metadata; keep a sheet otherwise).
 * Upscale and grade all images together in `photoshop`.
 
-## 6. Honesty rules
+## 6. Video
+
+AI animation (image-to-video from a still, or restyling a walkthrough) is out of scope
+here: the models change fast and drift frame to frame, which breaks geometry. Render
+animation in the 3D engine (`render-engines`); if a client asks for AI video, apply the
+same licence, data and labelling rules as for stills and check every frame against the
+model.
+
+## 7. Honesty rules
 
 * **Label** AI-generated or AI-assisted images on boards and slides (e.g. "AI-assisted
   visualisation, illustrative").

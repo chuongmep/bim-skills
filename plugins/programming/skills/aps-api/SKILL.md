@@ -43,6 +43,11 @@ outside the US: `upload` creates the bucket there and every Model Derivative cal
 same `region` header; an unknown region stops with exit 2. `graphql --var limit=100` sends
 JSON types (a number here); `--vars-json vars.json` for objects. `--help` on any command
 lists its options. Output is a table by default, `--format json` for the raw API response.
+If the bucket already exists, `upload` checks that it belongs to this app and region and
+stops otherwise (bucket keys are global). `translate --force --wait` ignores the previous
+finished manifest until the new job has started. The script covers tokens, browsing, OSS
+upload, Model Derivative, issues and GraphQL; webhooks and uploads into a project folder
+are plain REST calls, shown in the references.
 
 ## Rules
 

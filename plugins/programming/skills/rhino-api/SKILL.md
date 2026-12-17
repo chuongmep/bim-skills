@@ -61,8 +61,8 @@ keys and the extents. It flags:
 
 * model units that are missing (`None`, `Unset`) or custom; any real unit
   (Millimeters, Decimeters, Microns, Feet, Yards, Miles, ...) is accepted;
-* objects more than 10 km from the origin in X, Y or Z, where precision is lost in Revit
-  and IFC;
+* objects (block instances included, through their definition) more than 10 km from the
+  origin in X, Y or Z, where precision is lost in Revit and IFC;
 * objects on the default layer;
 * empty leaf layers;
 * objects missing a required user-text key.

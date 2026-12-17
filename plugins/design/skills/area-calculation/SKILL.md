@@ -12,9 +12,9 @@ standard it follows and be reproducible from the model.
 
 | Use | Typical basis |
 |---|---|
-| Permit, planning, density / plot ratio | National building law and local planning regulation (Vietnam: see below) |
+| Permit, planning, density / plot ratio | National building law and local planning regulation |
 | Valuation, leasing, portfolio | IPMS: All Buildings, RICS Code of Measuring Practice 6th edition, BOMA (market dependent) |
-| Sales (residential) | Sales contract / local housing regulation (e.g. carpet vs built-up area; Vietnam: see below) |
+| Sales (residential) | Sales contract / local housing regulation (e.g. carpet vs built-up area, or clear internal area) |
 | Design brief, space programme | Client's own definitions, written in the brief |
 
 Check the standard and local regulation that applies, and its current edition; record
@@ -24,11 +24,8 @@ it on every area schedule. Never mix bases in one total.
   edition and/or IPMS: All Buildings and to document the basis; RICS Property
   Measurement 2nd edition is archived, and a 7th edition of the Code was in consultation
   (closed October 2026). Check rics.org for the edition in force.
-* **Vietnam:** QCVN 01:2021/BXD (construction planning: building density, land-use
-  coefficient, and what counts in total floor area); the Law on Housing 2023
-  (27/2023/QH15) and its implementing decrees and circulars for apartment area sold on
-  the clear internal ("thông thủy") basis (unverified: confirm the implementing document
-  in force). Take definitions and numbers from the current text, never from memory.
+* **National and local rules:** take the definitions of gross floor area, density and
+  saleable area, and every threshold, from the current regulation text, never from memory.
 
 ## 2. Area types and measurement rules
 
@@ -73,12 +70,17 @@ uv run scripts/area_check.py model.ifc --expect-total 18250 --tolerance 0.5 --fo
 
 It converts with the file's AREAUNIT and flags spaces without the quantity, net above
 gross, spaces off any storey, no spaces at all, and a total that misses `--expect-total`.
-Exit 1 means findings.
+It sums one basis only: GFA spaces (`PredefinedType` GFA) are left out when room spaces
+are present too (finding `mixed-space-types`; choose with `--predefined-type GFA`, `SPACE`,
+`all`, ...), and sub-spaces aggregated into another space are left out of the totals and
+listed as `nested`. Exit 1 means findings.
 
 ## 4. Checks
 
 - [ ] Sum of parts = total per level and per building (schedule totals vs report)
 - [ ] No overlapping areas or rooms; no gaps where the standard expects full coverage
+  (manual: `area_check.py` does not test geometry; check area plans, or run an `ifc_clash`
+  duplicate test on IfcSpace)
 - [ ] No unplaced, unbounded ("not enclosed") or redundant rooms or areas
 - [ ] Boundaries follow the measured face after the latest wall changes
 - [ ] Voids, shafts and double-height spaces counted once, on the correct level
@@ -99,4 +101,4 @@ schedule from the same model version.
 * Round only at the reported total, not per room, unless the standard says otherwise;
   state the rounding rule.
 * Revit stores internal values in ft²; exports and API reads need conversion.
-* General unit checks: `cad-interop`.
+* General unit rules (SI output, unit scales): `ifc`.

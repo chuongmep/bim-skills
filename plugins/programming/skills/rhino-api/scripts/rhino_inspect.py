@@ -1,14 +1,15 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["rhino3dm>=8.17"]
+# dependencies = ["rhino3dm>=8.17,<10"]
 # ///
 """Inspect a Rhino .3dm file without Rhino: units, tolerance, layers, objects, blocks, user text.
 
 Uses rhino3dm (openNURBS), so it runs on any machine. Use it to check a model before
 handing it to Revit, IFC or Speckle. Findings: model units missing or custom, objects far
-from the origin (X, Y or Z), objects on the default layer, empty leaf layers, and (with
-``--require-key``) objects missing user text such as ``IfcClass``. Unnamed objects and
-hidden or locked layers are reported for information only.
+from the origin (X, Y or Z; block instances through their definition), objects on the
+default layer, empty leaf layers, and (with ``--require-key``) objects missing user text
+such as ``IfcClass``. Unnamed objects and hidden or locked layers are reported for
+information only.
 
 Examples::
 
@@ -55,6 +56,31 @@ METRES_PER_UNIT = {
 }
 
 
+def _box(model, geometry, depth: int = 0):
+    """World bounding box of one geometry; block instances get their definition's box
+    moved by the instance transform (rhino3dm gives instances no box of their own)."""
+    import rhino3dm
+
+    box = geometry.GetBoundingBox(True)
+    if box.IsValid or depth > 8 or type(geometry).__name__ != "InstanceReferenceGeometry":
+        return box
+    idef = model.InstanceDefinitions.FindId(geometry.ParentIdefId)
+    if idef is None:
+        return box
+    union = None
+    for object_id in idef.GetObjectIds():
+        member = model.Objects.FindId(object_id)
+        if member is None:
+            continue
+        inner = _box(model, member.Geometry, depth + 1)
+        if inner.IsValid:
+            union = inner if union is None else rhino3dm.BoundingBox.Union(union, inner)
+    if union is None:
+        return box
+    union.Transform(geometry.Xform)
+    return union
+
+
 def inspect(path: Path, required_keys: list[str]) -> dict:
     import rhino3dm
 
@@ -95,7 +121,7 @@ def inspect(path: Path, required_keys: list[str]) -> dict:
                 missing[key] += 1
                 if len(examples[key]) < 5:
                     examples[key].append(str(getattr(obj, "Id", None) or attrs.ObjectId))
-        box = geometry.GetBoundingBox(True)
+        box = _box(model, geometry)
         if box.IsValid:
             if scale:
                 corners = (box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z)

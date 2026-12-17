@@ -1,6 +1,6 @@
 ---
 name: navisworks-api
-description: Programs Autodesk Navisworks Manage and Simulate in C# - the .NET API (plug-in types AddInPlugin, DockPanePlugin, EventWatcherPlugin, ToolPlugin; ribbon and deployment folders), the document and model tree (ModelItem, properties, Search with SearchConditions, selection sets), the Clash Detective API (Manage only - tests, results, groups, statuses, running tests, export to issues JSON), out-of-process automation and batch conversion to NWC/NWD, and the COM API bridge for writing custom properties. Use when the user writes Navisworks plug-in or automation code (C#, .NET, NavisworksApplication), automates clash tests from code, extracts model properties programmatically, or batch-builds NWD files. Not for running Clash Detective in the UI, clash rules, search-set set-up or converting clash XML reports (navisworks-clash), nor for clash process and triage (clash-detection, clash-triage).
+description: Programs Autodesk Navisworks Manage and Simulate in C# - the .NET API (plug-in types AddInPlugin, DockPanePlugin, EventWatcherPlugin, ToolPlugin; ribbon and deployment folders), the document and model tree (ModelItem, properties, Search with SearchConditions, selection sets), the Clash Detective API (Manage only - creating tests from search sets, results, groups, statuses, running tests, export to issues JSON), the TimeLiner API (tasks, dates, attached selections), out-of-process automation and batch conversion to NWC/NWD, and the COM API bridge for writing custom properties. Use when the user writes Navisworks plug-in or automation code (C#, .NET, NavisworksApplication), creates or runs clash tests from code, links TimeLiner tasks to model items, extracts model properties programmatically, or batch-builds NWD files. Not for running Clash Detective in the UI, clash rules, search-set set-up or converting clash XML reports (navisworks-clash), nor for clash process and triage (clash-detection, clash-triage).
 ---
 
 # Navisworks API
@@ -40,7 +40,8 @@ public class ClashExport : AddInPlugin
 * **Deploy:** copy to `<Navisworks install>\Plugins\<Name>\<Name>.dll`. The folder name
   must match the DLL name. For several versions, use an autoloader bundle in
   `%APPDATA%\Autodesk\ApplicationPlugins`. Plug-ins target **.NET Framework 4.8**
-  (Navisworks 2024-2026; 2027 unverified, check the SDK readme), and a binary works only
+  (Navisworks 2024-2026; 2027 unverified, check the SDK readme and the
+  [publisher guidelines](https://aps.autodesk.com/node/3048)), and a binary works only
   in the major release it was built for: one build per release. Table for all Autodesk
   hosts: `references/porting.md` in the `revit-api` skill.
 * **Products:** the .NET and Automation APIs work in Manage and Simulate, but **Clash
@@ -90,6 +91,26 @@ public class ClashExport : AddInPlugin
 
 * `var clash = doc.GetClash();` → `clash.TestsData.Tests` (each a `ClashTest` with
   `Children` of `ClashResult` or `ClashResultGroup`).
+* Create a test from two saved search sets, then run it (tolerance in document units,
+  here 10 mm):
+
+  ```csharp
+  ModelItemCollection ItemsOf(string setName)
+  {
+      var set = doc.SelectionSets.RootItem.Children.OfType<SelectionSet>()
+          .First(s => s.DisplayName == setName);        // top level only; walk folders if needed
+      return set.HasSearch ? set.Search.FindAll(doc, false) : set.ExplicitModelItems;
+  }
+  var test = new ClashTest { DisplayName = "STR vs MEP", TestType = ClashTestType.Hard,
+                             Tolerance = 0.010 * UnitConversion.ScaleFactor(Units.Meters, doc.Units) };
+  test.SelectionA.Selection.CopyFrom(ItemsOf("STR"));
+  test.SelectionB.Selection.CopyFrom(ItemsOf("MEP"));
+  clash.TestsData.TestsAddCopy(test);                    // adds a copy: fetch it back
+  var added = clash.TestsData.Tests.OfType<ClashTest>().Last(t => t.DisplayName == "STR vs MEP");
+  clash.TestsData.TestsRunTest(added);
+  ```
+
+  A test built from items is fixed to those items; re-create it after the search sets change.
 * Run tests with `clash.TestsData.TestsRunTest(test)` or `TestsRunAllTests()`. Change
   statuses, names and assignments through the `TestsData.TestsEdit...` methods, never by
   setting copies.
@@ -97,8 +118,8 @@ public class ClashExport : AddInPlugin
   `CreatedTime`, and the approval fields. Group with the matrix and triage rules in the
   coordination plugin.
 * Export the results to BCF or a table for the issue tracker, with the result GUID so the
-  next run can be matched. To issues JSON (`docs/conventions.md` format, read by
-  `clash-triage` and `bcf-workflow`):
+  next run can be matched. To `bim-skills/issues@1` JSON (read by `clash-triage` and
+  `bcf-workflow`):
 
   ```csharp
   double toMetres = UnitConversion.ScaleFactor(doc.Units, Units.Meters);
@@ -107,17 +128,30 @@ public class ClashExport : AddInPlugin
       var c = result.Center;
       issues.Add(new {
           id = result.Guid.ToString(), title = result.DisplayName, category = "clash",
-          severity = "major",
+          severity = result.Distance * toMetres < -0.05 ? "major" : "minor",   // first pass;
+                                                                  // clash-triage sets the final one
           status = result.Status switch {
               ClashResultStatus.Reviewed => "in-progress", ClashResultStatus.Approved => "closed",
               ClashResultStatus.Resolved => "resolved", _ => "open" },   // same map as navisworks-clash
           location = new[] { c.X * toMetres, c.Y * toMetres, c.Z * toMetres },
-          data = new { distance_m = result.Distance * toMetres, test = test.DisplayName } });
+          data = new { key = result.Guid.ToString("N"),   // stable across re-runs of the test
+                       distance_m = result.Distance * toMetres, test = test.DisplayName } });
   }
   ```
 
   `Center` is in model coordinates, so `location` is world metres only if the models were
   appended in shared coordinates. `Distance` is negative for penetrations.
+
+## TimeLiner
+
+`doc.GetTimeliner()` (reference `Autodesk.Navisworks.Timeliner.dll`) gives the
+`DocumentTimeliner`. `Tasks` holds `TimelinerTask` items with `DisplayName`,
+`PlannedStartDate`, `PlannedEndDate`, `ActualStartDate`, `SimulationTaskTypeName` and
+`Selection` (the attached model items) and child tasks. Edit through the document, never
+on the copy you read: build a task with `Selection.CopyFrom(items)` and add it with
+`TaskAddCopy(parent, task)`, or change one with `TaskEdit(...)`. Attach by search set, as
+for clash tests, so the link survives model updates. Schedules from Project or P6 come in
+through the TimeLiner data sources in the UI; 4D planning practice: `4d-scheduling`.
 
 ## Automation (out of process)
 
