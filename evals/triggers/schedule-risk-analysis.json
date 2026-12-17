@@ -1,0 +1,48 @@
+{
+  "skill": "schedule-risk-analysis",
+  "should_trigger": [
+    "What is the P80 completion date for this schedule?",
+    "Run a Monte Carlo simulation on update07.xer",
+    "How likely are we to finish by 31 December 2027?",
+    "Set up a quantitative schedule risk analysis for the tender programme",
+    "How much schedule contingency should we hold for the funding milestone?",
+    "Add the risk register events to the programme and give P50 and P80 dates",
+    "Why is our deterministic finish date optimistic? Explain merge bias",
+    "Which activities have the highest criticality index in the QSRA?",
+    "three-point estimates for the concrete works, then simulate the finish"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Run a DCMA 14-point check on the baseline",
+      "better": "schedule-quality-check"
+    },
+    {
+      "query": "Explain total float vs free float",
+      "better": "scheduling-fundamentals"
+    },
+    {
+      "query": "Prepare the EOT claim for the late design information",
+      "better": "delay-analysis"
+    },
+    {
+      "query": "Update the schedule with this month's progress",
+      "better": "schedule-updating"
+    },
+    {
+      "query": "Build a cost estimate with contingency from the model",
+      "better": "cost-estimation"
+    },
+    {
+      "query": "Set the schedule options in P6 before F9",
+      "better": "primavera-p6"
+    },
+    {
+      "query": "Run a Monte Carlo simulation of my retirement portfolio",
+      "better": null
+    },
+    {
+      "query": "Check this website for security risks",
+      "better": null
+    }
+  ]
+}

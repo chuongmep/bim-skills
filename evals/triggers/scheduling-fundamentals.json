@@ -43,6 +43,10 @@
     {
       "query": "Plan a 3-week look-ahead for site",
       "better": "schedule-updating"
+    },
+    {
+      "query": "What is our P80 completion date?",
+      "better": "schedule-risk-analysis"
     }
   ]
 }

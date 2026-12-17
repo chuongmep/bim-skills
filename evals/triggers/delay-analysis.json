@@ -21,12 +21,12 @@
       "better": "schedule-quality-check"
     },
     {
-      "query": "Why is my critical path jumping around in P6?",
+      "query": "Why does my critical path jump around between activities?",
       "better": "scheduling-fundamentals"
     },
     {
       "query": "Compare update 6 and update 7 XER files",
-      "better": "scheduling-tools"
+      "better": "schedule-updating"
     },
     {
       "query": "Write an RFI about the missing slab reinforcement details",
