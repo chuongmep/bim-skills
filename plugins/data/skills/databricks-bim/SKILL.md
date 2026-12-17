@@ -157,9 +157,11 @@ databricks api post /api/2.0/sql/statements --profile bim-dev --json '{
 
 ## Units
 
-* Convert quantities in the parse step, each kind with its own unit
-  (`calculate_unit_scale(f, "AREAUNIT")`, `"VOLUMEUNIT"`), never the length factor
-  squared or cubed: a Revit export has mm lengths but m2 and m3.
+* Convert quantities in the parse step, each kind with its own unit, using `unit_to_si`
+  (in [references/parse-task.md](references/parse-task.md); the rule lives in `ifc`).
+  Never square or cube the length factor (a Revit export has mm lengths but m2 and m3),
+  and never use `calculate_unit_scale` for areas, volumes or masses: it gives 0.001 for
+  mm2 and mm3.
 * Keep `unit`, `raw_value` and `factor` in silver, and add an expectation that `unit` is
   not null for quantities.
 
