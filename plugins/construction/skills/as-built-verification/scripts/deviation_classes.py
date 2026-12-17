@@ -7,9 +7,17 @@
 Reads a point file with a distance column, such as a CloudCompare cloud-to-mesh result
 saved as ASCII (``-C_EXPORT_FMT ASC -ADD_HEADER``), and counts the points per class:
 
-* ``within``: |d| <= tolerance;
-* ``warning``: tolerance < |d| <= warning limit;
-* ``out``: |d| > warning limit (or > tolerance when no warning limit is given).
+* ``within``: -tolerance <= d <= +tolerance;
+* ``warning``: outside the tolerance but within the warning limits;
+* ``out``: outside the warning limits (or the tolerance when no warning limit is given).
+
+``--tolerance`` and ``--warning`` set both sides; ``--tolerance-minus`` / ``--tolerance-plus``
+and ``--warning-minus`` / ``--warning-plus`` set one side each (as magnitudes), for
+asymmetric limits such as a slab level of +5 / -10 mm.
+
+Acceptance: scans always carry some noise, so ``--max-out-percent`` accepts the check when
+at most that share of points is out (for example 5 for "95 % within the warning limits").
+The default 0 fails on any point out.
 
 The distance column is ``--column`` or the first header containing "C2M", "C2C" or
 "distance". Separators (comma, semicolon, space, tab) are detected; a leading ``//`` on
@@ -20,8 +28,11 @@ Examples::
 
     uv run scripts/deviation_classes.py c2m.asc --tolerance 0.010 --warning 0.020
     uv run scripts/deviation_classes.py c2m.csv --column "C2M signed distances" --tolerance 0.015
+    uv run scripts/deviation_classes.py c2m.asc --tolerance-minus 0.010 --tolerance-plus 0.005 \\
+        --max-out-percent 5
 
-Exit codes: 0 no point out of tolerance, 1 points out of tolerance, 2 usage or input error.
+Exit codes: 0 accepted (out share at most --max-out-percent), 1 not accepted, 2 usage or
+input error.
 """
 
 from __future__ import annotations
@@ -52,7 +63,18 @@ def find_column(header: list[str], wanted: str | None) -> int:
     raise ValueError(f"no distance column found (columns: {', '.join(header)}); use --column")
 
 
-def classify(path: Path, column: str | None, tolerance: float, warning: float | None) -> dict:
+def classify(
+    path: Path,
+    column: str | None,
+    tolerance: float | tuple[float, float],
+    warning: float | tuple[float, float] | None,
+) -> dict:
+    """Count points per class; tolerance and warning are a magnitude or (minus, plus) magnitudes."""
+    tol_minus, tol_plus = tolerance if isinstance(tolerance, tuple) else (tolerance, tolerance)
+    if warning is None:
+        warn_minus = warn_plus = None
+    else:
+        warn_minus, warn_plus = warning if isinstance(warning, tuple) else (warning, warning)
     with path.open(encoding="utf-8-sig") as fh:
         lines = (line.strip() for line in fh)
         header = None
@@ -76,10 +98,9 @@ def classify(path: Path, column: str | None, tolerance: float, warning: float | 
                 skipped += 1
                 continue
             values.append(d)
-            a = abs(d)
-            if a <= tolerance:
+            if -tol_minus <= d <= tol_plus:
                 counts["within"] += 1
-            elif warning is not None and a <= warning:
+            elif warn_minus is not None and -warn_minus <= d <= warn_plus:
                 counts["warning"] += 1
             else:
                 counts["out"] += 1
@@ -91,8 +112,8 @@ def classify(path: Path, column: str | None, tolerance: float, warning: float | 
         "column": header[idx],
         "points": n,
         "skipped": skipped,
-        "tolerance": tolerance,
-        "warning": warning,
+        "tolerance": {"minus": tol_minus, "plus": tol_plus},
+        "warning": None if warn_minus is None else {"minus": warn_minus, "plus": warn_plus},
         "classes": {k: {"points": v, "percent": round(100.0 * v / n, 2)} for k, v in counts.items()},
         "min": min(values),
         "max": max(values),
@@ -105,10 +126,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("points", type=Path, help="ASCII point file with a header and a distance column")
     parser.add_argument("--column", help="name of the distance column")
+    parser.add_argument("--tolerance", type=float, help="tolerance both sides, same unit as the distances")
+    parser.add_argument("--tolerance-minus", type=float, help="tolerance below the model (magnitude)")
+    parser.add_argument("--tolerance-plus", type=float, help="tolerance above the model (magnitude)")
+    parser.add_argument("--warning", type=float, help="limit of the warning class both sides (> tolerance)")
+    parser.add_argument("--warning-minus", type=float, help="warning limit below the model (magnitude)")
+    parser.add_argument("--warning-plus", type=float, help="warning limit above the model (magnitude)")
     parser.add_argument(
-        "--tolerance", type=float, required=True, help="tolerance, same unit as the distances"
+        "--max-out-percent",
+        type=float,
+        default=0.0,
+        help="accept when at most this %% of points is out (default 0)",
     )
-    parser.add_argument("--warning", type=float, help="upper limit of the warning class (> tolerance)")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -116,14 +145,34 @@ def main(argv: list[str] | None = None) -> int:
     if not args.points.is_file():
         print(f"error: {args.points} not found", file=sys.stderr)
         return 2
-    if args.tolerance <= 0 or (args.warning is not None and args.warning <= args.tolerance):
-        print("error: --tolerance must be > 0 and --warning > --tolerance", file=sys.stderr)
+    tol_minus = args.tolerance_minus if args.tolerance_minus is not None else args.tolerance
+    tol_plus = args.tolerance_plus if args.tolerance_plus is not None else args.tolerance
+    warn_minus = args.warning_minus if args.warning_minus is not None else args.warning
+    warn_plus = args.warning_plus if args.warning_plus is not None else args.warning
+    problems = []
+    if tol_minus is None or tol_plus is None:
+        problems.append("give --tolerance, or --tolerance-minus and --tolerance-plus")
+    elif tol_minus <= 0 or tol_plus <= 0:
+        problems.append("tolerances must be > 0")
+    elif (warn_minus is None) != (warn_plus is None):
+        problems.append("give both warning limits")
+    elif warn_minus is not None and (warn_minus <= tol_minus or warn_plus <= tol_plus):
+        problems.append("warning limits must be larger than the tolerances")
+    if not 0 <= args.max_out_percent <= 100:
+        problems.append("--max-out-percent must be between 0 and 100")
+    if problems:
+        print(f"error: {'; '.join(problems)}", file=sys.stderr)
         return 2
+    warning = None if warn_minus is None else (warn_minus, warn_plus)
     try:
-        result = classify(args.points, args.column, args.tolerance, args.warning)
+        result = classify(args.points, args.column, (tol_minus, tol_plus), warning)
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    out_points = result["classes"]["out"]["points"]
+    out_pct = result["classes"]["out"]["percent"]
+    result["max_out_percent"] = args.max_out_percent
+    result["accepted"] = 100.0 * out_points / result["points"] <= args.max_out_percent
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:
@@ -134,7 +183,9 @@ def main(argv: list[str] | None = None) -> int:
             f"  min {result['min']:.4f}, max {result['max']:.4f}, "
             f"mean {result['mean']:.4f}, rms {result['rms']:.4f}"
         )
-    return 1 if result["classes"]["out"]["points"] else 0
+        verdict = "accepted" if result["accepted"] else "NOT accepted"
+        print(f"  {verdict}: {out_pct} % out, limit {args.max_out_percent} %")
+    return 0 if result["accepted"] else 1
 
 
 if __name__ == "__main__":

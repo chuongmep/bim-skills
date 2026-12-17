@@ -559,3 +559,210 @@ def test_unit_prefix_is_squared_and_cubed_for_area_and_volume() -> None:
         assert module.unit_to_si(mm2) == pytest.approx(1e-6)
         assert module.unit_to_si(cm3) == pytest.approx(1e-6)
         assert module.unit_to_si(kg) == pytest.approx(1.0)
+
+
+# --- review 2 fixes -------------------------------------------------------------------
+
+
+def grid_model_mm(path: Path, scale: float) -> Path:
+    """Millimetres; grid A, B (x = 0, 10 m) x 1 (y = 0); metre map unit; Scale as given."""
+    api = ifcopenshell.api
+    model = ifcopenshell.file(schema="IFC4")
+    api.root.create_entity(model, ifc_class="IfcProject", name="grid")
+    api.unit.assign_unit(model, units=[api.unit.add_si_unit(model, unit_type="LENGTHUNIT", prefix="MILLI")])
+    context = ifcopenshell.api.context.add_context(model, context_type="Model")
+
+    def line(a, b):
+        return model.createIfcPolyline([model.createIfcCartesianPoint(a), model.createIfcCartesianPoint(b)])
+
+    axes_u = [
+        model.createIfcGridAxis(t, line((x, -1000.0), (x, 10000.0)), True)
+        for t, x in (("A", 0.0), ("B", 10000.0))
+    ]
+    axes_v = [model.createIfcGridAxis("1", line((-1000.0, 0.0), (20000.0, 0.0)), True)]
+    origin = model.createIfcAxis2Placement3D(model.createIfcCartesianPoint((0.0, 0.0, 0.0)))
+    model.createIfcGrid(
+        ifcopenshell.guid.new(),
+        Name="G",
+        ObjectPlacement=model.createIfcLocalPlacement(None, origin),
+        UAxes=axes_u,
+        VAxes=axes_v,
+    )
+    metre = model.createIfcSIUnit(None, "LENGTHUNIT", None, "METRE")
+    crs = model.createIfcProjectedCRS(Name="EPSG:27700", MapUnit=metre)
+    model.createIfcMapConversion(context, crs, 500000.0, 100000.0, 0.0, 1.0, 0.0, scale)
+    model.write(str(path))
+    return path
+
+
+def test_setting_out_stops_on_wrong_map_scale(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    good = grid_model_mm(tmp_path / "good.ifc", 0.001)
+    assert setting_out.main([str(good)]) == 0
+    captured = capsys.readouterr()
+    rows = {r["id"]: r for r in csv.DictReader(captured.out.splitlines())}
+    assert float(rows["B/1"]["E"]) == pytest.approx(500010.0)
+    assert "check: first point" in captured.err
+    wrong = grid_model_mm(tmp_path / "wrong.ifc", 1.0)  # a mm model with Scale 1: B/1 10 km out
+    assert setting_out.main([str(wrong)]) == 2
+    assert "expected Scale 0.001" in capsys.readouterr().err
+    assert setting_out.main([str(wrong), "--trust-scale"]) == 0
+    rows = {r["id"]: r for r in csv.DictReader(capsys.readouterr().out.splitlines())}
+    assert float(rows["B/1"]["E"]) == pytest.approx(510000.0)
+
+
+def test_schedule_times_and_duration(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tasks = tmp_path / "p6.csv"
+    tasks.write_text(
+        "id,name,start,finish,selector\nT1,Walls,04-Jan-27 08:00,15-Jan-27 17:00,class=IfcWall\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "4d.ifc"
+    args = [
+        str(sample_ifc),
+        str(tasks),
+        "--date-format",
+        "%d-%b-%y",
+        "--write-ifc",
+        str(out),
+        "--format",
+        "json",
+    ]
+    sched.main(args)
+    assert "bad-dates" not in {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    (task,) = ifcopenshell.open(str(out)).by_type("IfcTask")
+    assert task.TaskTime.ScheduleDuration == "P12D"
+    assert sched.parse_date("2027-01-04T08:00", None).isoformat() == "2027-01-04"
+    assert sched.parse_date("1/4/27 8:00 AM", "%m/%d/%y").isoformat() == "2027-01-04"
+    with pytest.raises(ValueError):
+        sched.parse_date("2027-13-04", None)
+
+
+def test_deviation_asymmetric_and_acceptance(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    asc = tmp_path / "c2m.asc"
+    values = [0.004] * 90 + [-0.008] * 6 + [0.03] * 4  # 4 % noise far out
+    asc.write_text(
+        "//X,Y,Z,C2M signed distances\n" + "".join(f"0,0,0,{v}\n" for v in values), encoding="utf-8"
+    )
+    base = [str(asc), "--tolerance-minus", "0.010", "--tolerance-plus", "0.005", "--format", "json"]
+    assert deviation.main(base) == 1  # any point out fails by default
+    r = json.loads(capsys.readouterr().out)
+    assert r["classes"]["within"]["points"] == 96 and r["classes"]["out"]["points"] == 4
+    assert r["tolerance"] == {"minus": 0.010, "plus": 0.005}
+    assert deviation.main([*base, "--max-out-percent", "5"]) == 0
+    assert json.loads(capsys.readouterr().out)["accepted"] is True
+    assert deviation.main([*base, "--max-out-percent", "3"]) == 1
+    capsys.readouterr()
+    # 0.004 is within +5 mm but a symmetric 3 mm tolerance puts it in the warning class
+    assert deviation.main([str(asc), "--tolerance", "0.003", "--warning", "0.009", "--format", "json"]) == 1
+    assert json.loads(capsys.readouterr().out)["classes"]["warning"]["points"] == 96
+    assert deviation.main([str(asc), "--tolerance-minus", "0.01"]) == 2
+
+
+def test_cost_decimal_comma_and_adjustments(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    takeoff = tmp_path / "qto.csv"
+    takeoff.write_text('type,NetVolume_m3\nW1,"1,5"\n', encoding="utf-8")
+    rates = tmp_path / "rates.csv"
+    rates.write_text(
+        "key,quantity,code,description,unit,rate,source,date\nW1,NetVolume_m3,C1,Concrete,m3,100,Q,2026-12\n",
+        encoding="utf-8",
+    )
+    assert cost.main([str(takeoff), str(rates)]) == 2
+    assert "ambiguous number" in capsys.readouterr().err
+    adj = tmp_path / "adj.csv"
+    adj.write_text(
+        "code,description,percent,base\nPRE,Preliminaries,10,measured\nCON,Contingency,5,running\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "est.csv"
+    args = [str(takeoff), str(rates), "--decimal-comma", "--adjustments", str(adj), "--out", str(out)]
+    assert cost.main([*args, "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["measured_total"] == 150.0  # 1.5 m3 x 100
+    adjust = {line["code"]: line["amount"] for line in r["lines"] if line["key"] == "(adjustment)"}
+    assert adjust == {"PRE": 15.0, "CON": pytest.approx(8.25)}  # 5 % of 165
+    assert r["total"] == pytest.approx(173.25)
+    takeoff.write_text('type,NetVolume_m3\nW1,"1,500.5"\n', encoding="utf-8")
+    assert cost.main([str(takeoff), str(rates), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["total"] == pytest.approx(150050.0)
+
+
+def test_crane_pick_radius_governs(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    chart = tmp_path / "chart.csv"
+    chart.write_text(CHART, encoding="utf-8")
+    base = [str(sample_ifc), "--crane", "3.5,-5", "--chart", str(chart), "--class", "IfcColumn"]
+    base += ["--density", "2500", "--format", "json"]
+    crane.main(base)
+    near = {r["name"]: r for r in json.loads(capsys.readouterr().out)["rows"]}["COL-300x300-02"]
+    assert near["governing_radius_m"] == near["radius_m"] and near["status"] == "ok"
+    assert crane.main([*base, "--pick", "3.5,-17"]) == 1  # truck bay 12 m from the crane
+    far = {r["name"]: r for r in json.loads(capsys.readouterr().out)["rows"]}["COL-300x300-02"]
+    assert far["pick_radius_m"] == pytest.approx(12.0) and far["governing_radius_m"] == pytest.approx(12.0)
+    assert far["capacity_t"] == 0.5 and far["status"] == "overload"  # 0.675 t at the 15 m chart step
+    assert crane.main([str(sample_ifc), "--crane", "0,0", "--chart", str(chart), "--class", "IfcPump"]) == 1
+
+
+def test_progress_newest_row_and_task_times(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tasks = tmp_path / "tasks.csv"
+    tasks.write_text(
+        "id,name,start,finish,selector\nT1,Walls,2027-01-04,2027-01-15,class=IfcWall\n", encoding="utf-8"
+    )
+    four_d = tmp_path / "4d.ifc"
+    sched.main([str(sample_ifc), str(tasks), "--write-ifc", str(four_d)])
+    capsys.readouterr()
+    walls = ifcopenshell.open(str(four_d)).by_type("IfcWall")
+    rows = ["GlobalId,Status,ActualStart,ActualFinish,UpdatedOn"]
+    rows.append(f"{walls[0].GlobalId},Installed,2027-01-05,2027-01-08,2027-01-09")
+    rows.append(f"{walls[0].GlobalId},In progress,2027-01-05,,2027-01-06")  # older, comes later
+    for w in walls[1:]:
+        rows.append(f"{w.GlobalId},In progress,2027-01-06,,2027-01-07")
+    table = tmp_path / "p.csv"
+    table.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    out = tmp_path / "out.ifc"
+    assert progress.main([str(four_d), str(table), "-o", str(out), "--tasks", "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    assert [f["rule"] for f in r["findings"]] == ["duplicate-guid"] and "kept line 2" in r["findings"][0][
+        "detail"
+    ]
+    assert r["tasks_updated"] == ["T1"] and r["tasks_open"] == ["T1"]
+    import ifcopenshell.util.element as ue
+
+    model = ifcopenshell.open(str(out))
+    assert ue.get_pset(model.by_guid(walls[0].GlobalId), "CPset_Progress")["Status"] == "Installed"
+    (task,) = model.by_type("IfcTask")
+    assert task.TaskTime.ActualStart.startswith("2027-01-05") and task.TaskTime.ActualFinish is None
+    # every wall finished: the task gets its actual finish
+    done = ["GlobalId,ActualStart,ActualFinish"] + [
+        f"{w.GlobalId},2027-01-05,2027-01-1{i}" for i, w in enumerate(walls)
+    ]
+    table.write_text("\n".join(done) + "\n", encoding="utf-8")
+    assert progress.main([str(out), str(table), "-o", str(tmp_path / "out2.ifc"), "--tasks"]) == 0
+    (task,) = ifcopenshell.open(str(tmp_path / "out2.ifc")).by_type("IfcTask")
+    assert task.TaskTime.ActualFinish.startswith(f"2027-01-1{len(walls) - 1}")
+    capsys.readouterr()
+    table.write_text(f"GlobalId,ActualStart\n{walls[0].GlobalId},05/01/2027\n", encoding="utf-8")
+    assert progress.main([str(out), str(table), "--dry-run", "--format", "json"]) == 1
+    assert json.loads(capsys.readouterr().out)["findings"][0]["rule"] == "bad-date"
+
+
+def test_qto_space_storey_from_aggregate(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    api = ifcopenshell.api
+    m = ifcopenshell.file(schema="IFC4")
+    project = api.root.create_entity(m, ifc_class="IfcProject", name="P")
+    api.unit.assign_unit(m)
+    storey = api.root.create_entity(m, ifc_class="IfcBuildingStorey", name="Level 1")
+    api.aggregate.assign_object(m, products=[storey], relating_object=project)
+    space = api.root.create_entity(m, ifc_class="IfcSpace", name="101")
+    api.aggregate.assign_object(m, products=[space], relating_object=storey)
+    q = api.pset.add_qto(m, product=space, name="BaseQuantities")
+    api.pset.edit_qto(m, qto=q, properties={"NetFloorArea": 25.0})
+    path = tmp_path / "s.ifc"
+    m.write(str(path))
+    assert qto.main([str(path), "--class", "IfcSpace", "--format", "json"]) == 0
+    out = capsys.readouterr().out
+    assert "Level 1" in out and "(no storey)" not in out

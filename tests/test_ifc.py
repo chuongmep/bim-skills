@@ -318,6 +318,7 @@ def test_cobie_extract_xlsx(sample_ifc: Path, tmp_path: Path) -> None:
         "Type",
         "Component",
         "System",
+        "Attribute",
         "Gaps",
     ]
     floors = [row[0] for row in workbook["Floor"].iter_rows(min_row=2, values_only=True)]

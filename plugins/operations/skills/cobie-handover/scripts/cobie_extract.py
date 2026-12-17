@@ -4,12 +4,23 @@
 # ///
 """Extract COBie 2.4-shaped handover worksheets from IFC and list the missing values.
 
-Sheets: Contact, Facility, Floor, Space, Zone, Type, Component, System, plus Gaps.
-Column names and order follow COBie 2.4 (NBIMS-US V3). Lengths and areas are converted
-from model units to metres and square metres. Durations (Pset_Warranty.WarrantyPeriod,
-Pset_ServiceLife.ServiceLifeDuration) are ISO 8601 strings such as ``P5Y`` and are
-converted to years; a plain number is read as seconds (IfcTimeMeasure). Values that cannot
-be parsed are left blank and listed in Gaps.
+Sheets: Contact, Facility, Floor, Space, Zone, Type, Component, System, Attribute, plus
+Gaps. Column names and order follow COBie 2.4 (NBIMS-US V3). The Document, Spare,
+Resource, Job, Impact, Assembly, Connection, Coordinate and Issue sheets are not produced:
+add them in the FM platform or by hand if the client's responsibility matrix needs them.
+
+Lengths and areas come from quantity sets (Qto_* first, then any other set such as the
+IFC2X3 ``BaseQuantities``), converted to metres and square metres with the quantity's own
+unit or the project unit. A space without GrossArea or NetArea is listed in Gaps.
+AssetType comes from ``COBie_Asset.AssetType``; furniture types without it are Movable,
+other types are left blank and listed in Gaps (never a placeholder).
+
+The Attribute sheet lists the single-value properties of every Floor, Space, Type and
+Component (one row per property; Category and ExtIdentifier are the property set name).
+
+Durations (Pset_Warranty.WarrantyPeriod, Pset_ServiceLife.ServiceLifeDuration) are ISO
+8601 strings such as ``P5Y`` and are converted to years; a plain number is read as seconds
+(IfcTimeMeasure). Values that cannot be parsed are left blank and listed in Gaps.
 
 Components are maintainable assets only (the list owned by the ``fm-asset-data`` skill,
 plus doors, windows and furniture for COBie). Pipe, duct and cable segments, fittings and
@@ -53,6 +64,8 @@ MAINTAINABLE_CLASSES = [
 DEFAULT_COMPONENT_CLASSES = [*MAINTAINABLE_CLASSES, "IfcDoor", "IfcWindow", "IfcFurnishingElement"]
 # Never components: runs of pipe/duct/cable, their fittings, and connection ports.
 EXCLUDED_CLASSES = ("IfcFlowSegment", "IfcFlowFitting", "IfcDistributionPort")
+# Types whose COBie AssetType is Movable when the model does not say.
+MOVABLE_TYPES = ("IfcFurnishingElementType", "IfcFurnitureType")
 
 EXT = ["ExtSystem", "ExtObject", "ExtIdentifier"]
 SHEETS = {
@@ -166,12 +179,36 @@ SHEETS = {
     ],
     "System": ["Name", "CreatedBy", "CreatedOn", "Category", "ComponentNames", *EXT, "Description"],
 }
+SHEETS["Attribute"] = [
+    "Name",
+    "CreatedBy",
+    "CreatedOn",
+    "Category",
+    "SheetName",
+    "RowName",
+    "Value",
+    "Unit",
+    *EXT,
+    "Description",
+    "AllowedValues",
+]
+NOT_PRODUCED = [
+    "Document",
+    "Spare",
+    "Resource",
+    "Job",
+    "Impact",
+    "Assembly",
+    "Connection",
+    "Coordinate",
+    "Issue",
+]
 GAP_COLUMNS = ["Sheet", "Name", "Field", "Problem", "ExtIdentifier"]
 # Fields that a COBie checker treats as required: empty values are reported.
 REQUIRED = {
     "Contact": ["Category", "Company", "Phone"],
-    "Space": ["Category", "FloorName"],
-    "Type": ["Category", "Manufacturer", "ModelNumber"],
+    "Space": ["Category", "FloorName", "GrossArea", "NetArea"],
+    "Type": ["Category", "AssetType", "Manufacturer", "ModelNumber"],
     "Component": ["TypeName", "Space", "SerialNumber"],
 }
 # Sheets whose Name must be unique.
@@ -203,10 +240,29 @@ def _prop(psets: dict, *candidates: str) -> str:
     return ""
 
 
-def area_scale(model, length_scale: float) -> float:
-    """Factor from model area units to m2. An SI prefix applies to the metre, so MILLI = mm2."""
+def unit_to_si(unit) -> float:
+    """Factor from a named unit to SI (m, m2, m3, kg); copied from qto_from_ifc.py.
+
+    A prefix on SQUARE_METRE / CUBIC_METRE is squared / cubed (MILLI SQUARE_METRE = mm2) and
+    conversion-based units (square foot) are followed to their SI unit.
+    """
     import ifcopenshell.util.unit as uu
 
+    scale = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        factor = unit.ConversionFactor
+        scale *= factor.ValueComponent.wrappedValue
+        unit = factor.UnitComponent
+    if unit is not None and unit.is_a("IfcSIUnit"):
+        power = {"SQUARE_METRE": 2, "CUBIC_METRE": 3}.get(unit.Name, 1)
+        scale *= uu.get_prefix_multiplier(unit.Prefix) ** power
+        if unit.Name == "GRAM":
+            scale /= 1000.0
+    return scale
+
+
+def area_scale(model, length_scale: float) -> float:
+    """Factor from model area units to m2. An SI prefix applies to the metre, so MILLI = mm2."""
     project = (model.by_type("IfcProject") or [None])[0]
     context = getattr(project, "UnitsInContext", None)
     unit = next(
@@ -214,18 +270,28 @@ def area_scale(model, length_scale: float) -> float:
     )
     if unit is None:
         return length_scale**2
-    if unit.is_a("IfcSIUnit"):
-        return uu.get_prefix_multiplier(unit.Prefix) ** 2
-    return uu.calculate_unit_scale(model, "AREAUNIT")
+    return unit_to_si(unit)
 
 
-def _measure(psets: dict, factor: float, *candidates: str) -> float | str:
-    """First quantity found, converted to SI units with ``factor`` (blank if none)."""
-    value = _prop(psets, *candidates)
-    try:
-        return round(float(value) * factor, 3)
-    except ValueError:
-        return value
+def _measure(element, default_scale: float, *names: str) -> float | str:
+    """First quantity named ``names`` (in order) in SI units, blank if none.
+
+    Qto_* sets are read before other quantity sets (IFC2X3 ``BaseQuantities``); the
+    quantity's own Unit wins over ``default_scale``.
+    """
+    qtos = [
+        rel.RelatingPropertyDefinition
+        for rel in getattr(element, "IsDefinedBy", None) or []
+        if rel.is_a("IfcRelDefinesByProperties") and rel.RelatingPropertyDefinition.is_a("IfcElementQuantity")
+    ]
+    qtos.sort(key=lambda q: (not (q.Name or "").startswith("Qto_"), q.Name or ""))
+    for name in names:
+        for qto in qtos:
+            for q in qto.Quantities or []:
+                if q.Name == name and q.is_a("IfcPhysicalSimpleQuantity") and isinstance(q[3], (int, float)):
+                    scale = unit_to_si(q.Unit) if getattr(q, "Unit", None) else default_scale
+                    return round(float(q[3]) * scale, 3)
+    return ""
 
 
 _ISO = re.compile(
@@ -329,7 +395,7 @@ def extract(
                 "Category": _category(storey) or "Floor",
                 "Description": storey.Description or storey.LongName or storey.Name,
                 "Elevation": round((storey.Elevation or 0.0) * scale, 3),
-                "Height": _measure(psets, scale, "Qto_BuildingStoreyBaseQuantities.GrossHeight"),
+                "Height": _measure(storey, scale, "GrossHeight"),
             }
         )
 
@@ -345,14 +411,9 @@ def extract(
                 "FloorName": getattr(parent, "Name", "") or "",
                 "Description": space.LongName or space.Description or "",
                 "RoomTag": _prop(psets, "Pset_SpaceCommon.Reference"),
-                "UsableHeight": _measure(
-                    psets,
-                    scale,
-                    "Qto_SpaceBaseQuantities.FinishCeilingHeight",
-                    "Qto_SpaceBaseQuantities.Height",
-                ),
-                "GrossArea": _measure(psets, a_scale, "Qto_SpaceBaseQuantities.GrossFloorArea"),
-                "NetArea": _measure(psets, a_scale, "Qto_SpaceBaseQuantities.NetFloorArea"),
+                "UsableHeight": _measure(space, scale, "FinishCeilingHeight", "Height"),
+                "GrossArea": _measure(space, a_scale, "GrossFloorArea"),
+                "NetArea": _measure(space, a_scale, "NetFloorArea"),
             }
         )
 
@@ -409,7 +470,8 @@ def extract(
                     "Name": element_type.Name,
                     "Category": _category(element_type),
                     "Description": element_type.Description or element_type.Name,
-                    "AssetType": _prop(psets, "COBie_Asset.AssetType") or "Fixed",
+                    "AssetType": _prop(psets, "COBie_Asset.AssetType")
+                    or ("Movable" if element_type.is_a() in MOVABLE_TYPES else ""),
                     "Manufacturer": _prop(psets, "Pset_ManufacturerTypeInformation.Manufacturer"),
                     "ModelNumber": _prop(
                         psets,
@@ -476,7 +538,40 @@ def extract(
 
     for email in dict.fromkeys(contacts):
         sheets["Contact"].append({**base, "Email": email})
+    sheets["Attribute"] = attributes(model, sheets, base, authoring)
     return sheets
+
+
+def attributes(model, sheets: dict[str, list[dict]], base: dict, authoring: str) -> list[dict]:
+    """One Attribute row per single-value property of the Floor, Space, Type and Component rows."""
+    import ifcopenshell.util.element as ue
+
+    rows = []
+    for sheet in ("Floor", "Space", "Type", "Component"):
+        for row in sheets[sheet]:
+            try:
+                entity = model.by_guid(row["ExtIdentifier"])
+            except (KeyError, RuntimeError):
+                continue
+            for pset_name, props in sorted(ue.get_psets(entity, psets_only=True).items()):
+                for name, value in props.items():
+                    if name == "id" or value in (None, "") or isinstance(value, (list, tuple, dict)):
+                        continue
+                    rows.append(
+                        {
+                            **base,
+                            "Name": name,
+                            "Category": pset_name,
+                            "SheetName": sheet,
+                            "RowName": row["Name"],
+                            "Value": value,
+                            "ExtSystem": authoring,
+                            "ExtObject": "IfcPropertySingleValue",
+                            "ExtIdentifier": pset_name,
+                            "Description": pset_name,
+                        }
+                    )
+    return rows
 
 
 def gaps(sheets: dict[str, list[dict]], problems: list[dict] | None = None) -> list[dict]:
@@ -577,6 +672,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     counts = ", ".join(f"{name}: {len(rows)}" for name, rows in sheets.items())
     print(f"wrote {args.output} ({counts}; {len(issues)} gap(s))", file=sys.stderr)
+    print(f"not produced (complete them elsewhere if required): {', '.join(NOT_PRODUCED)}", file=sys.stderr)
     if not sheets["Component"]:
         print("warning: no components matched the component classes", file=sys.stderr)
     return 1 if issues else 0

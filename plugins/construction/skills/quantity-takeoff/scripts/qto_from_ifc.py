@@ -19,8 +19,9 @@ NetVolume_m3, NetWeight_kg; counts have no suffix.
 Aggregates: an element whose parts (IfcRelAggregates, e.g. a curtain wall and its plates,
 a stair and its flights, an IfcElementAssembly) are also selected is left out, so quantities
 are only counted on the leaf parts. Parts without a storey take the storey of their
-aggregate. Elements without any quantity set are reported as ``missing-quantities``: export
-the IFC with base quantities, or compute them, before you trust the totals.
+aggregate; spaces take the storey they are aggregated in. Elements without any quantity
+set are reported as ``missing-quantities``: export the IFC with base quantities, or
+compute them, before you trust the totals.
 
 Examples::
 
@@ -92,7 +93,11 @@ def project_scales(model) -> dict[str, float]:
 
 
 def storey_of(element) -> object | None:
-    """The spatial container of the element, or of the aggregate it is part of."""
+    """The spatial container of the element, or of the aggregate it is part of.
+
+    A spatial element such as an IfcSpace is aggregated (not contained) in its storey: its
+    aggregate parent is then the answer.
+    """
     import ifcopenshell.util.element as ue
 
     current = element
@@ -100,7 +105,10 @@ def storey_of(element) -> object | None:
         container = ue.get_container(current)
         if container is not None:
             return container
-        current = ue.get_aggregate(current)
+        parent = ue.get_aggregate(current)
+        if parent is not None and current.is_a("IfcSpatialElement") and parent.is_a("IfcSpatialElement"):
+            return parent
+        current = parent
     return None
 
 

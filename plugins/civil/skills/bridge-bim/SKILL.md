@@ -44,7 +44,9 @@ modelling; it drives naming, quantities, 4D and asset data.
   construction stage they refer to.
 
 Compute setting-out coordinates for a table of stations and offsets (offset positive to
-the right, Line and Curve elements; spirals are reported as errors):
+the right; Line, Curve and clothoid Spiral elements, so piers on transitions are placed
+too), with the profile elevation at each station (`design_z`) when the LandXML has a
+vertical profile:
 
 ```bash
 uv run scripts/place_by_station.py road.xml piers.csv --output piers_xy.csv
@@ -52,8 +54,12 @@ uv run scripts/place_by_station.py road.xml piers.csv --output piers_xy.csv
 
 **Verify the placement:** export a pier and bearing schedule from the model (id,
 station, offset, top elevation, skew) and compare it row by row with the design table
-and with the script output; differences above the agreed tolerance (e.g. 5 mm) are
-modelling errors. Check skews at abutments and the span lengths between bearing lines.
+and with the script output (easting, northing, and `design_z` minus the agreed depth from
+the profile grade line to the element top); differences above the agreed tolerance (e.g.
+5 mm) are modelling errors. `design_z` is the profile grade elevation at the alignment,
+without crossfall or superelevation at the offset. Check skews at abutments and the span
+lengths between bearing lines. A spiral whose computed end misses its End point is
+reported per row: fix the LandXML before using its stations.
 
 ## 3. Tools (check current capabilities)
 
@@ -73,6 +79,9 @@ modelling errors. Check skews at abutments and the span lengths between bearing 
   in drawings and schedules.
 * Precast segments: unique ids, casting data, match-cast relations, erection sequence
   (`4d-scheduling` in construction).
+* Design checks follow the bridge design code the project uses (the national code,
+  AASHTO LRFD or a Eurocode): cite it with its edition; this skill does not summarise
+  design codes.
 
 ## 5. IFC and handover
 
@@ -81,11 +90,6 @@ modelling errors. Check skews at abutments and the span lengths between bearing 
 * Asset data for inspection and maintenance: element ids matching the bridge management
   system, materials, bearing and joint types, inspection access, design life
   (`fm-asset-data` in operations).
-
-## 6. Vietnam
-
-Road bridge design follows TCVN 11823:2017 (Thiết kế cầu đường bộ, several parts);
-check the current edition before citing clauses.
 
 ## Units
 

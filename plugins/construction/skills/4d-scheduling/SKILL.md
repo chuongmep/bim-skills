@@ -39,7 +39,9 @@ uv run scripts/link_schedule.py model.ifc p6.csv --date-format %d-%b-%y --write-
 Export the tasks from MS Project or P6 as CSV with `id,name,start,finish[,selector]`.
 Dates are ISO (`2027-01-04`) by default; for other exports give a `strptime` pattern:
 P6 `01-Jan-27` is `--date-format %d-%b-%y`, MS Project `1/4/27` is `%m/%d/%y` (strip the
-weekday, such as `Mon `, first). Selectors compare booleans case-insensitively and numbers by
+weekday, such as `Mon `, first). A time after the date (P6 `01-Jan-27 08:00`) is dropped,
+so the same pattern works; use `%d-%b-%y %H:%M` only if you need the time. `--write-ifc`
+writes ScheduleStart, ScheduleFinish and ScheduleDuration (elapsed calendar days). Selectors compare booleans case-insensitively and numbers by
 value (`Width=200` matches 200.0).
 
 The script links leaf elements only: a curtain wall, stair or assembly is represented by

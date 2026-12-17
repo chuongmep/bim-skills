@@ -1,6 +1,6 @@
 ---
 name: energy-modeling
-description: Prepares and runs building energy models from BIM - what the analysis is for (early massing, code compliance, certification, HVAC options), exporting analytical geometry (gbXML, IFC spaces, Revit energy settings) and fixing it, inputs (weather files, constructions, internal loads, schedules, HVAC systems), tools (EnergyPlus and OpenStudio, IES VE, DesignBuilder, Forma, Ladybug and Honeybee), a gbXML checker (units, missing adjacencies, window-to-wall ratio), baseline methods (ASHRAE 90.1 Appendix G, national energy codes such as QCVN 09:2017/BXD and QCVN 04-3:2026/BXD in Vietnam), calibration criteria (ASHRAE Guideline 14) and result checks, and reporting. Use when the user sets up an energy simulation from a model, checks energy model inputs or results, or compares design options by energy use. Not for daylight (daylight-solar) or embodied carbon (embodied-carbon).
+description: Prepares and runs building energy models from BIM - what the analysis is for (early massing, code compliance, certification, HVAC options), exporting analytical geometry (gbXML, IFC spaces, Revit energy settings) and fixing it, inputs (weather files, constructions, internal loads, schedules, HVAC systems), tools (EnergyPlus and OpenStudio, IES VE, DesignBuilder, Forma, Ladybug and Honeybee), a gbXML checker (units, missing or dangling adjacencies, zero-area surfaces, window-to-wall ratio), baseline methods (ASHRAE 90.1 Appendix G, national energy codes), calibration criteria (ASHRAE Guideline 14) and result checks, and reporting. Use when the user sets up an energy simulation from a model, checks energy model inputs or results, or compares design options by energy use. Not for daylight (daylight-solar) or embodied carbon (embodied-carbon).
 ---
 
 # Energy modelling
@@ -18,8 +18,10 @@ State the purpose in the model report; a massing model must not be used as compl
 evidence.
 
 Autodesk Insight Energy Analysis and Green Building Studio stopped taking models on
-2 April 2025 and are retired; Autodesk now offers Forma Carbon Insights (operational and
-embodied carbon) from Revit and Forma. Old Insight results are not migrated.
+2 April 2025, and access to them and their results ended on 1 July 2025 (results were not
+migrated). The successor in Revit 2023.1 and later is Autodesk Insight Carbon Analysis,
+also marketed as Forma Carbon Insights (operational and embodied carbon). Last verified:
+2026-12 (Autodesk Revit help and GBS help page).
 
 ## 2. Geometry from BIM
 
@@ -34,7 +36,7 @@ embodied carbon) from Revit and Forma. Old Insight results are not migrated.
 * Check a gbXML export before simulation:
 
   ```bash
-  uv run scripts/gbxml_check.py model.xml          # units, missing adjacencies, WWR per orientation
+  uv run scripts/gbxml_check.py model.xml          # units, adjacencies, zero areas, WWR per orientation
   ```
 
   Then check visually: closed spaces, no gaps or overlaps, shading surfaces, glazing on
@@ -60,17 +62,11 @@ errors, not software errors.
 
 * **ASHRAE 90.1 Appendix G** (performance rating method) is used by LEED and many others:
   the proposed model is compared with a rule-defined baseline.
-* Vietnam: **QCVN 09:2017/BXD** applies until **QCVN 04-3:2026/BXD** (Circular
-  61/2026/TT-BXD) takes effect on 1 Feb 2027; projects whose feasibility study was submitted
-  for appraisal before then may stay on QCVN 09:2017. QCVN 04-3 covers offices, hotels,
-  hospitals, schools, shopping centres and apartment buildings of 2,500 m² floor area or
-  more. Envelope compliance is either the prescriptive R-value and SHGC tables or the OTTV
-  path (wall and roof OTTV limits); HVAC, lighting (LPD) and other equipment have their own
-  requirements, and the measured energy performance indicator is reported after 12 months
-  of operation (TCVN 13472:2022). Cite the clause from the text in force.
-* Other countries have their own methods.
-* Certification rules (LEED, EDGE, LOTUS) set which method and tool versions are
-  accepted; see `green-certification`.
+* National energy codes have their own methods (prescriptive envelope tables, a trade-off
+  path such as OTTV, or a whole-building performance path), scope thresholds and
+  transition dates. Use the edition in force for the project and cite its clauses.
+* Certification rules (LEED, EDGE) set which method and tool versions are accepted; see
+  `green-certification`.
 
 ## 5. Check the results
 
@@ -82,8 +78,11 @@ errors, not software errors.
 | Check | Criterion (check the edition the project uses) |
 |---|---|
 | Unmet load hours, ASHRAE 90.1 Appendix G (2016 and later) | at most 300 h per year for baseline and proposed; proposed no more than 50 h above baseline |
-| Calibration to monthly bills, ASHRAE Guideline 14-2014 | CV(RMSE) at most 15 %, NMBE within ±5 % |
-| Calibration to hourly data, ASHRAE Guideline 14-2014 | CV(RMSE) at most 30 %, NMBE within ±10 % |
+| Calibration to monthly bills, ASHRAE Guideline 14 | CV(RMSE) at most 15 %, NMBE within ±5 % |
+| Calibration to hourly data, ASHRAE Guideline 14 | CV(RMSE) at most 30 %, NMBE within ±10 % |
+
+The thresholds are from Guideline 14-2014. Guideline 14-2023 is the current edition; that
+it keeps the same thresholds is unverified, so check the 2023 text before citing it.
 
 Calibrate existing buildings to these criteria before using the model to predict savings.
 

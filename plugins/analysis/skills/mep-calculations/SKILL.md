@@ -1,6 +1,6 @@
 ---
 name: mep-calculations
-description: Runs and checks MEP engineering calculations with BIM data - heating and cooling loads from spaces, airflow and ventilation rates, duct and pipe sizing by velocity and pressure drop (Darcy-Weisbach script with material, fluid and size-list options), critical path pressure loss, electrical loads, cable sizing steps and a voltage drop script, plumbing and drainage flows from fixture units (EN 12056, EN 806, US codes), Vietnamese MEP standards, using Revit systems and spaces correctly, and documenting design criteria. Use when the user sizes ducts or pipes, checks MEP calculations from a model, sets up Revit systems for calculation, or prepares design criteria for MEP. Not for building energy simulation (energy-modeling) or MEP modelling practice (revit-modeling).
+description: Runs and checks MEP engineering calculations with BIM data - checks of heating and cooling load inputs and results from spaces, airflow and ventilation rates, duct and pipe sizing by velocity and pressure drop (Darcy-Weisbach script with material, fluid and size-list options), critical path pressure loss, electrical loads, cable sizing steps and a voltage drop script, plumbing and drainage flows from fixture units (EN 12056, EN 806, US codes), using Revit systems and spaces correctly, and documenting design criteria. Use when the user sizes ducts or pipes, checks MEP calculations from a model, sets up Revit systems for calculation, or prepares design criteria for MEP. Not for building energy simulation (energy-modeling) or MEP modelling practice (revit-modeling).
 ---
 
 # MEP calculations
@@ -25,7 +25,8 @@ from this skill as a code value.
   with height and occupancy set. Missing or unbounded spaces mean missing loads.
 * Constructions with the right thermal properties, and zones grouped by system.
 * Revit *Heating and Cooling Loads* or an export (gbXML) to the load tool (HAP, Trace,
-  IES, Carrier, EnergyPlus). Check the results per space against benchmarks (W/m²).
+  IES, Carrier, EnergyPlus). The load calculation itself runs in that tool; this skill
+  checks its inputs and results (steps in [references/methods.md](references/methods.md)).
 
 ## 3. Size ducts and pipes
 
@@ -76,7 +77,10 @@ Then:
   ```
 
   It checks voltage drop only; current-carrying capacity and fault protection are separate
-  checks.
+  checks. In a batch, give catalogue resistances per row (`r_ohm_km` column with `size`);
+  `--r-ohm-km` is for a single circuit. The default resistivity is corrected to the
+  conductor temperature (copper PVC 0.0206 Ω mm²/m); `--rho iec-annex-g` uses the
+  simplified IEC 60364-5-52 Annex G value (1.25 × ρ20, copper 0.0225), about 9 % more drop.
 
 ## 5. Plumbing and drainage
 
@@ -84,8 +88,7 @@ Then:
   IfcSanitaryTerminal by type), sum discharge or loading units per section, convert to
   design flow with the code's formula or table (EN 12056-2, EN 806-3, IPC/UPC), then size
   pressure pipes with `mep_sizing.py pipe` and gravity drains from the code tables.
-  Method and Vietnamese standards (TCVN 5687:2024, QCVN 06, TCVN 4513, TCVN 4474,
-  TCVN 9206/9207): [references/methods.md](references/methods.md).
+  Method: [references/methods.md](references/methods.md).
 * Revit panel schedules show connected and demand loads; check that every device is on
   a circuit.
 

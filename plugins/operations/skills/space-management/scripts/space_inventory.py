@@ -5,10 +5,11 @@
 """List the spaces (IfcSpace) of an IFC model with their areas in m2, check them and total them.
 
 One row per space: GlobalId, number (Name), name (LongName), storey, zones (IfcZone),
-classification, department (optional property) and area. Areas come from
-Qto_SpaceBaseQuantities (NetFloorArea, else GrossFloorArea) or from ``--area Pset.Prop``,
-converted to m2 with the file's AREAUNIT (an SI prefix applies to the metre, so MILLI is mm2)
-or the quantity's own unit.
+classification, department (optional property) and area. Areas come from a quantity set
+(NetFloorArea, else GrossFloorArea; Qto_SpaceBaseQuantities first, then any other
+IfcElementQuantity such as the IFC2X3 ``BaseQuantities``) or from ``--area Pset.Prop``,
+converted to m2 with the quantity's own unit or the file's AREAUNIT (an SI prefix applies to
+the metre, so MILLI is mm2; conversion-based units such as square feet are followed).
 
 Findings:
 
@@ -43,6 +44,27 @@ RULES = ["duplicate-number", "no-number", "missing-area", "zero-area", "no-store
 AREA_QTOS = ("NetFloorArea", "GrossFloorArea")
 
 
+def unit_to_si(unit) -> float:
+    """Factor from a named unit to SI (m, m2, m3, kg); copied from qto_from_ifc.py.
+
+    A prefix on SQUARE_METRE / CUBIC_METRE is squared / cubed (MILLI SQUARE_METRE = mm2) and
+    conversion-based units (square foot) are followed to their SI unit.
+    """
+    import ifcopenshell.util.unit as uu
+
+    scale = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        factor = unit.ConversionFactor
+        scale *= factor.ValueComponent.wrappedValue
+        unit = factor.UnitComponent
+    if unit is not None and unit.is_a("IfcSIUnit"):
+        power = {"SQUARE_METRE": 2, "CUBIC_METRE": 3}.get(unit.Name, 1)
+        scale *= uu.get_prefix_multiplier(unit.Prefix) ** power
+        if unit.Name == "GRAM":
+            scale /= 1000.0
+    return scale
+
+
 def area_scale(model) -> float:
     """Factor from the project AREAUNIT to m2 (length scale squared if none is declared)."""
     import ifcopenshell.util.unit as uu
@@ -54,19 +76,11 @@ def area_scale(model) -> float:
     )
     if unit is None:
         return uu.calculate_unit_scale(model) ** 2
-    return unit_to_m2(model, unit)
-
-
-def unit_to_m2(model, unit) -> float:
-    import ifcopenshell.util.unit as uu
-
-    if unit.is_a("IfcSIUnit"):
-        return uu.get_prefix_multiplier(unit.Prefix) ** 2
-    return uu.calculate_unit_scale(model, "AREAUNIT")
+    return unit_to_si(unit)
 
 
 def space_area(space, model, default_scale: float, area_prop: str | None) -> float | None:
-    """Area in m2 from ``area_prop`` (Pset.Prop) or Qto_SpaceBaseQuantities, None if absent."""
+    """Area in m2 from ``area_prop`` (Pset.Prop) or a quantity set, None if absent."""
     import ifcopenshell.util.element as ue
 
     if area_prop:
@@ -76,14 +90,25 @@ def space_area(space, model, default_scale: float, area_prop: str | None) -> flo
             return None if value in (None, "") else float(value) * default_scale
         except (TypeError, ValueError):
             return None
+    qtos = [
+        rel.RelatingPropertyDefinition
+        for rel in getattr(space, "IsDefinedBy", []) or []
+        if rel.is_a("IfcRelDefinesByProperties")
+        and getattr(rel, "RelatingPropertyDefinition", None) is not None
+        and rel.RelatingPropertyDefinition.is_a("IfcElementQuantity")
+    ]
+    qtos.sort(
+        key=lambda q: (
+            q.Name != "Qto_SpaceBaseQuantities",
+            not (q.Name or "").startswith("Qto_"),
+            q.Name or "",
+        )
+    )
     for name in AREA_QTOS:
-        for rel in getattr(space, "IsDefinedBy", []) or []:
-            qto = getattr(rel, "RelatingPropertyDefinition", None)
-            if qto is None or not qto.is_a("IfcElementQuantity") or qto.Name != "Qto_SpaceBaseQuantities":
-                continue
-            for q in qto.Quantities:
+        for qto in qtos:
+            for q in qto.Quantities or []:
                 if q.is_a("IfcQuantityArea") and q.Name == name:
-                    scale = unit_to_m2(model, q.Unit) if q.Unit else default_scale
+                    scale = unit_to_si(q.Unit) if q.Unit else default_scale
                     return float(q.AreaValue) * scale
     return None
 

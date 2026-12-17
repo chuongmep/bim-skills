@@ -23,7 +23,7 @@ what the platform and the operator use; check the version of each.
 
 | Entity | Tags (Haystack 4) |
 |---|---|
-| Site | `id:@siteA site dis:"Site A" tz:"Asia/Ho_Chi_Minh"` |
+| Site | `id:@siteA site dis:"Site A" tz:"New_York"` |
 | Floor / room | `id:@f3 floor siteRef:@siteA`, `id:@r301 space siteRef:@siteA floorRef:@f3` |
 | Equipment | `id:@ahu1 equip ahu siteRef:@siteA` |
 | Point | `id:@ahu1-sat discharge air temp sensor point kind:"Number" unit:"°C" equipRef:@ahu1 siteRef:@siteA` |
@@ -45,6 +45,9 @@ type. To convert a Haystack JSON export to Brick:
   and a timeseries reference (`ref:hasExternalReference` to the BMS or database id).
 * **System / Collection:** groups like the chilled water system, with `rec:includes`
   (Brick 1.4; `brick:hasPart` in 1.3).
+* **Versions:** Brick 1.4 is the current release; v1.5.0 RC1 appeared in June 2026, so
+  check brickschema.org for 1.5 and its deprecations before starting a new model
+  (Last verified: 2026-12).
 
 ## 3. From IFC
 
@@ -68,7 +71,9 @@ and an IFC reference (GlobalId and name) on every entity.
   `brick:isPointOf` from the BMS data.
 
 Extend or override the class map with `--map map.csv` (`ifc_class,brick_class`, type
-classes allowed); for example map `IfcSpace` to `Room`. Exit code 1 means some
+classes allowed); for example map `IfcSpace` to `Room`. Equipment is located in its
+containing room, else the room it is referenced to (IfcRelReferencedInSpatialStructure),
+else its level: the same rule as the asset register and COBie. Exit code 1 means some
 element has no location: fix the containment in the model.
 
 IFC has no BMS points, little flow topology (`feeds`) and often generic classes; the

@@ -22,10 +22,21 @@ a column that is empty or missing), no-source (a rate without source or date), u
 ``--compare previous.csv`` reads an earlier ``--out`` file of this script and reports, per
 key and code, the quantity and amount change, largest first.
 
+``--adjustments adj.csv`` adds percentage lines after the measured items, in file order:
+columns ``code,description,percent[,base]`` where ``base`` is ``measured`` (percent of the
+measured total, the default; for preliminaries) or ``running`` (percent of the measured
+total plus the adjustments above it; for contingency and escalation). They are written with
+key ``(adjustment)``, the base amount as quantity, unit ``%`` and the percent as rate.
+
+Numbers: a comma is read as a thousands separator only in the pattern ``1,234,567.8``. A
+value such as ``1,5`` is refused (it would otherwise be read as 15); give
+``--decimal-comma`` for files that use a decimal comma (``1.234,5``).
+
 Examples::
 
     uv run scripts/cost_from_qto.py qto.csv rates.csv --key type --out estimate.csv
     uv run scripts/cost_from_qto.py qto.csv rates.csv --key type --compare estimate-rev1.csv --format json
+    uv run scripts/cost_from_qto.py qto.csv rates.csv --adjustments adj.csv --out estimate.csv
 
 Exit codes: 0 every row priced, 1 findings, 2 usage or input error.
 """
@@ -35,6 +46,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -53,6 +65,8 @@ OUT_FIELDS = [
     "date",
 ]
 SUFFIX_UNITS = {"_m": {"m"}, "_m2": {"m2"}, "_m3": {"m3"}, "_kg": {"kg", "t"}}
+THOUSANDS = re.compile(r"^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$")
+DECIMAL_COMMA = False  # set by --decimal-comma
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -61,8 +75,21 @@ def read_csv(path: Path) -> list[dict]:
 
 
 def number(text) -> float | None:
+    """A float, None for empty or non-numeric text; ValueError for an ambiguous comma."""
+    s = str(text if text is not None else "").strip().replace(" ", "")
+    if not s:
+        return None
+    if DECIMAL_COMMA:
+        s = s.replace(".", "").replace(",", ".")
+    elif "," in s:
+        if THOUSANDS.match(s):
+            s = s.replace(",", "")
+        elif re.fullmatch(r"[-+]?[\d.,]+", s):
+            raise ValueError(
+                f"ambiguous number {text!r}: use --decimal-comma if the comma is the decimal mark"
+            )
     try:
-        return float(str(text).replace(",", "")) if str(text).strip() != "" else None
+        return float(s)
     except ValueError:
         return None
 
@@ -135,6 +162,38 @@ def price(qto: list[dict], rates: list[dict], key: str) -> tuple[list[dict], lis
     return lines, findings
 
 
+def adjustments(lines: list[dict], rows: list[dict]) -> list[dict]:
+    """Percentage lines on the measured total (base measured) or the running total."""
+    if rows and not {"code", "percent"} <= set(rows[0]):
+        raise ValueError("adjustments CSV needs the columns code,description,percent[,base]")
+    measured = sum(line["amount"] for line in lines)
+    running = measured
+    out = []
+    for n, row in enumerate(rows, start=2):
+        percent = number(row.get("percent"))
+        base_kind = (row.get("base") or "measured").strip().lower()
+        if percent is None or base_kind not in ("measured", "running"):
+            raise ValueError(f"adjustments line {n}: percent must be a number and base measured or running")
+        base = measured if base_kind == "measured" else running
+        amount = round(base * percent / 100, 2)
+        running += amount
+        out.append(
+            {
+                "key": "(adjustment)",
+                "code": (row.get("code") or "").strip(),
+                "description": (row.get("description") or "").strip(),
+                "quantity_column": f"{base_kind} total",
+                "quantity": round(base, 2),
+                "unit": "%",
+                "rate": percent,
+                "amount": amount,
+                "source": (row.get("source") or "").strip(),
+                "date": (row.get("date") or "").strip(),
+            }
+        )
+    return out
+
+
 def compare(lines: list[dict], previous: list[dict]) -> list[dict]:
     def index(rows):
         out = {}
@@ -173,11 +232,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--key", default="type", help="takeoff column that rates are keyed on (default type)")
     parser.add_argument("--compare", type=Path, help="previous --out CSV of this script")
     parser.add_argument("--out", type=Path, help="write the priced lines to this CSV")
+    parser.add_argument(
+        "--adjustments", type=Path, help="CSV of percentage lines: code,description,percent[,base]"
+    )
+    parser.add_argument("--decimal-comma", action="store_true", help="numbers use a decimal comma (1.234,5)")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    for p in (args.qto, args.rates, args.compare):
+    global DECIMAL_COMMA
+    DECIMAL_COMMA = args.decimal_comma
+    for p in (args.qto, args.rates, args.compare, args.adjustments):
         if p is not None and not p.is_file():
             print(f"error: {p} not found", file=sys.stderr)
             return 2
@@ -186,6 +251,9 @@ def main(argv: list[str] | None = None) -> int:
         if not rates or not RATE_COLUMNS <= set(rates[0]):
             raise ValueError(f"rates CSV needs the columns {', '.join(sorted(RATE_COLUMNS))}")
         lines, findings = price(read_csv(args.qto), rates, args.key)
+        measured_total = round(sum(line["amount"] for line in lines), 2)
+        if args.adjustments:
+            lines += adjustments(lines, read_csv(args.adjustments))
         deltas = compare(lines, read_csv(args.compare)) if args.compare else None
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -196,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
             writer = csv.DictWriter(fh, fieldnames=OUT_FIELDS)
             writer.writeheader()
             writer.writerows(lines)
-    result = {"lines": lines, "total": total, "findings": findings}
+    result = {"lines": lines, "measured_total": measured_total, "total": total, "findings": findings}
     if deltas is not None:
         result["changes"] = deltas
     if args.format == "json":
@@ -205,6 +273,8 @@ def main(argv: list[str] | None = None) -> int:
         print(" | ".join(OUT_FIELDS[:-2]))
         for line in lines:
             print(" | ".join(str(line[c]) for c in OUT_FIELDS[:-2]))
+        if total != measured_total:
+            print(f"measured total: {measured_total}")
         print(f"total: {total}")
         for d in deltas or []:
             print(f"  [{d['status']}] {d['key']} {d['code']}: {d['amount_before']} -> {d['amount_now']}")

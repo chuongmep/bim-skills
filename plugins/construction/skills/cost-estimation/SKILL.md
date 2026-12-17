@@ -1,6 +1,6 @@
 ---
 name: cost-estimation
-description: Builds BIM-based cost estimates (5D) that can be traced and updated - estimate levels by design stage, linking model quantities to cost items and unit rates, rate build-up (labour, material, plant, overheads, profit), national unit-rate norms (including the Vietnamese cost decree and circulars), contingency and escalation, a script that prices a takeoff CSV with a rates CSV and compares estimate revisions, and a cost report with assumptions. Use when the user prepares or reviews a cost estimate from model quantities, sets up 5D, compares design options by cost, or tracks cost changes between model revisions. Not for extracting quantities (see quantity-takeoff) or for investment or financial advice.
+description: Builds BIM-based cost estimates (5D) that can be traced and updated - estimate levels by design stage, linking model quantities to cost items and unit rates, rate build-up (labour, material, plant, overheads, profit), national unit-rate norms, contingency and escalation, a script that prices a takeoff CSV with a rates CSV, adds percentage lines and compares estimate revisions, and a cost report with assumptions. Use when the user prepares or reviews a cost estimate from model quantities, sets up 5D, compares design options by cost, or tracks cost changes between model revisions. Not for extracting quantities (see quantity-takeoff) or for investment or financial advice.
 ---
 
 # Cost estimation (5D)
@@ -58,25 +58,24 @@ name, such as `NetVolume_m3`). `rates.csv` (start from
 cost code), `quantity` the takeoff column to price. A key may have several rows (concrete
 per m³, formwork per m²). The script reports takeoff rows with no rate (`unmapped`), units
 that do not match the column (`unit-mismatch`), rates without source or date, and rates
-that price nothing; `--compare` lists the change per item, largest first. Every amount is
-quantity × rate, so the CSV can be pasted into the estimate workbook as input.
+that price nothing; `--compare` lists the change per item, largest first. Every measured
+amount is quantity × rate, so the CSV can be pasted into the estimate workbook as input.
 
-## Vietnam (where applicable)
+Preliminaries, contingency and escalation go in `--adjustments adj.csv`
+(`code,description,percent[,base]`): `base` is `measured` (percent of the measured total)
+or `running` (measured total plus the lines above, for contingency and escalation). They
+are output as `(adjustment)` lines with their base and percent, after the measured items.
 
-Use the cost norms and price methods the project's contract and current regulations
-require. The documents an estimator looks up (check which is in force on the estimate's
-base date, and the transition rules for projects already approved):
+Numbers with a decimal comma (`1,5`) are refused unless `--decimal-comma` is given, so a
+locale export cannot be read ten times too large; `1,234.5` is read as a thousands
+separator.
 
-| Document | Covers |
-|---|---|
-| Decree 10/2021/NĐ-CP, replaced from 1 July 2026 by Decree 206/2026/NĐ-CP (unverified, check the official text) | Construction investment cost management |
-| Circular 11/2021/TT-BXD, amended by 60/2025/TT-BXD (unverified) | Determining costs; measuring quantities |
-| Circular 12/2021/TT-BXD, replaced by 38/2026/TT-BXD from 1 July 2026 (unverified) | Construction norms (định mức, work codes such as AF.xxxxx) |
-| Circular 13/2021/TT-BXD | Methods for construction prices and cost indices |
-| Provincial price announcements and indices | Material, labour and plant prices; escalation |
+## National norms and price methods
 
-Cite the document number and date you used, and mark any rate as *Unverified* until it
-has been checked against the current source.
+Where the contract or the law requires a national cost norm, price method or measurement
+rule, use the edition in force on the estimate's base date (and its transition rules for
+approved projects), use its work codes as rate keys, and cite the document number and date.
+Mark any rate as *Unverified* until it has been checked against the current source.
 
 ## Report
 
