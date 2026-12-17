@@ -20,9 +20,9 @@ uv run scripts/ifc_to_sqlite.py model.ifc -o model.sqlite --csv out/ --overwrite
 
 | Table / view | Grain | Key columns |
 |---|---|---|
-| `models` | One row per file | `model` (the file stem), `schema`, `length_unit_m`, `area_unit_m2`, `volume_unit_m3`, `mass_unit_kg` (factors from the file's own units) |
+| `models` | One row per file | `model` (the file stem), `schema`, `length_unit_m`, `area_unit_m2`, `volume_unit_m3`, `mass_unit_kg` (factors from the file's own units), `authoring_tool`, `file_timestamp` (IFC header), `file_sha256`, `exported_at` (when this script ran) |
 | `elements` | One row per element or spatial element | `model, guid`, `ifc_class`, `name`, `type_name`, `storey` (the IfcBuildingStorey, found through spaces and assemblies), `storey_elevation` (m), `container` (direct spatial container, may be a space) |
-| `properties` | One row per property value | `pset`, `name`, `value` (text), `num` (numeric or boolean as 0/1), `source` (instance/type) |
+| `properties` | One row per property value | `pset`, `name`, `value` (text; lists and enumerations joined with `; `, complex properties as `Complex.Sub` rows), `num` (numeric or boolean as 0/1, as stored), `source` (instance/type), `measure_type` (`IfcLengthMeasure`, `IfcLabel` ...), `num_si` (length, area, volume and mass measures in SI) |
 | `quantities` | One row per quantity | `qset`, `name`, `value` in SI, `kind` (length/area/volume/mass/time/count), `unit` (m, m2, m3, kg, s), `raw_value` and `factor` as stored in the file |
 | `materials` | One row per element and material | `material` |
 | `v_counts`, `v_props` | Views | Counts by class and storey; elements joined to properties |
@@ -75,18 +75,20 @@ is `model-diff`.
 
 ## 3. Rules
 
-* Make the output reproducible. Keep the export command, and record the model file names
-  and revisions in the report.
+* Make the output reproducible. Keep the export command, and quote `models.file`,
+  `file_timestamp` and `file_sha256` in the report: they identify the exact file.
 * Report numbers with their unit and their denominator ("312 of 340 walls, 92%").
-* Large models: the export runs once, and queries are fast. For anything over a few
-  million rows, move to Databricks.
+* Large models: the export runs once, and queries are fast. One SQLite file for a few
+  federated models is fine; for tens of millions of rows or many projects, move to
+  Parquet/DuckDB or Databricks (`databricks-bim`).
 
 ## Units
 
 * `quantities.value` is SI and safe to sum across models; filter on `kind` or `unit` so
   lengths and areas never land in one sum. `raw_value * factor = value`.
-* Property values (`properties.num`) are stored as written; IFC property sets carry no
-  unit conversion here. Check their unit before summing.
+* `properties.num` is stored as written, in the project's units: a door `Width` property
+  in a mm export is 900. Use `num_si` (filled for length, area, volume and mass measures)
+  and filter on `measure_type` before summing; other measure types are not converted.
 
 ## Pitfalls
 
@@ -101,6 +103,15 @@ is `model-diff`.
   value and the result shows 100 %.
 * A sum over `quantities` is only as good as the exporter: no `Qto_*` sets gives zero or
   low totals, not an error. Count the rows before quoting a total.
+
+## Limits
+
+* Not exported: geometry and placements, systems and groups, space boundaries,
+  classification references, material layer thicknesses (only material names).
+* Elements that reuse a GlobalId keep only the first copy (see Pitfalls).
+* `num_si` covers length, area, volume and mass measures only; angles, thermal, flow and
+  other measures stay in the file's units.
+* The ATTACH diff sees added and removed GlobalIds only, not changed values (`model-diff`).
 
 ## Resources
 

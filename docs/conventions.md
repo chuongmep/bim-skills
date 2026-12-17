@@ -90,9 +90,26 @@ scales) live once, in `ifc`.
   ```
 
   Every script that uses IfcOpenShell or IfcTester pins `>=0.8.4,<0.9` (the validator
-  enforces it): 0.9 changed the geometry-tree backends and the clash API, and `ifctester`
-  0.9 crashes on HTML and BCF reports. The dev environment and the tests use 0.8.x, so the
-  pin keeps users on what was tested.
+  enforces it). The dev environment and the tests use 0.8.x, so the pin keeps users on what
+  was tested. IfcOpenShell 0.9.0.post1 and IfcTester 0.9.0 are out (PyPI, last verified:
+  2026-12-17); these 0.9 changes break code written for 0.8 (each reproduced in a throwaway
+  environment on 2026-12-17):
+
+  * `entity_instance.wrapped_data` is gone. Use `element.file` (works in 0.8 and 0.9).
+  * Entity instances no longer keep their file alive. Once the `ifcopenshell.file` is garbage
+    collected, reading one of its entities crashes the process (access violation, no Python
+    exception). `ifcopenshell.open(p).by_type("IfcWall")[0].Name` crashes, and so do the
+    IfcTester `Json`, `Html` and `Bcf` reporters when they run after the model variable went
+    out of scope (this is why `ids_validate.py --html/--bcf` crashed on 0.9; the reporters
+    themselves work while the model is referenced). Keep the model in a variable until the
+    last entity or report is used.
+  * `by_type` returns a tuple, not a list (`== []` is always false).
+  * `calculate_unit_scale` gives 1e-6 for MILLI SQUARE_METRE in 0.9 (0.001 in 0.8); mass is
+    still measured from grams in both.
+
+  Before lifting the pin: replace every `wrapped_data` use, keep models referenced, and run
+  the whole suite with `uv run --group dev --with ifcopenshell==0.9.0.post1 --with
+  ifctester==0.9.0 pytest`. The clash and geometry-tree scripts have not been checked on 0.9.
 * `argparse` CLI with `--help`. Positional input path first.
 * **Read-only by default.** Scripts that modify a model write to `--output`; they only
   overwrite the input with an explicit `--in-place`.
@@ -106,10 +123,11 @@ scales) live once, in `ifc`.
   file's own unit for each kind (`LENGTHUNIT`, `AREAUNIT`, `VOLUMEUNIT`, `MASSUNIT`,
   `PLANEANGLEUNIT`). Never square or cube the length scale: a Revit export in mm has m² and
   m³ quantities. `calculate_unit_scale(model, unit_type)` is right for length and angle but
-  not for prefixed areas, volumes or masses (IfcOpenShell 0.8): it gives 0.001 for MILLI
-  SQUARE_METRE, which is mm² (1e-6), and 1000 for KILO GRAM. Copy `unit_to_si` from
-  `quantity-takeoff/scripts/qto_from_ifc.py`, which raises the prefix to the unit's power
-  and returns mass in kg. `tests/test_units.py` checks every script that reports quantities.
+  not for prefixed areas and volumes in IfcOpenShell 0.8 (0.001 for MILLI SQUARE_METRE,
+  which is mm², 1e-6) nor for mass in 0.8 or 0.9 (1000 for KILO GRAM). Copy `unit_to_si`
+  from `ifc/scripts/ifc_query.py` (the `ifc` skill owns the unit rules), which raises the
+  prefix to the unit's power and returns mass in kg. `tests/test_units.py` checks every
+  script that reports quantities.
 * Custom property sets use a project prefix or `CPset_`, never `Pset_` or `Qto_`, which
   buildingSMART reserves.
 * Bad input (missing file, unreadable model, invalid rules) prints `error: ...` and returns 2,
@@ -123,7 +141,9 @@ scales) live once, in `ifc`.
 ## 4. Issues JSON (shared exchange format)
 
 QA/QC checks, clash runs and the BCF tool all speak one JSON format, so outputs can be
-chained (`clash -> triage -> bcf`).
+chained (`clash -> triage -> bcf`). The `documents` plugin's office checks (docx, pptx,
+xlsx, glossary, traceability) are exempt: their findings have no element GUIDs or model
+locations that map to BCF.
 
 ```json
 {

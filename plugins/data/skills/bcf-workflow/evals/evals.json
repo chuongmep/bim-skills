@@ -1,0 +1,29 @@
+{
+  "skill_name": "bcf-workflow",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Turn this clash issues JSON into a BCF for the MEP designer, project P001.",
+      "expected_output": "A BCF 2.1 written with bcf_tool.py from-issues --project P001, then checked with validate, with stable topic GUIDs from data.key.",
+      "files": [],
+      "assertions": [
+        "Uses from-issues with --project",
+        "Runs bcf_tool.py validate on the result",
+        "Mentions that data.key keeps topic GUIDs stable between rounds",
+        "Warns about issues without data.key or with unknown status values if present"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The designer sent back returned.bcf. What changed since we sent round 3?",
+      "expected_output": "to-issues output compared with the sent issues by data.key: closed, still open, new comments.",
+      "files": [],
+      "assertions": [
+        "Runs bcf_tool.py to-issues",
+        "Compares by key, not by id or title",
+        "Reports counts of closed, open and commented topics",
+        "Notes that class, name and model must be joined back from the models"
+      ]
+    }
+  ]
+}

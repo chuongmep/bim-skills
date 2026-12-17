@@ -23,11 +23,19 @@ Examples::
 Values: ``true``/``false`` become booleans and plain numbers become numbers, but codes
 with a leading zero (``007``, ``0042``) stay text. Prefix ``str:`` to force text
 (``--set-property ACME_Asset.Code=str:12``).
+
+Limits: edits data only (attributes, property and quantity values, deletion). It does not
+change an element's class (use ``ifcopenshell.api.root.reassign_class`` in Python), its
+geometry, placement, container or units, and it does not recompute quantities after an edit.
+
+Exit codes: 0 written (or dry run, or nothing matched, with a warning), 2 bad input
+(missing file, unknown IFC class in the selector, invalid selector or value).
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -35,8 +43,25 @@ from pathlib import Path
 import ifcopenshell
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
+import ifcopenshell.ifcopenshell_wrapper as wrapper
 import ifcopenshell.util.element
 import ifcopenshell.util.selector
+
+CLASS_TOKEN = re.compile(r"^!?\s*(Ifc[A-Za-z0-9_]+)$")
+
+
+def unknown_classes(selector: str, schema: str) -> list[str]:
+    """Class names in the selector that the schema does not declare (a typo is not a silent 0)."""
+    unknown = []
+    for part in re.split(r"[,+]", selector):
+        match = CLASS_TOKEN.match(part.strip())
+        if not match:
+            continue
+        try:
+            wrapper.schema_by_name(schema).declaration_by_name(match.group(1))
+        except Exception:  # RuntimeError / IndexError for unknown names, depending on version
+            unknown.append(match.group(1))
+    return unknown
 
 
 def parse_value(raw: str):
@@ -83,8 +108,15 @@ def set_property(model, element, pset_name: str, prop: str, raw: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("ifc", type=Path)
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog='Example: ifc_bulk_edit.py model.ifc "IfcWall, Pset_WallCommon.FireRating=NULL" '
+        '--set-property Pset_WallCommon.FireRating="REI 60" -o fixed.ifc --dry-run. '
+        "Exit codes: 0 done, 2 bad input.",
+    )
+    parser.add_argument(
+        "ifc", type=Path, help="path to the .ifc file to edit (never changed without --in-place)"
+    )
     parser.add_argument("selector", help="selector query choosing the elements to edit")
     parser.add_argument("--set-property", action="append", default=[], metavar="PSET.PROP=VALUE")
     parser.add_argument("--set-attribute", action="append", default=[], metavar="ATTR=VALUE")
@@ -111,6 +143,10 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # IfcOpenShell raises several error types on broken files
         print(f"error: cannot read {args.ifc}: {exc}", file=sys.stderr)
         return 2
+    unknown = unknown_classes(args.selector, model.schema)
+    if unknown:
+        print(f"error: unknown IFC class {unknown[0]!r} in {model.schema} (typo?)", file=sys.stderr)
+        return 2
     try:
         elements = list(ifcopenshell.util.selector.filter_elements(model, args.selector))
     except Exception as exc:
@@ -120,7 +156,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{len(elements)} element(s) match {args.selector!r}", file=sys.stderr)
     for element in elements:
         print(f"  #{element.id()} {element.is_a()} {element.Name!r}", file=sys.stderr)
-    if args.dry_run or not elements:
+    if not elements:
+        print(f"warning: no element matches {args.selector!r}; nothing written", file=sys.stderr)
+        return 0
+    if args.dry_run:
         return 0
 
     try:
