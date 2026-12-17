@@ -358,9 +358,7 @@ def georef_4x3(
         RelativePlacement=f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((site_x * 1000, 0.0, 0.0)))
     )
     f.createIfcSite(GlobalId=ifcopenshell.guid.new(), Name="Site", ObjectPlacement=placement)
-    crs = f.createIfcProjectedCRS(
-        Name=crs_name, GeodeticDatum="ETRS89", MapProjection="TM-3", MapZone="3-01"
-    )
+    crs = f.createIfcProjectedCRS(Name=crs_name, GeodeticDatum="ETRS89", MapProjection="TM-3", MapZone="3-01")
     if wkt:
         f.createIfcWellKnownText(
             WellKnownText='PROJCRS["ETRS89 / Local TM 3-01", ...]', CoordinateReferenceSystem=crs
