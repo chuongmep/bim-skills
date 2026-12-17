@@ -445,3 +445,98 @@ def test_missing_credentials_exit_2(
         monkeypatch.delenv(name, raising=False)
     assert aps.main(["hubs"]) == 2
     assert "APS_CLIENT_ID" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- v0.9.2 review fixes
+
+
+def test_unknown_region_exits_2_for_every_command(
+    server: FakeAps, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("APS_CLIENT_ID", "id")
+    monkeypatch.setenv("APS_CLIENT_SECRET", "secret")
+    assert aps.main(["--region", "XX", "hubs"]) == 2
+    assert "region XX" in capsys.readouterr().err
+    assert server.requests == []
+
+
+def test_lower_case_region_is_accepted(server: FakeAps, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APS_CLIENT_ID", "id")
+    monkeypatch.setenv("APS_CLIENT_SECRET", "secret")
+    server.on("GET", "/modelderivative/v2/designdata/URN/manifest", (200, {"status": "success", "derivatives": []}))
+    assert aps.main(["--region", "emea", "manifest", "URN"]) == 0
+    assert server.sent("GET", "/manifest")[0].headers.get("Region") == "EMEA"
+
+
+def test_workitem_status_and_failed_exit_1(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+    server.on(
+        "GET",
+        "/da/us-east/v3/workitems/W1",
+        (200, {"id": "W1", "status": "inprogress"}),
+        (200, {"id": "W1", "status": "failedInstructions", "reportUrl": "https://s3.example/report.txt"}),
+    )
+    server.on("GET", "https://s3.example/report.txt", (200, b"[01/01] Revit crashed: missing font\n"))
+    assert aps.main(["workitem", "W1", "--wait", "--report", "--format", "json"], client=client()) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "failedInstructions"
+    assert "missing font" in out["report_tail"]
+    # the signed report URL must not receive the APS bearer token
+    report_call = [r for r in server.requests if "s3.example" in r.full_url][0]
+    assert "Authorization" not in report_call.headers
+    assert server.sent("GET", "/workitems/W1")[0].headers["Authorization"] == "Bearer T2"
+
+
+def test_workitem_success_exit_0(server: FakeAps) -> None:
+    server.on("GET", "/da/us-east/v3/workitems/W2", (200, {"id": "W2", "status": "success"}))
+    assert aps.main(["workitem", "W2"], client=client()) == 0
+
+
+def test_webhooks_list_create_delete(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+    server.on(
+        "GET",
+        "/webhooks/v1/hooks",
+        (200, {"data": [{"hookId": "H1", "system": "data", "event": "dm.version.added", "status": "active",
+                         "callbackUrl": "https://example.org/cb", "scope": {"folder": "urn:f"}}],
+               "links": {"next": None}}),
+    )
+    assert aps.main(["webhooks", "list"], client=client()) == 0
+    assert "H1" in capsys.readouterr().out
+
+    server.on(
+        "POST",
+        "/webhooks/v1/systems/data/events/dm.version.added/hooks",
+        (201, b"", {"Location": f"{BASE}/webhooks/v1/systems/data/events/dm.version.added/hooks/H2"}),
+    )
+    assert aps.main(
+        ["webhooks", "create", "--event", "dm.version.added", "--callback", "https://example.org/cb",
+         "--folder", "urn:f", "--format", "json"],
+        client=client(region="EMEA"),
+    ) == 0
+    created = json.loads(capsys.readouterr().out)
+    assert created["hookId"] == "H2"
+    post = server.sent("POST", "/hooks")[0]
+    assert json.loads(post.data) == {"callbackUrl": "https://example.org/cb", "scope": {"folder": "urn:f"}}
+    assert post.headers.get("X-ads-region") == "EMEA"
+
+    server.on("DELETE", "/webhooks/v1/systems/data/events/dm.version.added/hooks/H2", (204, b""))
+    assert aps.main(["webhooks", "delete", "H2", "--event", "dm.version.added"], client=client()) == 0
+
+
+def test_webhooks_create_rejects_non_https_callback(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+    assert aps.main(
+        ["webhooks", "create", "--event", "dm.version.added", "--callback", "http://x/cb", "--folder", "urn:f"],
+        client=client(),
+    ) == 2
+    assert "https" in capsys.readouterr().err
+
+
+def test_webhook_signature_verify(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import hashlib
+    import hmac
+
+    body = tmp_path / "payload.json"
+    body.write_bytes(b'{"hook":{"event":"dm.version.added"}}')
+    good = "sha1hash=" + hmac.new(b"s3cret", body.read_bytes(), hashlib.sha1).hexdigest()
+    assert aps.main(["webhooks", "verify", str(body), "--secret", "s3cret", "--signature", good]) == 0
+    assert aps.main(["webhooks", "verify", str(body), "--secret", "wrong", "--signature", good]) == 1
+    assert "does not match" in capsys.readouterr().err

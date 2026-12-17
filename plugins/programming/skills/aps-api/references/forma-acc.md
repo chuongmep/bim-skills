@@ -35,7 +35,8 @@ for example system `data`, event `dm.version.added`, scope `{"folder": "<folder 
 Other systems: `derivative` (`extraction.finished`), `adsk.c4r` (Revit cloud worksharing
 publish), `autodesk.construction.issues`. Set a hook secret and verify the
 `x-adsk-signature` HMAC on every callback; answer quickly (queue the work) or APS retries
-and eventually disables the hook.
+and eventually disables the hook. `aps.py webhooks list|create|delete|verify` covers these
+calls (create sends `x-ads-region` outside the US).
 
 ## Mapping to issues JSON
 

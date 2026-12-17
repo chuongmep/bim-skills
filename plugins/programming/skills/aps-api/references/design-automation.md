@@ -50,6 +50,9 @@ Ids are `nickname.Name+alias`, for example `myco.ExportSchedules+prod`. List eng
 2. Submit the work item; poll status: `pending`, `inprogress`, `success`, or a failure such
    as `failedInstructions`, `failedDownload`, `failedUpload`, `failedLimitProcessingTime`.
 3. Read `reportUrl` for every run, including successful ones: it holds the engine log.
+   `aps.py workitem <id> --wait --report` polls the status and prints the log tail (exit 1
+   on a failed or cancelled run). The report URL is pre-signed: fetch it without the APS
+   token.
 4. Use `onComplete` callbacks instead of tight polling for batch runs.
 
 ## Pitfalls

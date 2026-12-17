@@ -1,0 +1,232 @@
+"""Tests for the programming plugin's helper scripts (synthetic inputs only)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from conftest import load_script
+
+compat = load_script("plugins/programming/skills/revit-api/scripts/revit_compat_scan.py")
+manifest = load_script("plugins/programming/skills/revit-api/scripts/addin_manifest_check.py")
+
+
+# ---------------------------------------------------------------- revit_compat_scan
+
+CS = """using Autodesk.Revit.DB;
+public class C {
+    void A(Element e) {
+        int id = e.Id.IntegerValue;                  // removed in 2026
+        var g = BuiltInParameterGroup.PG_DATA;       // removed in 2025
+        // e.Id.IntegerValue in a comment is ignored
+#if REVIT2024_OR_GREATER
+        long ok = e.Id.Value;
+#else
+        int old = e.Id.IntegerValue;                 // guarded: skipped
+#endif
+        var r = ModelPathUtils.CloudRegionUS;        // deprecated in 2027
+        string url = "http://example.org/DisplayUnitType"; // the URL is code, the comment is not
+    }
+}
+"""
+
+
+def test_compat_scan_finds_removed_apis_and_skips_guards(tmp_path: Path, capsys) -> None:
+    (tmp_path / "C.cs").write_text(CS, encoding="utf-8")
+    assert compat.main([str(tmp_path), "--from", "2024", "--to", "2027", "--format", "json"]) == 1
+    hits = json.loads(capsys.readouterr().out)
+    by_rule = {(h["rule"], h["line"]) for h in hits}
+    assert ("element-id-integer-value", 4) in by_rule
+    assert ("built-in-parameter-group", 5) in by_rule
+    assert ("cloud-region-constant", 12) in by_rule
+    assert not [h for h in hits if h["line"] in (6, 8, 10)]  # comment and #if branches
+    sev = {h["rule"]: h["severity"] for h in hits}
+    assert sev["element-id-integer-value"] == "major"  # removed after --from
+    assert sev["cloud-region-constant"] == "minor"  # deprecated only
+    assert ("display-unit-type", 13) in by_rule  # inside a string literal: still reported (regex scan)
+
+
+def test_compat_scan_to_year_filters_and_from_sets_critical(tmp_path: Path, capsys) -> None:
+    (tmp_path / "C.cs").write_text(CS, encoding="utf-8")
+    assert compat.main([str(tmp_path), "--from", "2026", "--to", "2025", "--format", "json"]) == 2
+    capsys.readouterr()
+    compat.main([str(tmp_path), "--from", "2023", "--to", "2025", "--format", "json"])
+    hits = json.loads(capsys.readouterr().out)
+    assert {h["rule"] for h in hits} >= {"built-in-parameter-group"}
+    assert "element-id-integer-value" not in {h["rule"] for h in hits}
+    compat.main([str(tmp_path), "--from", "2026", "--to", "2027", "--format", "json"])
+    sev = {h["rule"]: h["severity"] for h in json.loads(capsys.readouterr().out)}
+    assert sev["element-id-integer-value"] == "critical"
+
+
+def test_compat_scan_python_getattr_fallback_is_not_a_hit(tmp_path: Path, capsys) -> None:
+    py = tmp_path / "script.py"
+    py.write_bytes(
+        "﻿value = getattr(eid, 'Value', None)\n"
+        "if value is None:\n"
+        "    value = eid.IntegerValue\n"
+        "other = el.Id.IntegerValue\n".encode("utf-8")
+    )
+    assert compat.main([str(py), "--format", "issues"]) == 1
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["schema"] == "bim-skills/issues@1"
+    assert [i["data"]["line"] for i in doc["issues"]] == [4]
+    assert len(doc["issues"][0]["data"]["key"]) == 12
+
+
+def test_compat_scan_utf16_and_clean_and_bad_input(tmp_path: Path, capsys) -> None:
+    (tmp_path / "Ok.cs").write_bytes("long v = e.Id.Value; // Wände\n".encode("utf-16"))
+    assert compat.main([str(tmp_path)]) == 0
+    assert compat.main([str(tmp_path / "missing")]) == 2
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert compat.main([str(empty)]) == 2
+    assert "no .cs or .py" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- addin_manifest_check
+
+GOOD = """<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>MyAddin</Name>
+    <Assembly>MyAddin\\MyAddin.dll</Assembly>
+    <AddInId>3c2b6f9e-1d1a-4c47-9b1e-6a1f0f1b2c3d</AddInId>
+    <FullClassName>MyAddin.Application</FullClassName>
+    <VendorId>ACME</VendorId>
+  </AddIn>
+</RevitAddIns>
+"""
+
+
+def _addin_folder(root: Path, year: int) -> Path:
+    folder = root / "Addins" / str(year)
+    (folder / "MyAddin").mkdir(parents=True)
+    (folder / "MyAddin" / "MyAddin.dll").write_bytes(b"MZ")
+    return folder
+
+
+def test_manifest_good_passes(tmp_path: Path, capsys) -> None:
+    folder = _addin_folder(tmp_path, 2026)
+    (folder / "MyAddin.addin").write_text(GOOD, encoding="utf-8")
+    assert manifest.main([str(folder)]) == 0
+    assert "0 finding" in capsys.readouterr().out
+
+
+def test_manifest_finds_bad_guid_missing_parts_and_duplicates(tmp_path: Path, capsys) -> None:
+    folder = _addin_folder(tmp_path, 2026)
+    (folder / "A.addin").write_text(GOOD, encoding="utf-8")
+    (folder / "B.addin").write_text(GOOD.replace("MyAddin.Application", "Other.App"), encoding="utf-8")
+    bad = GOOD.replace("3c2b6f9e-1d1a-4c47-9b1e-6a1f0f1b2c3d", "not-a-guid").replace(
+        "<VendorId>ACME</VendorId>", ""
+    ).replace("MyAddin\\MyAddin.dll", "Missing.dll")
+    (folder / "C.addin").write_text(bad, encoding="utf-8")
+    (folder / "D.addin").write_text("<RevitAddIns><AddIn", encoding="utf-8")
+    assert manifest.main([str(folder), "--format", "json"]) == 1
+    rules = {(Path(f["file"]).name, f["rule"]) for f in json.loads(capsys.readouterr().out)}
+    assert ("B.addin", "duplicate-id") in rules
+    assert {("C.addin", "addin-id"), ("C.addin", "vendor"), ("C.addin", "assembly"), ("D.addin", "xml")} <= rules
+
+
+def test_manifest_programdata_for_2027_is_critical(tmp_path: Path, capsys) -> None:
+    folder = tmp_path / "ProgramData" / "Autodesk" / "Revit" / "Addins" / "2027"
+    folder.mkdir(parents=True)
+    (folder / "MyAddin.addin").write_text(GOOD, encoding="utf-8")
+    assert manifest.main([str(folder), "--no-assembly-check", "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    assert [i["data"]["rule"] for i in issues] == ["folder"]
+    assert issues[0]["severity"] == "critical" and "Program Files" in issues[0]["description"]
+
+
+def test_manifest_bad_input(tmp_path: Path, capsys) -> None:
+    assert manifest.main([str(tmp_path / "nope")]) == 2
+    assert manifest.main([str(tmp_path)]) == 2
+    assert "no .addin" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("year", [2025, 2027])
+def test_manifest_year_override(tmp_path: Path, year: int, capsys) -> None:
+    (tmp_path / "MyAddin.addin").write_text(GOOD, encoding="utf-8")
+    assert manifest.main([str(tmp_path), "--year", str(year), "--no-assembly-check"]) == 0
+
+
+# ---------------------------------------------------------------- acc_batch
+
+acc = load_script("plugins/programming/skills/autocad-api/scripts/acc_batch.py")
+
+
+def _dwgs(tmp_path: Path, *names: str) -> Path:
+    folder = tmp_path / "in"
+    folder.mkdir()
+    for name in names:
+        (folder / name).write_bytes(b"AC1032 fake drawing")
+    return folder
+
+
+def _script(tmp_path: Path, text: str = "_.NETLOAD \"x.dll\"\nMYCMD\n_.QSAVE\n") -> Path:
+    scr = tmp_path / "run.scr"
+    scr.write_text(text, encoding="utf-8")
+    return scr
+
+
+def test_acc_batch_reads_utf16_log_and_checks_save(tmp_path: Path, capsys) -> None:
+    folder = _dwgs(tmp_path, "good.dwg", "bad.dwg", "unsaved.dwg")
+    calls = []
+
+    def fake(cmd: list[str], timeout: float):
+        calls.append(cmd)
+        dwg = Path(cmd[cmd.index("/i") + 1])
+        if dwg.name == "bad.dwg":
+            return 0, "Command: MYCMD\r\nUnknown command \"MYCMD\".\r\n".encode("utf-16-le")
+        if dwg.name == "good.dwg":
+            import os
+            import time
+
+            os.utime(dwg, ns=(time.time_ns(), dwg.stat().st_mtime_ns + 10_000_000_000))
+        return 0, "Command: _.QSAVE\r\n".encode("utf-16-le")
+
+    out = tmp_path / "out"
+    code = acc.main(
+        [str(folder), "--script", str(_script(tmp_path)), "--out", str(out), "--product", "C3D", "--format", "json"],
+        runner=fake,
+    )
+    assert code == 1
+    status = {r["file"]: r["status"] for r in json.loads(capsys.readouterr().out)}
+    assert status == {"bad.dwg": "error", "good.dwg": "ok", "unsaved.dwg": "not-saved"}
+    assert all(c[c.index("/product") + 1] == "C3D" for c in calls)
+    assert all(Path(c[c.index("/i") + 1]).parent == out for c in calls)  # never the source
+    assert "Unknown command" in (out / "logs" / "bad.log").read_text(encoding="utf-8")
+
+
+def test_acc_batch_timeout_and_no_save_check(tmp_path: Path, capsys) -> None:
+    folder = _dwgs(tmp_path, "a.dwg")
+    scr = _script(tmp_path, "_.AUDIT _Y\n")
+    assert acc.main([str(folder), "--script", str(scr), "--out", str(tmp_path / "o"), "--no-save-check"],
+                    runner=lambda c, t: (0, b"Command: _.AUDIT\nTotal errors found 0 fixed 0\n")) == 0
+    capsys.readouterr()
+    assert acc.main([str(folder), "--script", str(scr), "--out", str(tmp_path / "o2"), "--no-save-check"],
+                    runner=lambda c, t: (0, b"Command: _.AUDIT\nError: eLockViolation\n")) == 1
+    capsys.readouterr()
+    assert acc.main([str(folder), "--script", str(scr), "--out", str(tmp_path / "o3"), "--no-save-check",
+                     "--format", "json"], runner=lambda c, t: (None, b"")) == 1
+    assert json.loads(capsys.readouterr().out)[0]["status"] == "timeout"
+
+
+def test_acc_batch_usage_errors(tmp_path: Path, capsys) -> None:
+    folder = _dwgs(tmp_path, "a.dwg")
+    assert acc.main([str(folder), "--script", str(tmp_path / "none.scr"), "--out", str(tmp_path / "o")]) == 2
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert acc.main([str(empty), "--script", str(_script(tmp_path)), "--out", str(tmp_path / "o")]) == 2
+    assert acc.main([str(folder), "--script", str(_script(tmp_path)), "--out", str(tmp_path / "o"),
+                     "--accoreconsole", str(tmp_path / "missing.exe")]) == 2
+    err = capsys.readouterr().err
+    assert "no .dwg" in err and "accoreconsole.exe not found" in err
+
+
+def test_acc_batch_warns_on_script_without_final_newline(tmp_path: Path, capsys) -> None:
+    folder = _dwgs(tmp_path, "a.dwg")
+    scr = _script(tmp_path, "_.QSAVE")
+    acc.main([str(folder), "--script", str(scr), "--out", str(tmp_path / "o")], runner=lambda c, t: (0, b""))
+    assert "newline" in capsys.readouterr().err

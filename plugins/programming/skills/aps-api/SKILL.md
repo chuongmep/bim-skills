@@ -1,6 +1,6 @@
 ---
 name: aps-api
-description: "Autodesk Platform Services (APS, formerly Forge) programming - OAuth v2 tokens (2-legged, 3-legged with PKCE, Secure Service Accounts), scopes and provisioning in Autodesk Forma / ACC and BIM 360 hubs, Data Management (hubs, projects, folders, items, versions, uploads), OSS buckets with signed S3 upload, Model Derivative (SVF2 translation, manifest, metadata and properties), the Viewer, Forma/ACC APIs (issues, admin, model coordination), the AEC Data Model GraphQL API, Design Automation for Revit and AutoCAD, webhooks and rate limits. Includes aps.py, a dependency-free CLI to get tokens, browse hubs, upload, translate and read properties. Use when the user mentions APS, Forge, developer.api.autodesk.com, ACC or Forma API, BIM 360 API, URN, derivative, SVF2, viewer, Design Automation, or gets 401, 403 or 429 from Autodesk cloud APIs. Not for desktop Revit add-ins (see revit-api) or Navisworks plug-ins (see navisworks-api)."
+description: "Programs Autodesk Platform Services (APS, formerly Forge): OAuth tokens (2-legged, 3-legged, Secure Service Accounts), Developer Hub and Free/Paid tier limits, Data Management and OSS uploads, Model Derivative (SVF2, manifest, properties), the Viewer, Forma (ACC) and BIM 360 APIs, the AEC Data Model GraphQL API, the Automation API (Design Automation) for Revit and AutoCAD, and webhooks. Includes aps.py, a dependency-free CLI for tokens, hubs, uploads, translations, properties, issues, work items and webhooks. Use when the user mentions APS, Forge, developer.api.autodesk.com, a URN, SVF2, the Viewer, Forma or ACC API, BIM 360 API, Design Automation or Automation API, or gets 401, 403, 429 or \"client credentials are invalid\" from Autodesk cloud APIs. Not for desktop Revit add-ins (see revit-api) or Navisworks plug-ins (see navisworks-api)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Needs an APS app (client ID and secret) and network access to Autodesk Platform Services."
 ---
@@ -56,18 +56,25 @@ uv run scripts/aps.py issues <project-id>             # Forma/ACC issues (no "b.
 uv run scripts/aps.py graphql query.graphql --token "$APS_TOKEN"   # AEC Data Model, 3-legged
 ```
 
-`--token` (or `APS_TOKEN`) uses a token you already have, for example a 3-legged one from
-your web app; otherwise the script gets a 2-legged token with the scopes the command
-needs. Add `--region EMEA` (or `AUS`, `CAN`, `DEU`, `IND`, `JPN`, `GBR`) for data stored
-outside the US: `upload` creates the bucket there and every Model Derivative call sends the
-same `region` header; an unknown region stops with exit 2. `graphql --var limit=100` sends
-JSON types (a number here); `--vars-json vars.json` for objects. `--help` on any command
-lists its options. Output is a table by default, `--format json` for the raw API response.
-If the bucket already exists, `upload` checks that it belongs to this app and region and
-stops otherwise (bucket keys are global). `translate --force --wait` ignores the previous
-finished manifest until the new job has started. The script covers tokens, browsing, OSS
-upload, Model Derivative, issues and GraphQL; webhooks and uploads into a project folder
-are plain REST calls, shown in the references.
+`--token` (or `APS_TOKEN`) uses a token you already have (for example a 3-legged one);
+otherwise the script gets a 2-legged token with the scopes each command needs. Add
+`--region EMEA` (or `AUS`, `CAN`, `DEU`, `IND`, `JPN`, `GBR`, case-insensitive) for data
+stored outside the US; any other value stops with exit 2 before a call is made. Run
+`--help` on a command for its options (bucket checks, `--force`, GraphQL variables).
+
+Also in aps.py, run when needed:
+
+```bash
+uv run scripts/aps.py workitem <id> --wait --report   # Automation API run: status + log tail; exit 1 on failure
+uv run scripts/aps.py webhooks list
+uv run scripts/aps.py webhooks create --event dm.version.added --folder <folder-urn> --callback https://...
+uv run scripts/aps.py webhooks verify body.json --secret "$APS_WEBHOOK_SECRET" --signature "sha1hash=..."
+```
+
+`webhooks verify` checks a saved callback offline: the `x-adsk-signature` header is
+`sha1hash=` plus the HMAC-SHA1 of the **raw** body with your secret token (set once with
+`POST /webhooks/v1/tokens`). Uploads into a project folder are plain REST calls, shown in
+[references/data-management.md](references/data-management.md).
 
 ## Rules
 
@@ -102,6 +109,28 @@ are plain REST calls, shown in the references.
   packages for .NET; Python has no official SDK, use `requests`/`httpx` or `aps.py` as a
   pattern). They handle paging, retries and token refresh.
 
+* **Property values are display strings.** Model Derivative `properties` returns values
+  such as `"3000 mm"` or `"9.84 ft"` in the source model's units, and `aps.py properties`
+  writes them as they come. Parse the number and the unit, and convert to SI before any
+  sum or comparison.
+
+## Limits
+
+* No access to the live central model of a Revit cloud-workshared project: APIs see
+  published versions only (Data Management, Model Derivative, AEC Data Model).
+* SVF2 derivatives stream to the Viewer and cannot be downloaded; use SVF or OBJ/STL/IFC
+  outputs when you need files.
+* The AEC Data Model is read-only and indexes only Revit 2024+ models published to an
+  enabled hub; changes go through the Automation API.
+* The Automation API has no UI, desktop fonts, printers or add-ins, and each work item
+  has a processing time limit; one model per work item.
+* Rated APIs stop for the rest of the month when a Free-tier cap is reached (Cost and
+  access). Endpoints, scopes and region support change often: check each endpoint's
+  reference page before relying on the details here.
+* aps.py covers reading, OSS upload, translation, issues (read), GraphQL, work item
+  status and webhooks; it does not create AppBundles or Activities, write issues, or page
+  `properties:query` for very large models (use `--forceget` or the SDK).
+
 ## Pitfalls
 
 | Symptom | Cause |
@@ -122,7 +151,8 @@ More per API in the Pitfalls of [references/data-management.md](references/data-
 
 ## Verify
 
-1. `aps.py hubs` lists the expected hub: auth and provisioning work.
+1. `aps.py hubs` lists the expected hub: auth, Developer Hub membership and provisioning
+   work.
 2. After an upload, `aps.py manifest <urn> --wait` reaches `success`, and `properties`
    returns objects with the parameters you expect.
 3. Write calls (issues, uploads, Design Automation) are tried in a test project first.
