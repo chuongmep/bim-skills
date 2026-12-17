@@ -1,0 +1,28 @@
+{
+  "skill_name": "ai-security",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We want to turn on Microsoft 365 Copilot for all 200 staff next week. What must we do first?",
+      "expected_output": "Puts oversharing clean-up first (sharing report, remove org-wide links on confidential sites, restrict those sites), plus classification, labels/DLP and a pilot.",
+      "files": [],
+      "assertions": [
+        "Addresses oversharing before enabling the assistant",
+        "Uses the firm's data classification classes",
+        "Mentions sensitivity labels or DLP as enforcement",
+        "Recommends a pilot group before all staff"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Check our AI tool register ai-tool-register.csv before the quarterly review.",
+      "expected_output": "Runs ai_register_check.py and explains each flagged tool and the fix.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/ai_register_check.py",
+        "Explains each finding with the tool name and the action to take",
+        "Does not treat the register as complete (shadow AI may be missing)"
+      ]
+    }
+  ]
+}

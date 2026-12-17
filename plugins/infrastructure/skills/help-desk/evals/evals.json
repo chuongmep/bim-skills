@@ -1,0 +1,29 @@
+{
+  "skill_name": "help-desk",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Someone called claiming to be our director, travelling, and asked us to reset his MFA right now. What should the service desk do?",
+      "expected_output": "Requires identity verification by calling back on the directory number or confirming with the manager before any MFA reset, and records it in the ticket.",
+      "files": [],
+      "assertions": [
+        "Requires verification before the reset",
+        "Calls back on the number in the directory, not one the caller gives",
+        "Says urgency or seniority does not skip the check",
+        "Records the verification in the ticket"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Here is our ticket export tickets.csv. Prepare the weekly review.",
+      "expected_output": "Runs sla_report.py and presents SLA %, backlog by age, top categories, reopen rate, CSAT and problem candidates, with its clock-hour caveat.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/sla_report.py on the export",
+        "Reports % within SLA per priority and the backlog by age",
+        "Names problem candidates or says there are none",
+        "Notes that the script uses clock hours and cannot see paused time"
+      ]
+    }
+  ]
+}

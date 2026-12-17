@@ -14,9 +14,17 @@ license: MIT
 |---|---|---|
 | File servers / NAS (models, drawings) | On-premises | Snapshots + backup to a separate system + immutable cloud or offline copy |
 | Cloud CDE (ACC, Trimble Connect, ProjectWise cloud) | Vendor cloud | Scheduled export or third-party backup of project data; vendor recycle bin is not a backup |
-| Microsoft 365 / SharePoint / email | Microsoft cloud | Microsoft 365 Backup (native, pay-as-you-go, GA since 2024) or a third-party M365 backup; retention policies and the recycle bin are not a backup. Check what each covers (Exchange, OneDrive, SharePoint; Teams chat may not be included) and how long restore points are kept |
+| Microsoft 365 / SharePoint / email | Microsoft cloud | Microsoft 365 Backup (native, pay-as-you-go, GA since 2024) or a third-party M365 backup; retention policies and the recycle bin are not a backup. Check what each covers and how long restore points are kept: it covers Exchange, OneDrive and SharePoint; Teams channel backup was announced at Ignite 2026 as a private preview without hard-delete recovery (status from third-party reports, unverified on Microsoft Learn on 2026-12-17: check the "What's new in Microsoft 365 Backup" page) |
+| Cloud file systems (Panzura, Nasuni, Egnyte and similar) | Vendor cloud plus edge cache | Their snapshots are versioning: count them as backup only if a copy sits outside the tenant, on separate credentials, and is immutable |
 | Servers, licence servers, databases | VMs | Image-level backup; documented rebuild |
 | Source code | Git host | Mirror or backup of repositories (`devops-ci-cd`) |
+
+**Recovery targets.** Agree with management a recovery point objective (RPO: how much
+work may be lost) and a recovery time objective (RTO: how long until people work again)
+per data type, for example central models RPO 1 h / RTO 4 h, project archive RPO 24 h /
+RTO 5 days. Size backup frequency and restore bandwidth to meet them (restoring 5 TB over
+a 1 Gbit/s line takes about 11 hours at full speed, usually two to three times longer in
+practice), and test against these numbers in section 5.
 
 ## 2. Versioning vs backup
 
@@ -27,7 +35,7 @@ license: MIT
 
 * Do not back up central models with tools that lock or copy partial files during sync; back up from snapshots or outside working hours, per the vendor's guidance.
 * Keep project-level archives at milestones (detached, audited copies) in addition to backups.
-* For cloud worksharing, schedule exports of models at milestones; test that exported models open.
+* Revit Cloud Worksharing models live in Autodesk's cloud, not on your file server: schedule downloads as detached models or use a third-party ACC backup, and test that exported models open (archiving: `cde-administration`).
 
 ## 4. Retention
 
@@ -38,7 +46,7 @@ Set by contract, law and insurance (design liability can last years after comple
 - [ ] Monthly: restore random files and a central model; open them
 - [ ] Quarterly: restore a full server or VM into an isolated network
 - [ ] Yearly: full disaster recovery exercise with recovery time and recovery point measured against targets
-- [ ] Record results; fix failures before the next test
+- [ ] Record results in [assets/restore-test-log.csv](assets/restore-test-log.csv) (time to restore, RTO met, opened correctly); fix failures before the next test
 
 ## 6. Ransomware readiness
 
@@ -48,7 +56,8 @@ Set by contract, law and insurance (design liability can last years after comple
 | Least privilege | No local admin for users; separate admin accounts; project share access by group |
 | Patching | OS, browsers, VPN and firewalls quickly (critical in days); design apps per update rings |
 | EDR | On every endpoint and server, monitored |
-| Immutable / offline backups | Backup system on separate credentials, not domain-joined; immutable retention |
+| Immutable / offline backups | Backup system on separate credentials, not domain-joined; immutable retention of at least 30 days, longer than a likely attacker dwell time (a 7-day window may hold only encrypted data by the time encryption is found) |
+| Backup keys and console access | Backup encryption keys and the backup console's admin credentials kept offline (sealed envelope or separate vault): without them an immutable backup cannot be restored |
 | Email and web filtering | Attachments and links sandboxed |
 | Network | Segmented: users, servers, backups, guests, building OT (see `iot-integration`) |
 | Training | Phishing awareness, report button, regular simulations |
@@ -62,7 +71,11 @@ Set by contract, law and insurance (design liability can last years after comple
 5. **Eradicate and recover**: rebuild from known-good images; restore from clean backups (verify before restoring); reset credentials.
 6. **Review**: root cause, lessons, control changes. Keep a written log from step 1.
 
-Prepare a printed runbook and contacts (IT, MSP, insurer, incident response firm, legal) that work when systems are down.
+Prepare a printed runbook and contacts (IT, MSP, insurer, incident response firm, legal) that work when systems are down: fill in [assets/incident-runbook.md](assets/incident-runbook.md) and print it.
+
+A ransom payment decision belongs to management with legal counsel and the insurer, and
+payments to sanctioned groups may be illegal; check before any payment. The plan is to
+restore from backups.
 
 ## 8. Office security baseline
 
@@ -80,16 +93,20 @@ national schemes) and audits live in `it-governance`.
 
 ## Pitfalls
 
-* **Versioning as backup.** Snapshots, recycle bins, CDE versions and Microsoft 365
-  retention live on the primary system and go with it (section 2).
 * **Backups on domain credentials.** A domain-joined backup server is encrypted along
   with everything else; use separate credentials and an immutable copy.
-* **Copying central models during sync.** Back up from snapshots or outside working
-  hours; partial files do not open.
-* **Untested restores.** A job that reports success can still produce files that do not
-  open; restore and open them monthly.
 * **Powering off infected machines.** Isolate them from the network instead, so evidence
   survives.
 * **Late notification.** The legal clock usually starts on awareness (GDPR 72 h, NIS2
   24 h early warning); see
   [references/breach-notification.md](references/breach-notification.md).
+
+## Limits
+
+* The skill does not pick a backup product or estimate storage cost.
+* The notification deadlines in the reference are a summary to check with counsel, not
+  legal advice; they are examples of regional rules, not a complete list.
+* It cannot verify that a vendor's "immutable" setting survives a compromised admin
+  account: test that yourself (try to delete a restore point with the admin account).
+* Cloud services change what they back up; the coverage notes in section 1 were checked
+  on 2026-12-17.
