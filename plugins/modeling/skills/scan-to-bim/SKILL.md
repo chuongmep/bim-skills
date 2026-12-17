@@ -79,7 +79,7 @@ Example colour bands, tied to the represented LOA in the scope (USIBD ranges at 
 
 ## Units
 
-* E57 is in metres; LAS/LAZ use the unit of their CRS (can be feet; see `point-cloud-processing`). Revit internal units are feet and the project shows mm; check one known dimension after linking.
+* Cloud units (E57, LAS/LAZ, PTS): `point-cloud-processing`. After linking, check one known dimension in the authoring tool.
 * Thresholds in the scope (mm) must match the units in the deviation tool.
 * General unit checks: `cad-interop`.
 

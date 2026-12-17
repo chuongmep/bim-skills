@@ -52,7 +52,12 @@ METRES = {
     15: 10.0,
     16: 100.0,
     17: 1e9,
-    21: 1200 / 3937,
+    # 18-20 (astronomical units, light years, parsecs) are left out: never a drawing unit,
+    # so far-from-origin is skipped with a warning
+    21: 1200 / 3937,  # US survey foot
+    22: 100 / 3937,  # US survey inch
+    23: 3600 / 3937,  # US survey yard
+    24: 6_336_000 / 3937,  # US survey mile
 }
 UNIT_NAMES = {
     0: "unitless",
@@ -73,7 +78,13 @@ UNIT_NAMES = {
     15: "decametres",
     16: "hectometres",
     17: "gigametres",
+    18: "astronomical units",
+    19: "light years",
+    20: "parsecs",
     21: "US survey feet",
+    22: "US survey inches",
+    23: "US survey yards",
+    24: "US survey miles",
 }
 SYSTEM_LAYERS = {"0", "defpoints"}  # casefolded; DXF layer names ignore case
 

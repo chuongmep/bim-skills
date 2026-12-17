@@ -9,8 +9,8 @@ description: Sets up and checks one coordinate system across all models and tool
 
 | Item | Example |
 |---|---|
-| Coordinate reference system | The projected CRS with its EPSG code, for example VN-2000 / UTM zone 48N (EPSG:3405) or a provincial VN-2000 / TM-3 zone (EPSG:5896-5899, 9205-9218; check the central meridian). If no EPSG entry matches the survey (central meridian, scale 0.9999, false easting 500 000 m, the 7 transformation parameters), write the full definition as WKT or a PROJ string. Vietnam: `vietnam-bim` |
-| Height datum | National datum (for example Hòn Dấu), with the site benchmark value |
+| Coordinate reference system | The projected CRS with its EPSG code, for example ETRS89 / UTM zone 32N (EPSG:25832), a NAD83 State Plane zone, OSGB36 / British National Grid (EPSG:27700) or VN-2000 / UTM zone 48N (EPSG:3405). For a national grid, check the central meridian and scale of the local zone. If no EPSG entry matches the survey (central meridian, scale factor, false easting, the transformation parameters), write the full definition as WKT or a PROJ string |
+| Height datum | National datum (for example NAVD88 or EVRF2019), with the site benchmark value |
 | Survey point | Easting, northing, elevation of a named control point |
 | Project base point | The grid intersection A/1 at the ground floor level, with its survey coordinates |
 | Angle to true north | Degrees, measured from project north |

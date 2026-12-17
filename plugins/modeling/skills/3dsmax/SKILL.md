@@ -10,8 +10,10 @@ description: Prepares architectural visualisation scenes in Autodesk 3ds Max - s
 * **System units** (*Customize > Units Setup > System Unit Setup*): set them to match the
   source (mm or m) **before** you import, and keep the display units the same. Wrong
   units break lighting, depth of field and physical cameras.
-* **Gamma and colour management:** use the defaults of the render engine and the
-  version (linear workflow). Do not change the gamma per file.
+* **Colour management:** 3ds Max 2024+ uses OCIO (*Rendering > Color Management*); keep
+  the OCIO mode with the render engine's view transform. Use legacy gamma 2.2 only for
+  old scenes, and never change the gamma per file (unverified per release: check the
+  default of your version).
 * **Project folder:** use *Set Project Folder*, with relative paths for maps and proxies,
   so the scene moves between machines. Archive with *File > Archive*.
 

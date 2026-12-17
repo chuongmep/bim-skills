@@ -1,6 +1,6 @@
 ---
 name: freecad
-description: Models buildings in FreeCAD with the BIM workbench (formerly Arch) - units and document set-up, site/building/level structure, parametric walls, structures, windows and doors, spaces, NativeIFC (editing an IFC file directly) versus the classic FreeCAD document, TechDraw drawings, IFC import/export settings, and automation with the Python console, macros and headless freecadcmd. Use when the user models or documents a building in FreeCAD, chooses between NativeIFC and the classic workflow, exports FreeCAD to IFC, or scripts FreeCAD. Not for Blender-based IFC authoring (bonsai-blenderbim) or IFC checks after export (data and coordination plugins).
+description: Models buildings in FreeCAD with the BIM workbench (formerly Arch) - units and document set-up, site/building/level structure, parametric walls, structures, windows and doors, spaces, NativeIFC (editing an IFC file directly) versus the classic FreeCAD document, TechDraw drawings, IFC import/export settings, and automation with the Python console, macros and headless freecadcmd. Use when the user models or documents a building in FreeCAD, chooses between NativeIFC and the classic workflow, exports FreeCAD to IFC, or scripts FreeCAD. Not for Blender-based IFC authoring (bonsai-blenderbim) or IFC checks after export (model-health-check, ids-validation).
 ---
 
 # FreeCAD (BIM workbench)
@@ -62,7 +62,7 @@ can be lost.
    parametric model. Names and defaults vary - check your version.
 2. Export the **Site/Building** object, not loose objects, so the spatial structure
    comes through.
-3. Re-open the IFC in a viewer and check it with the data and coordination plugins.
+3. Re-open the IFC in a viewer and check it with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
 
 ## Automation
 
@@ -73,9 +73,10 @@ can be lost.
   for batch IFC export or conversion. GUI-only modules (TechDraw page export, view
   providers) may not work headless.
 * Pattern: open document, `doc.recompute()`, then call the IFC exporter on the Site
-  object. A ready script for FreeCAD 1.0 (`importers.exportIFC`) is in
-  [templates/export_ifc.py](templates/export_ifc.py): copy it and run
-  `FC_IN=house.FCStd FC_OUT=house.ifc freecadcmd export_ifc.py`. Older releases used the
+  object. A ready script written for FreeCAD 1.0 (`importers.exportIFC`; untested on 1.1,
+  released March 2026) is in [templates/export_ifc.py](templates/export_ifc.py): copy it
+  and run `FC_IN=house.FCStd FC_OUT=house.ifc freecadcmd export_ifc.py` (Windows forms
+  are in the file). Older releases used the
   module `exportIFC`.
 
 ## Units

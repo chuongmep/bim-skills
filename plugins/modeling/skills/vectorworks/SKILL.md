@@ -1,6 +1,6 @@
 ---
 name: vectorworks
-description: Models and documents in Vectorworks Architect and Landmark to a BIM standard - template, design layers versus sheet layers, classes, stories and layer levels, BIM objects (walls with components, slabs, roofs, doors, windows, curtain walls, spaces), symbols and plug-in objects, data tags, records and worksheets, the Data Manager for IFC mapping, IFC export, Project Sharing, and site and landscape modelling (site model, site modifiers, hardscapes, plants, georeferencing). Use when the user models, documents or sets up a Vectorworks project, maps data for IFC, or builds a site or landscape model in Vectorworks. Not for Archicad or Revit (archicad, revit-modeling) or IFC checks after export (data and coordination plugins).
+description: Models and documents in Vectorworks Architect and Landmark to a BIM standard - template, design layers versus sheet layers, classes, stories and layer levels, BIM objects (walls with components, slabs, roofs, doors, windows, curtain walls, spaces), symbols and plug-in objects, data tags, records and worksheets, the Data Manager for IFC mapping, IFC export, Project Sharing, and site and landscape modelling (site model, site modifiers, hardscapes, plants, georeferencing). Use when the user models, documents or sets up a Vectorworks project, maps data for IFC, or builds a site or landscape model in Vectorworks. Not for Archicad or Revit (archicad, revit-modeling) or IFC checks after export (model-health-check, ids-validation).
 ---
 
 # Vectorworks (Architect and Landmark)
@@ -53,7 +53,7 @@ version.
 2. Check IFC data on selected objects in the Object Info palette.
 3. Export with *File > Export > Export IFC Project* (IFC2x3 or IFC4, as agreed) with the right stories, georeference and model
    view; export only the layers and classes needed.
-4. Check the file with the data and coordination plugins before sharing.
+4. Before sharing, check the file with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
 
 ## Site and landscape (Landmark)
 

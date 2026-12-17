@@ -64,9 +64,11 @@ pdal translate scan.laz thin.laz filters.voxelcenternearestneighbor \
 CloudCompare -SILENT -O scan.e57 -SS SPATIAL 0.005 -C_EXPORT_FMT LAS -SAVE_CLOUDS   # 5 mm spacing
 ```
 
-`pointcloud_summary.py` flags a missing CRS, a non-metre CRS unit, coordinates more than
-10 000 units from the origin and an empty file. It reads LAS and LAZ headers with the
-standard library; per-class counts need uncompressed LAS. For E57 use `pdal info`.
+`pointcloud_summary.py` flags a missing CRS, a non-metre CRS unit (the horizontal unit
+of a compound WKT), an EPSG code with no unit key (`unit-unknown`: look the code up),
+coordinates more than 10 000 units from the origin and an empty file. It reads LAS and LAZ
+headers, VLRs and LAS 1.4 extended VLRs with the standard library; per-class counts need
+uncompressed LAS. For E57 use `pdal info`.
 
 * Size: a building can be tens to hundreds of GB raw. Index (RCP/RCS) on local SSD; do not open from a network share.
 * Deliver per-level or per-zone files plus one overview file.

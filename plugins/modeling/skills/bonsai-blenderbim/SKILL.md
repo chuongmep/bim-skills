@@ -11,8 +11,11 @@ the `ifc` skill work inside Bonsai too.
 
 ## Install
 
-Blender 4.2+ : *Edit > Preferences > Get Extensions*, search **Bonsai**, install
-(from the extensions.blender.org repository). For daily builds, add the repository
+Install the Blender version the Bonsai release supports: Bonsai 0.8.5 (April 2026) is
+built for Blender 5.1 and newer; check the version table on the extension page, as an
+older Blender gets an older build or none (last verified: 2026-12). Then *Edit >
+Preferences > Get Extensions*, search **Bonsai**, install (from the extensions.blender.org
+repository). For daily builds, add the repository
 `https://raw.githubusercontent.com/IfcOpenShell/bonsai_unstable_repo/main/index.json`
 (Preferences > Get Extensions > Repositories). Docs: <https://docs.bonsaibim.org/>.
 

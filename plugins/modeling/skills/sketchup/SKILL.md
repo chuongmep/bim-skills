@@ -39,7 +39,7 @@ description: Models cleanly in SketchUp for design, presentation and handover - 
   loaded), so they export as IfcWall, IfcSlab and so on, not as proxies. Fill in the IFC
   property sets the project needs.
 * **Export IFC** (SketchUp Pro; the IFC version depends on the SketchUp version), and
-  check the result with the data and coordination plugins.
+  check the result with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
 * For other tools, use DWG/DXF (2D or 3D), FBX/OBJ for visualisation, and
   `.skp` import in Revit, Archicad, Rhino and 3ds Max.
 

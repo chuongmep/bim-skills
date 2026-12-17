@@ -1,6 +1,6 @@
 ---
 name: archicad
-description: Models and documents in Graphisoft Archicad to a BIM standard - template and attributes (layers and layer combinations, building materials with intersection priority, composites, complex profiles, pens and line types), stories and reference lines, Teamwork, renovation filters, graphic overrides and model view options, classifications and properties, GDL objects, and IFC export with translators. Use when the user models, documents or sets up a project in Archicad, writes or fixes a GDL object, or exports Archicad models to IFC for coordination. Not for Revit (revit-modeling) or IFC checks after export (data and coordination plugins).
+description: Models and documents in Graphisoft Archicad to a BIM standard - template and attributes (layers and layer combinations, building materials with intersection priority, composites, complex profiles, pens and line types), stories and reference lines, Teamwork, renovation filters, graphic overrides and model view options, classifications and properties, GDL objects, and IFC export with translators. Use when the user models, documents or sets up a project in Archicad, writes or fixes a GDL object, or exports Archicad models to IFC for coordination. Not for Revit (revit-modeling) or IFC checks after export (model-health-check, ids-validation).
 ---
 
 # Archicad
@@ -30,6 +30,10 @@ description: Models and documents in Graphisoft Archicad to a BIM standard - tem
   release everything before you leave.
 * **Renovation:** set the status (Existing, To be demolished, New) and use renovation
   filters per view, not separate models.
+* **Design Options (Archicad 27+):** keep open alternatives in design option sets and
+  show them per view through the *Design Option Combination*, not as hotlinks, layers or
+  copies of the model. Before the final IFC or handover, keep the chosen option in the
+  main model and remove the others, unless the BEP asks for options.
 * Use **Graphic overrides** and **Model View Options** for the presentation; do not
   change the attributes for one drawing.
 
@@ -53,14 +57,18 @@ description: Models and documents in Graphisoft Archicad to a BIM standard - tem
 
 1. Use an **IFC translator** made for the purpose. For IFC4, pick *Reference View* for
    coordination and handover, *Design Transfer View* only when the receiver must edit
-   geometry. Do not use the default for everything.
+   geometry. Do not use the default for everything. IFC4.3 export (Archicad 29+) is
+   schema-valid but still uses IFC4 type mapping and cannot write IfcBridge or
+   IfcTunnel; for building coordination keep IFC4 Reference View unless the receiver
+   needs 4.3 (last verified: 2026-12).
 2. Map classifications to IFC entities (*Type Mapping for Export*) and properties to
    property sets (*Property Mapping for Export*; custom IFC properties in *IFC Scheme
    Setup*). Details: `ifc`, references/export-mapping.md.
 3. Georeferencing: set the survey point and export it as `IfcMapConversion` from the
    translator (Archicad 26 and later; `shared-coordinates`).
 4. Export only the elements needed (layer combination or filter), and check the file
-   with the data and coordination plugins before you share it.
+   with `model-health-check` and, when the project has an IDS,
+   `ids-validation` (coordination plugin) before you share it.
 
 ## Automation (JSON / Python API)
 

@@ -53,6 +53,10 @@ description: Builds and reviews Revit loadable families that flex, schedule and 
   libraries use the shared parameters `IfcExportAs` / `IfcExportType`; check which ones
   your exporter version reads (unverified per version). Mapping rules and syntax:
   `ifc`, references/export-mapping.md. Add the parameters the project's IDS needs.
+* **Property sets:** the family only carries the parameters. Revit 2027+ maps them to
+  property sets in *Export IFC > Modify Setup* (a saved property mapping setup that can
+  be imported and exported); older versions use the user-defined property set text file
+  (last verified: 2026-12).
 
 ## 4. Graphics and weight
 

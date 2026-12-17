@@ -18,8 +18,8 @@ description: Sets up and models Revit projects correctly - project template, lev
 4. **Links:** link other disciplines' models (Origin to Origin or By Shared Coordinates)
    and pin them. Link CAD files with *Current view only* when they are references.
    **Never import** CAD into a project model.
-5. **Worksharing:** create the central model on a server or in the cloud (BIM 360/ACC),
-   and work in local copies.
+5. **Worksharing:** create the central model on a server, or in the cloud with Revit
+   Cloud Worksharing (Autodesk Docs, BIM Collaborate Pro), and work in local copies.
 
 ## Worksharing rules
 
@@ -31,6 +31,11 @@ description: Sets up and models Revit projects correctly - project template, lev
   hour) and always before you close.
 * If someone else owns an element, request it. Never detach and overwrite the central
   model to get round ownership.
+* **Upgrading to a new Revit year:** the whole team and every linked model move together.
+  Upgrade the template first (`template-setup`), then each linked model, then the host.
+  For a workshared model: everyone syncs and closes, open the central with *Detach and
+  preserve worksets*, save it as the new central (or upgrade it in the cloud), and everyone makes new local
+  copies. Check warnings and links after the upgrade (`revit-model-health`).
 
 ## Phases and design options
 
@@ -70,4 +75,4 @@ Discipline rules (architecture, structure, MEP) are in
 2. Close design options that are not needed, and set the views and phases to their
    default states.
 3. Export to IFC with the project's saved setup (Coordinate Base, mapping: `ifc`,
-   references/export-mapping.md), then check the IFC with the coordination plugin.
+   references/export-mapping.md), then check the IFC with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
