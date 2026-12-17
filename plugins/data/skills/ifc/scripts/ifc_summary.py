@@ -275,7 +275,11 @@ def print_table(summary: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog="Example: ifc_summary.py model.ifc --format json > summary.json. "
+        "Exit codes: 0 summary written, 2 missing or unreadable file.",
+    )
     parser.add_argument("ifc", type=Path, help="path to the .ifc file")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)

@@ -130,7 +130,11 @@ def test_counts_match_sql(sample_ifc: Path, tmp_path: Path, capsys) -> None:
     ).fetchone()[0]
     got = {(r["ifc_class"], r["storey"]): r["elements"] for r in rows}
     assert got[("IfcWall", "Level 1")] == expected
-    assert sum(got.values()) == con.execute("SELECT COUNT(*) FROM elements").fetchone()[0]
+    spatial = "('IfcSite','IfcBuilding','IfcBuildingStorey','IfcSpace')"
+    physical = con.execute(f"SELECT COUNT(*) FROM elements WHERE ifc_class NOT IN {spatial}").fetchone()[0]
+    assert sum(got.values()) == physical
+    every = _json(capsys, [str(db), "counts", "--all-classes"])
+    assert sum(r["elements"] for r in every) == con.execute("SELECT COUNT(*) FROM elements").fetchone()[0]
 
 
 def test_counts_chart_from_csv_folder(sample_ifc: Path, tmp_path: Path, capsys) -> None:
@@ -390,3 +394,99 @@ def test_duplicate_globalid_exported_once_with_warning(sample_ifc_copy: Path, tm
         "SELECT COUNT(*) FROM properties WHERE guid=? GROUP BY pset, name HAVING COUNT(*) > 1", (guid,)
     ).fetchall()
     assert rows == []
+
+
+def test_properties_keep_measure_type_si_and_lists(tmp_path: Path) -> None:
+    import ifcopenshell.api.pset
+    import ifcopenshell.api.root
+    import ifcopenshell.api.unit
+
+    model = ifcopenshell.file(schema="IFC4")
+    ifcopenshell.api.root.create_entity(model, ifc_class="IfcProject", name="P")
+    mm = ifcopenshell.api.unit.add_si_unit(model, unit_type="LENGTHUNIT", prefix="MILLI")
+    ifcopenshell.api.unit.assign_unit(model, units=[mm])
+    door = ifcopenshell.api.root.create_entity(model, ifc_class="IfcDoor", name="D1")
+    pset = ifcopenshell.api.pset.add_pset(model, product=door, name="ACME_Door")
+    pset.HasProperties = [
+        model.createIfcPropertySingleValue("Width", None, model.create_entity("IfcPositiveLengthMeasure", 900.0)),
+        model.createIfcPropertySingleValue("Code", None, model.create_entity("IfcLabel", "007")),
+        model.createIfcPropertyEnumeratedValue(
+            "Finish", None, [model.create_entity("IfcLabel", "Oak"), model.create_entity("IfcLabel", "Matt")]
+        ),
+    ]
+    path = tmp_path / "door.ifc"
+    model.write(str(path))
+    db = tmp_path / "door.sqlite"
+    assert tool.main([str(path), "-o", str(db)]) == 0
+    con = sqlite3.connect(db)
+    rows = {r[0]: r[1:] for r in con.execute("SELECT name, value, num, measure_type, num_si FROM properties")}
+    assert rows["Width"][2] == "IfcPositiveLengthMeasure"
+    assert rows["Width"][1] == 900.0 and abs(rows["Width"][3] - 0.9) < 1e-9
+    assert rows["Code"][0] == "007" and rows["Code"][3] is None
+    assert rows["Finish"][0] == "Oak; Matt"
+    meta = con.execute("SELECT authoring_tool, file_timestamp, file_sha256 FROM models").fetchone()
+    assert len(meta[2]) == 64
+
+
+def test_counts_skip_spatial_and_split_storeys_per_model(sample_ifc: Path, tmp_path: Path, capsys) -> None:
+    import json
+
+    other = tmp_path / "copy.ifc"
+    shutil.copy(sample_ifc, other)
+    db = tmp_path / "two.sqlite"
+    assert tool.main([str(sample_ifc), str(other), "-o", str(db)]) == 0
+    capsys.readouterr()
+    assert charts.main([str(db), "counts", "--by", "storey", "--format", "json"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    classes = {r["ifc_class"] for r in rows}
+    assert "IfcBuildingStorey" not in classes and "IfcSite" not in classes and "IfcWall" in classes
+    storeys = {r["storey"] for r in rows}
+    assert "sample-model: Level 1" in storeys and "copy: Level 1" in storeys
+    assert charts.main([str(db), "counts", "--all-classes", "--format", "json"]) == 0
+    assert "IfcBuildingStorey" in {r["ifc_class"] for r in json.loads(capsys.readouterr().out)}
+    assert charts.main([str(db), "counts", "--by", "storey", "--out", str(tmp_path / "c.png")]) == 0
+    out = capsys.readouterr().out
+    assert "str" not in out.splitlines()[1]  # no dtype row in the table
+
+
+def test_excel_diff_flags_text_turned_into_number(tmp_path: Path, capsys) -> None:
+    import json
+
+    header = ["UniqueId", "Mark"]
+    exported = _workbook(tmp_path / "a.xlsx", [header, ["u1", "001"], ["u2", "D02"]])
+    edited = _workbook(tmp_path / "b.xlsx", [header, ["u1", 1], ["u2", "D03"]])
+    assert excel_diff.main([str(exported), str(edited), "--format", "json"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert [c["key"] for c in out["changes"]] == ["u2"]
+    assert any(p["key"] == "u1" and "text became a number" in p["problem"] for p in out["problems"])
+
+
+speckle = load_script("plugins/data/skills/speckle/scripts/speckle_inventory.py")
+
+
+def test_speckle_inventory_from_json(tmp_path: Path, capsys, monkeypatch) -> None:
+    import json
+
+    mesh = {"speckle_type": "Objects.Geometry.Mesh", "units": "mm"}
+    wall = {"speckle_type": "Objects.BuiltElements.Wall", "applicationId": "a1", "units": "mm",
+            "displayValue": [mesh, mesh], "properties": {"Fire Rating": "EI 60"}}
+    bare = {"speckle_type": "Objects.Other.Revit.RevitInstance", "units": "m", "displayValue": [mesh]}
+    root = {"speckle_type": "Speckle.Core.Models.Collection", "elements": [
+        {"speckle_type": "Speckle.Core.Models.Collection", "elements": [wall, bare]}]}
+    dump = tmp_path / "dump.json"
+    dump.write_text(json.dumps(root), encoding="utf-8-sig")
+    assert speckle.main(["--from-json", str(dump), "--format", "json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["objects"] == 4 and "Objects.Geometry.Mesh" not in out["by_speckle_type"]
+    assert out["elements_with_display"] == 2
+    assert out["elements_without_properties"] == 1 and out["elements_without_application_id"] == 1
+    assert out["units"] == {"mm": 1, "m": 1}
+    assert speckle.main(["--from-json", str(dump), "--include-display", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["by_speckle_type"]["Objects.Geometry.Mesh"] == 3
+    monkeypatch.delenv("SPECKLE_TOKEN", raising=False)
+    assert speckle.main(["https://app.speckle.systems/projects/p1/models/m1@v1"]) == 2
+    assert "SPECKLE_TOKEN" in capsys.readouterr().err
+    monkeypatch.setenv("SPECKLE_TOKEN", "x")
+    assert speckle.main(["https://example.com/streams/p1"]) == 2
+    assert speckle.parse_url("https://app.speckle.systems/projects/p1/models/m1@v1")["version"] == "v1"
+    assert speckle.main([]) == 2

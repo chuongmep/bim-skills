@@ -624,3 +624,53 @@ def test_ids_bad_ifc_version_is_one_line(tmp_path: Path, capsys) -> None:
     assert ids_build.main([str(spec), "-o", str(tmp_path / "x.ids")]) == 2
     err = capsys.readouterr().err.strip()
     assert err.count("\n") == 0 and "IFC4X3_ADD2" in err
+
+
+def test_bulk_edit_unknown_class_and_no_match(sample_ifc_copy: Path, tmp_path: Path, capsys) -> None:
+    out = tmp_path / "x.ifc"
+    assert bulk_edit.main([str(sample_ifc_copy), "IfcWal", "--delete", "-o", str(out)]) == 2
+    assert "unknown IFC class" in capsys.readouterr().err
+    assert bulk_edit.main([str(sample_ifc_copy), "IfcDoor", "--delete", "-o", str(out)]) == 0
+    assert "warning: no element matches" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_bcf_unknown_status_and_severity_warn(tmp_path: Path, capsys) -> None:
+    issue = {**ISSUES["issues"][1], "status": "weird", "severity": "blocker", "category": "oops"}
+    path, bcf = tmp_path / "i.json", tmp_path / "w.bcf"
+    path.write_text(json.dumps({**ISSUES, "issues": [issue]}), encoding="utf-8")
+    assert bcf_tool.main(["from-issues", str(path), "-o", str(bcf)]) == 0
+    err = capsys.readouterr().err
+    assert "status 'weird'" in err and "severity 'blocker'" in err and "category 'oops'" in err
+
+
+def test_bcf_validate(tmp_path: Path, capsys) -> None:
+    path, bcf = tmp_path / "i.json", tmp_path / "ok.bcf"
+    path.write_text(json.dumps(ISSUES), encoding="utf-8")
+    assert bcf_tool.main(["from-issues", str(path), "-o", str(bcf)]) == 0
+    assert bcf_tool.main(["validate", str(bcf)]) == 0
+    ext = tmp_path / "extensions.xsd"
+    ext.write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+        '<xs:simpleType name="TopicType"><xs:restriction base="xs:string">'
+        '<xs:enumeration value="Issue"/></xs:restriction></xs:simpleType>'
+        '<xs:simpleType name="TopicStatus"><xs:restriction base="xs:string">'
+        '<xs:enumeration value="Open"/></xs:restriction></xs:simpleType>'
+        "</xs:schema>",
+        encoding="utf-8",
+    )
+    capsys.readouterr()
+    assert bcf_tool.main(["validate", str(bcf), "--extensions", str(ext)]) == 1
+    out = capsys.readouterr().out
+    assert "TopicType 'Clash'" in out and "TopicStatus 'In Progress'" in out
+    broken = tmp_path / "broken.bcf"
+    with zipfile.ZipFile(bcf) as src, zipfile.ZipFile(broken, "w") as dst:
+        for name in src.namelist():
+            data = src.read(name)
+            if name.endswith("markup.bcf"):
+                data = data.replace(b"<CreationAuthor>", b"<X>").replace(b"</CreationAuthor>", b"</X>")
+            if name != "bcf.version":
+                dst.writestr(name, data)
+    assert bcf_tool.main(["validate", str(broken)]) == 1
+    out = capsys.readouterr().out
+    assert "bcf.version" in out and "CreationAuthor" in out

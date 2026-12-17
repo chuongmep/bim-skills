@@ -13,6 +13,18 @@ Examples::
     uv run scripts/bim_charts.py project.sqlite counts --by storey --out counts.png
     uv run scripts/bim_charts.py project.sqlite completeness --pset Pset_WallCommon --out fill.png
     uv run scripts/bim_charts.py v1.sqlite diff --against v2.sqlite --format csv
+
+``counts`` leaves out spatial elements (site, building, storey, space; ``--all-classes``
+keeps them). Elements without a storey are shown as "(no storey)". With several models in
+the input, storeys are keyed "model: storey", because "Level 1" of the architectural and
+the structural model are different storeys; storeys are ordered by elevation and drawn as
+stacked bars.
+
+Limits: the charts show what the exporter wrote (missing Psets look like empty data),
+``diff`` matches GlobalIds only (no property changes: use model-diff), and counts are model
+based, not a bill of quantities.
+
+Exit codes: 0 chart or table written, 2 bad input or nothing matched the filters.
 """
 
 from __future__ import annotations
@@ -27,6 +39,13 @@ import polars as pl
 
 TABLES = ("models", "elements", "properties")
 CHART_SUFFIXES = {".png", ".svg", ".pdf"}
+SPATIAL_CLASSES = {
+    "IfcProject", "IfcSite", "IfcBuilding", "IfcBuildingStorey", "IfcSpace", "IfcSpatialZone",
+    "IfcExternalSpatialElement", "IfcFacility", "IfcFacilityPart", "IfcBridge", "IfcBridgePart",
+    "IfcRoad", "IfcRoadPart", "IfcRailway", "IfcRailwayPart", "IfcMarineFacility", "IfcMarinePart",
+    "IfcFacilityPartCommon",
+}
+NO_STOREY = "(no storey)"
 DIFF_COLOURS = {"removed": "#d55e00", "added": "#0072b2", "kept": "#bbbbbb"}  # colour-blind safe
 
 
@@ -75,15 +94,32 @@ def filter_models(frames: dict[str, pl.DataFrame], models: list[str] | None) -> 
     return {name: df.filter(pl.col("model").is_in(models)) for name, df in frames.items()}
 
 
-def counts(frames: dict[str, pl.DataFrame], by: str | None) -> pl.DataFrame:
+def counts(frames: dict[str, pl.DataFrame], by: str | None, all_classes: bool = False) -> pl.DataFrame:
+    elements = frames["elements"]
+    if not all_classes:
+        elements = elements.filter(~pl.col("ifc_class").is_in(sorted(SPATIAL_CLASSES)))
+    several = elements["model"].n_unique() > 1
+    if by == "storey":
+        label = pl.col("storey").fill_null(NO_STOREY)
+        if several:  # "Level 1" of two models are two storeys
+            label = pl.concat_str(pl.col("model"), pl.lit(": "), label)
+        elements = elements.with_columns(
+            label.alias("storey"),
+            pl.col("storey_elevation").cast(pl.Float64, strict=False).alias("_elevation"),
+        )
     keys = ["ifc_class"] + ([by] if by else [])
-    return (
-        frames["elements"]
-        .with_columns(pl.col(keys).fill_null("(none)"))
-        .group_by(keys)
-        .agg(pl.len().alias("elements"))
-        .sort(["elements", *keys], descending=[True, *([False] * len(keys))])
-    )
+    data = elements.with_columns(pl.col(keys).fill_null("(none)")).group_by(keys).agg(pl.len().alias("elements"))
+    if by == "storey":
+        order = (
+            elements.group_by("storey")
+            .agg(pl.col("_elevation").min().alias("elevation_m"))
+            .with_columns(pl.col("elevation_m").fill_null(float("inf")))
+        )
+        return data.join(order, on="storey").sort(
+            ["ifc_class", "elevation_m", "storey"]
+        ).with_columns(pl.when(pl.col("elevation_m").is_infinite()).then(None).otherwise(pl.col("elevation_m"))
+                       .alias("elevation_m"))
+    return data.sort(["elements", *keys], descending=[True, *([False] * len(keys))])
 
 
 def completeness(
@@ -178,7 +214,7 @@ def source_note(*frame_sets: dict[str, pl.DataFrame]) -> str:
             dates += [d for d in frames["models"]["exported_at"].to_list() if d]
     note = "Source: " + ", ".join(files)
     if dates:
-        note += f" | exported {max(dates)[:10]}"
+        note += f" | data extracted {max(dates)[:10]}"
     return note
 
 
@@ -210,6 +246,20 @@ def plot(kind: str, data: pl.DataFrame, out: Path, title: str, note: str, by: st
         ax.set_xlabel("property (pset.name)")
         ax.set_ylabel("IFC class")
         plt.setp(ax.get_xticklabels(), rotation=40, ha="right")
+    elif kind == "counts" and by:
+        # stacked bars, segments in storey elevation order (or model order)
+        order = list(dict.fromkeys(frame.sort_values("elevation_m", na_position="last")[by])) if by == "storey" \
+            else sorted(frame[by].unique())
+        table = frame.pivot_table(index="ifc_class", columns=by, values="elements", aggfunc="sum", fill_value=0)
+        table = table[order]
+        table = table.loc[table.sum(axis=1).sort_values().index]
+        fig, ax = plt.subplots(figsize=(8, max(3, 0.4 * len(table) + 1.5)))
+        colours = sns.color_palette("viridis", n_colors=len(order))
+        table.plot.barh(stacked=True, ax=ax, color=colours, width=0.75)
+        ax.legend(title=by, bbox_to_anchor=(1.02, 1), loc="upper left", fontsize=8)
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.set_xlabel("elements (count)")
+        ax.set_ylabel("IFC class")
     else:
         hue = by if kind == "counts" else "change"
         n_rows = frame["ifc_class"].nunique()
@@ -241,6 +291,7 @@ def emit(data: pl.DataFrame, fmt: str) -> None:
             tbl_rows=-1,
             tbl_cols=-1,
             tbl_hide_dataframe_shape=True,
+            tbl_hide_column_data_types=True,
             fmt_str_lengths=80,
             tbl_formatting="ASCII_FULL_CONDENSED",  # box-drawing characters break cp1252 consoles
         ):
@@ -248,7 +299,11 @@ def emit(data: pl.DataFrame, fmt: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog="Example: bim_charts.py project.sqlite counts --by storey --out counts.png. "
+        "Exit codes: 0 done, 2 bad input or no data.",
+    )
     parser.add_argument("input", type=Path, help="SQLite file or CSV folder from ifc_to_sqlite.py")
     parser.add_argument("chart", choices=["counts", "completeness", "diff"])
     parser.add_argument("--out", type=Path, help="chart file to write (.png, .svg or .pdf)")
@@ -260,6 +315,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--model", action="append", help="only this model (file stem); repeatable")
     parser.add_argument("--by", choices=["storey", "model"], help="counts: split bars by storey or model")
+    parser.add_argument(
+        "--all-classes", action="store_true", help="counts: keep spatial elements (site, storey, space)"
+    )
     parser.add_argument("--pset", help="completeness: only properties of this property set")
     parser.add_argument(
         "--property",
@@ -296,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         frames = filter_models(load(args.input), args.model)
         if args.chart == "counts":
-            data = counts(frames, args.by)
+            data = counts(frames, args.by, args.all_classes)
             title = args.title or "Elements per IFC class" + (f" and {args.by}" if args.by else "")
             note = source_note(frames)
         elif args.chart == "completeness":
