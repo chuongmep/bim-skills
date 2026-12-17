@@ -11,7 +11,15 @@ TIN-to-TIN volume of your civil software. Optional factors convert bank volumes:
 compacted fill volume). ``--boundary`` limits the computation to a polygon (contract or
 stage limit) given as a CSV of ``easting,northing`` vertices; ``--grid-csv`` writes every
 sampled cell (easting, northing, dz) for a heatmap. Volumes are in the cube of the file's
-linear unit, read from the LandXML ``Units`` element and reported.
+linear unit, read from the LandXML ``Units`` element and reported; the ``*_m2`` and ``*_m3``
+fields give the same values in SI when the unit is known.
+
+Surface boundaries (``Surface/SourceData/Boundaries``) are honoured: a point counts only
+inside the outer boundaries (when there are any), outside voids, or inside an island within
+a void. Faces flagged invisible (``i="1"``) are skipped too.
+
+``--check-convergence`` repeats the run with half the cell size and reports the change of
+cut and fill in percent; above 0.5 % use the smaller cell or a TIN-to-TIN volume.
 
 ``--strip-depth`` removes topsoil of that depth from the existing ground over the compared
 area: the strip volume is reported on its own (``topsoil_strip``), and cut and fill are
@@ -28,6 +36,7 @@ Examples::
     uv run scripts/cut_fill.py existing.xml design.xml --cell 1.0
     uv run scripts/cut_fill.py site.xml site.xml --existing-surface EG --design-surface FG --swell 1.25
     uv run scripts/cut_fill.py eg.xml fg.xml --boundary stage1.csv --grid-csv cells.csv
+    uv run scripts/cut_fill.py eg.xml fg.xml --cell 2 --check-convergence
 
 Exit codes: 0 computed, 1 the surfaces do not overlap, 2 usage or read error.
 Standard library only.
@@ -49,9 +58,21 @@ def local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
+LINEAR_UNITS = {
+    "meter": 1.0,
+    "millimeter": 0.001,
+    "centimeter": 0.01,
+    "kilometer": 1000.0,
+    "foot": 0.3048,
+    "usSurveyFoot": 1200 / 3937,
+    "inch": 0.0254,
+}
+
+
 class Tin:
     def __init__(self, points: dict[str, tuple[float, float, float]], faces: list[tuple[str, str, str]]):
         self.tris = [(points[a], points[b], points[c]) for a, b, c in faces]
+        self.boundaries: list[tuple[str, list[tuple[float, float]]]] = []
         xs = [p[0] for p in points.values()]
         ys = [p[1] for p in points.values()]
         self.bbox = (min(xs), min(ys), max(xs), max(ys))
@@ -72,6 +93,12 @@ class Tin:
         return int((v - self.bbox[axis]) // self.bucket)
 
     def z(self, x: float, y: float) -> float | None:
+        outers = [p for k, p in self.boundaries if k == "outer"]
+        if outers and not any(inside(x, y, p) for p in outers):
+            return None
+        voided = any(inside(x, y, p) for k, p in self.boundaries if k == "void")
+        if voided and not any(inside(x, y, p) for k, p in self.boundaries if k == "island"):
+            return None
         for i in self.index.get((self._b(x, 0), self._b(y, 1)), []):
             (x1, y1, z1), (x2, y2, z2), (x3, y3, z3) = self.tris[i]
             det = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3)
@@ -114,7 +141,28 @@ def load_surface(path: Path, name: str | None) -> tuple[str, Tin, str | None]:
                 faces.append(tuple(ids))
     if not faces:
         raise ValueError(f"{path}: surface {s.get('name')} has no faces")
-    return s.get("name") or "(unnamed)", Tin(points, faces), linear_unit(root)
+    tin = Tin(points, faces)
+    tin.boundaries = surface_boundaries(s)
+    return s.get("name") or "(unnamed)", tin, linear_unit(root)
+
+
+def surface_boundaries(surface: ET.Element) -> list[tuple[str, list[tuple[float, float]]]]:
+    """(bndType, polygon in easting, northing) for every Boundary of a LandXML surface."""
+    out = []
+    for b in (e for e in surface.iter() if local(e.tag) == "Boundary"):
+        kind = (b.get("bndType") or "outer").lower()
+        if kind not in ("outer", "void", "island"):
+            continue
+        for pl in b:
+            tag = local(pl.tag)
+            if tag not in ("PntList2D", "PntList3D"):
+                continue
+            values = [float(v) for v in (pl.text or "").split()]
+            step = 2 if tag == "PntList2D" else 3
+            poly = [(values[i + 1], values[i]) for i in range(0, len(values) - step + 1, step)]
+            if len(poly) >= 3:
+                out.append((kind, poly))
+    return out
 
 
 def load_boundary(path: Path) -> list[tuple[float, float]]:
@@ -199,6 +247,9 @@ def main(argv: list[str] | None = None) -> int:
         "--strip-depth", type=float, default=0.0, help="topsoil strip depth in file units, reported apart"
     )
     parser.add_argument("--grid-csv", type=Path, help="write easting,northing,dz per sampled cell")
+    parser.add_argument(
+        "--check-convergence", action="store_true", help="rerun at half the cell and report the change in %%"
+    )
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -248,6 +299,33 @@ def main(argv: list[str] | None = None) -> int:
         "fill_bank_needed": round(v["fill"] * args.fill_factor, 3),
     }
     result["balance"] = round(result["cut_bank"] - result["fill_bank_needed"], 3)
+    mpu = LINEAR_UNITS.get(unit or "")
+    result["metres_per_unit"] = mpu
+    if mpu:
+        result["area_m2"] = round(v["area"] * mpu**2, 3)
+        for k in (
+            "topsoil_strip",
+            "cut_bank",
+            "fill_compacted",
+            "fill_minus_cut",
+            "cut_loose",
+            "fill_bank_needed",
+        ):
+            result[f"{k}_m3"] = round(result[k] * mpu**3, 3)
+        result["balance_m3"] = round(result["balance"] * mpu**3, 3)
+    elif unit:
+        print(f"warning: linear unit {unit!r} not known; no *_m3 fields", file=sys.stderr)
+    if args.check_convergence:
+        half = volumes(eg, fg, args.cell / 2, boundary, None, args.strip_depth)
+        change = {k: round(100 * (half[k] - v[k]) / v[k], 3) if v[k] else None for k in ("cut", "fill")}
+        result["convergence"] = {"half_cell": args.cell / 2, "change_percent": change}
+        worst = max((abs(c) for c in change.values() if c is not None), default=0.0)
+        if worst > 0.5:
+            print(
+                f"warning: cut or fill changes by {worst:.2f} % at half the cell: use a smaller cell "
+                "or a TIN-to-TIN volume",
+                file=sys.stderr,
+            )
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:
@@ -266,6 +344,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  cut (loose, haul)   {result['cut_loose']:>14,.3f}")
         print(f"  fill (bank needed)  {result['fill_bank_needed']:>14,.3f}")
         print(f"  balance (+ surplus) {result['balance']:>14,.3f}")
+        if mpu and mpu != 1.0:
+            print(f"  in SI: cut {result['cut_bank_m3']:,.3f} m3, fill {result['fill_compacted_m3']:,.3f} m3")
+        if "convergence" in result:
+            c = result["convergence"]["change_percent"]
+            print(f"  at cell {args.cell / 2}: cut {c['cut']} %, fill {c['fill']} % change")
     return 0 if v["area"] > 0 else 1
 
 

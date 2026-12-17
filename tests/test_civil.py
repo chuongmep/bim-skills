@@ -1086,3 +1086,210 @@ def test_alignment_representation_rules(tmp_path: Path, capsys: pytest.CaptureFi
     assert align.main([str(path), "--format", "json"]) == 1
     rules = sorted(f["rule_id"] for f in json.loads(capsys.readouterr().out)["findings"])
     assert rules == ["ALB022", "ALS015"]
+
+
+cmp = load_script("plugins/civil/skills/alignment-corridor/scripts/alignment_compare.py")
+haul = load_script("plugins/civil/skills/earthworks/scripts/mass_haul.py")
+probe = load_script("plugins/civil/skills/gis-bim/scripts/crs_probe.py")
+
+
+def test_cut_fill_honours_surface_boundaries_and_reports_si(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Regression: Boundaries of the TIN were ignored, so a void was counted as fill.
+    void = (
+        '<SourceData><Boundaries><Boundary bndType="void" name="pond"><PntList2D>'
+        "0 0 0 5 10 5 10 0</PntList2D></Boundary></Boundaries></SourceData>"
+    )
+    eg = plane_surface("EG", lambda e, n: 10.0).replace("</Definition>", "</Definition>" + void)
+    xml = (
+        '<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2">'
+        '<Units><Imperial linearUnit="foot"/></Units><Surfaces>'
+        + eg
+        + plane_surface("FG", lambda e, n: 11.0)
+        + "</Surfaces></LandXML>"
+    )
+    site = tmp_path / "site.xml"
+    site.write_text(xml, encoding="utf-8")
+    args = [str(site), str(site), "--existing-surface", "EG", "--design-surface", "FG"]
+    assert cutfill.main([*args, "--format", "json", "--check-convergence"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["area"] == pytest.approx(50.0) and r["fill_compacted"] == pytest.approx(50.0)
+    assert r["fill_compacted_m3"] == pytest.approx(50.0 * 0.3048**3, abs=1e-3)
+    assert r["area_m2"] == pytest.approx(50.0 * 0.3048**2, abs=1e-3)
+    assert r["convergence"]["change_percent"]["fill"] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_mass_haul_balance_points_and_haul(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    sections = tmp_path / "s.csv"
+    # 0-100 cut 10 m2, 100-200 fill 10 m2: one balanced stretch, balance point at 200
+    sections.write_text(
+        "station,cut_area,fill_area\n0,10,0\n100,10,0\n100.001,0,10\n200,0,10\n300,0,0\n", encoding="utf-8"
+    )
+    out = tmp_path / "o.csv"
+    assert haul.main([str(sections), "--format", "json", "--free-haul", "50", "--output", str(out)]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["cut_usable_total"] == pytest.approx(1000.0, abs=0.1)
+    assert r["fill_bank_total"] == pytest.approx(1000.0 + 500.0, abs=0.1)  # 200-300 tapers to 0
+    assert r["outcome"] == "import (borrow)" and r["final_ordinate"] == pytest.approx(-500.0, abs=0.1)
+    first = r["stretches"][0]
+    assert first["volume"] == pytest.approx(1000.0, abs=0.1)
+    assert first["average_haul"] == pytest.approx(100.0, abs=0.5)  # triangle: centroid to centroid
+    assert first["overhaul_estimate"] == pytest.approx(1000.0 * 50.0, rel=0.01)
+    assert out.read_text(encoding="utf-8").splitlines()[0] == "station,cut_usable,fill_bank,ordinate"
+    sections.write_text("station,cut_area,fill_area\n0,1,0\n0,1,0\n", encoding="utf-8")
+    assert haul.main([str(sections)]) == 2
+    sections.write_text("sta,cut\n0,1\n", encoding="utf-8")
+    assert haul.main([str(sections)]) == 2
+
+
+def test_place_by_station_skew_crossfall_and_equations(tmp_path: Path) -> None:
+    xml = tmp_path / "road.xml"
+    xml.write_text(landxml_alignment(kink=False), encoding="utf-8")  # line east from sta 1000
+    pts = tmp_path / "p.csv"
+    pts.write_text(
+        "id,station,offset,skew_deg,width,crossfall_pct\nA,1050,0,0,10,\nB,1050,0,30,10,\nC,1050,4,,,-2.5\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "o.csv"
+    assert station.main([str(xml), str(pts), "--output", str(out)]) == 0
+    rows = {r["id"]: r for r in csv.DictReader(out.open(encoding="utf-8"))}
+    a = rows["A"]  # square to an eastbound line: right end south, left end north
+    assert (float(a["right_easting"]), float(a["right_northing"])) == pytest.approx((50.0, -5.0))
+    assert (float(a["left_easting"]), float(a["left_northing"])) == pytest.approx((50.0, 5.0))
+    b = rows["B"]  # skewed 30 degrees clockwise: the right end swings west
+    assert float(b["right_easting"]) == pytest.approx(50 - 5 * math.sin(math.radians(30)), abs=1e-4)
+    assert float(b["right_northing"]) == pytest.approx(-5 * math.cos(math.radians(30)), abs=1e-4)
+    # station equation: displayed 2000 is internal 1050 (equation at internal 1040, ahead 1990)
+    text = xml.read_text(encoding="utf-8").replace(
+        "<CoordGeom>", '<StaEquation staInternal="1040" staAhead="1990" staBack="1040"/><CoordGeom>'
+    )
+    xml.write_text(text, encoding="utf-8")
+    pts.write_text("id,station,offset\nD,2000,0\nE,1020,0\nF,1500,0\n", encoding="utf-8")
+    assert station.main([str(xml), str(pts), "--output", str(out), "--station-equations"]) == 1
+    rows = {r["id"]: r for r in csv.DictReader(out.open(encoding="utf-8"))}
+    assert float(rows["D"]["internal_station"]) == pytest.approx(1050.0)
+    assert float(rows["D"]["easting"]) == pytest.approx(50.0)
+    assert float(rows["E"]["easting"]) == pytest.approx(20.0)
+    assert "gap" in rows["F"]["error"]
+
+
+def test_place_by_station_deck_z(tmp_path: Path) -> None:
+    profile = (
+        """<Profile name="P"><ProfAlign name="FG"><PVI>0 10</PVI><PVI>150 13</PVI></ProfAlign></Profile>"""
+    )
+    xml = write_landxml(tmp_path / "s.xml", spiral_alignment(), profile)
+    pts = tmp_path / "p.csv"
+    pts.write_text("id,station,offset\nA,50,4\nB,50,-4\n", encoding="utf-8")
+    out = tmp_path / "o.csv"
+    assert station.main([str(xml), str(pts), "--output", str(out), "--crossfall", "-2.5"]) == 0
+    rows = {r["id"]: r for r in csv.DictReader(out.open(encoding="utf-8"))}
+    assert float(rows["A"]["design_z"]) == pytest.approx(11.0)
+    assert float(rows["A"]["deck_z"]) == pytest.approx(11.0 - 0.1) == float(rows["B"]["deck_z"])
+
+
+def compare_files(tmp_path: Path, shift: float = 0.0) -> tuple[Path, Path]:
+    """The same alignment as LandXML (map grid) and IFC (local, placed by IfcMapConversion)."""
+    lx = write_landxml(
+        tmp_path / "c.xml",
+        """<Line><Start>2000 1000</Start><End>2000 1100</End></Line>
+   <Spiral length="50" radiusStart="INF" radiusEnd="100" rot="ccw" spiType="clothoid">
+     <Start>2000 1100</Start><End>2004.14810 1149.68840</End></Spiral>""",
+        """<Profile name="P"><ProfAlign name="FG"><PVI>0 10</PVI><ParaCurve length="40">75 11.5</ParaCurve>
+   <PVI>150 10</PVI></ProfAlign></Profile>""",
+    )
+    f = ifcopenshell.file(schema="IFC4X3_ADD2")
+    add_units(f, mm=False, degrees=False)
+    g = ifcopenshell.guid.new
+    origin = f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0)))
+    ctx = f.createIfcGeometricRepresentationContext(
+        ContextType="Model", CoordinateSpaceDimension=3, Precision=1e-5, WorldCoordinateSystem=origin
+    )
+    f.by_type("IfcProject")[0].RepresentationContexts = [ctx]
+    f.createIfcMapConversion(
+        SourceCRS=ctx,
+        TargetCRS=f.createIfcProjectedCRS(Name="EPSG:25832"),
+        Eastings=1000.0 + shift,
+        Northings=2000.0,
+        OrthogonalHeight=0.0,
+    )
+    al = f.createIfcAlignment(GlobalId=g(), Name="ML")
+    f.createIfcRelAggregates(GlobalId=g(), RelatingObject=f.by_type("IfcProject")[0], RelatedObjects=[al])
+
+    def h(pt, d, r2, length, kind):
+        return f.createIfcAlignmentSegment(
+            GlobalId=g(),
+            DesignParameters=f.createIfcAlignmentHorizontalSegment(
+                StartPoint=f.createIfcCartesianPoint(pt),
+                StartDirection=d,
+                StartRadiusOfCurvature=0.0,
+                EndRadiusOfCurvature=r2,
+                SegmentLength=length,
+                PredefinedType=kind,
+            ),
+        )
+
+    def v(start, length, height, g1, g2, kind):
+        return f.createIfcAlignmentSegment(
+            GlobalId=g(),
+            DesignParameters=f.createIfcAlignmentVerticalSegment(
+                StartDistAlong=start,
+                HorizontalLength=length,
+                StartHeight=height,
+                StartGradient=g1,
+                EndGradient=g2,
+                RadiusOfCurvature=-1000.0 if kind == "PARABOLICARC" else None,
+                PredefinedType=kind,
+            ),
+        )
+
+    hz = f.createIfcAlignmentHorizontal(GlobalId=g())
+    vt = f.createIfcAlignmentVertical(GlobalId=g())
+    hsegs = [
+        h((0.0, 0.0), 0.0, 0.0, 100.0, "LINE"),
+        h((100.0, 0.0), 0.0, 100.0, 50.0, "CLOTHOID"),
+        h((149.68840, 4.14810), 0.25, 0.0, 0.0, "LINE"),
+    ]
+    vsegs = [
+        v(0.0, 55.0, 10.0, 0.02, 0.02, "CONSTANTGRADIENT"),
+        v(55.0, 40.0, 11.1, 0.02, -0.02, "PARABOLICARC"),
+        v(95.0, 55.0, 11.1, -0.02, -0.02, "CONSTANTGRADIENT"),
+        v(150.0, 0.0, 10.0, -0.02, -0.02, "CONSTANTGRADIENT"),
+    ]
+    f.createIfcRelNests(GlobalId=g(), RelatingObject=hz, RelatedObjects=hsegs)
+    f.createIfcRelNests(GlobalId=g(), RelatingObject=vt, RelatedObjects=vsegs)
+    f.createIfcRelNests(GlobalId=g(), RelatingObject=al, RelatedObjects=[hz, vt])
+    ifc = tmp_path / f"c{shift}.ifc"
+    f.write(str(ifc))
+    return lx, ifc
+
+
+def test_alignment_compare_landxml_and_ifc(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    lx, ifc = compare_files(tmp_path)
+    assert cmp.main([str(lx), str(ifc), "--step", "5", "--format", "json"]) == 0, capsys.readouterr().out
+    r = json.loads(capsys.readouterr().out)
+    assert r["samples_compared"] >= 31 and r["ifc"]["map_conversion"] is True
+    assert r["max"]["position"][0] < 1e-3 and r["max"]["elevation"][0] < 1e-6
+    _, moved = compare_files(tmp_path, shift=0.05)
+    assert cmp.main([str(lx), str(moved), "--format", "issues"]) == 1
+    doc = json.loads(capsys.readouterr().out)
+    assert [i["data"]["rule"] for i in doc["issues"]] == ["position"]
+    assert cmp.main([str(lx), str(tmp_path / "none.ifc")]) == 2
+
+
+def test_crs_probe_factors() -> None:
+    # Elevation factor R / (R + h): 100 m above the ellipsoid shortens grid distances by ~15.7 mm/km.
+    r = probe.gaussian_radius(51.5)
+    assert 6.37e6 < r < 6.40e6
+    elev = probe.elevation_factor(100.0, r)
+    assert (1 - elev) * 1e6 == pytest.approx(100.0 / r * 1e6, rel=1e-3)
+    assert probe.combined_factor(0.9996, elev) == pytest.approx(0.9996 * elev)
+
+
+def test_crs_probe_with_pyproj(capsys: pytest.CaptureFixture[str]) -> None:
+    pytest.importorskip("pyproj")
+    assert probe.main(["EPSG:25832", "--origin", "500000", "5600000", "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["origin"]["point_scale_factor"] == pytest.approx(0.9996, abs=1e-6)
+    assert probe.main(["EPSG:999999"]) == 1
+    assert "crs-unknown" in capsys.readouterr().out
