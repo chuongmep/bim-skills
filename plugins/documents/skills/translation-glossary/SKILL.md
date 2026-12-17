@@ -115,8 +115,17 @@ the numbers, names and dates with the source.
 
 Hand over the translated file, the updated glossary (with new terms added), the open
 `[TBC]` items and the check result. For important documents also hand over a
-two-column review table (source segment | target segment) so a reviewer can check line
-by line.
+two-column review table, so a reviewer can check line by line:
+
+```bash
+uv run scripts/bilingual_table.py source.docx target.docx --glossary glossary.csv --output review.csv
+```
+
+`scripts/bilingual_table.py` pairs paragraphs (`.docx`), slide paragraphs (`.pptx`) or
+text cells (`.xlsx`) by position and flags segments left untranslated, numbers that
+differ (separators normalised) and glossary terms missing in the pair. It assumes the
+translation was edited in place; when the segment counts differ it warns, because the
+pairs after the first difference are shifted.
 
 For a formal review process, ISO 17100 (translation services: translation plus a revision
 by a second linguist) and ISO 18587 (full post-editing of machine translation) describe

@@ -12,7 +12,7 @@ Office work on an organisation's own templates: Word documents, PowerPoint decks
 | [diagrams](skills/diagrams/SKILL.md) | Flowcharts, swimlanes, org charts, timelines and architecture diagrams in Mermaid, with one visual language | `mermaid_check.py` |
 | [technical-writing](skills/technical-writing/SKILL.md) | READMEs, user guides, API reference, architecture docs, ADRs, runbooks, release notes | – |
 | [test-documentation](skills/test-documentation/SKILL.md) | Test plans, test cases, UAT scripts, bug reports, traceability, test status and completion reports | `traceability_check.py` |
-| [translation-glossary](skills/translation-glossary/SKILL.md) | Translation with a glossary, in-place editing and locale rules | `glossary_check.py` |
+| [translation-glossary](skills/translation-glossary/SKILL.md) | Translation with a glossary, in-place editing and locale rules | `glossary_check.py`, `bilingual_table.py` |
 
 All skills are general purpose: nothing in them depends on BIM. The files themselves
 are built with Anthropic's Apache-2.0 document skills

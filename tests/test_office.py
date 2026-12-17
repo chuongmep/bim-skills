@@ -382,3 +382,32 @@ def test_xlsx_map_lists_sheets_tables_names(tmp_path: Path, capsys: pytest.Captu
     assert xlsx_map.main([str(path)]) == 0
     assert "| Inputs | visible |" in capsys.readouterr().out
     assert xlsx_map.main([str(tmp_path / "missing.xlsx")]) == 2
+
+
+bilingual = load_script("plugins/documents/skills/translation-glossary/scripts/bilingual_table.py")
+
+
+def test_bilingual_table_flags(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    src, tgt = Document(), Document()
+    for text in ("Der Vertrag gilt ab 1.234,5 Stunden.", "ACME GmbH", "Bitte prüfen."):
+        src.add_paragraph(text)
+    for text in ("The agreement applies from 1,234.5 hours.", "ACME GmbH", "Bitte prüfen."):
+        tgt.add_paragraph(text)
+    tgt.add_paragraph("Extra line.")
+    source, target = tmp_path / "de.docx", tmp_path / "en.docx"
+    src.save(source)
+    tgt.save(target)
+    terms = write_glossary(tmp_path / "glossary.csv")
+    args = [str(source), str(target), "--glossary", str(terms), "--format", "json"]
+    assert bilingual.main(args) == 1
+    out = capsys.readouterr()
+    rows = json.loads(out.out)["rows"]
+    assert rows[0]["flags"] == "missing-term:contract"  # numbers equal after normalising
+    assert rows[1]["flags"] == "untranslated"  # a company name: the reviewer decides
+    assert rows[2]["flags"] == "untranslated"
+    assert rows[3]["source"] == "" and rows[3]["target"] == "Extra line."
+    assert "count-mismatch" in out.err
+    csv_out = tmp_path / "review.csv"
+    assert bilingual.main([str(source), str(source), "--output", str(csv_out)]) == 1  # all untranslated
+    assert csv_out.read_text(encoding="utf-8-sig").startswith("n,where,source,target,flags")
+    assert bilingual.main([str(source), str(tmp_path / "en.pptx")]) == 2
