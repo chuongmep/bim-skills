@@ -5,8 +5,10 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-17
+
 Fixes from the second skill review of 2026-12-17 (3 P0, 47 P1, 110 P2, 54 P3 items), the
-Agent Skills specification and the Claude plugin directory rules.
+Agent Skills specification and the Claude plugin directory rules. All plugins at 0.9.0.
 
 ### Removed
 
