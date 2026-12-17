@@ -69,7 +69,7 @@ Build the matrix with the `lod-loin-guide` skill; reference the IDS files from `
 | Status and revision codes | {{e.g. UK NA Table NA.1, P01/C01}} |
 | Classification | {{Uniclass 2015 tables Ss/Pr/EF ...}} |
 | Units | {{SI, millimetres for lengths}} |
-| Coordinates | {{project base point, survey point, CRS (e.g. VN-2000 / EPSG code), true north}} |
+| Coordinates | {{project base point, survey point, CRS (EPSG code, or a WKT/PROJ definition when there is none), height datum, true north}} |
 | Levels and grids | {{naming and ownership}} |
 | Properties | {{shared parameters / Psets, IDS file reference}} |
 
@@ -96,7 +96,7 @@ Build the matrix with the `lod-loin-guide` skill; reference the IDS files from `
 
 | Exchange | Format and version | MVD / spec | Frequency | Recipient |
 |---|---|---|---|---|
-| Discipline models | IFC {{4.3 ADD2 / 4 ADD2 TC1}} | {{Reference View}} | {{weekly}} | {{all}} |
+| Discipline models | IFC {{4.3 ADD2 / 4 ADD2 TC1}} | {{4.3: exchange requirement or IDS file; 4: Reference View}} | {{weekly}} | {{all}} |
 | Issues | BCF {{3.0 (2.1 if a tool requires it)}} | - | as raised | {{all}} |
 | Asset data | COBie {{version}} | - | handover | appointing party |
 | Drawings | PDF | - | per milestone | appointing party |

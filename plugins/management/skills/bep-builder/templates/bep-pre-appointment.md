@@ -61,7 +61,7 @@ zone, level. Include a diagram or table of model files and owners.}}
 
 | Task team | Software and version | Purpose | Exchange format |
 |---|---|---|---|
-| {{team}} | {{e.g. Autodesk Revit 2026}} | {{authoring}} | {{IFC 4.3 / IFC 4 Reference View, native}} |
+| {{team}} | {{e.g. Autodesk Revit 2027}} | {{authoring}} | {{IFC 4.3 ADD2 (exchange requirement or IDS) / IFC 4 ADD2 TC1 Reference View, native}} |
 
 ## 5. Delivery team capability and capacity (summary)
 
