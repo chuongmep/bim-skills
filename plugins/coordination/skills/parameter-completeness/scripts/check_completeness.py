@@ -130,7 +130,7 @@ def quantity_factor(element, qset: str, name: str, factors: dict[str, float]) ->
         found = uel.get_psets(owner, qtos_only=True, should_inherit=False).get(qset)
         if not found or "id" not in found:
             continue
-        for q in element.wrapped_data.file.by_id(found["id"]).Quantities or []:
+        for q in element.file.by_id(found["id"]).Quantities or []:
             if q.Name == name:
                 unit_type = QUANTITY_UNITS.get(q.is_a())
                 return factors[unit_type] if unit_type else 1.0

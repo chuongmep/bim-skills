@@ -420,7 +420,7 @@ def test_report_scores_the_same_finding_once(report, tmp_path, capsys):
         [_qa_issue("PC-1", "data", "W1"), _qa_issue("PC-2", "data", "W2")],
     )
     md = tmp_path / "qa.md"
-    assert report.main([str(ids), str(pc), "--md", str(md)]) == 0
+    assert report.main([str(ids), str(pc), "--md", str(md), "--score-mode", "issue"]) == 0
     assert "Score 90.0/100" in capsys.readouterr().out  # W1 once (5) + W2 (5), not 15
     assert "scored once" in md.read_text(encoding="utf-8")
 

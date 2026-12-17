@@ -100,7 +100,7 @@ def quantities_si(e, factors: dict[str, float]) -> dict[str, Any]:
         for qset_name, qtos in uel.get_psets(owner, qtos_only=True, should_inherit=False).items():
             if "id" not in qtos:
                 continue
-            for q in e.wrapped_data.file.by_id(qtos["id"]).Quantities or []:
+            for q in e.file.by_id(qtos["id"]).Quantities or []:
                 raw = q[3] if len(q) > 3 else None
                 if isinstance(raw, bool) or not isinstance(raw, (int, float)):
                     continue

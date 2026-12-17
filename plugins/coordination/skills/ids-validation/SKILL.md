@@ -38,8 +38,13 @@ uv run scripts/ids_validate.py requirements.ids model.ifc \
 
 Exit codes: 0 all specifications pass (or the IDS is valid), 1 a specification fails (or
 the IDS is invalid), 2 missing file or unreadable input. The script pins
-`ifcopenshell`/`ifctester` `>=0.8.4,<0.9`: with 0.9.0 the `--html` and `--bcf` reporters
-crashed (segmentation fault) in our runs.
+`ifcopenshell`/`ifctester` `>=0.8.4,<0.9`, the versions the tests run on. With
+`ifctester` 0.9.0 and `ifcopenshell` 0.9.0.post1, `--html` and `--bcf` crashed with an
+access violation (exit 139) up to bim-skills 0.9.1: IfcTester keeps entity instances but
+not the file, and 0.9 instances whose file was garbage-collected crash in `get_type`. The
+script now holds the model until the reports are written, and the same run with 0.9
+writes JSON, HTML and BCF (last verified: 2026-12-17). Hold the model yourself when you
+call IfcTester reporters from your own code.
 
 Try it on the sample model in the bim-skills repository (`examples/sample-model.ifc`):
 `uv run scripts/ids_validate.py assets/sample-requirements.ids <path>/sample-model.ifc`
@@ -56,9 +61,16 @@ finds the wall without `Pset_WallCommon.FireRating`.
 
 ## Workflow
 
-1. Run `--check-ids` first. An invalid IDS gives misleading results.
+1. Run `--check-ids` first. An invalid IDS gives misleading results. `--check-ids` is
+   only the XSD: an IDS can be schema-valid and still name a property set that does not
+   exist for the entity, or a data type that does not match the standard property.
+   Before a contractual check, audit the IDS semantically with the buildingSMART IDS
+   Audit Tool (to write or fix the IDS, see `ids-authoring`).
 2. Confirm the IFC schema matches the specifications' `ifcVersion` (`IFC2X3`, `IFC4`,
-   `IFC4X3_ADD2`). A mismatch makes specifications fail or be skipped.
+   `IFC4X3_ADD2`). An IFC4X3 model checked against specifications declared only for
+   `IFC4` fails them; with `--filter-version` they are skipped instead (`[SKIP]` in the
+   summary), which reads as "nothing to check", not as a pass. Ask for an IDS that lists
+   the delivered schema.
 3. Run the validation and report per specification: pass rate and the first failing
    elements with GlobalIds.
 4. Translate failures into authoring-tool actions. Example: "Pset_WallCommon.FireRating
@@ -74,16 +86,26 @@ finds the wall without `Pset_WallCommon.FireRating`.
   before comparing. Never rewrite the IDS in mm: if 0.2 m fails on a mm model, check the
   property's unit. Source: [IDS user manual, units](https://github.com/buildingSMART/IDS/blob/development/Documentation/UserManual/units.md).
 - Booleans are uppercase `TRUE`/`FALSE`; lower case fails in conformant checkers even
-  where IfcTester accepts it.
+  where IfcTester accepts it (consistent with the IDS test cases quoted by the OSArch
+  community; the IDS documentation page was not reachable on 2026-12-17).
 - Property facets match values on the element *and* inherited from its type, so a value
   on the type passes every occurrence.
 - `--bcf` gives random topic GUIDs, so every round creates new topics. For tracked rounds
   write `--issues` and build the BCF with `bcf-workflow`.
-- IfcTester loads the full model into memory; allow about 5-10x the file size.
+- IfcTester loads the full model into memory; allow several times the file size
+  (an estimate of 5-10x, not measured).
+- The same IDS runs in other checkers (ifcnext, IFClite); use one to cross-check an
+  unexpected IfcTester result: see the data `ifc` skill, `references/ifc-engines.md`.
 
-## Other engines
+## Limits
 
-The same IDS file runs in other checkers. Command-line alternatives: `ifcnext validate
-model.ifc --rules requirements.ids` (ifcnext) and `ifc-lite ids model.ifc requirements.ids`
-(IFClite); command syntax unverified, check each tool's `--help`. Use one to cross-check an unexpected result from IfcTester; see the data
-`ifc` skill, `references/ifc-engines.md`.
+* IDS 1.0 checks one element at a time against its own attributes, properties,
+  classification, material and `partOf` relations. It cannot check geometry, clearances,
+  counts across elements, a comparison between two properties, or that a quantity
+  matches the shape: use `clash-detection`, `model-health-check` or a script for those.
+* A pass means "the information is present and well-formed", not "the information is
+  right": a FireRating of `REI 60` on a wall that needs 120 passes a pattern facet.
+* IfcTester follows the IDS test cases of buildingSMART; other certified checkers can
+  differ on edge cases (case of booleans, inherited type properties). When the contract
+  names a checker, the contract's checker decides.
+* `--bcf` topics are not stable across rounds (see the options table).
