@@ -1,0 +1,48 @@
+{
+  "skill": "bim-data-analysis",
+  "should_trigger": [
+    "Chart element counts per IFC class and storey from project.sqlite",
+    "Make a completeness heatmap for Pset_WallCommon as a PNG",
+    "Analyse the model data in Polars and give me a bar chart",
+    "Plot open clashes per week from the tracker history in matplotlib",
+    "Load the sqlite-bim CSV export into a Jupyter notebook and summarise quantities",
+    "Seaborn throws 'Data source must be a DataFrame' on my Polars frame",
+    "Graph added and removed elements between v1.sqlite and v2.sqlite",
+    "Histogram of room areas from the IFC export, in m2",
+    "Use pandas or Polars to find which properties are least filled per class"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write a SQL query that counts walls per storey in the SQLite file",
+      "better": "sqlite-bim"
+    },
+    {
+      "query": "Review what changed in the consultant's revised IFC",
+      "better": "model-diff"
+    },
+    {
+      "query": "Build a Power BI dashboard on clash trends",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Analyse 300 project models nightly on a Spark cluster",
+      "better": "databricks-bim"
+    },
+    {
+      "query": "Convert the IFC files into a SQLite database",
+      "better": "sqlite-bim"
+    },
+    {
+      "query": "Draw a flowchart of our coordination process",
+      "better": "diagrams"
+    },
+    {
+      "query": "Design an Excel workbook with formulas for the cost plan",
+      "better": "spreadsheet-builder"
+    },
+    {
+      "query": "Check the model's information completeness against the LOIN list",
+      "better": "parameter-completeness"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "skill": "naming-convention-check",
+  "should_trigger": [
+    "Check element and type names in model.ifc against our naming rules",
+    "Do the room numbers and level names in the IFC follow the BEP?",
+    "Validate the IFC file name against the ISO 19650 container naming",
+    "Run check_names.py with our rules JSON and output issues",
+    "Which wall types don't match WAL-EXT-200 style names?",
+    "Turn the BEP naming table into regex rules and check the model",
+    "Are there duplicate space names in this IFC?",
+    "Check BEP naming compliance for the structural model's types",
+    "Our Revit export names everything Family:Type:ID, find all the bad names"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "What should the originator code be in our ISO 19650 file names?",
+      "better": "naming-convention"
+    },
+    {
+      "query": "Generate container names for the drawing register",
+      "better": "naming-convention"
+    },
+    {
+      "query": "Check the model against the IDS file",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Which elements are missing FireRating?",
+      "better": "parameter-completeness"
+    },
+    {
+      "query": "Check the issue folder files against the document register",
+      "better": "transmittal"
+    },
+    {
+      "query": "Audit the IFC for orphans and duplicate GUIDs",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Set up a Revit template with view naming standards",
+      "better": "template-setup"
+    },
+    {
+      "query": "Which Uniclass code applies to an internal partition?",
+      "better": "uniclass-omniclass"
+    }
+  ]
+}

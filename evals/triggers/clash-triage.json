@@ -1,0 +1,48 @@
+{
+  "skill": "clash-triage",
+  "should_trigger": [
+    "This clash report is too long to act on, group it into real issues",
+    "Who should fix each of these clashes? Ducts vs beams mostly",
+    "Prioritise clashes.json by severity and assign the responsible discipline",
+    "One beam is hit by twelve ducts, I want that as one issue",
+    "Group the clashes by grid cell for an area-based review",
+    "Run triage_clashes.py with our project rank rules",
+    "Prepare the Navisworks clash results for BCF: grouped, with owners",
+    "Set severity from penetration depth and give me a summary per discipline",
+    "Clash results from the IFC run: annotate each with owner and severity, no grouping"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Run a hard clash test between MEP and structure IFC files",
+      "better": "clash-detection"
+    },
+    {
+      "query": "What clash tolerances should the BEP set for pipes vs walls?",
+      "better": "clash-matrix"
+    },
+    {
+      "query": "Write the triaged issues into a .bcfzip for the designers",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Set up clash groups and statuses inside Navisworks Clash Detective",
+      "better": "navisworks-clash"
+    },
+    {
+      "query": "Update the clash tracker spreadsheet before the meeting",
+      "better": "coordination-meeting"
+    },
+    {
+      "query": "Write an RFI about the beam level conflicting with the duct route",
+      "better": "rfi-writer"
+    },
+    {
+      "query": "Combine model health, IDS and naming results into one QA report",
+      "better": "qaqc-report"
+    },
+    {
+      "query": "Plot open clashes per week as a line chart in Python",
+      "better": "bim-data-analysis"
+    }
+  ]
+}

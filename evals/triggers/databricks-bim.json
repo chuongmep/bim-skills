@@ -1,0 +1,48 @@
+{
+  "skill": "databricks-bim",
+  "should_trigger": [
+    "Set up a Databricks pipeline that parses IFC files from all our projects nightly",
+    "Design bronze, silver and gold tables for BIM elements and properties in Unity Catalog",
+    "Upload IFC models to a Databricks volume with the CLI",
+    "Write a databricks.yml bundle with an ifcopenshell parse task and a Lakeflow pipeline",
+    "Company-wide BIM data platform on Databricks: where do I start?",
+    "Auto Loader with read_files for the parsed IFC Parquet exports",
+    "Serve gold completeness tables to Power BI through a SQL warehouse",
+    "databricks schemas create fails, what's the argument order?",
+    "Analyse quantities across 50 projects and every revision on Databricks"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Turn one IFC model into a SQLite file on my laptop",
+      "better": "sqlite-bim"
+    },
+    {
+      "query": "Plot element counts per storey in a notebook with Polars",
+      "better": "bim-data-analysis"
+    },
+    {
+      "query": "Design the pages and DAX of a Power BI report on clashes",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Set up CI/CD with GitHub Actions for our internal tools",
+      "better": "devops-ci-cd"
+    },
+    {
+      "query": "How do I query an IFC model with IfcOpenShell?",
+      "better": "ifc"
+    },
+    {
+      "query": "Send Revit data to Speckle and read it in Python",
+      "better": "speckle"
+    },
+    {
+      "query": "Design a digital twin architecture for building operations",
+      "better": "digital-twin-architecture"
+    },
+    {
+      "query": "Write a SQL query for completeness per class in SQLite",
+      "better": "sqlite-bim"
+    }
+  ]
+}

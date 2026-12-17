@@ -1,0 +1,48 @@
+{
+  "skill": "model-diff",
+  "should_trigger": [
+    "What changed between arch_v03.ifc and arch_v04.ifc?",
+    "Compare the consultant's revised model with the last accepted one",
+    "List added, removed and moved elements between two IFC exports",
+    "Did the structural engineer actually address our comments in the new model?",
+    "Diff two versions of the MEP IFC and output issues JSON",
+    "Almost every element shows as new after the re-export, why?",
+    "Which walls and doors changed properties between issue P02 and P03?",
+    "Report changes per class before we accept the new model into the federation",
+    "Check whether wall thicknesses changed between these two model versions"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Find clashes between the new architectural and MEP models",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Run a full health check on the revised model",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Chart element counts per storey from the SQLite export",
+      "better": "bim-data-analysis"
+    },
+    {
+      "query": "Compare model data across all our projects on Databricks",
+      "better": "databricks-bim"
+    },
+    {
+      "query": "What does the Revit model health dashboard show for warnings?",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "Write the transmittal for the revised model issue",
+      "better": "transmittal"
+    },
+    {
+      "query": "Compare the as-built scan with the design model",
+      "better": "as-built-verification"
+    },
+    {
+      "query": "Export a quantity takeoff of concrete volumes from the IFC",
+      "better": "quantity-takeoff"
+    }
+  ]
+}

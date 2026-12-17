@@ -1,0 +1,48 @@
+{
+  "skill": "ids-validation",
+  "should_trigger": [
+    "Check model.ifc against requirements.ids",
+    "Does this IFC meet the client's IDS? Give me a pass rate per specification",
+    "Validate our .ids file itself against the official schema",
+    "Run IfcTester on the architecture model and make an HTML report",
+    "Which elements fail the fire rating requirement in the IDS?",
+    "Check if the model meets the EIR information requirements in this IDS file",
+    "Produce IDS compliance results as issues JSON for the QA report",
+    "IDS check says everything fails on our mm model, why?",
+    "Validate the MEP model against the appointing party's Information Delivery Specification"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write an IDS file from our LOIN table",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Fix the pattern restriction in this IDS so it accepts REI 60",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Check property completeness against our JSON checklist",
+      "better": "parameter-completeness"
+    },
+    {
+      "query": "Check that type names follow the BEP naming rules",
+      "better": "naming-convention-check"
+    },
+    {
+      "query": "Audit this IFC for missing geometry and proxies",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Write the EIR for a new hospital appointment",
+      "better": "eir-air-oir"
+    },
+    {
+      "query": "Convert the QA issues to BCF topics for the architect",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Explain how Pset_WallCommon is structured in IFC",
+      "better": "ifc"
+    }
+  ]
+}

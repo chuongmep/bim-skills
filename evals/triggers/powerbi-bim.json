@@ -1,0 +1,48 @@
+{
+  "skill": "powerbi-bim",
+  "should_trigger": [
+    "Build a Power BI dashboard on our clash and issue tracking",
+    "DAX measure for property completeness % by class",
+    "Which data source should Power BI use for weekly IFC exports so refresh works online?",
+    "Load bim-skills issues JSON files into Power BI with Power Query",
+    "Star schema for elements, properties and quantities in Power BI",
+    "Closed clashes per week measure with USERELATIONSHIP on the tracker",
+    "Power BI report of QA scores and quantities from the sqlite-bim CSVs",
+    "Connect Power BI to the Databricks gold tables for a BIM KPI dashboard",
+    "Our SQLite-based report won't refresh in the Power BI service"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Export the IFC models to SQLite and CSV",
+      "better": "sqlite-bim"
+    },
+    {
+      "query": "Set up the Databricks pipeline that builds the gold tables",
+      "better": "databricks-bim"
+    },
+    {
+      "query": "Plot a completeness heatmap in Python with seaborn",
+      "better": "bim-data-analysis"
+    },
+    {
+      "query": "Build an Excel workbook template for the cost report",
+      "better": "spreadsheet-builder"
+    },
+    {
+      "query": "Update the clash tracker after this week's run",
+      "better": "coordination-meeting"
+    },
+    {
+      "query": "Receive a Speckle model in Python and walk its objects",
+      "better": "speckle"
+    },
+    {
+      "query": "Design a UI for our internal web app",
+      "better": "ui-ux-design"
+    },
+    {
+      "query": "Merge the QA outputs into a scored HTML report",
+      "better": "qaqc-report"
+    }
+  ]
+}

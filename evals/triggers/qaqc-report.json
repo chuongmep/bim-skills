@@ -1,0 +1,47 @@
+{
+  "skill": "qaqc-report",
+  "should_trigger": [
+    "Combine the health, IDS, naming and completeness outputs into one QA report",
+    "Give me a model quality score for this submission",
+    "Make a QA/QC report in HTML for the client",
+    "Merge these issues JSON files and fail if there is any critical issue",
+    "Write a model audit report summary for the submission review",
+    "Run build_report.py on out/*.json with a title and project code",
+    "How did the model QA score change since the last submission?",
+    "One scored report from all the check outputs, Markdown please"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Run the health check on model.ifc",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Validate the model against requirements.ids",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Group and assign these clash results",
+      "better": "clash-triage"
+    },
+    {
+      "query": "Check element names against the naming rules",
+      "better": "naming-convention-check"
+    },
+    {
+      "query": "Write a technical report on the façade options",
+      "better": "document-writer"
+    },
+    {
+      "query": "Build a Power BI page of QA scores over time",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Turn the merged QA issues into BCF topics",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Audit our Revit model for warnings before the deadline",
+      "better": "revit-model-health"
+    }
+  ]
+}

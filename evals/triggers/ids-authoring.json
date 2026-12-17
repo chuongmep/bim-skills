@@ -1,0 +1,48 @@
+{
+  "skill": "ids-authoring",
+  "should_trigger": [
+    "Write an IDS file from our LOIN table",
+    "Turn this property checklist into an .ids",
+    "Every external wall must have a fire rating like REI 60: write that as IDS",
+    "Fix this IDS, every element fails the IsExternal requirement",
+    "Explain what this IDS specification actually checks",
+    "Create an IDS with a classification facet for Uniclass Pr codes",
+    "Add a range restriction for wall thickness between 0.1 and 0.3 m to the IDS",
+    "Run ids_from_spec.py on requirements.json and check the XSD",
+    "Convert the EIR property requirements into a buildingSMART Information Delivery Specification"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Validate model.ifc against requirements.ids",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Check completeness with our JSON property checklist",
+      "better": "parameter-completeness"
+    },
+    {
+      "query": "Write the exchange information requirements for the client",
+      "better": "eir-air-oir"
+    },
+    {
+      "query": "Which standard Pset holds the U-value of a window?",
+      "better": "ifc"
+    },
+    {
+      "query": "Define the level of information need per stage",
+      "better": "lod-loin-guide"
+    },
+    {
+      "query": "Export issues from the IDS check to BCF",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Check room names in the IFC against the naming rules",
+      "better": "naming-convention-check"
+    },
+    {
+      "query": "Which Uniclass table should we use for products?",
+      "better": "uniclass-omniclass"
+    }
+  ]
+}
