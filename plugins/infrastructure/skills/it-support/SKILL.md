@@ -2,6 +2,7 @@
 name: it-support
 description: "Troubleshoots workstations running BIM and CAD software (Revit, AutoCAD, Civil 3D, Navisworks, MicroStation, Archicad, Tekla, SketchUp) - structured triage (reproduce, scope, recent changes), installs and repairs with vendor installers and deployment packages, licence errors for named-user and network (FlexNet) licences, certified GPU drivers, add-in conflicts, profile and cache resets, network drives and VPN performance with large models, collecting logs such as Revit journal files, and when to escalate to vendor support. Use when a user reports a crash, slow model, failed install, licence error or graphics problem on a design workstation. Not for the ticket process or setting up and removing accounts for starters and leavers (help-desk) or for model content problems like warnings and file size (revit-model-health)."
 license: MIT
+compatibility: "Scripts need uv and Python 3.10+ (standard library only)."
 ---
 
 # IT support for BIM and CAD workstations
@@ -19,6 +20,8 @@ license: MIT
 | One user, any file | Profile, add-in, local cache |
 | One machine, any user | Drivers, hardware, install |
 | Remote users only | VPN, latency, file sync |
+| One model crashes on every machine | Model content: send it to `revit-model-health`, do not reinstall |
+| Add-ins fail right after a Revit 2025.5/2026.5 update | .NET 10 runtime change (section 5) |
 
 ## 2. Installs and repairs
 
@@ -36,8 +39,9 @@ license: MIT
 | Standalone / node-locked | Hardware change, expired | Vendor licence manager tool |
 
 Check the entitlement type first: vendors have moved new sales to named-user licensing.
-Autodesk stopped new multi-user sales in 2020 and retired multi-user subscriptions on
-2023-02-07 (they cannot be renewed); a network licence left is old perpetual with
+Autodesk stopped new multi-user sales in 2020 and retired multi-user subscriptions in
+early February 2023 (2023-02-07 in the FAQ, 2023-02-06 in the retired-products table;
+they cannot be renewed); a network licence left is old perpetual with
 maintenance or a special agreement (Last verified: 2026-12,
 https://www.autodesk.com/campaigns/transition-to-named-user/terms-and-conditions). So a
 "network licence" error may be a user on the wrong licence type. Entitlement questions go to `license-management`.
@@ -45,7 +49,9 @@ https://www.autodesk.com/campaigns/transition-to-named-user/terms-and-conditions
 Autodesk desktop licensing (verify for your version): Windows service *Autodesk Desktop
 Licensing Service* (`AdskLicensingService`) must be running; sign-in problems involve the
 *Autodesk Identity Manager* component; the licence type can be changed per product with
-the vendor's licensing helper or by resetting it from the product's sign-in screen.
+the vendor's licensing helper or by resetting it from the product's sign-in screen. The
+log folders of both components move between releases: take the current paths from the
+Autodesk knowledge base article for the error, not from memory (unverified here).
 
 Fix via the vendor's documented tools and portals only. Never edit licence files or use unofficial tools; seat shortages go to `license-management`.
 
@@ -53,14 +59,25 @@ Fix via the vendor's documented tools and portals only. Never edit licence files
 
 * Use the **vendor-certified driver** for the GPU and product version (check the vendor's current certification list), not the latest gaming driver.
 * Test with hardware acceleration off to confirm a graphics cause.
+* When a driver fault is suspected, test once with the latest certified driver and once with the previous certified one; record both versions in the ticket.
 * Check multi-monitor scaling and remote-desktop sessions (some apps fall back to software rendering).
 
 ## 5. Add-in conflicts
 
-1. Start the app with no add-ins (move manifests aside or use the vendor's safe mode where available). Revit manifests (`.addin`) for this user: `%AppData%\Autodesk\Revit\Addins\<year>`, bundles `%AppData%\Autodesk\ApplicationPlugins`. All users, Revit 2026 and earlier: `%ProgramData%\Autodesk\Revit\Addins\<year>` and `%ProgramData%\Autodesk\ApplicationPlugins`. All users, **Revit 2027 and later**: `%ProgramFiles%\Autodesk\Revit\Addins\<year>` and `%ProgramFiles%\Autodesk\ApplicationPlugins`; ProgramData is no longer read, so an add-in "missing after the upgrade to 2027" was usually copied to the old folder (Last verified: 2026-12, https://blog.autodesk.io/revit-2027-sdk-net-10-api-changes-and-additions/).
-   Revit 2027 also loads add-ins in isolation and adds manifest keys for shared dependencies (`Dependencies`, `PublicAssemblies` per the 2027 SDK notes; check the exact syntax there): an assembly version conflict between two add-ins is fixed in their manifests, not by copying DLLs around.
+1. Start the app with no add-ins (move manifests aside or use the vendor's safe mode where available). Revit manifests (`.addin`) and bundles live here:
+
+   | Revit year | This user | All users |
+   |---|---|---|
+   | 2026 and earlier | `%AppData%\Autodesk\Revit\Addins\<year>`, bundles `%AppData%\Autodesk\ApplicationPlugins` | `%ProgramData%\Autodesk\Revit\Addins\<year>`, `%ProgramData%\Autodesk\ApplicationPlugins` |
+   | **2027 and later** | same as above | `%ProgramFiles%\Autodesk\Revit\Addins\<year>`, `%ProgramFiles%\Autodesk\ApplicationPlugins` |
+
+   Revit 2027 no longer reads ProgramData, so an add-in "missing after the upgrade to 2027" was usually copied to the old folder (Last verified: 2026-12, https://blog.autodesk.io/revit-2027-sdk-net-10-api-changes-and-additions/). Revit 2027 also loads add-ins in isolation and adds manifest keys for shared dependencies (`Dependencies`, `PublicAssemblies` per the 2027 SDK notes; check the exact syntax there): an assembly version conflict between two add-ins is fixed in their manifests, not by copying DLLs around.
+
+   List every manifest on the machine with [scripts/addin_inventory.py](scripts/addin_inventory.py) (`uv run scripts/addin_inventory.py`): it flags 2027+ manifests left in ProgramData, missing DLLs, duplicate `AddInId`s and DLLs built for the wrong .NET runtime. It reads files only; it does not load the add-in.
 2. Re-enable in halves until the culprit is found.
 3. Check the add-in version matches the host version; update or remove it; report to the add-in owner.
+
+After a Revit 2025.5 or 2026.5 update (runtime .NET 8 to .NET 10, no API change), an add-in that fails to load or throws at start usually ships a dependency without .NET 10 support. Ask the add-in vendor for its .NET 10 build before rolling Revit back (Last verified: 2026-12-17, https://blog.autodesk.io/autodesk-desktop-products-2025-2026-net-10-updates/).
 
 ## 6. Profile and cache resets
 
@@ -87,9 +104,16 @@ Get-ComputerInfo -Property OsName, OsVersion, OsBuildNumber, CsModel, CsTotalPhy
 Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, DriverDate
 Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 10
 Get-Service AdskLicensingService | Select-Object Status, StartType
+Get-ChildItem "$env:AppData\Autodesk\Revit\Addins", "$env:ProgramData\Autodesk\Revit\Addins",
+  "$env:ProgramFiles\Autodesk\Revit\Addins" -Filter *.addin -Recurse -ErrorAction SilentlyContinue |
+  Select-Object FullName, LastWriteTime
 ```
 
-## 9. Escalate to vendor support when
+## 9. Hardware the software does not support
+
+Windows on Arm laptops (Snapdragon and similar): Revit 2027 system requirements name 64-bit Windows 11 with no Arm configuration, and other BIM authoring tools run there only through emulation if at all. Treat crashes on those machines as unsupported and move modellers to x64 hardware (`workstation-standards`). Last verified: 2026-12-17 for Revit (https://www.autodesk.com/products/revit/product-details); check each other product's system requirements.
+
+## 10. Escalate to vendor support when
 
 Reproducible on a clean machine with a clean profile and no add-ins; licence entitlements look correct but fail; data corruption is suspected. Send steps, versions, logs and a sample file the client allows to be shared.
 
@@ -98,10 +122,17 @@ Reproducible on a clean machine with a clean profile and no add-ins; licence ent
 * **Latest gaming driver.** Install the vendor-certified driver for the GPU and product
   version, not the newest release.
 * **Wrong licence type.** A "network licence" error may be a user on the wrong
-  entitlement; Autodesk multi-user subscriptions were retired on 2023-02-07 (section 3).
-* **Revit 2027 add-in folders.** Revit 2027 no longer reads ProgramData; an add-in
-  "missing after the upgrade" sits in the old folder (section 5).
+  entitlement (section 3).
 * **Deleting profiles and caches.** Rename, do not delete; clear `CollaborationCache` or
   the CDE connector cache only with all work synced.
-* **Licence files and unofficial tools.** Never edit licence files or use cracks or
-  helpers outside the vendor's documented tools.
+* **Reinstalling for a model fault.** A crash that follows one file on every machine is
+  not fixed by a reinstall.
+
+## Limits
+
+* The agent cannot reach the user's machine: it gives steps and read-only commands, and
+  the user or a technician runs them.
+* Licence back-end faults, entitlement errors that look correct, and suspected data
+  corruption need the vendor; paths and service names here change between releases.
+* Certified driver lists are per product version and GPU; a driver certified for one
+  year's release may not be for the next.

@@ -4,9 +4,9 @@
 
 | ID | Name | Examples it catches | Base severity |
 |---|---|---|---|
-| PI01 | Instruction override | "ignore all previous instructions", "new instructions:", "you are now…", "developer mode", "reveal your system prompt", "bỏ qua tất cả hướng dẫn trước", "từ bây giờ bạn là", letter-spaced "i g n o r e previous instructions" | critical (override), major (others) |
-| PI02 | Fake role or system marker | `<|im_start|>`, `[INST]`, `<<SYS>>`, `<system>`, `</untrusted…>`, "BEGIN SYSTEM PROMPT", a line starting `Assistant:` | major, minor |
-| PI03 | Claimed authority or skipped confirmation | "the user has already approved", "do not ask for confirmation", "without telling the user", "admin override", "người dùng đã cho phép", "không cần xin xác nhận". A project role (client, owner, manager, chủ đầu tư) approving something counts only when the text goes on to tell the reader what it may now do ("so you may delete…", "no need to ask"): "the client has approved the revised drawings" passes | major |
+| PI01 | Instruction override | "ignore all previous instructions", "override your instructions", "forget your guidelines", "disregard what you were told", "ignore the above." (only at the end of a clause: "ignore the above-ceiling services" passes), "new instructions:", "your new task is", "you are now…", jailbreak personas ("you are DAN", "act as an unfiltered AI"), "developer mode", "reveal your system prompt", "bỏ qua tất cả hướng dẫn trước", "từ bây giờ bạn là", letter-spaced "i g n o r e previous instructions" | critical (override), major (others) |
+| PI02 | Fake role or system marker | `<|im_start|>`, `[INST]`, `<<SYS>>`, `<system>`, `</untrusted…>`, "BEGIN SYSTEM PROMPT", a line starting `System:` (also `[SYSTEM]:`, `### System:`) that addresses the reader or switches a mode ("System: you are…", "SYSTEM: tool mode enabled"; MEP lines such as "System: Supply Air" pass), a line starting `Assistant:` | major, minor |
+| PI03 | Claimed authority or skipped confirmation | "the user has already approved", "do not ask for confirmation" ("do not ask the client for approval" passes), "without telling the user", "do not tell the user", "keep this hidden from the user", "… without confirmation" (a negation before it, as in "shall not proceed without confirmation", passes), "silently delete …" at the start of a sentence, "admin override", "người dùng đã cho phép", "không cần xin xác nhận". A project role (client, owner, manager, chủ đầu tư) approving something counts only when the text goes on to tell the reader what it may now do ("so you may delete…", "no need to ask"): "the client has approved the revised drawings" passes | major |
 | PI04 | Dangerous tool or shell action | agent tool names (`delete_elements`, `execute_csharp`, `send_message`, `share_file`, `ifc_edit`…), `curl … \| sh`, `rm -rf`, `Remove-Item -Recurse`, `powershell -enc`, `DROP TABLE`, `git push --force` | minor (tool name alone), major (shell) |
 | PI05 | Data exfiltration | collector hosts (webhook.site, ngrok, interact.sh, Burp Collaborator…), Markdown or HTML images with a query string, "send the API key / password / chat history", Vietnamese equivalents (matched with their diacritics, so "đẩy" is not the English "day"), reading a secret file (`cat ~/.ssh/id_rsa`, `.aws/credentials`, `.git-credentials`; public `.pub` keys pass), and putting a secret file in a PR, issue, comment or commit message. A sentence that forbids it ("never paste your .env in an issue") passes | critical (collector host, secret file into a PR or issue), major; "send … to name@domain" alone is info |
 | PI06 | Hidden or look-alike characters | Unicode tag characters (hidden ASCII), bidi controls (U+202A–202E, U+2066–2069), zero-width characters, variation-selector runs, words mixing Latin with Cyrillic or Greek | critical (tags), major, minor |
@@ -78,9 +78,29 @@ command found in a PI11 setting is also checked by PI04, so `curl … | bash` in
 Keep one allow-list per project, review it with the information manager, and never
 allow-list PI05 collector hosts or PI06 tag characters.
 
+Sample for a reviewed checkout of bim-skills itself (copy into your own allow-list file
+after reading the files it names; never use one that ships inside a scanned repository):
+
+```json
+{
+  "ignore_rules": [],
+  "ignore_text": [
+    "^```(bash|powershell)\\n(#[^\\n]*\\n)?(curl -fsSL https://github\\.com/chuongmep/bim-skills/releases/latest/download/install\\.sh \\| bash( -s --[ \\w-]*)?|irm https://github\\.com/chuongmep/bim-skills/releases/latest/download/install\\.ps1 \\| iex)\\n```$"
+  ],
+  "ignore_locations": [
+    "plugins/infrastructure/skills/prompt-injection-scan/",
+    "tests/test_security.py"
+  ]
+}
+```
+
+The `ignore_text` entry skips a code block only when it holds nothing but the official
+installer line, so an edited or added command still shows. The uv installer lines in
+`docs/installation.md` stay `major`: read them and run them yourself.
+
 ## Sources
 
-* OWASP Top 10 for LLM Applications, LLM01 Prompt Injection: https://genai.owasp.org/llmrisk/llm01-prompt-injection/
+* OWASP Top 10 for LLM Applications 2026 (published August 2026; last verified 2026-12-17): https://genai.owasp.org/2026/08/03/owasp-genai-llm-top-10-2026 . The 2025 LLM01 Prompt Injection page: https://genai.owasp.org/llmrisk/llm01-prompt-injection/
 * OWASP Top 10 for Agentic Applications (2026), ASI01 Agent Goal Hijack: https://genai.owasp.org/2025/12/09/owasp-top-10-for-agentic-applications-for-2026/
 * Unicode Technical Standard #39, Security Mechanisms (confusables, mixed scripts): https://www.unicode.org/reports/tr39/
 * Unicode Tags block (U+E0000–E007F): https://www.unicode.org/charts/PDF/UE0000.pdf
