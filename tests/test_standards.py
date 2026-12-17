@@ -782,3 +782,85 @@ def test_midp_forecast_and_kpis(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "md"]) == 1
     out = capsys.readouterr().out
     assert "Delivered: 2/4 (50 %)" in out and "on time: 1/2 (50 %)" in out
+
+
+# --- uniclass-omniclass: review v0.9.1 -------------------------------------------------
+
+
+def test_apply_warns_on_unknown_ifc_class(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mapping = _write_mapping(
+        tmp_path / "m.csv", ["IfcWal,,EF_25_10,Walls,Uniclass 2015", "IfcSlab,,EF_30_20,Floors,Uniclass 2015"]
+    )
+    out = tmp_path / "o.ifc"
+    assert classify.main(["apply", str(sample_ifc), "--mapping", str(mapping), "--output", str(out)]) == 0
+    err = capsys.readouterr().err
+    assert "unknown IFC class 'IfcWal'" in err
+    assert "matched no element" in err
+
+
+def test_apply_rejects_malformed_uniclass_codes(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mapping = _write_mapping(
+        tmp_path / "m.csv", ["IfcSlab,,ef_30_20,Floors,Uniclass", "IfcWall,,X-100,Walls,Company"]
+    )
+    out = tmp_path / "o.ifc"
+    assert classify.main(["apply", str(sample_ifc), "--mapping", str(mapping), "--output", str(out)]) == 2
+    err = capsys.readouterr().err
+    assert "ef_30_20" in err and "X-100" not in err
+    assert not out.exists()
+
+
+def test_apply_warns_on_two_uniclass_system_names(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mapping = _write_mapping(
+        tmp_path / "m.csv", ["IfcSlab,,EF_30_20,Floors,Uniclass", "IfcWall,,EF_25_10,Walls,Uniclass 2015"]
+    )
+    out = tmp_path / "o.ifc"
+    assert classify.main(["apply", str(sample_ifc), "--mapping", str(mapping), "--output", str(out)]) == 0
+    assert "Uniclass systems" in capsys.readouterr().err
+
+
+def test_apply_warns_on_table_and_class_mismatch(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mapping = _write_mapping(tmp_path / "m.csv", ["IfcWall,,SL_20_15,Rooms,Uniclass 2015"])
+    out = tmp_path / "o.ifc"
+    assert classify.main(["apply", str(sample_ifc), "--mapping", str(mapping), "--output", str(out)]) == 0
+    assert "SL code on IfcWall" in capsys.readouterr().err
+
+
+def test_apply_dry_run_reports_hits_per_row(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "o.ifc"
+    assert classify.main(["apply", str(sample_ifc), "--mapping", str(MAPPING), "--dry-run"]) == 0
+    captured = capsys.readouterr()
+    assert not out.exists()
+    assert "row 2" in captured.out and "EF_25_10_25" in captured.out
+    assert "dry run" in captured.err
+
+
+def test_apply_writes_location_column(sample_ifc: Path, tmp_path: Path) -> None:
+    path = tmp_path / "m.csv"
+    path.write_text(
+        "ifc_class,name_pattern,code,title,system,location\n"
+        "IfcSlab,,EF_30_20,Floors,Uniclass 2015,https://identifier.buildingsmart.org/uri/nbs/uniclass2015/1/class/EF_30_20\n",
+        encoding="utf-8",
+    )
+    model = ifcopenshell.open(str(sample_ifc))
+    classify.apply_mapping(model, classify.read_mapping(path))
+    (ref,) = model.by_type("IfcClassificationReference")
+    assert ref.Location.endswith("/EF_30_20")
+
+
+def test_list_issues_format(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert classify.main(["list", str(sample_ifc), "--format", "issues"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["schema"] == "bim-skills/issues@1"
+    issue = report["issues"][0]
+    assert issue["category"] == "classification" and len(issue["data"]["key"]) == 12
+    assert issue["elements"][0]["guid"]

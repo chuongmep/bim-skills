@@ -3,7 +3,7 @@
 ## Entities
 
 ```
-IfcClassification                       (the system: Name "Uniclass 2015", Edition, Source, Location)
+IfcClassification                       (the system: Name "Uniclass" or "Uniclass 2015", Edition, Source, Location)
   ^ ReferencedSource
 IfcClassificationReference              (one code: Identification "EF_25_10", Name "Walls")
   ^ RelatingClassification
@@ -54,13 +54,20 @@ model.write("model-classified.ifc")
 
 | Tool | Where the code lives | IFC export |
 |---|---|---|
-| Revit | `Assembly Code`, `OmniClass Number`, or `Classification.Uniclass.*` shared parameters | IFC exporter "Classification settings" maps a parameter to IfcClassificationReference |
+| Revit | Type parameter `ClassificationCode` (more systems: `ClassificationCode(2)`, `(3)` ...), or `Assembly Code` / `OmniClass Number` | Value `Code:Title`, e.g. `Ss_25_10_32:Framed wall structure systems`; the exporter splits it into code and name. Set the system name, edition and source in IFC export setup > Property Sets > Classification Settings |
 | Archicad | Classification Manager (load Uniclass/OmniClass XML) | Exported automatically per classification system |
 | Bonsai (BlenderBIM) | Classification panel, loads the buildingSMART Data Dictionary or a library | Native IFC |
 | Tekla | User-defined attributes mapped in IFC property set config | Via export settings |
 
+Revit notes (OSArch wiki and NBS guidance, checked 2026-12-17; community documentation,
+not Autodesk's): if the code itself contains a colon, the title part is required. Values
+written by Autodesk's Classification Manager add-in use `[SystemName]Code:Title`. Two
+parameters exported under the same system name end up as one system in the IFC, so give
+each `ClassificationCode(n)` its own system.
+
 ## buildingSMART Data Dictionary (bSDD)
 
-Uniclass 2015 and other systems are published on bSDD. Linking references to bSDD URIs
+Uniclass and other systems are published on bSDD. Linking references to bSDD URIs
 (`IfcClassificationReference.Location`) makes the code machine-resolvable; IDS files can
-require a classification by system and value.
+require a classification by system and value. The `location` column of the mapping CSV
+writes the URI.
