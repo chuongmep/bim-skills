@@ -70,7 +70,7 @@ goes to stderr.
   This is the "touching/collision" test that Navisworks and Solibri users expect next to
   hard and clearance.
 * Clearance results for pairs that are already hard clashes are dropped (one finding per
-  pair). Pass `--keep-overlaps` to keep both.
+  pair). Add `--keep-overlaps` to keep both.
 * Duplicates are detected by bounding box, not by the clash engine. In issues JSON they have category
   `geometry`, like `model-health-check` H05. H05 is the check for one model; use
   `--mode duplicates` across a federation (double-loaded links). Pass only one of them to

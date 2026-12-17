@@ -12,4 +12,4 @@ Operations and facility management with BIM: COBie handover, FM asset registers 
 | [brick-haystack](skills/brick-haystack/SKILL.md) | Brick (1.4 / REC), Haystack and 223P, IFC to Brick, points, SHACL and SPARQL | `ifc_to_brick.py` |
 | [space-management](skills/space-management/SKILL.md) | Measurement standards, space inventory and checks from IFC, CAFM, utilisation, moves | `space_inventory.py` |
 
-Install: `/plugin install bim-operations@bim-skills`.
+Install: `/plugin install operations@chuongmep-aec-skills`.

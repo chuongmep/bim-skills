@@ -30,7 +30,7 @@ change: key, validate, diff, write, verify.
   with `[RO]` (`Area [m2] [RO]`) so `excel_diff.py` flags edits to them. Keep the
   parameter identity (BuiltInParameter, shared GUID) on a separate sheet without the key
   column (the diff skips it), not in a hidden row under the header, which would be read
-  as data. Pass `--header-row` if the header is not row 1.
+  as data. Add `--header-row` if the header is not row 1.
 * Lock the key and read-only columns (sheet protection), grey them out; data validation
   lists for parameters with fixed values (fire rating, Yes/No, phase).
 * Design rules for the workbook itself: `spreadsheet-builder`.

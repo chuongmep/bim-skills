@@ -10,4 +10,4 @@ Marketing for any organisation: marketing plans, content and case studies, video
 | [programmatic-video](skills/programmatic-video/SKILL.md) | Makes videos and animated GIFs with code for data-driven or repeatable output, with a batch render script |
 | [video-production](skills/video-production/SKILL.md) | Plans and makes marketing and explainer videos |
 
-Install: `/plugin install bim-marketing@bim-skills`.
+Install: `/plugin install marketing@chuongmep-aec-skills`.

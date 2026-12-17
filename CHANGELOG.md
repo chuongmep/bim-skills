@@ -9,10 +9,12 @@ Fixes from the Claude plugin directory validation of 0.9.0.
 
 ### Changed
 
-* **Breaking:** every plugin name now starts with `bim-` (`bim-data`, `bim-coordination`, ...);
-  the generic names resembled other plugins in the directory. Folders are unchanged. Uninstall
-  the old plugins and install `bim-<group>@bim-skills`; commands are now `/bim-data:ifc-summary`,
-  `/bim-coordination:clash-run`, `/bim-coordination:qaqc-check` and `/bim-management:bep`.
+* **Breaking:** the marketplace is now named `chuongmep-aec-skills` (was `bim-skills`, which
+  the directory found too close to other names). Plugin names and commands are unchanged.
+  Remove the old marketplace, then `/plugin marketplace add chuongmep/bim-skills` and
+  `/plugin install <group>@chuongmep-aec-skills`.
+* "pass `--option`" in skills reads "add `--option`"; the directory scanner took "pass" for a
+  password.
 * Directory build: writes a root `.claude-plugin/marketplace.json` (one submission for all
   plugins), and bundles only Markdown, text, JSON and PNG files; CSV, XML, IDS and the
   CI workflow template are linked on GitHub like the scripts. It also checks the 500 KiB limit

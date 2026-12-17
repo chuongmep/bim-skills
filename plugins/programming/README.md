@@ -16,4 +16,4 @@ Each skill keeps a short `SKILL.md` (rules and routing) and loads details from i
 | [dynamo](skills/dynamo/SKILL.md) | Dynamo graphs, lacing, Python nodes and Dynamo Player | – |
 | [pyrevit](skills/pyrevit/SKILL.md) | pyRevit extensions, buttons, forms, output, hooks, team deployment and the Agent Runtime (MCP) | – |
 
-Install: `/plugin install bim-programming@bim-skills`.
+Install: `/plugin install programming@chuongmep-aec-skills`.

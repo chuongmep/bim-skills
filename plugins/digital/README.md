@@ -14,4 +14,4 @@ Digital transformation in AEC: digital strategy, innovation and AI use cases, LL
 | [technology-adoption](skills/technology-adoption/SKILL.md) | Rolls out a chosen tool, platform or standard across a firm so people actually use it | – |
 | [training-program](skills/training-program/SKILL.md) | Builds BIM and digital training programmes that change how people work | – |
 
-Install: `/plugin install bim-digital@bim-skills`.
+Install: `/plugin install digital@chuongmep-aec-skills`.

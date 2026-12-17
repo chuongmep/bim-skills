@@ -73,34 +73,34 @@ that checkout, which is handy while editing them.
 
 ### Claude Code
 
-Plugins are the native route: they add commands (`/bim-coordination:qaqc-check`) and agents
+Plugins are the native route: they add commands (`/coordination:qaqc-check`) and agents
 (`bim-auditor`) on top of the skills, and update with the marketplace.
 
 ```text
 /plugin marketplace add chuongmep/bim-skills
-/plugin install bim-modeling@bim-skills
-/plugin install bim-design@bim-skills
-/plugin install bim-planning@bim-skills
-/plugin install bim-management@bim-skills
-/plugin install bim-coordination@bim-skills
-/plugin install bim-data@bim-skills
-/plugin install bim-programming@bim-skills
-/plugin install bim-analysis@bim-skills
-/plugin install bim-construction@bim-skills
-/plugin install bim-operations@bim-skills
-/plugin install bim-civil@bim-skills
-/plugin install bim-infrastructure@bim-skills
-/plugin install bim-digital@bim-skills
-/plugin install bim-documents@bim-skills
-/plugin install bim-hr@bim-skills
-/plugin install bim-marketing@bim-skills
+/plugin install modeling@chuongmep-aec-skills
+/plugin install design@chuongmep-aec-skills
+/plugin install planning@chuongmep-aec-skills
+/plugin install management@chuongmep-aec-skills
+/plugin install coordination@chuongmep-aec-skills
+/plugin install data@chuongmep-aec-skills
+/plugin install programming@chuongmep-aec-skills
+/plugin install analysis@chuongmep-aec-skills
+/plugin install construction@chuongmep-aec-skills
+/plugin install operations@chuongmep-aec-skills
+/plugin install civil@chuongmep-aec-skills
+/plugin install infrastructure@chuongmep-aec-skills
+/plugin install digital@chuongmep-aec-skills
+/plugin install documents@chuongmep-aec-skills
+/plugin install hr@chuongmep-aec-skills
+/plugin install marketing@chuongmep-aec-skills
 ```
 
-Update later with `/plugin marketplace update bim-skills`, which refreshes the catalog,
-then `/plugin update bim-data@bim-skills` for each installed plugin, and restart Claude Code.
+Update later with `/plugin marketplace update chuongmep-aec-skills`, which refreshes the catalog,
+then `/plugin update data@chuongmep-aec-skills` for each installed plugin, and restart Claude Code.
 From a local clone:
 `/plugin marketplace add ./path/to/bim-skills`. Commands are namespaced by plugin, e.g.
-`/bim-data:ifc-summary model.ifc`, `/bim-coordination:clash-run arch.ifc mep.ifc`, `/bim-management:bep`.
+`/data:ifc-summary model.ifc`, `/coordination:clash-run arch.ifc mep.ifc`, `/management:bep`.
 
 Skills only (no commands or agents): installer with `--agent claude`, which writes to
 `~/.claude/skills/` (or `.claude/skills/` with `--project`). Check with `/skills`.
