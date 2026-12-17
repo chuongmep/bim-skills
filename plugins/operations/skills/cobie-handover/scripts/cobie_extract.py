@@ -17,6 +17,8 @@ other types are left blank and listed in Gaps (never a placeholder).
 
 The Attribute sheet lists the single-value properties of every Floor, Space, Type and
 Component (one row per property; Category and ExtIdentifier are the property set name).
+A Component row carries only the properties set on the occurrence: type properties stay on
+the Type row (COBie attributes are keyed on Name + SheetName + RowName).
 
 Durations (Pset_Warranty.WarrantyPeriod, Pset_ServiceLife.ServiceLifeDuration) are ISO
 8601 strings such as ``P5Y`` and are converted to years; a plain number is read as seconds
@@ -553,7 +555,10 @@ def attributes(model, sheets: dict[str, list[dict]], base: dict, authoring: str)
                 entity = model.by_guid(row["ExtIdentifier"])
             except (KeyError, RuntimeError):
                 continue
-            for pset_name, props in sorted(ue.get_psets(entity, psets_only=True).items()):
+            # A type's properties belong on its Type row only: get_psets inherits them by default,
+            # which would repeat every type property on each Component (one CMMS attribute per asset).
+            own = ue.get_psets(entity, psets_only=True, should_inherit=False)
+            for pset_name, props in sorted(own.items()):
                 for name, value in props.items():
                     if name == "id" or value in (None, "") or isinstance(value, (list, tuple, dict)):
                         continue

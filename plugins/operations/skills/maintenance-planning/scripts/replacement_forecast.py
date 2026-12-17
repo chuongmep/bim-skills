@@ -20,14 +20,25 @@ or a real rate with no escalation, not a mix. Columns (names configurable):
   expected_life     years (a number, or an ISO 8601 duration such as P20Y)
   replacement_cost  cost in today's money
 
+Numbers are read strictly: ``1234.5``, ``1,234.50`` and ``1 234.50`` are accepted; a value
+such as ``1.234,50`` or ``1,5`` is refused (never guessed) unless ``--decimal-comma`` says the
+file uses a decimal comma (then ``1.234,50`` and ``1,5`` are read and ``1,234.50`` is refused).
 Rows with missing or unreadable values are listed and left out (exit code 1).
-An asset already past its life is due in the first forecast year ("overdue").
+
+An asset already past its life is due in the first forecast year ("overdue");
+``--phase-overdue N`` spreads the overdue assets over the first N years instead (oldest due
+first, round robin), and each one's next replacement counts from its phased year.
+
+Discounting uses whole years with a start-of-year convention: an event in year Y is
+discounted (Y - start) years, so events in the start year are not discounted. Costs are in one
+currency (``--currency`` only labels the output); one escalation rate applies to every asset.
 
 Examples::
 
     uv run scripts/replacement_forecast.py assets.csv --start-year 2027 --years 30 --escalation 0.03
     uv run scripts/replacement_forecast.py assets.csv --format json --detail details.csv
     uv run scripts/replacement_forecast.py assets.csv --escalation 0.03 --discount 0.05
+    uv run scripts/replacement_forecast.py assets.csv --decimal-comma --phase-overdue 3 --currency EUR
 
 Exit codes: 0 all rows used, 1 some rows skipped, 2 usage or input error.
 """
@@ -36,14 +47,62 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
+import math
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
 _ISO_YEARS = re.compile(r"^P(?:(\d+(?:\.\d+)?)Y)?(?:(\d+(?:\.\d+)?)M)?$")
+_GROUPED_DOT = re.compile(r"^-?\d{1,3}(,\d{3})+(\.\d+)?$")  # 1,234.50
+_GROUPED_COMMA = re.compile(r"^-?\d{1,3}(\.\d{3})+(,\d+)?$")  # 1.234,50
+_SPACES = (" ", "\u00a0", "\u202f", "\u2009", "'")
+
+
+class InputError(Exception):
+    """Unreadable input file (exit code 2)."""
+
+
+def read_text_any(path: Path) -> str:
+    """UTF-16 with a BOM, UTF-8 with or without a BOM, then cp1252; NFC-normalised."""
+    data = path.read_bytes()
+    encodings = ["utf-16"] if data.startswith((b"\xff\xfe", b"\xfe\xff")) else ["utf-8-sig", "cp1252"]
+    for encoding in encodings:
+        try:
+            return unicodedata.normalize("NFC", data.decode(encoding))
+        except UnicodeError:
+            continue
+    raise InputError(f"cannot decode {path}: save it as UTF-8")
+
+
+def parse_number(text, decimal_comma: bool = False) -> float | None:
+    """A number written with a decimal point (default) or a decimal comma; None if ambiguous.
+
+    Never guesses: with a decimal point, commas must be thousands groups (``1,234.5``), so
+    ``1.234,50`` and ``1,5`` are refused; with ``decimal_comma`` the roles swap.
+    """
+    s = str(text if text is not None else "").strip()
+    for ch in _SPACES:
+        s = s.replace(ch, "")
+    if not s:
+        return None
+    if decimal_comma:
+        if "." in s and not _GROUPED_COMMA.match(s):
+            return None
+        s = s.replace(".", "").replace(",", ".")
+    elif "," in s:
+        if not _GROUPED_DOT.match(s):
+            return None
+        s = s.replace(",", "")
+    try:
+        value = float(s)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
 
 
 def install_month(value: str) -> int | None:
@@ -58,15 +117,17 @@ def install_month(value: str) -> int | None:
     return int(match.group(1)) * 12 + month - 1
 
 
-def life_years(value: str) -> float | None:
+def life_years(value: str, decimal_comma: bool = False) -> float | None:
     value = (value or "").strip().upper()
-    try:
-        return float(value) if value else None
-    except ValueError:
-        match = _ISO_YEARS.match(value)
-        if not match or value == "P":
-            return None
-        return float(match.group(1) or 0) + float(match.group(2) or 0) / 12
+    if not value:
+        return None
+    number = parse_number(value, decimal_comma)
+    if number is not None:
+        return number
+    match = _ISO_YEARS.match(value)
+    if not match or value == "P":
+        return None
+    return float(match.group(1) or 0) + float(match.group(2) or 0) / 12
 
 
 def forecast(
@@ -76,35 +137,51 @@ def forecast(
     years: int,
     escalation: float,
     discount: float | None = None,
+    decimal_comma: bool = False,
+    phase_overdue: int = 1,
 ) -> dict:
     per_year: dict[int, float] = defaultdict(float)
     per_year_pv: dict[int, float] = defaultdict(float)
-    events, skipped = [], []
+    events, skipped, items = [], [], []
     end = start + years - 1
     for row in rows:
         asset = row.get(cols["asset"], "")
         installed = install_month(row.get(cols["install"], ""))
-        life = life_years(row.get(cols["life"], ""))
-        try:
-            cost = float(str(row.get(cols["cost"], "")).replace(",", ""))
-        except ValueError:
-            cost = None
-        if installed is None or not life or life <= 0 or cost is None:
-            skipped.append({"asset": asset, "reason": "missing or unreadable install date, life or cost"})
+        life = life_years(row.get(cols["life"], ""), decimal_comma)
+        raw_cost = row.get(cols["cost"], "")
+        cost = parse_number(raw_cost, decimal_comma)
+        reasons = []
+        if installed is None:
+            reasons.append("missing or unreadable install date")
+        if not life or life <= 0:
+            reasons.append("missing or unreadable expected life")
+        if cost is None:
+            hint = "" if decimal_comma else "; pass --decimal-comma if the file uses decimal commas"
+            reasons.append(f"cost {raw_cost!r} is not a readable number{hint}" if raw_cost else "missing cost")
+        elif cost < 0:
+            reasons.append("negative cost")
+        if reasons:
+            skipped.append({"asset": asset, "reason": "; ".join(reasons)})
             continue
         months = max(1, round(life * 12))  # life to the nearest month
-        due = installed + months  # month count of the replacement date
+        items.append((asset, installed + months, months, cost))
+    # overdue assets, oldest first, get a phased first year (round robin over phase_overdue years)
+    overdue = sorted((i for i in items if i[1] // 12 < start), key=lambda i: (i[1], i[0]))
+    slot = {id(item): start + k % max(1, phase_overdue) for k, item in enumerate(overdue)}
+    for item in items:
+        asset, due, months, cost = item
         while due // 12 <= end:
-            year = max(start, due // 12)
+            late = due // 12 < start
+            year = slot[id(item)] if late else due // 12
             escalated = cost * (1 + escalation) ** (year - start)
             per_year[year] += escalated
-            event = {"asset": asset, "year": year, "cost": round(escalated, 2), "overdue": due // 12 < start}
+            event = {"asset": asset, "year": year, "cost": round(escalated, 2), "overdue": late}
             if discount is not None:
                 present = escalated / (1 + discount) ** (year - start)
                 per_year_pv[year] += present
                 event["present_value"] = round(present, 2)
             events.append(event)
-            due = max(due, start * 12) + months
+            due = max(due, year * 12) + months
     result = {
         "start_year": start,
         "end_year": end,
@@ -138,11 +215,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cost-column", default="replacement_cost")
     parser.add_argument("--detail", type=Path, help="write one row per replacement event to this CSV")
     parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument(
+        "--decimal-comma", action="store_true", help="numbers use a decimal comma (1.234,50); default decimal point"
+    )
+    parser.add_argument(
+        "--phase-overdue", type=int, default=1, metavar="N", help="spread overdue assets over the first N years"
+    )
+    parser.add_argument("--currency", default="", help="currency label for the output, e.g. EUR")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if args.years < 1 or args.escalation <= -1 or (args.discount is not None and args.discount <= -1):
         print("error: --years must be >= 1, --escalation and --discount > -1", file=sys.stderr)
+        return 2
+    if not 1 <= args.phase_overdue <= args.years:
+        print("error: --phase-overdue must be between 1 and --years", file=sys.stderr)
         return 2
     cols = {
         "asset": args.asset_column,
@@ -151,11 +238,10 @@ def main(argv: list[str] | None = None) -> int:
         "cost": args.cost_column,
     }
     try:
-        with args.register.open(encoding="utf-8-sig", newline="") as fh:
-            reader = csv.DictReader(fh)
-            rows = list(reader)
-            missing = [c for c in cols.values() if c not in (reader.fieldnames or [])]
-    except (OSError, csv.Error) as exc:
+        reader = csv.DictReader(io.StringIO(read_text_any(args.register), newline=""))
+        rows = list(reader)
+        missing = [c for c in cols.values() if c not in (reader.fieldnames or [])]
+    except (OSError, csv.Error, InputError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     if missing:
@@ -164,7 +250,17 @@ def main(argv: list[str] | None = None) -> int:
     if not rows:
         print(f"warning: {args.register} has no rows", file=sys.stderr)
         return 1
-    result = forecast(rows, cols, args.start_year, args.years, args.escalation, args.discount)
+    result = forecast(
+        rows,
+        cols,
+        args.start_year,
+        args.years,
+        args.escalation,
+        args.discount,
+        args.decimal_comma,
+        args.phase_overdue,
+    )
+    result["currency"] = args.currency
     if args.detail:
         fields = ["asset", "year", "cost", "overdue"] + (
             ["present_value"] if args.discount is not None else []
@@ -176,8 +272,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.format == "json":
         print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
+        unit = f" ({args.currency})" if args.currency else ""
         print(
-            f"Replacement forecast {result['start_year']}-{result['end_year']}, "
+            f"Replacement forecast {result['start_year']}-{result['end_year']}{unit}, "
             f"escalation {args.escalation:.1%}"
         )
         for year, cost in result["per_year"].items():
@@ -188,7 +285,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  NPV at {args.discount:.1%} ({result['start_year']} money): {result['npv']:,.2f}")
         overdue = sum(1 for e in result["events"] if e["overdue"])
         if overdue:
-            print(f"  {overdue} asset(s) overdue, counted in {result['start_year']}")
+            span = result["start_year"] + args.phase_overdue - 1
+            years_text = str(result["start_year"]) if args.phase_overdue == 1 else f"{result['start_year']}-{span}"
+            print(f"  {overdue} asset(s) overdue, counted in {years_text}")
     for s in result["skipped"]:
         print(f"skipped: {s['asset']}: {s['reason']}", file=sys.stderr)
     return 1 if result["skipped"] else 0

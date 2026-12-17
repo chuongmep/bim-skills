@@ -492,3 +492,68 @@ def test_replacement_forecast_dates_and_npv(tmp_path: Path, capsys: pytest.Captu
     assert r["npv"] == pytest.approx(100 + 200 / 1.05 + 100 / 1.05**2, abs=0.01)
     assert {e["asset"]: e["present_value"] for e in r["events"]}["C"] == pytest.approx(90.70, abs=0.01)
     assert forecast.main([str(reg), "--discount", "-1"]) == 2
+
+
+# --- v0.9.1 review: severe bugs -------------------------------------------------------
+
+
+def test_cobie_attribute_type_properties_not_repeated_on_components(sample_ifc_copy: Path, tmp_path: Path) -> None:
+    path = cobie_model(sample_ifc_copy)
+    out = tmp_path / "cobie"
+    cobie.main([str(path), "-o", str(out), "--format", "csv"])
+    attrs = read_sheet(out, "Attribute")
+    fan_rows = {(a["Category"], a["Name"]) for a in attrs if a["SheetName"] == "Component" and a["RowName"] == "FAN-01"}
+    assert ("Pset_Warranty", "WarrantyIdentifier") not in fan_rows  # a type property, on the Type row only
+    assert ("Pset_ManufacturerTypeInformation", "Manufacturer") in fan_rows  # set on the occurrence itself
+    assert ("Type", "FAN-TYPE-A", "WarrantyIdentifier") in {(a["SheetName"], a["RowName"], a["Name"]) for a in attrs}
+
+
+def test_replacement_forecast_number_formats(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert forecast.parse_number("1234.5") == 1234.5
+    assert forecast.parse_number("1,234.50") == 1234.5
+    assert forecast.parse_number("1 234.50") == 1234.5
+    assert forecast.parse_number("1.234,50") is None  # decimal comma without the flag: refuse, never 1.23
+    assert forecast.parse_number("1,5") is None  # ambiguous
+    assert forecast.parse_number("1.234,50", decimal_comma=True) == 1234.5
+    assert forecast.parse_number("1,5", decimal_comma=True) == 1.5
+    assert forecast.parse_number("1,234.50", decimal_comma=True) is None
+    reg = tmp_path / "assets.csv"
+    reg.write_text(
+        "asset,install_date,expected_life,replacement_cost\nA,2000,10,\"1.234,50\"\nB,2000,10,\"1,234.50\"\n",
+        encoding="utf-8",
+    )
+    args = [str(reg), "--start-year", "2027", "--years", "1", "--format", "json"]
+    assert forecast.main(args) == 1
+    r = json.loads(capsys.readouterr().out)
+    assert r["per_year"]["2027"] == pytest.approx(1234.5)  # B only
+    assert [s["asset"] for s in r["skipped"]] == ["A"] and "decimal" in r["skipped"][0]["reason"]
+    assert forecast.main([*args, "--decimal-comma"]) == 1  # now B is the unreadable one
+    r = json.loads(capsys.readouterr().out)
+    assert r["per_year"]["2027"] == pytest.approx(1234.5) and [s["asset"] for s in r["skipped"]] == ["B"]
+
+
+def test_ifc_to_brick_15(sample_ifc_copy: Path, tmp_path: Path) -> None:
+    path = fm_model(sample_ifc_copy)
+    ttl = tmp_path / "b.ttl"
+    brick.main([str(path), str(ttl), "--brick-version", "1.5", "--namespace", "urn:test:"])
+    g = rdflib.Graph().parse(ttl, format="turtle")
+    names = {str(g.value(s, rdflib.RDFS.label)): s for s in g.subjects(rdflib.RDF.type, None)}
+    assert (names["Level 1"], rdflib.RDF.type, REC.Level) in g
+    assert (names["CHW"], REC.includes, names["PMP-01"]) in g
+    assert (names["CHW"], rdflib.RDF.type, B.System) in g
+
+
+def test_asset_register_tag_property_and_revit_ids(sample_ifc_copy: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = fm_model(sample_ifc_copy)
+    m = ifcopenshell.open(str(path))
+    for i, e in enumerate(m.by_type("IfcFlowMovingDevice")):
+        e.Tag = str(345678 + i)  # what the Revit exporter writes: the ElementId
+        pset = ifcopenshell.api.pset.add_pset(m, product=e, name="CPset_FM")
+        ifcopenshell.api.pset.edit_pset(m, pset=pset, properties={"AssetTag": f"B1-HVAC-{i:03d}"})
+    m.write(str(path))
+    assets.main([str(path), "--class", "IfcFlowMovingDevice", "--format", "json"])
+    captured = capsys.readouterr()
+    assert "ElementId" in captured.err
+    assets.main([str(path), "--class", "IfcFlowMovingDevice", "--tag", "CPset_FM.AssetTag", "--format", "json"])
+    r = json.loads(capsys.readouterr().out)
+    assert {a["Tag"] for a in r["assets"]} == {"B1-HVAC-000", "B1-HVAC-001", "B1-HVAC-002"}

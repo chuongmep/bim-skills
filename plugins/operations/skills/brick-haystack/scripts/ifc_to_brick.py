@@ -9,11 +9,18 @@ with brick:hasLocation to its space or level, systems with their equipment, and 
 link to the IFC model through ref:hasExternalReference (ref:IFCReference with
 ref:ifcGlobalID and ref:ifcName).
 
-Brick 1.4 (the default) deprecated brick:Site/Building/Floor/Space/Room in favour of the
-RealEstateCore classes rec:Site, rec:Building, rec:Level and rec:Room (IfcSpace is
-written as rec:Room: the generic rec:Space fails Brick's equipment-location shape), and
-wants rec:includes for system membership. ``--brick-version 1.3`` writes the older brick:
-classes and brick:hasPart for platforms that have not moved to 1.4.
+Brick 1.4 deprecated brick:Site/Building/Floor/Space/Room in favour of the RealEstateCore
+classes rec:Site, rec:Building, rec:Level and rec:Room (IfcSpace is written as rec:Room: the
+generic rec:Space fails Brick's equipment-location shape), and wants rec:includes for system
+membership. Brick 1.5 (the default; released October 2026) keeps this and makes
+brick:Collection a subclass of rec:Collection, so the output is the same as for 1.4; none of
+the mapped equipment classes was removed in 1.5. ``--brick-version 1.3`` writes the older
+brick: classes and brick:hasPart for platforms that have not moved to 1.4.
+
+IfcSpace with PredefinedType GFA (gross-area boundaries that overlap the rooms) are left
+out. Map other space kinds with ``--map`` keys such as ``IfcSpace.EXTERNAL`` or
+``IfcSpace.PARKING`` (the PredefinedType, or the ObjectType for USERDEFINED), after checking
+that the target class exists in your REC/Brick version.
 
 The IFC-to-Brick class map is conservative. An element is mapped by its own class or, for
 IFC2X3 files (where a pump is an IfcFlowMovingDevice), by the class of its type
@@ -55,6 +62,9 @@ SPATIAL = {
     },
     "1.3": {"IfcSite": "Site", "IfcBuilding": "Building", "IfcBuildingStorey": "Floor", "IfcSpace": "Space"},
 }
+SPATIAL["1.5"] = SPATIAL["1.4"]
+VERSIONS = ["1.5", "1.4", "1.3"]
+DEFAULT_NAMESPACE = "urn:example:building:"
 SPATIAL_CLASSES = tuple(SPATIAL["1.4"])
 EQUIPMENT = {
     "IfcFan": "Fan",
@@ -131,7 +141,7 @@ def convert(
     ns: str,
     overrides: dict[str, str],
     all_distribution: bool = False,
-    version: str = "1.4",
+    version: str = "1.5",
 ) -> tuple[str, dict]:
     import ifcopenshell
     import ifcopenshell.util.element as ue
@@ -145,13 +155,35 @@ def convert(
         "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .",
         "",
     ]
-    stats = {"spatial": 0, "equipment": 0, "points": 0, "systems": 0, "unlocated": 0, "skipped": 0}
+    stats = {
+        "spatial": 0,
+        "equipment": 0,
+        "points": 0,
+        "systems": 0,
+        "unlocated": 0,
+        "skipped": 0,
+        "gfa_spaces": 0,
+    }
 
     def iri(entity) -> str:
         return f"<{ns}{entity.GlobalId}>"
 
-    spatial_prefix = "rec" if version == "1.4" else "brick"
-    includes = "rec:includes" if version == "1.4" else "brick:hasPart"
+    spatial_prefix = "brick" if version == "1.3" else "rec"
+    includes = "brick:hasPart" if version == "1.3" else "rec:includes"
+    written: set[int] = set()
+
+    def spatial_class(e, cls: str) -> str | None:
+        """Class of a spatial element; None for spaces that are not rooms (GFA boundaries)."""
+        if e.is_a("IfcSpace"):
+            kind = str(getattr(e, "PredefinedType", None) or "")
+            if kind == "USERDEFINED":
+                kind = getattr(e, "ObjectType", None) or kind
+            if f"IfcSpace.{kind}" in overrides:
+                return curie(overrides[f"IfcSpace.{kind}"], spatial_prefix)
+            if kind == "GFA":
+                stats["gfa_spaces"] += 1
+                return None
+        return curie(overrides.get(e.is_a(), cls), spatial_prefix)
 
     def entity(e, cls: str) -> None:
         name = e.Name or e.GlobalId
@@ -161,13 +193,17 @@ def convert(
         lines.append(f"        ref:ifcGlobalID {literal(e.GlobalId)} ;")
         lines.append(f"        ref:ifcName {literal(name)} ] .")
 
+    parts = []
     for ifc_class, cls in SPATIAL[version].items():
         for e in model.by_type(ifc_class):
-            entity(e, curie(overrides.get(ifc_class, cls), spatial_prefix))
+            target = spatial_class(e, cls)
+            if target is None:
+                continue
+            entity(e, target)
+            written.add(e.id())
             stats["spatial"] += 1
-            for child in ue.get_parts(e) or []:
-                if child.is_a() in SPATIAL_CLASSES:
-                    lines.append(f"{iri(e)} brick:hasPart {iri(child)} .")
+            parts += [(e, c) for c in ue.get_parts(e) or [] if c.is_a() in SPATIAL_CLASSES]
+    lines += [f"{iri(e)} brick:hasPart {iri(c)} ." for e, c in parts if c.id() in written]
 
     candidates = {e.id(): e for root in EQUIPMENT_ROOTS for e in model.by_type(root)}
     equipment, points = {}, set()
@@ -189,7 +225,9 @@ def convert(
         else:
             stats["equipment"] += 1
         container = location_of(e)
-        if container is None or container.is_a() not in SPATIAL_CLASSES:
+        if container is not None and container.id() not in written:  # a GFA space: use its storey
+            container = ue.get_aggregate(container)
+        if container is None or container.is_a() not in SPATIAL_CLASSES or container.id() not in written:
             stats["unlocated"] += 1
         elif is_point:  # points cannot have a location in Brick
             lines.append(f"{iri(container)} brick:hasPoint {iri(e)} .")
@@ -212,7 +250,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("ifc", type=Path)
     parser.add_argument("output", type=Path, help="Turtle file to write (.ttl)")
-    parser.add_argument("--namespace", default="urn:building:", help="IRI prefix for the building's entities")
+    parser.add_argument(
+        "--namespace",
+        help=f"IRI prefix for the building's entities, e.g. https://example.org/bldg-a# (default {DEFAULT_NAMESPACE})",
+    )
     parser.add_argument("--map", type=Path, help="CSV ifc_class,brick_class to extend or override the map")
     parser.add_argument(
         "--all-distribution",
@@ -221,9 +262,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--brick-version",
-        choices=["1.4", "1.3"],
-        default="1.4",
-        help="1.4: rec: location classes and rec:includes (default); 1.3: brick: classes and hasPart",
+        choices=VERSIONS,
+        default="1.5",
+        help="1.5 (default) and 1.4: rec: location classes and rec:includes; 1.3: brick: classes and hasPart",
     )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -231,12 +272,19 @@ def main(argv: list[str] | None = None) -> int:
     if not args.ifc.is_file():
         print(f"error: {args.ifc} not found", file=sys.stderr)
         return 2
+    if not args.namespace:
+        print(
+            f"warning: no --namespace; using {DEFAULT_NAMESPACE}. Give the building a stable IRI "
+            "you control (https://.../bldg-a#) before the graph is shared or merged",
+            file=sys.stderr,
+        )
+    namespace = args.namespace or DEFAULT_NAMESPACE
     overrides = {}
     try:
         if args.map:
             with args.map.open(encoding="utf-8-sig", newline="") as fh:
                 overrides = {r["ifc_class"].strip(): r["brick_class"].strip() for r in csv.DictReader(fh)}
-        text, stats = convert(args.ifc, args.namespace, overrides, args.all_distribution, args.brick_version)
+        text, stats = convert(args.ifc, namespace, overrides, args.all_distribution, args.brick_version)
     except Exception as exc:  # unreadable IFC or map
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -246,6 +294,8 @@ def main(argv: list[str] | None = None) -> int:
         f"{stats['points']} sensor point(s), {stats['systems']} system(s); "
         f"{stats['unlocated']} without a location"
     )
+    if stats["gfa_spaces"]:
+        print(f"note: {stats['gfa_spaces']} GFA space(s) left out (area boundaries, not rooms)", file=sys.stderr)
     if stats["skipped"]:
         print(
             f"note: {stats['skipped']} unmapped distribution element(s) left out "
