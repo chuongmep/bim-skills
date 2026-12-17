@@ -64,6 +64,15 @@ Do these steps in order:
   exports.
 * General unit checks: `cad-interop`.
 
+## Pitfalls
+
+* **Tagged raw geometry:** edges and faces on a tag hide unpredictably; keep them on Untagged.
+* **Loose geometry** sticks to everything it touches; group or make a component first.
+* **Unclassified objects** export as `IfcBuildingElementProxy`; classify before IFC export.
+* **Far from the origin:** imported CAD or survey data at real coordinates makes the camera
+  clip and edges jitter; keep the model near the origin and record the offset.
+* **Exploded components** lose instancing and grow the file; edit the definition instead.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

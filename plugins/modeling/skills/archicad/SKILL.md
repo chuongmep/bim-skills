@@ -112,6 +112,19 @@ compatibility: "Needs Graphisoft Archicad."
   set in the IFC translator, which can differ from the project.
 * General unit checks: `cad-interop`.
 
+## Pitfalls
+
+* **Attributes from another project:** copying elements or mixing templates brings
+  duplicate layers, pens and building materials; transfer them with the *Attribute Manager*.
+* **Unclassified elements** (Morph and objects most often) export as
+  `IfcBuildingElementProxy` whatever they look like; classify before export.
+* **One translator for everything:** the default translator is not set up for coordination
+  or handover; keep one translator per purpose, with its own units checked.
+* **Design options left in** at the final IFC duplicate elements in quantities and clash
+  runs; keep the chosen option in the main model and remove the rest.
+* **API writes without a dry run:** Tapir commands that delete or change act at once; run
+  them with `"dryRun": true` first, on a copy.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

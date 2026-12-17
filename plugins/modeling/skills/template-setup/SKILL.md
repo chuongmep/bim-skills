@@ -83,3 +83,16 @@ references/export-mapping.md.
 
 * Project units (*Manage > Project Units*: length, area, volume, angle, slope, rounding) are set here and inherited by every project.
 * DWG and IFC export setups carry their own unit setting; check it matches (mm vs m) per discipline.
+
+## Pitfalls
+
+* **Overwriting on upgrade:** save the upgraded template as a new file; live projects may
+  still need the old one.
+* **Transfer Project Standards** overwrites same-named types and view templates and drags
+  in dependents; test on a copy (caveats above).
+* **Worksets in the template** appear only when worksharing is enabled; document the names
+  or create them with a script.
+* **Library content in the template:** large families, imported CAD and test views slow
+  every new project.
+* **Expecting live projects to update:** they keep the template they started from; decide
+  per change whether and how to push it.

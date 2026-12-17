@@ -30,10 +30,6 @@ compatibility: "Needs Autodesk Revit."
 * **Sheet Collections (Revit 2025+):** group sheets per package or discipline. Sheet
   numbers need to be unique only within a collection, and the export and print dialogs
   filter by collection. Set up the collections in the template (`template-setup`).
-* Legends (and schedules) can be placed on many sheets; any other view, a key plan
-  included, can be on one sheet only. For a key plan on every sheet, use a key plan
-  annotation family (or a legend) with a zone parameter, or duplicate the key plan view
-  per sheet.
 
 ## Annotation
 
@@ -89,3 +85,14 @@ compatibility: "Needs Autodesk Revit."
 * Schedule fields format units and rounding per field; totals add unrounded values, so a
   column of rounded areas may not add up to the total shown.
 * State the unit in every schedule header and on sheets (m², mm, m).
+
+## Pitfalls
+
+* **One sheet per view:** any view except legends and schedules can sit on one sheet only;
+  for a key plan on every sheet use a key plan annotation family with a zone parameter, a
+  legend, or a duplicate view per sheet.
+* **Typed data:** text typed into title blocks or notes goes stale; read it from parameters.
+* **Uncontrolled template properties:** every property left unchecked in a view template
+  lets views drift; uncheck only what must vary.
+* **Issued too early:** marking a revision *Issued* locks its clouds; assign every cloud first.
+* **Edits in exported schedules** never return to the model; change values in Revit.

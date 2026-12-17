@@ -40,8 +40,7 @@ repository). For daily builds, add the repository
 | Costing, scheduling (5D, 4D) | Facility Management / Construction tabs |
 
 Use the *Tool* shelf (wall, slab, door, window, column, beam tools) instead of plain
-Blender meshes. A plain mesh is not in the IFC until you *Assign Class*, and you choose
-the class then; assigning everything as `IfcBuildingElementProxy` is the common mistake.
+Blender meshes (see Pitfalls).
 
 ## Scripting inside Bonsai
 
@@ -63,8 +62,7 @@ element = tool.Ifc.get_entity(obj)                        # Blender object -> IF
 ```
 
 Run scripts from Blender's Scripting workspace. Prefer `ifcopenshell.api` calls: Bonsai
-listens to them and keeps the Blender scene in sync. Editing Blender objects directly
-and then saving can lose IFC data.
+listens to them and keeps the Blender scene in sync.
 
 ## Good uses
 
@@ -86,6 +84,19 @@ and then saving can lose IFC data.
   units; check *Scene > Units* matches the IFC project before editing, and measure a known
   element.
 * General unit checks: `cad-interop`.
+
+## Pitfalls
+
+* **Plain meshes:** a Blender mesh is not in the IFC until *Assign Class*; assigning
+  everything as `IfcBuildingElementProxy` is the common mistake. Pick the real class.
+* **Editing outside the API:** changing Blender objects directly, or with `bpy`, bypasses
+  IfcOpenShell, and saving can lose IFC data; use `ifcopenshell.api` calls.
+* **Duplicate property sets:** `ifcopenshell.api.pset.add_pset` adds a new set even when
+  the element already has one of that name; reuse the existing set, as the script above does.
+* **Unit mismatch:** Blender scene units that differ from the IFC's `IfcUnitAssignment`
+  make typed dimensions 1000× off; check *Scene > Units* and measure a known element first.
+* **Wrong Blender version:** an older Blender gets an older Bonsai build or none; check the
+  extension page's version table before installing.
 
 ## Resources
 

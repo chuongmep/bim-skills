@@ -79,6 +79,17 @@ version.
   importing DWG/DXF and measure a known dimension.
 * General unit checks: `cad-interop`.
 
+## Pitfalls
+
+* **Model on sheet layers:** it is missing from worksheets and IFC; model on design layers.
+* **Layers for what an object is:** classes say what, layers say where; mixing them breaks
+  visibility and IFC mapping.
+* **Unmapped objects and records** export without the intended IFC entity or property
+  sets; check the Object Info palette before export.
+* **Worksheet edits:** editing a database row cell changes the model.
+* **Georeference after import:** survey or GIS data imported before document
+  georeferencing lands at the wrong place.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

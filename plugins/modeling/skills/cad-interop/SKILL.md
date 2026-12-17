@@ -80,6 +80,19 @@ Before trusting any received file or extracted data:
 4. **Appearance:** line weights, fonts and hatches in the target tool.
 5. Record the export settings with the file, so the next exchange gives the same result.
 
+## Pitfalls
+
+* **Importing instead of linking DWG into Revit:** an import brings its line patterns,
+  layers and text styles into the project and cannot be reloaded; link it.
+* **Mixed coordinate settings:** exporting some sheets or models with internal and others
+  with shared coordinates gives backgrounds that do not overlay; use one saved export setup.
+* **Version too new:** a DWG saved in a newer format than the receiver's AutoCAD does not
+  open (AC1032 needs 2018 or later); save down.
+* **Proxy objects:** Civil 3D, Plant and MEP objects show as proxies or not at all in plain
+  AutoCAD; use *Export Civil 3D Drawing* or explode them by agreement.
+* **IFC as a round trip:** opening an IFC as native elements, editing and re-exporting
+  loses types and data; link the IFC as a reference and edit in the authoring tool.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

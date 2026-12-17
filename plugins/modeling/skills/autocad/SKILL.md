@@ -79,6 +79,18 @@ Always work on copies when you batch-edit, and keep a log of the files changed.
   drawn in m inserted in a mm drawing scales by 1000. Set it before inserting.
 * General unit checks: `cad-interop`.
 
+## Pitfalls
+
+* **Rescaling to fix units:** scaling geometry without setting `INSUNITS` makes blocks and
+  xrefs insert at the wrong scale again; set `INSUNITS`, then scale once against a known dimension.
+* **Overrides instead of ByLayer:** a drawing with object colour or lineweight overrides
+  looks right on screen and plots wrong under the CTB/STB; run `SETBYLAYER`.
+* **Absolute xref paths** break as soon as the folder is moved or sent; use relative paths
+  and eTransmit for issue.
+* **Dialogs in headless runs:** `accoreconsole` shows no dialogs, so `.scr` files must use
+  the command-line forms (`-PURGE`, `-LAYER`, `-INSERT`) and set `FILEDIA 0`.
+* **DWG into the audit script:** `dxf_audit.py` reads DXF only; convert first.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

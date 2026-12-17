@@ -83,6 +83,20 @@ Keep the results to show the trend from one milestone to the next.
 * Look for imported CAD with wrong units (huge extents, tiny or kilometre-sized
   geometry). Unit checks: `cad-interop`.
 
+## Pitfalls
+
+* **Purging too much:** *Purge Unused* also removes template families and types the
+  project needs later; check the list before purging.
+* **Fixing warnings one at a time:** they come in hundreds of the same type; fix by type.
+* **Old local copies** after an audit and compact of the central model keep old data; make
+  new locals.
+* **Imports that look like links:** Object Styles lists imported and linked CAD together;
+  tell them apart with `ImportInstance.IsLinked` or *Manage Links*.
+* **Indicative thresholds as rules:** the values in references/thresholds.md are a
+  starting point; agree the project's own in the BEP.
+* **Localized warnings exports** fail to parse; pass the export's header text with
+  `--header-text`.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

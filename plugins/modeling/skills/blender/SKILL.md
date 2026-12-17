@@ -25,11 +25,9 @@ After import:
 1. Check **Scene > Units** (metric, unit scale 1.0, length in m or mm) and measure a
    known dimension (a door).
 2. **Apply scale and rotation** (Ctrl+A) so modifiers and physics behave.
-3. Models far from the origin (survey coordinates) jitter: move the whole set to the
-   origin together and note the offset (`shared-coordinates`).
-4. Turn on the **Face Orientation** overlay; fix inverted faces with *Recalculate
+3. Turn on the **Face Orientation** overlay; fix inverted faces with *Recalculate
    Outside* (Shift+N). Use *Merge by Distance* for duplicate vertices.
-5. Fix shading with *Shade Smooth by Angle* / auto smooth (the method changed in 4.x).
+4. Fix shading with *Shade Smooth by Angle* / auto smooth (the method changed in 4.x).
 
 ## Organisation
 
@@ -76,6 +74,20 @@ Keep the stack non-destructive until the end.
 
 * Exports to glTF are in metres; FBX export has its own scale option. Unit checks:
   `cad-interop`.
+
+## Pitfalls
+
+* **FBX scale:** Revit and 3ds Max FBX often arrive in cm or feet, 100× or 30.48× off; set
+  the scale on import and measure a door.
+* **Unapplied scale:** objects with unapplied scale bevel, solidify and array unevenly;
+  apply rotation and scale (Ctrl+A) before adding modifiers.
+* **Survey coordinates:** geometry kilometres from the origin jitters in the viewport and
+  renders; move the whole set to the origin together and record the offset
+  (`shared-coordinates`).
+* **Data maps as sRGB:** roughness, metallic and normal maps left as sRGB shade wrongly;
+  set them to *Non-Color*.
+* **Appending the model:** an appended import is copied into every scene file, so each
+  design update must be redone in each; link it from its own .blend.
 
 ## Resources
 
