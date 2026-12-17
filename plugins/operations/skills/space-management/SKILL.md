@@ -11,9 +11,9 @@ description: Manages space data from BIM for operations - area measurement stand
   Measurement Standards), **BOMA** (office, industrial and others), **RICS** code of
   measuring practice, or national rules. They differ in what is included (walls,
   columns, shafts, balconies), so totals from different standards are not comparable.
-* Vietnam: **TCVN 9255:2012** (identical to ISO 9836:2011) defines area and volume
-  indicators of buildings; ISO has since withdrawn ISO 9836, so confirm the TCVN is still
-  the one the owner and authority use.
+* ISO 9836 (area and volume indicators of buildings) is withdrawn by ISO; national
+  standards adopted from it may still apply, so confirm which one the owner and authority
+  use.
 * Write down the rules for boundaries (wall centre, internal face), heights and
   exclusions, and model rooms or areas accordingly.
 
@@ -42,8 +42,9 @@ m²) and totals per storey, classification, zone and department (`--department` 
 your project property). Findings (exit code 1):
 `duplicate-number`, `no-number`, `missing-area`, `zero-area` (typically a Revit room
 that is not enclosed), `no-storey`, `no-classification`; skip one with
-`--ignore`. Areas come from `Qto_SpaceBaseQuantities` (net, else gross) in the file's
-area unit, or from `--area Pset.Prop`. The areas are what the authoring tool computed:
+`--ignore`. Areas come from `Qto_SpaceBaseQuantities` (net, else gross), else from any
+other quantity set with those names (IFC2X3 exports often use `BaseQuantities`), in the
+quantity's or the file's area unit, or from `--area Pset.Prop`. The areas are what the authoring tool computed:
 they follow its boundary rules, not automatically your measurement standard.
 
 ## 3. Into the CAFM/IWMS
