@@ -42,6 +42,7 @@ def alignment_model(
     zero_end: bool = True,
     mm: bool = False,
     degrees: bool = False,
+    in_project: bool = True,
 ) -> Path:
     f = ifcopenshell.file(schema="IFC4X3_ADD2")
     add_units(f, mm=mm, degrees=degrees)
@@ -84,6 +85,7 @@ def alignment_model(
             StartHeight=height * ls,
             StartGradient=g1,
             EndGradient=g2,
+            RadiusOfCurvature=length * ls / (g2 - g1) if kind == "PARABOLICARC" else None,  # ALB012
             PredefinedType=kind,
         )
         return f.createIfcAlignmentSegment(GlobalId=g(), DesignParameters=p)
@@ -99,6 +101,8 @@ def alignment_model(
     f.createIfcRelNests(GlobalId=g(), RelatingObject=h, RelatedObjects=hsegs)
     f.createIfcRelNests(GlobalId=g(), RelatingObject=v, RelatedObjects=vsegs)
     f.createIfcRelNests(GlobalId=g(), RelatingObject=al, RelatedObjects=[h, v])
+    if in_project:  # ALB004
+        f.createIfcRelAggregates(GlobalId=g(), RelatingObject=f.by_type("IfcProject")[0], RelatedObjects=[al])
     f.createIfcRelAggregates(
         GlobalId=g(),
         RelatingObject=road,
@@ -116,7 +120,7 @@ def test_alignment_clean(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     assert a["horizontal"]["segments"] == {"LINE": 3, "CIRCULARARC": 1}
     assert a["horizontal"]["min_radius"] == 100.0
     assert a["horizontal"]["unchecked_joints"] == 0
-    assert a["vertical"]["grade_range"] == [-0.02, 0.02]
+    assert a["vertical"]["grade_range_ratio"] == [-0.02, 0.02]
     assert r["facilities"] == [{"class": "IfcRoad", "name": "Road 1", "parts": 1}]
 
 
@@ -161,8 +165,10 @@ def vertical_model(path: Path, segments: list[tuple]) -> Path:
     Each segment is (start, length, height, g1, g2, kind, radius).
     """
     f = ifcopenshell.file(schema="IFC4X3_ADD2")
+    add_units(f, mm=False, degrees=False)
     g = ifcopenshell.guid.new
     al = f.createIfcAlignment(GlobalId=g(), Name="V1")
+    f.createIfcRelAggregates(GlobalId=g(), RelatingObject=f.by_type("IfcProject")[0], RelatedObjects=[al])
     h = f.createIfcAlignmentHorizontal(GlobalId=g())
     v = f.createIfcAlignmentVertical(GlobalId=g())
     total = sum(s[1] for s in segments)
@@ -385,15 +391,25 @@ def test_georef_ifc4x3_scaled_custom_crs_and_site(tmp_path: Path, capsys: pytest
     b = georef_4x3(tmp_path / "b.ifc", factor=0.9999)
     name = "ETRS89 / Local TM 3-01"
     assert georef.main([str(a), str(b), "--allow-crs-name", name, "--format", "json"]) == 0
-    info = json.loads(capsys.readouterr().out)["files"][0]
+    out = json.loads(capsys.readouterr().out)
+    # an allowed name is a warning, not a pass: the validation service still fails it
+    assert {w["rule"] for w in out["warnings"]} == {"crs-name-allowed"}
+    info = out["files"][0]
     assert info["map_conversion"]["scale_xyz"] == pytest.approx([0.9999, 0.9999, 1.0])
     assert info["crs"]["map_projection"] == "TM-3" and info["crs"]["map_zone"] == "3-01"
-    # Without --allow-crs-name a custom name needs a code; IfcWellKnownText also counts.
+    # Without --allow-crs-name a custom name fails GRF006: Name 'WKT' with IfcWellKnownText.
     assert georef.main([str(a), "--format", "json"]) == 1
-    assert [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]] == ["no-crs-code"]
-    w = georef_4x3(tmp_path / "w.ifc", factor=0.9999, wkt=True)
+    out = json.loads(capsys.readouterr().out)
+    assert [(f["rule"], f["rule_id"]) for f in out["findings"]] == [("no-crs-code", "GRF006")]
+    w = georef_4x3(tmp_path / "w.ifc", factor=0.9999, wkt=True, crs_name="WKT")
     assert georef.main([str(w), "--format", "json"]) == 0
     capsys.readouterr()
+    # WKT attached but Name is not 'WKT' (GRF006 scenario 3); 'WKT' without the text (scenario 2)
+    named = georef_4x3(tmp_path / "named.ifc", factor=0.9999, wkt=True)
+    bare = georef_4x3(tmp_path / "bare.ifc", factor=0.9999, crs_name="WKT")
+    for path, rule in ((named, "crs-name-form"), (bare, "no-crs-wkt")):
+        assert georef.main([str(path), "--format", "json"]) == 1
+        assert [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]] == [rule]
     c = georef_4x3(tmp_path / "c.ifc", factor=1.0, site_x=2.0)
     assert georef.main([str(a), str(c), "--allow-crs-name", name, "--format", "json"]) == 1
     out = json.loads(capsys.readouterr().out)
@@ -493,16 +509,53 @@ def test_landxml_missing_length_and_station_equation(
     assert [e["station"] for e in els] == [1000.0, 2050.0, pytest.approx(2050 + 50 * math.pi, abs=1e-4)]
 
 
-def test_landxml_spiral_without_pi_is_unchecked(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    geom = """<Line><Start>0 0</Start><End>0 100</End></Line>
-   <Spiral length="50" radiusStart="INF" radiusEnd="200" rot="ccw">
-     <Start>0 100</Start><End>2 150</End></Spiral>
-   <Line><Start>2 150</Start><End>40 190</End></Line>"""
-    xml = write_landxml(tmp_path / "s.xml", geom)
-    assert lxa.main([str(xml), "--format", "json"]) == 0
+def test_landxml_spiral_without_pi_is_integrated(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # Regression: joints after a spiral without PI were never checked; a clothoid is now integrated.
+    # Clothoid L 50 from tangent to R 100 turning left: end (E 149.68840, N 4.14810), heading 0.25 rad.
+
+    def geom(end_n: float = 4.14810, spi: str = "clothoid", bend: float = 0.0) -> str:
+        e3, n3 = 149.68840 + 40 * math.cos(0.25 + bend), end_n + 40 * math.sin(0.25 + bend)
+        return f"""<Line><Start>0 0</Start><End>0 100</End></Line>
+   <Spiral length="50" radiusStart="INF" radiusEnd="100" rot="ccw" spiType="{spi}">
+     <Start>0 100</Start><End>{end_n} 149.68840</End></Spiral>
+   <Line><Start>{end_n} 149.68840</Start><End>{n3} {e3}</End></Line>"""
+
+    good = write_landxml(tmp_path / "s.xml", geom())
+    assert lxa.main([str(good), "--format", "json"]) == 0, capsys.readouterr().out
+    r = json.loads(capsys.readouterr().out)
+    assert r["alignments"][0]["unchecked_joints"] == 0
+    assert r["alignments"][0]["elements"][1]["radius_end"] == "100"
+    kinked = write_landxml(tmp_path / "k.xml", geom(bend=0.05))
+    assert lxa.main([str(kinked), "--format", "json"]) == 1
+    assert [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]] == ["tangency"]
+    off = write_landxml(tmp_path / "o.xml", geom(end_n=4.5))
+    assert lxa.main([str(off), "--format", "json"]) == 1
+    assert "spiral-closure" in {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    bloss = write_landxml(tmp_path / "b.xml", geom(spi="bloss"))
+    assert lxa.main([str(bloss), "--format", "json"]) == 0
     captured = capsys.readouterr()
     assert json.loads(captured.out)["alignments"][0]["unchecked_joints"] == 2
-    assert "not checked for kinks" in captured.err
+    assert "bloss is not integrated" in captured.err
+
+
+def test_landxml_si_fields_and_issues(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    xml = write_landxml(tmp_path / "p.xml", "<Line><Start>0 0</Start><End>0 600</End></Line>", PROFILE)
+    xml.write_text(
+        xml.read_text(encoding="utf-8").replace('linearUnit="meter"', 'linearUnit="foot"'), encoding="utf-8"
+    )
+    assert lxa.main([str(xml), "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["units"]["metres_per_unit"] == 0.3048
+    assert r["alignments"][0]["length_m"] == pytest.approx(600 * 0.3048)
+    assert r["alignments"][0]["profiles"][0]["curves"][0]["K_m_per_percent"] == pytest.approx(
+        25 * 0.3048, abs=1e-3
+    )
+    keys = []
+    for _ in range(2):
+        assert lxa.main([str(xml), "--min-k-crest", "30", "--format", "issues"]) == 1
+        doc = json.loads(capsys.readouterr().out)
+        keys.append([i["data"]["key"] for i in doc["issues"]])
+    assert doc["schema"] == "bim-skills/issues@1" and keys[0] == keys[1] and len(keys[0]) == 1
 
 
 # --------------------------------------------------------------------------- cut and fill
@@ -682,11 +735,15 @@ def test_georef_unit_scale_and_effective_scales(
     assert georef.main([str(wrong), "--format", "json"]) == 1
     findings = json.loads(capsys.readouterr().out)["findings"]
     assert [f["rule"] for f in findings] == ["unit-scale"] and "expected Scale 0.001" in findings[0]["detail"]
-    # URN and URI forms of an EPSG code are codes too
+    # Regression: URN and URI forms passed, but GRF004/GRF006 accept only 'EPSG:n'
     urn = mm_georef(tmp_path / "urn.ifc", 0.001, "urn:ogc:def:crs:EPSG::27700")
     uri = mm_georef(tmp_path / "uri.ifc", 0.001, "http://www.opengis.net/def/crs/EPSG/0/27700")
-    for path in (urn, uri):
-        assert georef.has_crs_code(georef.read(path)["crs"], set())
+    two = mm_georef(tmp_path / "two.ifc", 0.001, "EPSG:2056,EPSG:5728")
+    for path in (urn, uri, two):
+        assert georef.main([str(path), "--format", "json"]) == 1
+        findings = json.loads(capsys.readouterr().out)["findings"]
+        assert [f["rule"] for f in findings] == ["crs-name-form"]
+    assert "EPSG:27700" in georef.crs_name_problem(georef.read(urn)["crs"], "IFC4", set())[1]
 
 
 def test_georef_true_north_mismatch(
@@ -811,20 +868,221 @@ def test_alignment_project_referents_and_none(tmp_path: Path, capsys: pytest.Cap
     path = alignment_model(tmp_path / "road.ifc")
     assert align.main([str(path), "--format", "json"]) == 0
     info = {f["rule"] for f in json.loads(capsys.readouterr().out)["info"]}
-    assert info == {"not-in-project", "no-referents"}
+    assert info == {"no-referents", "no-representation"}
     m = ifcopenshell.open(str(path))
     al = m.by_type("IfcAlignment")[0]
-    m.createIfcRelAggregates(
-        GlobalId=ifcopenshell.guid.new(), RelatingObject=m.by_type("IfcProject")[0], RelatedObjects=[al]
-    )
     ref = m.createIfcReferent(GlobalId=ifcopenshell.guid.new(), Name="0+000", PredefinedType="STATION")
     m.createIfcRelNests(GlobalId=ifcopenshell.guid.new(), RelatingObject=al, RelatedObjects=[ref])
     m.write(str(path))
     assert align.main([str(path), "--format", "json"]) == 0
     r = json.loads(capsys.readouterr().out)
-    assert r["info"] == [] and r["alignments"][0]["referents"] == 1
+    assert [i["rule"] for i in r["info"]] == ["referent-station", "no-representation"] and r["alignments"][0][
+        "referents"
+    ] == 1
     empty = ifcopenshell.file(schema="IFC4X3_ADD2")
     add_units(empty, mm=False, degrees=False)
     empty.write(str(tmp_path / "empty.ifc"))
     assert align.main([str(tmp_path / "empty.ifc")]) == 1
     assert "no IfcAlignment" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- review v0.9.1 fixes
+def georef_rigid(path: Path, *, geographic: bool = False, contexts: int = 1, shared: bool = True) -> Path:
+    """IFC4X3 model in metres placed with IfcRigidOperation (IFC 4.3) on a projected or geographic CRS."""
+    f = ifcopenshell.file(schema="IFC4X3_ADD2")
+    add_units(f, mm=False, degrees=False)
+    origin = f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0)))
+    ctxs = [
+        f.createIfcGeometricRepresentationContext(
+            ContextType=kind, CoordinateSpaceDimension=3, Precision=1e-5, WorldCoordinateSystem=origin
+        )
+        for kind in ("Model", "Plan")[:contexts]
+    ]
+    f.by_type("IfcProject")[0].RepresentationContexts = ctxs
+    if geographic:
+        crs = f.createIfcGeographicCRS(Name="EPSG:4326")
+        first, second = f.createIfcPlaneAngleMeasure(0.1), f.createIfcPlaneAngleMeasure(0.8)
+    else:
+        crs = f.createIfcProjectedCRS(Name="EPSG:25832")
+        first, second = f.createIfcLengthMeasure(500_000.0), f.createIfcLengthMeasure(5_600_000.0)
+    for ctx in ctxs if not shared else ctxs[:1]:
+        f.createIfcRigidOperation(
+            SourceCRS=ctx, TargetCRS=crs, FirstCoordinate=first, SecondCoordinate=second, Height=100.0
+        )
+    f.write(str(path))
+    return path
+
+
+def test_georef_rigid_operation_geographic_and_contexts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Regression: IfcRigidOperation was reported as no-georef.
+    rigid = georef_rigid(tmp_path / "rigid.ifc")
+    assert georef.main([str(rigid), "--format", "json"]) == 0, capsys.readouterr().out
+    mc = json.loads(capsys.readouterr().out)["files"][0]["map_conversion"]
+    assert mc["kind"] == "IfcRigidOperation" and mc["eastings"] == 500_000.0 and mc["height"] == 100.0
+    geo = georef_rigid(tmp_path / "geo.ifc", geographic=True)
+    assert georef.main([str(geo), "--format", "json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert [w["rule"] for w in out["warnings"]] == ["geographic-crs"]
+    assert out["files"][0]["crs"]["map_unit_in_metres"] is None
+    # GRF001: a Model and a Plan context, only one carrying the operation
+    split = georef_rigid(tmp_path / "split.ifc", contexts=2)
+    assert georef.main([str(split), "--format", "json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [(f["rule"], f["rule_id"]) for f in findings] == [("context-operations", "GRF001")]
+
+
+def test_georef_issues_format_has_stable_keys(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    a = georeferenced(sample_ifc, tmp_path / "a.ifc", 580_000.0)
+    c = georeferenced(sample_ifc, tmp_path / "c.ifc", 580_000.5)
+    keys = []
+    for _ in range(2):
+        assert georef.main([str(a), str(c), "--format", "issues"]) == 1
+        doc = json.loads(capsys.readouterr().out)
+        assert doc["schema"] == "bim-skills/issues@1"
+        keys.append([i["data"]["key"] for i in doc["issues"]])
+    assert keys[0] == keys[1] and len(keys[0]) == 1
+    assert doc["issues"][0]["data"]["rule"] == "offset-mismatch"
+
+
+def test_alignment_alb004_requires_aggregation_to_project(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Regression: an alignment only referenced in a facility was accepted (info); ALB004 fails it.
+    path = alignment_model(tmp_path / "loose.ifc", in_project=False)
+    m = ifcopenshell.open(str(path))
+    m.createIfcRelReferencedInSpatialStructure(
+        GlobalId=ifcopenshell.guid.new(),
+        RelatedElements=m.by_type("IfcAlignment"),
+        RelatingStructure=m.by_type("IfcRoad")[0],
+    )
+    m.write(str(path))
+    assert align.main([str(path), "--format", "json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [(f["rule"], f["rule_id"]) for f in findings] == [("not-in-project", "ALB004")]
+
+
+def child_alignment_model(path: Path, *, child_horizontal: bool = False) -> Path:
+    """Parent alignment with the horizontal layout, child with a vertical one (ALB032)."""
+    path = alignment_model(path)
+    m = ifcopenshell.open(str(path))
+    g = ifcopenshell.guid.new
+    parent = m.by_type("IfcAlignment")[0]
+    vertical = next(o for r in parent.IsNestedBy for o in r.RelatedObjects if o.is_a("IfcAlignmentVertical"))
+    rel = next(r for r in parent.IsNestedBy if vertical in r.RelatedObjects)
+    rel.RelatedObjects = [o for o in rel.RelatedObjects if o != vertical]
+    child = m.createIfcAlignment(GlobalId=g(), Name="A1 profile")
+    layouts = [vertical]
+    if child_horizontal:
+        layouts.append(m.createIfcAlignmentHorizontal(GlobalId=g()))
+    m.createIfcRelNests(GlobalId=g(), RelatingObject=child, RelatedObjects=layouts)
+    m.createIfcRelAggregates(GlobalId=g(), RelatingObject=parent, RelatedObjects=[child])
+    m.write(str(path))
+    return path
+
+
+def test_alignment_alb031_alb032_layouts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # Regression: a horizontal-only alignment was a finding (no-vertical) and a child alignment
+    # reusing its parent's horizontal was reported as no-horizontal.
+    path = alignment_model(tmp_path / "road.ifc")
+    m = ifcopenshell.open(str(path))
+    al = m.by_type("IfcAlignment")[0]
+    rel = next(r for r in al.IsNestedBy if any(o.is_a("IfcAlignmentVertical") for o in r.RelatedObjects))
+    rel.RelatedObjects = [o for o in rel.RelatedObjects if not o.is_a("IfcAlignmentVertical")]
+    m.write(str(path))
+    assert align.main([str(path), "--format", "json"]) == 0
+    assert "no-vertical" in {i["rule"] for i in json.loads(capsys.readouterr().out)["info"]}
+    child = child_alignment_model(tmp_path / "child.ifc")
+    assert align.main([str(child), "--format", "json"]) == 0, capsys.readouterr().out
+    r = json.loads(capsys.readouterr().out)
+    assert sorted(a["role"] for a in r["alignments"]) == ["child", "parent"]
+    bad = child_alignment_model(tmp_path / "bad.ifc", child_horizontal=True)
+    assert align.main([str(bad), "--format", "json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [(f["rule"], f["rule_id"]) for f in findings] == [("layouts", "ALB032")]
+
+
+def test_alignment_alb012_vertical_radius_and_schema(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = alignment_model(tmp_path / "road.ifc")
+    m = ifcopenshell.open(str(path))
+    arc = next(p for p in m.by_type("IfcAlignmentVerticalSegment") if p.PredefinedType == "PARABOLICARC")
+    arc.RadiusOfCurvature = 1250.0  # sign wrong: this is a crest (grade falls), R must be negative
+    m.by_type("IfcAlignmentVerticalSegment")[0].RadiusOfCurvature = 10.0  # not allowed on a gradient
+    m.write(str(path))
+    assert align.main([str(path), "--format", "json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [(f["rule"], f["rule_id"]) for f in findings] == [("vertical-radius", "ALB012")] * 2
+    assert "-1250.0000" in findings[1]["detail"]
+
+
+def test_alignment_clothoid_gap_is_checked(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # Regression: positions after a CLOTHOID were neither checked nor counted as unchecked.
+    def model(miss: float) -> Path:
+        f = ifcopenshell.file(schema="IFC4X3_ADD2")
+        add_units(f, mm=False, degrees=False)
+        g = ifcopenshell.guid.new
+        al = f.createIfcAlignment(GlobalId=g(), Name="S")
+        f.createIfcRelAggregates(GlobalId=g(), RelatingObject=f.by_type("IfcProject")[0], RelatedObjects=[al])
+        h = f.createIfcAlignmentHorizontal(GlobalId=g())
+
+        def seg(pt, d, r1, r2, length, kind):
+            return f.createIfcAlignmentSegment(
+                GlobalId=g(),
+                DesignParameters=f.createIfcAlignmentHorizontalSegment(
+                    StartPoint=f.createIfcCartesianPoint(pt),
+                    StartDirection=d,
+                    StartRadiusOfCurvature=r1,
+                    EndRadiusOfCurvature=r2,
+                    SegmentLength=length,
+                    PredefinedType=kind,
+                ),
+            )
+
+        # clothoid L 50 from tangent to R 100 (left): end (49.68840, 4.14810), heading 0.25 rad
+        end = (49.68840 + miss, 4.14810)
+        segs = [seg((0.0, 0.0), 0.0, 0.0, 100.0, 50.0, "CLOTHOID"), seg(end, 0.25, 0.0, 0.0, 0.0, "LINE")]
+        f.createIfcRelNests(GlobalId=g(), RelatingObject=h, RelatedObjects=segs)
+        f.createIfcRelNests(GlobalId=g(), RelatingObject=al, RelatedObjects=[h])
+        path = tmp_path / f"s{miss}.ifc"
+        f.write(str(path))
+        return path
+
+    assert align.main([str(model(0.0)), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["alignments"][0]["horizontal"]["unchecked_joints"] == 0
+    assert align.main([str(model(0.2)), "--format", "json"]) == 1
+    assert [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]] == ["gap"]
+
+
+def test_alignment_representation_rules(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """ALB021-023 and ALS015 against a representation built by IfcOpenShell."""
+    import ifcopenshell.api.alignment as api
+
+    f = ifcopenshell.file(schema="IFC4X3_ADD2")
+    add_units(f, mm=False, degrees=False)
+    origin = f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0)))
+    ctx = f.createIfcGeometricRepresentationContext(
+        ContextType="Model", CoordinateSpaceDimension=3, Precision=1e-5, WorldCoordinateSystem=origin
+    )
+    f.by_type("IfcProject")[0].RepresentationContexts = [ctx]
+    # A straight horizontal: IfcOpenShell 0.8.5 writes the final zero-length segment's StartDirection
+    # as the tangent's slope, not its angle, which the tangency check rightly reports on bends.
+    api.create_by_pi_method(
+        f, "PI", [(0.0, 0.0), (1000.0, 0.0)], [], [(0.0, 100.0), (500.0, 110.0), (1000.0, 105.0)], [80.0]
+    )
+    path = tmp_path / "pi.ifc"
+    f.write(str(path))
+    assert align.main([str(path), "--format", "json"]) == 0, capsys.readouterr().out
+    capsys.readouterr()
+    gradient = f.by_type("IfcGradientCurve")[0]
+    last = gradient.Segments[-1]
+    last.Transition = "CONTINUOUS"
+    gradient.Segments = list(gradient.Segments)[:-2] + [last]  # one segment short, wrong end
+    f.write(str(path))
+    assert align.main([str(path), "--format", "json"]) == 1
+    rules = sorted(f["rule_id"] for f in json.loads(capsys.readouterr().out)["findings"])
+    assert rules == ["ALB022", "ALS015"]
