@@ -42,8 +42,12 @@ uv run scripts/progress_to_ifc.py model.ifc progress.csv -o model-progress.ifc \
 `progress.csv` has `GlobalId` and one column per property
 (`GlobalId,Status,ActualStart,ActualFinish,UpdatedBy,UpdatedOn`; ISO dates). Every column
 becomes a text property of `CPset_Progress` (`--pset` to change). The script reports
-unknown GlobalIds, duplicate rows and status values outside the agreed list, and never
-overwrites the input. For one-off edits by selector use `ifc_bulk_edit.py` of the `ifc`
+unknown GlobalIds, duplicate rows (it keeps the newest: latest `UpdatedOn`, else the last
+row), status values outside the agreed list and dates that are not ISO, and never
+overwrites the input. With `--tasks` it also writes `IfcTaskTime.ActualStart` and
+`ActualFinish` of the IfcTasks assigned to the elements (a 4D model from
+`link_schedule.py --write-ifc`): the earliest element start, and the latest finish once
+every element of the task has one. For one-off edits by selector use `ifc_bulk_edit.py` of the `ifc`
 skill (data plugin).
 
 ## 4. Analyse
