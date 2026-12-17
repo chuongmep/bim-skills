@@ -175,24 +175,30 @@ def check(path: Path, template: Path | None, ignore: list[re.Pattern] | None = N
     with tempfile.TemporaryDirectory() as tmp:
         allowed = None
         if template is not None:
-            allowed = {s.name for s in open_document(template, tmp).styles}
+            styles = open_document(template, tmp).styles
+            # Word keeps unused built-in styles (Heading 4, Caption ...) only as latent
+            # styles; they are part of the template too. Compare names case-insensitively:
+            # latent names are lower case ("heading 4").
+            allowed = {s.name.lower() for s in styles}
+            allowed |= {ls.name.lower() for ls in styles.latent_styles if ls.name}
         doc = open_document(path, tmp)
         previous = 0
         for index, p in enumerate(doc.paragraphs, start=1):
             text = p.text.strip()
             style = p.style.name
             level = heading_level(style)
-            if allowed is not None and style not in allowed:
+            if allowed is not None and style.lower() not in allowed:
                 findings.append({"rule": "style-not-in-template", "paragraph": index, "detail": style})
             if level:
                 if not text:
                     findings.append({"rule": "empty-heading", "paragraph": index, "detail": style})
-                if previous and level > previous + 1:
+                if level > previous + 1:  # the first heading is expected at level 1
+                    before = f"Heading {previous}" if previous else "start"
                     findings.append(
                         {
                             "rule": "skipped-heading-level",
                             "paragraph": index,
-                            "detail": f"Heading {previous} -> {style}: {text[:60]}",
+                            "detail": f"{before} -> {style}: {text[:60]}",
                         }
                     )
                 previous = level
