@@ -1,6 +1,6 @@
 ---
 name: license-management
-description: Manages design software licences as software asset management - inventory of products and contracts, entitlement vs usage, usage reports from vendor portals and licence server logs, named-user assignment, reclaiming idle seats, renewal calendar, compliance and audits, and cost optimisation for Autodesk, Bentley, Graphisoft, Trimble, McNeel, Adobe and similar vendors. Use when the user plans renewals, finds unused seats, prepares for a vendor audit, assigns licences to staff or compares licence models. Not for fixing a licence error on one machine (it-support).
+description: "Manages design software licences as software asset management - inventory of products and contracts, entitlement vs usage, usage reports from vendor portals and licence server logs, named-user assignment, reclaiming idle seats, renewal calendar, compliance and audits, and cost optimisation for Autodesk, Bentley, Graphisoft, Trimble, McNeel, Adobe and similar vendors. Use when the user plans renewals, finds unused seats, prepares for a vendor audit, assigns licences to staff or compares licence models. Not for fixing a licence error on one machine (it-support)."
 license: MIT
 ---
 

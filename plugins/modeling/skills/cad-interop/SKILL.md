@@ -1,6 +1,6 @@
 ---
 name: cad-interop
-description: Exchanges geometry and drawings between CAD and BIM tools without losing quality - Revit to DWG with layer mapping and export setups, DWG into Revit (link, current view only, clean first), units and origin agreement, DWG/DXF versions and the ODA converter, model exchange with Rhino, SketchUp, 3ds Max and Civil 3D (3DM, SKP, FBX, OBJ, SAT, LandXML), and IFC as the neutral format, with a check after every exchange. Use when the user exports drawings or models from one tool to another, receives CAD files to use in a BIM model, or fixes broken imports (wrong scale, offsets, layers). Not for drafting standards inside AutoCAD (autocad) or Revit sheet sets and PDF issue (revit-documentation).
+description: "Exchanges geometry and drawings between CAD and BIM tools without losing quality - Revit to DWG with layer mapping and export setups, DWG into Revit (link, current view only, clean first), units and origin agreement, DWG/DXF versions and the ODA converter, model exchange with Rhino, SketchUp, 3ds Max and Civil 3D (3DM, SKP, FBX, OBJ, SAT, LandXML), and IFC as the neutral format, with a check after every exchange. Use when the user exports drawings or models from one tool to another, receives CAD files to use in a BIM model, or fixes broken imports (wrong scale, offsets, layers). Not for drafting standards inside AutoCAD (autocad) or Revit sheet sets and PDF issue (revit-documentation)."
 license: MIT
 ---
 

@@ -29,6 +29,7 @@ LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 MAX_SKILL_LINES = 200
 MAX_COMPATIBILITY = 500
 SPEC_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+QUOTED_KEYS = ("description", "compatibility")
 BUNDLED_FOLDERS = ("references", "assets", "scripts")
 SKIP_PARTS = {"__pycache__", ".pytest_cache", ".ruff_cache"}
 # National law and codes go stale fast and are noise for most users: skills stay country-neutral.
@@ -113,6 +114,22 @@ def check_spec_fields(skill_md: Path, meta: dict, report: Report) -> None:
             report.error(skill_md, "metadata must map strings to strings")
 
 
+def check_quoted(skill_md: Path, meta: dict, report: Report) -> None:
+    """description and compatibility are one-line double-quoted YAML strings.
+
+    Plain scalars with ': ', '#' or a leading quote are misread by some frontmatter parsers
+    (the Claude plugin directory warns "Frontmatter value may be misread").
+    """
+    head = skill_md.read_text(encoding="utf-8").split("\n---", 1)[0]
+    for key in QUOTED_KEYS:
+        if key not in meta:
+            continue
+        line = next((x for x in head.splitlines() if x.startswith(f"{key}:")), "")
+        value = line[len(key) + 1 :].strip()
+        if len(value) < 2 or not value.startswith('"') or not value.endswith('"'):
+            report.error(skill_md, f'{key} must be one double-quoted line ({key}: "...")')
+
+
 def check_files_named(skill_dir: Path, body: str, report: Report) -> None:
     """Every file in references/, assets/ and scripts/ is named in SKILL.md.
 
@@ -159,6 +176,7 @@ def check_skill(skill_dir: Path, report: Report) -> str | None:
     if extra:
         report.warn(skill_md, f"unknown frontmatter keys: {sorted(extra)}")
     check_spec_fields(skill_md, meta, report)
+    check_quoted(skill_md, meta, report)
     check_files_named(skill_dir, body, report)
     lines = body.count("\n")
     if lines > MAX_SKILL_LINES:

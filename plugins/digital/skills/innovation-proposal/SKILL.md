@@ -1,6 +1,6 @@
 ---
 name: innovation-proposal
-description: Writes a proposal or business case for a new technology or pilot in an AEC firm - problem statement, options including doing nothing, pilot scope and success criteria, costs and benefits with stated assumptions, risks, timeline, and the decision asked for - plus a pilot report template for the go, adjust or stop decision. Use when the user needs to justify a new tool, workflow or AI pilot, asks for a business case or pilot plan, or reports pilot results to management. Not for firm-wide strategy (digital-strategy), picking AI use cases (ai-in-aec) or investment or financial advice.
+description: "Writes a proposal or business case for a new technology or pilot in an AEC firm - problem statement, options including doing nothing, pilot scope and success criteria, costs and benefits with stated assumptions, risks, timeline, and the decision asked for - plus a pilot report template for the go, adjust or stop decision. Use when the user needs to justify a new tool, workflow or AI pilot, asks for a business case or pilot plan, or reports pilot results to management. Not for firm-wide strategy (digital-strategy), picking AI use cases (ai-in-aec) or investment or financial advice."
 license: MIT
 ---
 

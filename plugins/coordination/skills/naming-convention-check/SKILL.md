@@ -1,8 +1,8 @@
 ---
 name: naming-convention-check
-description: Checks names in IFC models against project naming rules - element, type, storey and space names by IFC class with regular expressions, uniqueness, and the ISO 19650 information-container file name - and reports violations as a table, JSON or bim-skills issues JSON. Use when the user asks to check naming conventions, BEP naming compliance, file naming, type naming, or room/level names in an .ifc model. Not for defining or generating ISO 19650 container names and field codes (naming-convention).
+description: "Checks names in IFC models against project naming rules - element, type, storey and space names by IFC class with regular expressions, uniqueness, and the ISO 19650 information-container file name - and reports violations as a table, JSON or bim-skills issues JSON. Use when the user asks to check naming conventions, BEP naming compliance, file naming, type naming, or room/level names in an .ifc model. Not for defining or generating ISO 19650 container names and field codes (naming-convention)."
 license: MIT
-compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Naming convention check

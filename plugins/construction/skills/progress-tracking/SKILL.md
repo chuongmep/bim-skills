@@ -1,8 +1,8 @@
 ---
 name: progress-tracking
-description: Tracks construction progress against the model and schedule - defining what "done" means per element and task, capturing progress (site updates on tablets, photos, 360 capture, drones, laser scans), writing status and dates back to model elements (a script that writes a progress CSV into an IFC property set), planned vs actual in 4D, earned value (SPI, CPI) from model quantities, and progress dashboards and reports. Use when the user measures or reports site progress with BIM, compares planned and actual progress, builds a progress dashboard, or sets up reality capture for progress. Not for building the 4D model (see 4d-scheduling) or checking geometry deviations (see as-built-verification).
+description: "Tracks construction progress against the model and schedule - defining what \"done\" means per element and task, capturing progress (site updates on tablets, photos, 360 capture, drones, laser scans), writing status and dates back to model elements (a script that writes a progress CSV into an IFC property set), planned vs actual in 4D, earned value (SPI, CPI) from model quantities, and progress dashboards and reports. Use when the user measures or reports site progress with BIM, compares planned and actual progress, builds a progress dashboard, or sets up reality capture for progress. Not for building the 4D model (see 4d-scheduling) or checking geometry deviations (see as-built-verification)."
 license: MIT
-compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Progress tracking

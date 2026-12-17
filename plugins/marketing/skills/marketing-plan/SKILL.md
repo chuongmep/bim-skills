@@ -1,6 +1,6 @@
 ---
 name: marketing-plan
-description: Builds a practical marketing plan for any organisation, B2B or B2C - audience and positioning, goals and KPIs, channel mix (website, LinkedIn and other social, email, events, PR, partners), content pillars, campaign plan and calendar, budget split, measurement of reach, engagement, leads and conversion with UTM tags, and a review cadence. Use when the user plans marketing for a year, quarter, launch or campaign, chooses channels, sets marketing KPIs or budgets, or reviews what is working. Not for writing the content itself (content-marketing), making videos (video-production) or the plan document layout (document-writer).
+description: "Builds a practical marketing plan for any organisation, B2B or B2C - audience and positioning, goals and KPIs, channel mix (website, LinkedIn and other social, email, events, PR, partners), content pillars, campaign plan and calendar, budget split, measurement of reach, engagement, leads and conversion with UTM tags, and a review cadence. Use when the user plans marketing for a year, quarter, launch or campaign, chooses channels, sets marketing KPIs or budgets, or reviews what is working. Not for writing the content itself (content-marketing), making videos (video-production) or the plan document layout (document-writer)."
 license: MIT
 ---
 

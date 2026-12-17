@@ -1,6 +1,6 @@
 ---
 name: email-writer
-description: Drafts and improves work emails in the user's language - purpose in the first line, the action and deadline for the reader, structure and length by type (request, reply, follow-up, status update, escalation, decline, introduction, meeting request and recap), tone set by the relationship, and a pre-send check. Use when the user asks to write, reply to, shorten, translate or improve an email or a similar work message. Drafts only; the user sends. Not for meeting minutes (meeting-notes), RFIs (rfi-writer) or document transmittals (transmittal).
+description: "Drafts and improves work emails in the user's language - purpose in the first line, the action and deadline for the reader, structure and length by type (request, reply, follow-up, status update, escalation, decline, introduction, meeting request and recap), tone set by the relationship, and a pre-send check. Use when the user asks to write, reply to, shorten, translate or improve an email or a similar work message. Drafts only; the user sends. Not for meeting minutes (meeting-notes), RFIs (rfi-writer) or document transmittals (transmittal)."
 license: MIT
 ---
 

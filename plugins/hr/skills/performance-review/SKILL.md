@@ -1,6 +1,6 @@
 ---
 name: performance-review
-description: Runs performance management - SMART goals and OKRs, regular 1-to-1s, mid-year and annual reviews, self-assessment, evidence-based feedback with the SBI model, rating scales and calibration, writing specific review comments about behaviour, development plans, handling underperformance and performance improvement plans fairly, and linking reviews to promotion and pay. Use when the user sets objectives, prepares a 1-to-1 or review, writes feedback or review comments, calibrates ratings, or plans a PIP. Not for probation of new starters (onboarding-offboarding), training design (training-program) or disciplinary policy wording (hr-policy).
+description: "Runs performance management - SMART goals and OKRs, regular 1-to-1s, mid-year and annual reviews, self-assessment, evidence-based feedback with the SBI model, rating scales and calibration, writing specific review comments about behaviour, development plans, handling underperformance and performance improvement plans fairly, and linking reviews to promotion and pay. Use when the user sets objectives, prepares a 1-to-1 or review, writes feedback or review comments, calibrates ratings, or plans a PIP. Not for probation of new starters (onboarding-offboarding), training design (training-program) or disciplinary policy wording (hr-policy)."
 license: MIT
 ---
 

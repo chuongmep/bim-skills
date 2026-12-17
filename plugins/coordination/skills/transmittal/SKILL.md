@@ -1,8 +1,8 @@
 ---
 name: transmittal
-description: Issues project information with a transmittal - transmittal content (number, from and to, date, purpose of issue, ISO 19650 status and suitability codes, revisions), document register with revision and suitability, issue checks before sending (file names, revisions, sheet versus register match, PDF, DWG and IFC sets, file integrity, superseded files removed), distribution matrix, CDE-based issue versus email or file share, acknowledgement and record keeping, and revision cloud and revision schedule consistency. Use when the user prepares a drawing or model issue, writes a transmittal or document register, checks an issue set before sending, or sets up a distribution matrix. Not for defining status codes or naming rules (iso-19650, naming-convention) or CDE setup (cde-administration).
+description: "Issues project information with a transmittal - transmittal content (number, from and to, date, purpose of issue, ISO 19650 status and suitability codes, revisions), document register with revision and suitability, issue checks before sending (file names, revisions, sheet versus register match, PDF, DWG and IFC sets, file integrity, superseded files removed), distribution matrix, CDE-based issue versus email or file share, acknowledgement and record keeping, and revision cloud and revision schedule consistency. Use when the user prepares a drawing or model issue, writes a transmittal or document register, checks an issue set before sending, or sets up a distribution matrix. Not for defining status codes or naming rules (iso-19650, naming-convention) or CDE setup (cde-administration)."
 license: MIT
-compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Transmittal

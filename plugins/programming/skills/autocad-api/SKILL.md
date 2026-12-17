@@ -1,8 +1,8 @@
 ---
 name: autocad-api
-description: Programs AutoCAD - the .NET API in C# (project references, commands and IExtensionApplication, transactions and opening objects, document locking, model and paper space, selection filters, side databases for batch work, XData, Xrecords and extension dictionaries), headless runs with accoreconsole, AutoLISP and Visual LISP, autoloader bundles for deployment, and reading or writing DXF in Python with ezdxf when AutoCAD is not available. Use when the user writes, debugs or deploys AutoCAD .NET or LISP code, batch-processes DWG files, or automates drawings without AutoCAD. Not for drafting standards (autocad in modeling) or Civil 3D objects (civil3d-api).
+description: "Programs AutoCAD - the .NET API in C# (project references, commands and IExtensionApplication, transactions and opening objects, document locking, model and paper space, selection filters, side databases for batch work, XData, Xrecords and extension dictionaries), headless runs with accoreconsole, AutoLISP and Visual LISP, autoloader bundles for deployment, and reading or writing DXF in Python with ezdxf when AutoCAD is not available. Use when the user writes, debugs or deploys AutoCAD .NET or LISP code, batch-processes DWG files, or automates drawings without AutoCAD. Not for drafting standards (autocad in modeling) or Civil 3D objects (civil3d-api)."
 license: MIT
-compatibility: Needs AutoCAD on Windows and the .NET SDK to build plug-ins.
+compatibility: "Needs AutoCAD on Windows and the .NET SDK to build plug-ins."
 ---
 
 # AutoCAD API

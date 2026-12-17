@@ -1,8 +1,8 @@
 ---
 name: allplan
-description: Models and documents in Nemetschek Allplan - project set-up and office standards, the building structure and drawing files, plane model (storey planes), layers, architectural components, reinforcement modelling (bar and mesh placement, bending schedules) and precast, attributes and IFC object types, IFC export with mapping, automation (PythonParts, Visual Scripting, Bimplus API), and collaboration in Bimplus with issues and BCF. Use when the user sets up an Allplan project, models architecture or reinforced concrete in Allplan, maps attributes for IFC, or shares an Allplan model through Bimplus. Not for Tekla detailing (tekla-structures), Archicad (archicad) or IFC checks after export (model-health-check, ids-validation).
+description: "Models and documents in Nemetschek Allplan - project set-up and office standards, the building structure and drawing files, plane model (storey planes), layers, architectural components, reinforcement modelling (bar and mesh placement, bending schedules) and precast, attributes and IFC object types, IFC export with mapping, automation (PythonParts, Visual Scripting, Bimplus API), and collaboration in Bimplus with issues and BCF. Use when the user sets up an Allplan project, models architecture or reinforced concrete in Allplan, maps attributes for IFC, or shares an Allplan model through Bimplus. Not for Tekla detailing (tekla-structures), Archicad (archicad) or IFC checks after export (model-health-check, ids-validation)."
 license: MIT
-compatibility: Needs Nemetschek Allplan.
+compatibility: "Needs Nemetschek Allplan."
 ---
 
 # Allplan

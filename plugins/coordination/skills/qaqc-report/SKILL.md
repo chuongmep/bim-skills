@@ -1,8 +1,8 @@
 ---
 name: qaqc-report
-description: Merges BIM QA/QC results (bim-skills issues JSON from model health, IDS validation, naming, completeness and clash checks) into one scored report in Markdown and self-contained HTML, with a severity-by-category matrix, issue table and filter. Use when the user asks for a QA/QC report, model audit report, check summary, model quality score, or wants several check outputs combined for a submission review or client. Not for running the checks themselves (model-health-check, ids-validation, naming-convention-check, parameter-completeness) or clash triage (clash-triage).
+description: "Merges BIM QA/QC results (bim-skills issues JSON from model health, IDS validation, naming, completeness and clash checks) into one scored report in Markdown and self-contained HTML, with a severity-by-category matrix, issue table and filter. Use when the user asks for a QA/QC report, model audit report, check summary, model quality score, or wants several check outputs combined for a submission review or client. Not for running the checks themselves (model-health-check, ids-validation, naming-convention-check, parameter-completeness) or clash triage (clash-triage)."
 license: MIT
-compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # QA/QC report

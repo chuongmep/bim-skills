@@ -1,8 +1,8 @@
 ---
 name: template-setup
-description: Sets up and maintains a Revit project template (RTE) - what belongs in it (units, browser organisation, view templates, object, line and fill styles, text and dimension types, annotation families, title blocks, schedules, shared and project parameters, phases, workset defaults, DWG and IFC export mappings, starting view) and what does not, naming, discipline variants, the yearly version upgrade, change control with release notes, Transfer Project Standards caveats, and testing with a sample project. Use when the user builds, audits, upgrades or rolls out a Revit template. Not for modelling in a project (revit-modeling), families (revit-families) or sheets and views in a project (revit-documentation).
+description: "Sets up and maintains a Revit project template (RTE) - what belongs in it (units, browser organisation, view templates, object, line and fill styles, text and dimension types, annotation families, title blocks, schedules, shared and project parameters, phases, workset defaults, DWG and IFC export mappings, starting view) and what does not, naming, discipline variants, the yearly version upgrade, change control with release notes, Transfer Project Standards caveats, and testing with a sample project. Use when the user builds, audits, upgrades or rolls out a Revit template. Not for modelling in a project (revit-modeling), families (revit-families) or sheets and views in a project (revit-documentation)."
 license: MIT
-compatibility: Needs Autodesk Revit.
+compatibility: "Needs Autodesk Revit."
 ---
 
 # Revit template setup

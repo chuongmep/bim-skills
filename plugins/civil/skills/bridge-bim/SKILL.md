@@ -1,8 +1,8 @@
 ---
 name: bridge-bim
-description: Models bridges with BIM along an alignment - breaking down the bridge (substructure, superstructure, bearings, deck, barriers, approach slabs), placing components by station and offset on the alignment (with a script that converts station/offset to coordinates from LandXML), parametric girders and piers, precast segments and camber, tools (Revit with Dynamo, Civil 3D, OpenBridge, Allplan Bridge, Tekla), IFC 4.3 IfcBridge, bridge parts (PredefinedType) and element classes, linking to structural analysis, reinforcement and fabrication, and inspection and maintenance data. Use when the user models or coordinates a bridge, sets up a bridge BIM workflow, places bridge elements along an alignment, or prepares bridge models for IFC, analysis or asset management. Not for alignment design (alignment-corridor) or structural analysis exchange in general (structural-analysis-exchange in analysis).
+description: "Models bridges with BIM along an alignment - breaking down the bridge (substructure, superstructure, bearings, deck, barriers, approach slabs), placing components by station and offset on the alignment (with a script that converts station/offset to coordinates from LandXML), parametric girders and piers, precast segments and camber, tools (Revit with Dynamo, Civil 3D, OpenBridge, Allplan Bridge, Tekla), IFC 4.3 IfcBridge, bridge parts (PredefinedType) and element classes, linking to structural analysis, reinforcement and fabrication, and inspection and maintenance data. Use when the user models or coordinates a bridge, sets up a bridge BIM workflow, places bridge elements along an alignment, or prepares bridge models for IFC, analysis or asset management. Not for alignment design (alignment-corridor) or structural analysis exchange in general (structural-analysis-exchange in analysis)."
 license: MIT
-compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Bridge BIM

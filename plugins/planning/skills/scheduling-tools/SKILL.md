@@ -1,8 +1,8 @@
 ---
 name: scheduling-tools
-description: Helps choose a scheduling tool and move schedules between tools - Primavera P6 Professional and EPPM, Primavera Cloud, Microsoft Project, Asta Powerproject, Synchro 4D, Tilos linear scheduling, Smartsheet and spreadsheet Gantt charts - with a comparison of typical use, strengths and exchange formats (XER, P6 XML, MSPDI XML, MPP, PP), conversion pitfalls (calendars, lag units, constraint mapping, activity IDs, codes, resources, percent complete types), linear and time-location scheduling for roads, rail and pipelines, a checklist and a compare script (counts, relationship and constraint types, dates and float per activity) to verify every conversion. Use when the user selects a planning tool, converts or imports a schedule between tools, or checks that a converted schedule still matches the source. Not for working inside one tool (primavera-p6, ms-project) or CPM concepts (scheduling-fundamentals).
+description: "Helps choose a scheduling tool and move schedules between tools - Primavera P6 Professional and EPPM, Primavera Cloud, Microsoft Project, Asta Powerproject, Synchro 4D, Tilos linear scheduling, Smartsheet and spreadsheet Gantt charts - with a comparison of typical use, strengths and exchange formats (XER, P6 XML, MSPDI XML, MPP, PP), conversion pitfalls (calendars, lag units, constraint mapping, activity IDs, codes, resources, percent complete types), linear and time-location scheduling for roads, rail and pipelines, a checklist and a compare script (counts, relationship and constraint types, dates and float per activity) to verify every conversion. Use when the user selects a planning tool, converts or imports a schedule between tools, or checks that a converted schedule still matches the source. Not for working inside one tool (primavera-p6, ms-project) or CPM concepts (scheduling-fundamentals)."
 license: MIT
-compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Scheduling tools and exchange

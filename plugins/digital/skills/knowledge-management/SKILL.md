@@ -1,6 +1,6 @@
 ---
 name: knowledge-management
-description: Organises a firm's digital and BIM knowledge so people find and trust it - one home for standards, templates, families and content libraries, how-to guides and FAQs, a wiki or intranet structure, ownership and review dates, lessons learned from projects, communities of practice, search and tagging, and retiring outdated content. Use when the user sets up or cleans up a BIM wiki, standards library or content library, captures lessons learned, or wants staff to stop using outdated templates and guides. Not for training curricula (training-program) or document control of project files (cde-administration in infrastructure).
+description: "Organises a firm's digital and BIM knowledge so people find and trust it - one home for standards, templates, families and content libraries, how-to guides and FAQs, a wiki or intranet structure, ownership and review dates, lessons learned from projects, communities of practice, search and tagging, and retiring outdated content. Use when the user sets up or cleans up a BIM wiki, standards library or content library, captures lessons learned, or wants staff to stop using outdated templates and guides. Not for training curricula (training-program) or document control of project files (cde-administration in infrastructure)."
 license: MIT
 ---
 

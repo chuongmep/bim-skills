@@ -103,7 +103,7 @@ def _skill(tmp_path: Path, monkeypatch, frontmatter: str, body: str = "") -> Pat
     monkeypatch.setattr(validate, "ROOT", tmp_path)
     skill = tmp_path / "plugins" / "p" / "skills" / "a-skill"
     skill.mkdir(parents=True)
-    description = "Does a. Use when a. Not for b (b-skill)."
+    description = '"Does a. Use when a. Not for b (b-skill)."'
     (skill / "SKILL.md").write_text(
         f"---\nname: a-skill\ndescription: {description}\n{frontmatter}---\n{body}", encoding="utf-8"
     )
@@ -130,15 +130,27 @@ def test_file_not_named_in_skill_md_is_an_error(tmp_path: Path, monkeypatch) -> 
 
 
 def test_compatibility_length_is_checked(tmp_path: Path, monkeypatch) -> None:
-    skill = _skill(tmp_path, monkeypatch, f"license: MIT\ncompatibility: {'x' * 501}\n")
+    skill = _skill(tmp_path, monkeypatch, f'license: MIT\ncompatibility: "{"x" * 501}"\n')
     report = validate.Report()
     validate.check_skill(skill, report)
     assert len(report.errors) == 1 and "compatibility must be a string of 1-500" in report.errors[0]
     (skill / "SKILL.md").write_text(
-        "---\nname: a-skill\ndescription: Does a. Use when a. Not for b (b-skill).\n"
-        "license: MIT\ncompatibility: Needs Revit 2024 or later.\n---\n",
+        '---\nname: a-skill\ndescription: "Does a. Use when a. Not for b (b-skill)."\n'
+        'license: MIT\ncompatibility: "Needs Revit 2024 or later."\n---\n',
         encoding="utf-8",
     )
     report = validate.Report()
     validate.check_skill(skill, report)
     assert report.errors == []
+
+
+def test_description_must_be_double_quoted(tmp_path: Path, monkeypatch) -> None:
+    skill = _skill(tmp_path, monkeypatch, "license: MIT\ncompatibility: Needs Revit.\n")
+    text = (skill / "SKILL.md").read_text(encoding="utf-8")
+    plain = text.replace('"Does a. Use when a. Not for b (b-skill)."', "Does a. Use when a.")
+    (skill / "SKILL.md").write_text(plain, encoding="utf-8")
+    report = validate.Report()
+    validate.check_skill(skill, report)
+    assert len(report.errors) == 2
+    assert "description must be one double-quoted line" in report.errors[0]
+    assert "compatibility must be one double-quoted line" in report.errors[1]

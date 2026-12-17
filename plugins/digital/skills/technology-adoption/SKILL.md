@@ -1,6 +1,6 @@
 ---
 name: technology-adoption
-description: Rolls out a chosen tool, platform or standard across a firm so people actually use it - readiness check, pilot to rollout stages, champions network, communication plan, training and support at go-live, integrating with templates and IT deployment, retiring the old way, adoption metrics and feedback, and handling resistance. Use when the user plans the rollout of new software (a CDE, a renderer, an AI tool, a new Revit template), wants better adoption of a tool the firm already bought, or plans a switch from one tool to another. Not for deciding whether to adopt (innovation-proposal, tech-radar-aec) or the training curriculum itself (training-program).
+description: "Rolls out a chosen tool, platform or standard across a firm so people actually use it - readiness check, pilot to rollout stages, champions network, communication plan, training and support at go-live, integrating with templates and IT deployment, retiring the old way, adoption metrics and feedback, and handling resistance. Use when the user plans the rollout of new software (a CDE, a renderer, an AI tool, a new Revit template), wants better adoption of a tool the firm already bought, or plans a switch from one tool to another. Not for deciding whether to adopt (innovation-proposal, tech-radar-aec) or the training curriculum itself (training-program)."
 license: MIT
 ---
 

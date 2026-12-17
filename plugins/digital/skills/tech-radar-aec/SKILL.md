@@ -1,6 +1,6 @@
 ---
 name: tech-radar-aec
-description: Runs a technology radar for an AEC firm - sources of candidates, rings (adopt, trial, assess, hold), quadrants (tools, platforms, techniques, standards), technology evaluation criteria (maturity, vendor, openness, security, cost, lock-in), entry format with evidence and dates, a quarterly review cadence, and publishing the radar to staff with build-your-own-radar (CSV) or a JSON radar. Use when the user sets up, updates or reviews a firm technology radar, decides which ring a tool or method belongs in, or turns news and vendor pitches into evidence-based entries. Not for AI use case scoring (ai-in-aec) or the pilot business case (innovation-proposal); daily news digests are outside this repository.
+description: "Runs a technology radar for an AEC firm - sources of candidates, rings (adopt, trial, assess, hold), quadrants (tools, platforms, techniques, standards), technology evaluation criteria (maturity, vendor, openness, security, cost, lock-in), entry format with evidence and dates, a quarterly review cadence, and publishing the radar to staff with build-your-own-radar (CSV) or a JSON radar. Use when the user sets up, updates or reviews a firm technology radar, decides which ring a tool or method belongs in, or turns news and vendor pitches into evidence-based entries. Not for AI use case scoring (ai-in-aec) or the pilot business case (innovation-proposal); daily news digests are outside this repository."
 license: MIT
 ---
 

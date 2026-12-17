@@ -1,8 +1,8 @@
 ---
 name: mep-calculations
-description: Runs and checks MEP engineering calculations with BIM data - checks of heating and cooling load inputs and results from spaces, airflow and ventilation rates, duct and pipe sizing by velocity and pressure drop (Darcy-Weisbach script with material, fluid and size-list options), critical path pressure loss, electrical loads, cable sizing steps and a voltage drop script, plumbing and drainage flows from fixture units (EN 12056, EN 806, US codes), using Revit systems and spaces correctly, and documenting design criteria. Use when the user sizes ducts or pipes, checks MEP calculations from a model, sets up Revit systems for calculation, or prepares design criteria for MEP. Not for building energy simulation (energy-modeling) or MEP modelling practice (revit-modeling).
+description: "Runs and checks MEP engineering calculations with BIM data - checks of heating and cooling load inputs and results from spaces, airflow and ventilation rates, duct and pipe sizing by velocity and pressure drop (Darcy-Weisbach script with material, fluid and size-list options), critical path pressure loss, electrical loads, cable sizing steps and a voltage drop script, plumbing and drainage flows from fixture units (EN 12056, EN 806, US codes), using Revit systems and spaces correctly, and documenting design criteria. Use when the user sizes ducts or pipes, checks MEP calculations from a model, sets up Revit systems for calculation, or prepares design criteria for MEP. Not for building energy simulation (energy-modeling) or MEP modelling practice (revit-modeling)."
 license: MIT
-compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # MEP calculations

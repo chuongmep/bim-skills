@@ -1,8 +1,8 @@
 ---
 name: vectorworks
-description: Models and documents in Vectorworks Architect and Landmark to a BIM standard - template, design layers versus sheet layers, classes, stories and layer levels, BIM objects (walls with components, slabs, roofs, doors, windows, curtain walls, spaces), symbols and plug-in objects, data tags, records and worksheets, the Data Manager for IFC mapping, IFC export, Project Sharing, and site and landscape modelling (site model, site modifiers, hardscapes, plants, georeferencing). Use when the user models, documents or sets up a Vectorworks project, maps data for IFC, or builds a site or landscape model in Vectorworks. Not for Archicad or Revit (archicad, revit-modeling) or IFC checks after export (model-health-check, ids-validation).
+description: "Models and documents in Vectorworks Architect and Landmark to a BIM standard - template, design layers versus sheet layers, classes, stories and layer levels, BIM objects (walls with components, slabs, roofs, doors, windows, curtain walls, spaces), symbols and plug-in objects, data tags, records and worksheets, the Data Manager for IFC mapping, IFC export, Project Sharing, and site and landscape modelling (site model, site modifiers, hardscapes, plants, georeferencing). Use when the user models, documents or sets up a Vectorworks project, maps data for IFC, or builds a site or landscape model in Vectorworks. Not for Archicad or Revit (archicad, revit-modeling) or IFC checks after export (model-health-check, ids-validation)."
 license: MIT
-compatibility: Needs Vectorworks Architect or Landmark.
+compatibility: "Needs Vectorworks Architect or Landmark."
 ---
 
 # Vectorworks (Architect and Landmark)

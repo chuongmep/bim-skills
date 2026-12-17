@@ -1,8 +1,8 @@
 ---
 name: field-bim
-description: Brings BIM to the construction site - choosing field tools (Autodesk Construction Cloud Build, Dalux, Trimble Connect, BIMcollab, Revizto, viewer apps), preparing light field models and sheets, offline use on tablets, setting out from the model with total stations (a script that exports grid intersections and element points from IFC in map coordinates), site issues and inspections linked to model elements, checklists, and getting field data back to the design team as BCF. Use when the user sets up BIM for site teams, prepares models for tablets, plans model-based setting out, or organises site issues and inspections. Not for clash coordination in design (see the coordination plugin), progress measurement (see progress-tracking) or project coordinate setup (see shared-coordinates).
+description: "Brings BIM to the construction site - choosing field tools (Autodesk Construction Cloud Build, Dalux, Trimble Connect, BIMcollab, Revizto, viewer apps), preparing light field models and sheets, offline use on tablets, setting out from the model with total stations (a script that exports grid intersections and element points from IFC in map coordinates), site issues and inspections linked to model elements, checklists, and getting field data back to the design team as BCF. Use when the user sets up BIM for site teams, prepares models for tablets, plans model-based setting out, or organises site issues and inspections. Not for clash coordination in design (see the coordination plugin), progress measurement (see progress-tracking) or project coordinate setup (see shared-coordinates)."
 license: MIT
-compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Field BIM

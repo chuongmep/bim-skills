@@ -1,8 +1,8 @@
 ---
 name: dynamo
-description: Dynamo for Revit visual programming - graph structure and naming groups, inputs for Dynamo Player, list levels and lacing (@L1, @L2, shortest, longest, cross product), replication, Python nodes (PythonNet3, CPython3, IronPython) with the engine per Revit/Dynamo version and RevitAPI boilerplate, creating elements from Python, transactions and UnwrapElement, units, packages and version pinning, element binding, performance with Freeze, common errors and debugging, and when to move to pyRevit or C#. Use when the user builds, reviews, debugs or hands over a Dynamo graph or a Python node inside Dynamo. Not for pyRevit buttons (pyrevit), compiled add-ins (revit-api), Dynamo for Civil 3D nodes and API (civil3d-api) or Grasshopper (grasshopper).
+description: "Dynamo for Revit visual programming - graph structure and naming groups, inputs for Dynamo Player, list levels and lacing (@L1, @L2, shortest, longest, cross product), replication, Python nodes (PythonNet3, CPython3, IronPython) with the engine per Revit/Dynamo version and RevitAPI boilerplate, creating elements from Python, transactions and UnwrapElement, units, packages and version pinning, element binding, performance with Freeze, common errors and debugging, and when to move to pyRevit or C#. Use when the user builds, reviews, debugs or hands over a Dynamo graph or a Python node inside Dynamo. Not for pyRevit buttons (pyrevit), compiled add-ins (revit-api), Dynamo for Civil 3D nodes and API (civil3d-api) or Grasshopper (grasshopper)."
 license: MIT
-compatibility: Needs Autodesk Revit with Dynamo.
+compatibility: "Needs Autodesk Revit with Dynamo."
 ---
 
 # Dynamo

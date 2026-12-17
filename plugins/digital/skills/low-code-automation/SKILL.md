@@ -1,6 +1,6 @@
 ---
 name: low-code-automation
-description: Automates office and project workflows without full software development - choosing between Power Automate, n8n, Zapier or Make, Excel and Office Scripts, and Dynamo or pyRevit for Revit-side tasks; connectors and authentication, error handling and retries, logging, ownership and documentation, governance (who may build, data access, approval), and when to escalate to proper code. Use when the user wants to automate a repetitive task (file transfers, notifications, approvals, reports, model exports), picks a low-code tool, or reviews or hands over an existing flow. Not for writing Revit, Rhino or AutoCAD add-ins (programming plugin) or Grasshopper and parametric design (computational-design).
+description: "Automates office and project workflows without full software development - choosing between Power Automate, n8n, Zapier or Make, Excel and Office Scripts, and Dynamo or pyRevit for Revit-side tasks; connectors and authentication, error handling and retries, logging, ownership and documentation, governance (who may build, data access, approval), and when to escalate to proper code. Use when the user wants to automate a repetitive task (file transfers, notifications, approvals, reports, model exports), picks a low-code tool, or reviews or hands over an existing flow. Not for writing Revit, Rhino or AutoCAD add-ins (programming plugin) or Grasshopper and parametric design (computational-design)."
 license: MIT
 ---
 

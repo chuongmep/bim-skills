@@ -1,8 +1,8 @@
 ---
 name: gis-bim
-description: Integrates GIS and BIM - coordinate reference systems and EPSG codes, projected vs geographic coordinates, height datums, georeferencing IFC (IfcMapConversion, IFC 4.3 IfcMapConversionScaled, IfcProjectedCRS, IFC2X3 property sets), national grids with local zones that have no EPSG code, a script that reads, checks (unit scale, true north) and compares georeferencing across IFC files, bringing BIM into GIS (ArcGIS, QGIS, Cesium, CityGML/3D Tiles) and GIS into BIM (terrain, parcels, utilities), scale factor and grid vs ground distances, and common errors. Use when the user georeferences a model, combines BIM with GIS data, checks why models land in the wrong place on a map, or exchanges data between GIS and BIM tools. Not for the project coordinate strategy inside BIM tools (shared-coordinates in modeling).
+description: "Integrates GIS and BIM - coordinate reference systems and EPSG codes, projected vs geographic coordinates, height datums, georeferencing IFC (IfcMapConversion, IFC 4.3 IfcMapConversionScaled, IfcProjectedCRS, IFC2X3 property sets), national grids with local zones that have no EPSG code, a script that reads, checks (unit scale, true north) and compares georeferencing across IFC files, bringing BIM into GIS (ArcGIS, QGIS, Cesium, CityGML/3D Tiles) and GIS into BIM (terrain, parcels, utilities), scale factor and grid vs ground distances, and common errors. Use when the user georeferences a model, combines BIM with GIS data, checks why models land in the wrong place on a map, or exchanges data between GIS and BIM tools. Not for the project coordinate strategy inside BIM tools (shared-coordinates in modeling)."
 license: MIT
-compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # GIS and BIM

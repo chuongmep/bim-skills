@@ -1,8 +1,8 @@
 ---
 name: brick-haystack
-description: Builds semantic models of buildings for analytics, fault detection and digital twins with Brick Schema and Project Haystack - when to use which (and ASHRAE 223P), the core concepts (locations, equipment, points, systems, relationships, tags), a script that writes a Brick model from IFC spaces, equipment and systems, adding BMS points and timeseries references, validating with SHACL, querying with SPARQL, and keeping the semantic model in step with BIM and the BMS. Use when the user creates or checks a Brick or Haystack model, maps BMS points to equipment and spaces, links IFC to Brick, or prepares building data for analytics platforms. Not for the overall twin architecture (digital-twin-architecture) or sensor connectivity (iot-integration).
+description: "Builds semantic models of buildings for analytics, fault detection and digital twins with Brick Schema and Project Haystack - when to use which (and ASHRAE 223P), the core concepts (locations, equipment, points, systems, relationships, tags), a script that writes a Brick model from IFC spaces, equipment and systems, adding BMS points and timeseries references, validating with SHACL, querying with SPARQL, and keeping the semantic model in step with BIM and the BMS. Use when the user creates or checks a Brick or Haystack model, maps BMS points to equipment and spaces, links IFC to Brick, or prepares building data for analytics platforms. Not for the overall twin architecture (digital-twin-architecture) or sensor connectivity (iot-integration)."
 license: MIT
-compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Brick and Haystack
