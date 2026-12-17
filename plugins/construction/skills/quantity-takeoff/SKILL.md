@@ -10,7 +10,7 @@ description: Takes off quantities from BIM models in a way that can be traced an
 | Question | Why |
 |---|---|
 | Which measurement standard? (NRM 2, CESMM4, POMI, the national norm and its work codes) | It decides net or gross, deductions for openings, units and item breakdown |
-| Vietnam: the Ministry of Construction guidance on measuring quantities (Circular 11/2021/TT-BXD as amended, check the current text) and the norm work codes (`AF.xxxxx` for concrete...) | Use the norm work code as the item code so `cost-estimation` can price it |
+| Does a national norm set the measurement rules and work codes? | Use its work code as the item code so `cost-estimation` can price it |
 | Which model, which version, which LOD? | Quantities are only as good as the model; record the source |
 | Which items are **not** modelled? (rebar, formwork, finishes, small fixings, temporary works) | They need another method: ratios, 2D takeoff or the specialist |
 | How are items coded? (classification, work breakdown, cost codes) | So quantities map to bill items without retyping |
