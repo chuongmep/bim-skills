@@ -9,7 +9,8 @@
     "Export base quantities from Revit so we can measure in IFC",
     "Are the curtain wall quantities double counted with their panels?",
     "Quantities of slabs and walls for the cost estimator, in m2 and m3",
-    "what can't the model give us for the takeoff: rebar, formwork?"
+    "what can't the model give us for the takeoff: rebar, formwork?",
+    "Compare the concrete quantities of model revision 3 and revision 4 item by item"
   ],
   "should_not_trigger": [
     {

@@ -9,7 +9,8 @@
     "Review the construction sequence in Synchro for workspace clashes",
     "Use selectors like class=IfcWall;storey=Level 1 to link tasks",
     "4D model: show the slab pours per zone",
-    "our tasks.csv has dates like 01-Jan-27, how do I pass the date format"
+    "our tasks.csv has dates like 01-Jan-27, how do I pass the date format",
+    "Write the P6 predecessors into the IFC as task sequences for the 4D model"
   ],
   "should_not_trigger": [
     {

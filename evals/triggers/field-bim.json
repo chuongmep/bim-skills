@@ -9,7 +9,8 @@
     "Inspection checklists for pre-pour linked to zones",
     "How do site issues get back to the design team as BCF?",
     "Export column points with --class IfcColumn for layout",
-    "our site engineers don't use the model, how do we make field BIM stick"
+    "our site engineers don't use the model, how do we make field BIM stick",
+    "Our total station rejects the point file because of duplicate point IDs"
   ],
   "should_not_trigger": [
     {

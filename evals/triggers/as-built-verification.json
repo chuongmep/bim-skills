@@ -8,7 +8,8 @@
     "Accept the as-built model before handover, what to check?",
     "The scan shows the riser 40 mm off, how do we record and resolve it?",
     "Plan the scans before the ceiling closes on level 3",
-    "95% of points within tolerance as acceptance rule, how to apply"
+    "95% of points within tolerance as acceptance rule, how to apply",
+    "Which model elements have no scan points, so we cannot tell whether they were built?"
   ],
   "should_not_trigger": [
     {
@@ -42,6 +43,10 @@
     {
       "query": "What laser scanner should I buy for home renovation?",
       "better": null
+    },
+    {
+      "query": "Model the existing plant room from the point cloud for the refurbishment design",
+      "better": "scan-to-bim"
     }
   ]
 }

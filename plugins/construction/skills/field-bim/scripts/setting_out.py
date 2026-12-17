@@ -25,12 +25,30 @@ within 1 %, every point lands far from its place (a mm model with Scale 1.0 puts
 exports anyway. The georeferencing rules are owned by the ``gis-bim`` skill
 (``georef_check.py``).
 
+Checks before the file goes to the surveyor (reported on stderr, exit 1, points still
+written): duplicate-id (most controllers reject or overwrite a repeated point id; use
+``--prefix-storey`` or unique Tags) and coincident-point (two points within 1 mm, often
+a duplicated element). ``--require-georef`` also exits 1 when the model has no map
+conversion.
+
+``--columns`` sets the column order and subset, for example ``id,N,E,Z,desc`` for
+controllers that read northing first (a swapped E/N mirrors every point about the
+diagonal). ``--prefix-storey`` prefixes element ids with their storey name
+(``Level 3-C12``).
+
+Limits: placement origins and grid intersections only (no edges, faces, sleeve centres or
+bolt patterns); grid axes must be IfcPolyline, IfcIndexedPolyCurve or IfcLine (arcs
+fail); grid axes that stop short of each other give no point; CSV only (no JobXML or
+Leica DBX).
+
 Examples::
 
     uv run scripts/setting_out.py model.ifc --out points.csv
-    uv run scripts/setting_out.py model.ifc --no-grids --class IfcColumn --out columns.csv
+    uv run scripts/setting_out.py model.ifc --no-grids --class IfcColumn --prefix-storey --out columns.csv
+    uv run scripts/setting_out.py model.ifc --columns id,N,E,Z,desc --require-georef --out points.csv
 
-Exit codes: 0 points written, 1 no points found, 2 usage or read error.
+Exit codes: 0 points written and clean, 1 no points, duplicate or coincident points, or no
+georeference with --require-georef, 2 usage or read error.
 """
 
 from __future__ import annotations
@@ -91,7 +109,10 @@ def intersect(p, q, tol: float = 1e-6):
     return None
 
 
-def collect(model, classes: list[str], grids: bool) -> list[tuple[str, tuple[float, float, float], str]]:
+def collect(
+    model, classes: list[str], grids: bool, prefix_storey: bool = False
+) -> list[tuple[str, tuple[float, float, float], str]]:
+    import ifcopenshell.util.element as ue
     import ifcopenshell.util.placement as up
 
     points = []
@@ -117,6 +138,13 @@ def collect(model, classes: list[str], grids: bool) -> list[tuple[str, tuple[flo
                 continue
             origin = up.get_local_placement(element.ObjectPlacement)[:3, 3]
             ident = getattr(element, "Tag", None) or element.Name or element.GlobalId
+            if prefix_storey:
+                container = ue.get_container(element)
+                parent = ue.get_aggregate(element)
+                while container is None and parent is not None:
+                    container, parent = ue.get_container(parent), ue.get_aggregate(parent)
+                if container is not None and container.Name:
+                    ident = f"{container.Name}-{ident}"
             points.append((ident, tuple(origin), f"{element.is_a()} {element.Name or ''}".strip()))
     return points
 
@@ -138,7 +166,12 @@ def map_conversion_scale(model) -> float:
 
 
 def export(
-    path: Path, classes: list[str], grids: bool, local: bool, trust_scale: bool = False
+    path: Path,
+    classes: list[str],
+    grids: bool,
+    local: bool,
+    trust_scale: bool = False,
+    prefix_storey: bool = False,
 ) -> tuple[list[dict], bool]:
     import ifcopenshell
     import ifcopenshell.util.geolocation as geo
@@ -165,7 +198,7 @@ def export(
                 raise ValueError(message + "; fix the model or pass --trust-scale")
             print(f"warning: {message}", file=sys.stderr)
     rows = []
-    for ident, (x, y, z), desc in collect(model, classes, grids):
+    for ident, (x, y, z), desc in collect(model, classes, grids, prefix_storey):
         if params is not None:
             e, n, h = geo.auto_xyz2enh(model, x, y, z)  # map units
             e, n, h = e * map_scale, n * map_scale, h * map_scale
@@ -181,6 +214,28 @@ def export(
     return rows, params is not None
 
 
+def point_checks(rows: list[dict], tolerance: float = 0.001) -> list[str]:
+    """duplicate-id and coincident-point messages."""
+    problems = []
+    seen: dict[str, int] = {}
+    for row in rows:
+        seen[row["id"]] = seen.get(row["id"], 0) + 1
+    for ident, n in seen.items():
+        if n > 1:
+            problems.append(f"duplicate-id: {ident} ({n} points)")
+    cells: dict[tuple, list[dict]] = {}
+    for row in rows:
+        cell = tuple(round(row[c] / tolerance) for c in ("E", "N", "Z"))
+        cells.setdefault(cell, []).append(row)
+    for group in cells.values():
+        if len(group) > 1:
+            problems.append(
+                f"coincident-point: {', '.join(r['id'] for r in group)} "
+                f"at E {group[0]['E']} N {group[0]['N']}"
+            )
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("ifc", type=Path)
@@ -192,15 +247,40 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--trust-scale", action="store_true", help="export even when the map Scale does not match the units"
     )
+    parser.add_argument(
+        "--prefix-storey", action="store_true", help="prefix element ids with the storey name"
+    )
+    parser.add_argument(
+        "--columns", default="id,E,N,Z,desc", help="output columns and order (default id,E,N,Z,desc)"
+    )
+    parser.add_argument(
+        "--require-georef", action="store_true", help="exit 1 when the model has no map conversion"
+    )
     parser.add_argument("--out", type=Path, help="CSV file (default stdout)")
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        return int(exc.code or 0)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    columns = [c.strip() for c in args.columns.split(",") if c.strip()]
+    if (
+        len(set(columns)) != len(columns)
+        or not {"id", "E", "N"} <= set(columns)
+        or set(columns) - set(FIELDS)
+    ):
+        print(
+            f"error: --columns takes each of {', '.join(FIELDS)} at most once, with id, E and N",
+            file=sys.stderr,
+        )
+        return 2
     if not args.ifc.is_file():
         print(f"error: {args.ifc} not found", file=sys.stderr)
         return 2
     try:
-        rows, georeferenced = export(args.ifc, args.classes, not args.no_grids, args.local, args.trust_scale)
+        rows, georeferenced = export(
+            args.ifc, args.classes, not args.no_grids, args.local, args.trust_scale, args.prefix_storey
+        )
     except Exception as exc:  # unreadable IFC, unknown class, unsupported axis curve
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -209,17 +289,22 @@ def main(argv: list[str] | None = None) -> int:
     if not rows:
         print("warning: no grid intersections or elements found", file=sys.stderr)
         return 1
+    problems = point_checks(rows)
+    for problem in problems:
+        print(f"warning: {problem}", file=sys.stderr)
     if args.out:
         with args.out.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=FIELDS)
+            writer = csv.DictWriter(fh, fieldnames=columns, extrasaction="ignore")
             writer.writeheader()
             writer.writerows(rows)
         print(f"{len(rows)} point(s) written to {args.out}", file=sys.stderr)
     else:
-        writer = csv.DictWriter(sys.stdout, fieldnames=FIELDS, lineterminator="\n")
+        writer = csv.DictWriter(sys.stdout, fieldnames=columns, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
-    return 0
+    if args.require_georef and not georeferenced:
+        return 1
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

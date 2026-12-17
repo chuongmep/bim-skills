@@ -9,7 +9,8 @@
     "progress_to_ifc reports unknown GlobalIds, what happened?",
     "Weekly progress report for the client with behind-plan zones",
     "Write ActualStart and ActualFinish into the IfcTasks from element status",
-    "is an AI progress tracking tool accurate enough for our tower project?"
+    "is an AI progress tracking tool accurate enough for our tower project?",
+    "Compute percent complete per floor weighted by concrete volume with 50/50 credit"
   ],
   "should_not_trigger": [
     {
@@ -43,6 +44,10 @@
     {
       "query": "How do I track my personal fitness progress?",
       "better": null
+    },
+    {
+      "query": "Forecast the finish date in MS Project from this week's status update",
+      "better": "schedule-updating"
     }
   ]
 }
