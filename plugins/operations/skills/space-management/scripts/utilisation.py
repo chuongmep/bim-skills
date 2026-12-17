@@ -72,6 +72,13 @@ def read_csv(path: Path, required: set[str]) -> list[dict]:
     return [{k: (v or "").strip() for k, v in r.items() if k} for r in reader]
 
 
+def parse_datetime(value: str) -> datetime:
+    """ISO 8601 date-time, including the ``Z`` UTC suffix on Python 3.10."""
+    if value.endswith(("Z", "z")):
+        value = value[:-1] + "+00:00"
+    return datetime.fromisoformat(value)
+
+
 def p90(values: list[float]) -> float:
     if len(values) == 1:
         return values[0]
@@ -95,7 +102,7 @@ def analyse(
     dates_by_space: dict[str, set] = defaultdict(set)
     for i, o in enumerate(observations, start=2):
         try:
-            start, end = datetime.fromisoformat(o["start"]), datetime.fromisoformat(o["end"])
+            start, end = parse_datetime(o["start"]), parse_datetime(o["end"])
             count = float(o["count"])
             if (start.tzinfo is None) != (end.tzinfo is None):
                 raise ValueError("mixes offset-aware and naive timestamps")
