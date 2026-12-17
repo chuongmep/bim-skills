@@ -48,7 +48,7 @@ Use one office template (`.ait`) with fixed layers, swatches and graphic styles:
   management).
 * Store stroke + fill combinations as **graphic styles**; never style objects ad hoc.
 * Lineweights are absolute: set them for the final printed scale, and do not scale strokes when
-  resizing (*Preferences > Scale Strokes & Effects* off) unless you mean to.
+  resizing (*Edit > Preferences > General > Scale Strokes & Effects* off) unless you mean to.
 
 ## 4. Diagrams
 

@@ -57,6 +57,9 @@ each stage.
 
 * List plug-in dependencies with versions (Package Manager names) in the note. Unknown
   plug-ins load as missing components.
+* List script dependencies there too: the `# r: package==version` lines of Rhino 8
+  Python 3 script components (pip packages) and the packages and URL of every Hops
+  server. They are not saved with the plug-in list, so a colleague's copy fails silently.
 * Save `.gh` (binary) for use, and keep a `.ghx` (XML) copy if you want readable diffs
   in Git.
 * Internalise reference geometry only when it is small. Otherwise reference a `.3dm`
@@ -106,8 +109,8 @@ Install with `pip install ghhops-server flask` and run it with `python app.py`, 
 * Point a Hops component at a `.gh` file path or URL to run that definition on the server.
 
 **Rhino.Compute licensing:** on Windows Server, Rhino.Compute is billed per core-hour
-(US$0.10 per core per hour, based on uptime) through a service account. Check the
-current McNeel terms before you deploy a server.
+(based on uptime) through a service account; check the current McNeel price and terms
+before you deploy a server.
 
 Sources: developer.rhino3d.com (Compute development guide, Hops component guide,
 core-hour billing), ghhops-server README (PyPI 1.5.5), read December 2026.
@@ -121,7 +124,7 @@ core-hour billing), ghhops-server README (PyPI 1.5.5), read December 2026.
   `RhinoDoc.ActiveDoc.ModelAbsoluteTolerance`. State the expected units in the
   definition's input group name (for example `Inputs [m]`), and check them with a panel
   showing `ModelUnitSystem` at the top of shared definitions.
-* General unit checks: `cad-interop`.
+* General unit rules (SI output, unit scales): `ifc`.
 
 ## Resources
 
