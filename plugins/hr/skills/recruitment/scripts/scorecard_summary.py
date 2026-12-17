@@ -1,0 +1,372 @@
+# /// script
+# requires-python = ">=3.10"
+# ///
+"""Summarise interview scorecards per candidate and check them for process faults.
+
+Input: one or more CSV files in the shape of ``assets/interview-scorecard.csv``, one row
+per interviewer x competency x question. Required columns: ``candidate``, ``interviewer``,
+``competency``, ``evidence``, ``score_1_to_4``. Optional: ``role``, ``stage``,
+``must_have`` (true/false), ``weight`` (number, default 1), ``question``,
+``submitted_at`` and ``panel_at`` (ISO 8601 date-times), ``recommendation``.
+
+Summary per candidate: per competency the number of scores, mean, min and max; a
+weighted mean over competencies; a no-hire flag when any must-have competency got a 1
+from any interviewer (no averaging across must-haves); each interviewer's recommendation.
+
+Checks (each one finding):
+  score-range        score is not a whole number from 1 to 4
+  no-evidence        a score with no evidence written down
+  vague-evidence     evidence made of impressions ("seems", "culture fit", "gut feel"...)
+  unscored           a row with neither score nor evidence (interview not written up)
+  rater-spread       interviewers differ by 2 or more on one competency: calibrate
+  question-mismatch  candidates in the same role and stage were asked different questions
+  late-score         submitted_at is after panel_at: scored after the group discussion
+  bad-timestamp      submitted_at or panel_at is not an ISO 8601 date or date-time
+  bad-weight         weight is not a positive number
+  bad-must-have      must_have is not true/false/yes/no/1/0
+
+The word list for vague evidence is a heuristic in English; it does not detect subtle bias
+and a clean run does not prove the process was fair. Standard library only.
+
+Examples::
+
+    uv run scripts/scorecard_summary.py scores.csv
+    uv run scripts/scorecard_summary.py round1/*.csv --format json
+    uv run scripts/scorecard_summary.py scores.csv --format issues > issues.json
+
+Exit codes: 0 no findings, 1 findings, 2 usage or read error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import re
+import sys
+import unicodedata
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+REQUIRED = ("candidate", "interviewer", "competency", "evidence", "score_1_to_4")
+TRUE = {"true", "yes", "y", "1", "x"}
+FALSE = {"false", "no", "n", "0", ""}
+VAGUE = re.compile(
+    r"\b(seems?|seemed|felt like|gut( feel(ing)?)?|culture fit|good fit|not a fit|nice(?!-to)|likeable|"
+    r"likable|good vibes?|vibe|confident|energetic|personality|impressive|great guy|great girl|"
+    r"lovely|polished|charisma(tic)?)\b",
+    re.IGNORECASE,
+)
+SEVERITY = {
+    "score-range": "major",
+    "no-evidence": "major",
+    "late-score": "major",
+    "vague-evidence": "minor",
+    "rater-spread": "minor",
+    "question-mismatch": "minor",
+    "unscored": "minor",
+    "bad-timestamp": "minor",
+    "bad-weight": "minor",
+    "bad-must-have": "minor",
+}
+
+
+class InputError(Exception):
+    pass
+
+
+def nfc(value: str | None) -> str:
+    return unicodedata.normalize("NFC", (value or "").strip())
+
+
+def read_text(path: Path) -> str:
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return raw[3:].decode("utf-8")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        try:
+            return raw.decode("cp1252")
+        except UnicodeDecodeError as exc:
+            raise InputError(f"{path}: not UTF-8, UTF-16 or cp1252 text") from exc
+
+
+def load_rows(paths: list[Path]) -> list[dict]:
+    rows: list[dict] = []
+    for path in paths:
+        if not path.is_file():
+            raise InputError(f"{path}: file not found")
+        reader = csv.DictReader(io.StringIO(read_text(path)))
+        header = [nfc(h).lower() for h in (reader.fieldnames or [])]
+        missing = [c for c in REQUIRED if c not in header]
+        if missing:
+            raise InputError(f"{path}: missing column(s) {', '.join(missing)}")
+        reader.fieldnames = header
+        for line, row in enumerate(reader, start=2):
+            clean = {k: nfc(v if isinstance(v, str) else "") for k, v in row.items() if k}
+            if not any(clean.values()):
+                continue
+            clean["_where"] = f"{path.name}:{line}"
+            rows.append(clean)
+    return rows
+
+
+def parse_time(value: str) -> datetime | None:
+    value = value.strip()
+    if value.endswith(("Z", "z")):
+        value = value[:-1] + "+00:00"
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def key(*parts: str) -> str:
+    return hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()[:12]
+
+
+def analyse(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    findings: list[dict] = []
+
+    def add(rule: str, row: dict | None, detail: str, *ids: str) -> None:
+        findings.append(
+            {
+                "rule": rule,
+                "severity": SEVERITY[rule],
+                "where": row["_where"] if row else "",
+                "candidate": row.get("candidate", "") if row else "",
+                "detail": detail,
+                "key": key(rule, *ids),
+            }
+        )
+
+    scores: dict[tuple, list[tuple[str, int]]] = defaultdict(list)
+    meta: dict[tuple, dict] = {}
+    questions: dict[tuple, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    recommendations: dict[str, dict[str, str]] = defaultdict(dict)
+    for row in rows:
+        cand, who, comp = row["candidate"], row["interviewer"], row["competency"]
+        stage, role = row.get("stage", ""), row.get("role", "")
+        ident = (cand, stage, comp, who, row.get("question", ""))
+        raw_score, evidence = row["score_1_to_4"], row["evidence"]
+        if row.get("recommendation"):
+            recommendations[cand][who] = row["recommendation"]
+        if not raw_score and not evidence:
+            add("unscored", row, f"{who} / {comp}: no score and no evidence", *ident)
+            continue
+        score = None
+        if raw_score:
+            try:
+                number = float(raw_score)
+            except ValueError:
+                number = None
+            if number is None or number != int(number) or not 1 <= number <= 4:
+                add("score-range", row, f"{who} / {comp}: score {raw_score!r} is not 1, 2, 3 or 4", *ident)
+            else:
+                score = int(number)
+        if score is not None and not evidence:
+            add("no-evidence", row, f"{who} / {comp}: score {score} with no evidence", *ident)
+        if evidence:
+            hits = sorted({m.group(0).lower() for m in VAGUE.finditer(evidence)})
+            if hits:
+                add("vague-evidence", row, f"{who} / {comp}: impression words {', '.join(hits)}", *ident)
+        times = {}
+        for col in ("submitted_at", "panel_at"):
+            if row.get(col):
+                try:
+                    times[col] = parse_time(row[col])
+                except ValueError:
+                    add("bad-timestamp", row, f"{col} {row[col]!r} is not ISO 8601", *ident, col)
+        if len(times) == 2 and times["submitted_at"] > times["panel_at"]:
+            add(
+                "late-score",
+                row,
+                f"{who} / {comp}: scored {row['submitted_at']}, panel met {row['panel_at']}",
+                *ident,
+            )
+        weight = 1.0
+        if row.get("weight"):
+            try:
+                weight = float(row["weight"])
+                if weight <= 0:
+                    raise ValueError
+            except ValueError:
+                add("bad-weight", row, f"{comp}: weight {row['weight']!r} is not a positive number", *ident)
+                weight = 1.0
+        must = row.get("must_have", "").lower()
+        if must not in TRUE | FALSE:
+            add("bad-must-have", row, f"{comp}: must_have {row['must_have']!r} is not true/false", *ident)
+        group = (cand, stage, comp)
+        info = meta.setdefault(group, {"role": role, "weight": weight, "must_have": False})
+        info["must_have"] = info["must_have"] or must in TRUE
+        if row.get("weight"):
+            info["weight"] = weight
+        if score is not None:
+            scores[group].append((who, score))
+        if row.get("question"):
+            questions[(role, stage, comp)][cand].add(row["question"].casefold())
+
+    for (cand, stage, comp), given in scores.items():
+        values = [s for _, s in given]
+        if len(values) > 1 and max(values) - min(values) >= 2:
+            detail = ", ".join(f"{w}={s}" for w, s in given)
+            add(
+                "rater-spread",
+                {"_where": "", "candidate": cand},
+                f"{comp} ({stage or 'all stages'}): {detail}",
+                cand,
+                stage,
+                comp,
+            )
+    for (role, stage, comp), per_cand in questions.items():
+        sets = {frozenset(q) for q in per_cand.values()}
+        if len(per_cand) > 1 and len(sets) > 1:
+            names = ", ".join(sorted(per_cand))
+            add(
+                "question-mismatch",
+                None,
+                f"{role or 'role?'} / {stage or 'stage?'} / {comp}: questions differ between {names}",
+                role,
+                stage,
+                comp,
+            )
+
+    summary: list[dict] = []
+    for cand in sorted({c for c, _, _ in meta}):
+        comps = []
+        for (c, stage, comp), info in sorted(meta.items()):
+            if c != cand:
+                continue
+            values = [s for _, s in scores.get((c, stage, comp), [])]
+            comps.append(
+                {
+                    "stage": stage,
+                    "competency": comp,
+                    "must_have": info["must_have"],
+                    "weight": info["weight"],
+                    "n": len(values),
+                    "mean": round(sum(values) / len(values), 2) if values else None,
+                    "min": min(values) if values else None,
+                    "max": max(values) if values else None,
+                }
+            )
+        scored = [c for c in comps if c["mean"] is not None]
+        total_w = sum(c["weight"] for c in scored)
+        weighted = round(sum(c["weight"] * c["mean"] for c in scored) / total_w, 2) if total_w else None
+        failed = [c["competency"] for c in comps if c["must_have"] and c["min"] == 1]
+        summary.append(
+            {
+                "candidate": cand,
+                "role": next((i["role"] for (c, _, _), i in meta.items() if c == cand and i["role"]), ""),
+                "weighted_mean": weighted,
+                "no_hire": bool(failed),
+                "no_hire_reason": f"must-have scored 1: {', '.join(failed)}" if failed else "",
+                "unscored_competencies": [c["competency"] for c in comps if c["n"] == 0],
+                "recommendations": dict(sorted(recommendations.get(cand, {}).items())),
+                "competencies": comps,
+            }
+        )
+    return summary, findings
+
+
+def issues_doc(findings: list[dict], paths: list[Path]) -> dict:
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": "hr/recruitment/scorecard_summary",
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "models": [p.name for p in paths],
+        "issues": [
+            {
+                "id": f"SC-{i:04d}",
+                "title": f"{f['rule']}: {f['candidate'] or 'scorecards'}",
+                "description": f["detail"],
+                "category": "data",
+                "severity": f["severity"],
+                "status": "open",
+                "elements": [],
+                "labels": ["HR", "recruitment"],
+                "assigned_to": None,
+                "data": {
+                    "key": f["key"],
+                    "rule": f["rule"],
+                    "where": f["where"],
+                    "candidate": f["candidate"],
+                },
+            }
+            for i, f in enumerate(findings, start=1)
+        ],
+    }
+
+
+def print_table(summary: list[dict], findings: list[dict]) -> None:
+    for cand in summary:
+        flag = f"  NO HIRE ({cand['no_hire_reason']})" if cand["no_hire"] else ""
+        print(f"{cand['candidate']}  {cand['role']}  weighted mean {cand['weighted_mean']}{flag}")
+        for c in cand["competencies"]:
+            must = " [must]" if c["must_have"] else ""
+            stats = f"mean {c['mean']} min {c['min']} max {c['max']} n {c['n']}" if c["n"] else "not scored"
+            stage = f"{c['stage']}: " if c["stage"] else ""
+            print(f"  {stage}{c['competency']}{must}  w{c['weight']:g}  {stats}")
+        for who, rec in cand["recommendations"].items():
+            print(f"  recommendation {who}: {rec}")
+    print()
+    if findings:
+        print(f"{len(findings)} finding(s):")
+        for f in findings:
+            where = f" ({f['where']})" if f["where"] else ""
+            print(f"  [{f['severity']}] {f['rule']}{where}: {f['detail']}")
+    else:
+        print("No findings.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("paths", nargs="+", type=Path, help="scorecard CSV file(s)")
+    parser.add_argument("--format", choices=("table", "json", "csv", "issues"), default="table")
+    args = parser.parse_args(argv)
+    try:
+        rows = load_rows(args.paths)
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if not rows:
+        print("error: no scorecard rows found", file=sys.stderr)
+        return 2
+    summary, findings = analyse(rows)
+    if args.format == "json":
+        print(json.dumps({"candidates": summary, "findings": findings}, indent=2, ensure_ascii=False))
+    elif args.format == "issues":
+        print(json.dumps(issues_doc(findings, args.paths), indent=2, ensure_ascii=False))
+    elif args.format == "csv":
+        writer = csv.writer(sys.stdout, lineterminator="\n")
+        writer.writerow(
+            ["candidate", "stage", "competency", "must_have", "weight", "n", "mean", "min", "max", "no_hire"]
+        )
+        for cand in summary:
+            for c in cand["competencies"]:
+                writer.writerow(
+                    [
+                        cand["candidate"],
+                        c["stage"],
+                        c["competency"],
+                        c["must_have"],
+                        c["weight"],
+                        c["n"],
+                        c["mean"],
+                        c["min"],
+                        c["max"],
+                        cand["no_hire"],
+                    ]
+                )
+    else:
+        print_table(summary, findings)
+    return 1 if findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

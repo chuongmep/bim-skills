@@ -15,7 +15,11 @@
 Dear <name>,
 
 This letter confirms the outcome of the <disciplinary / performance> meeting held on
-<date>, attended by <names and roles; companion or representative if present>.
+<date>, attended by <names and roles; companion or representative if present>. You were
+told in the invitation of <date> of the allegations, the evidence and your right to be
+accompanied by <a colleague or representative, as local law and the policy allow>.
+The facts were investigated by <investigator name, role>; the decision was made by
+<decision maker name, role>, who did not carry out the investigation.
 
 **What happened**
 

@@ -1,73 +1,88 @@
 ---
 name: recruitment
-description: "Runs hiring end to end - role definition and job description (outcomes, must-have versus nice-to-have, inclusive language, salary range and pay transparency rules such as the EU Pay Transparency Directive), sourcing channels, screening criteria, structured interviews with competency questions, scoring rubrics and panels, fair practical tasks, reference checks, offer letter content, candidate communication and rejection messages, and hiring metrics. Use when the user opens a role, writes a job ad, plans or scores interviews, designs a work sample, prepares an offer or rejection, or reviews hiring performance. Not for the new hire's first weeks (onboarding-offboarding) or employment policies (hr-policy)."
+description: "Runs hiring end to end - role definition, job ads with pay transparency, choosing selection methods by evidence of validity, structured interviews and scorecards, work samples, references and background checks, offers and rejections, adjustments, adverse-impact monitoring, hiring metrics and the legal limits on AI in hiring. Summarises and checks interview scorecards with a script. Use when the user opens a role, writes or reviews a job ad, plans or scores interviews, compares candidates, designs a work sample, prepares an offer or rejection, buys or reviews an AI hiring tool, or reviews hiring performance. Not for the new hire's first weeks (onboarding-offboarding), employment policies (hr-policy), a candidate preparing for their own interview, or recruiting research participants."
 license: MIT
+compatibility: "Scripts need uv and Python 3.10+; standard library only."
 ---
 
 # Recruitment
 
-Not legal advice. Anti-discrimination, salary transparency, background check and data
-rules differ by country: check local labour law and your HR policy before you publish.
+Not legal advice: anti-discrimination, pay transparency, background-check and data rules
+differ by jurisdiction. EU rules below are examples of one system; check local law.
 
 ## 1. Define the role
 
-Agree with the hiring manager before writing anything:
+Agree with the hiring manager before writing anything: why now (capacity, replacement,
+new capability); 3-5 outcomes for the first 12 months; must-haves (few, testable, truly
+needed on day one); nice-to-haves (learnable, never a reason to reject on their own);
+grade, pay range, contract, location and remote options; stages, interviewers, the
+decision maker and the **hiring bar**, written before the first interview.
 
-| Item | Content |
-|---|---|
-| Why now | New capacity, replacement, new capability |
-| Outcomes | 3-5 results expected in the first 12 months |
-| Must-have | Few, testable, truly required on day one |
-| Nice-to-have | Learnable on the job; never used to reject on its own |
-| Level and pay | Grade, salary range, contract type, location and remote options |
-| Process | Stages, interviewers, decision maker, target dates |
+## 2. Job ad
 
-## 2. Job description
+* Title people search for; responsibilities as outcomes, not a task dump; separate,
+  short must-have and nice-to-have lists (long lists deter capable applicants).
+* Neutral wording: no age or gender coded terms, no "native speaker" unless the work
+  needs it (say the language level instead), no degree the work does not need.
+* Pay, adjustments on request, how and by when to apply. Technical or AEC roles: name
+  the tools and standards actually used.
+* **EU Pay Transparency Directive (EU) 2023/970** (one example; several US states and
+  cities have similar rules): applicants get the starting pay or its range before the
+  interview (Art. 5(1)); employers must not ask about pay history (Art. 5(2)); ads and job
+  titles must be gender-neutral and the process non-discriminatory (Art. 5(3)).
+  Transposition deadline 2026-06-07 (Art. 34); many member states were late, so the
+  national law may still be pending or differ: check it.
 
-* Title people search for; one-paragraph summary of the team and purpose.
-* Responsibilities as outcomes ("delivers monthly reports to clients"), not a task dump.
-* Separate must-have and nice-to-have lists; keep must-haves short so capable people apply.
-* Inclusive language: neutral wording, no age or gender coded terms, no "native speaker"
-  unless essential, no degree requirement the work does not need.
-* Pay transparency: the EU Pay Transparency Directive (EU) 2023/970 requires the starting
-  pay or its range to be given before the interview (in the ad or earlier) and bans
-  asking about pay history. Its transposition deadline was 2026-06-07, but many member
-  states were late, so check the national law; several US states and cities have similar
-  rules. Never ask salary history where it is banned.
-* State the salary range where law or policy requires it (check local law), plus benefits,
-  flexibility, accessibility adjustments on request, and how to apply.
-* Technical or AEC roles: name the tools and standards actually used.
+Last verified: 2026-12-17 (Directive text from the EU Publications Office, the EUR-Lex source).
 
-## 3. Sourcing and screening
+## 3. Choose the selection methods
 
-| Channel | Good for |
-|---|---|
-| Employee referrals | Speed and fit; watch for homogeneous hiring |
-| Job boards and professional networks | Volume and reach |
-| Direct outreach | Senior or scarce skills |
-| Universities, internships | Early-career pipeline |
-| Agencies | Urgent or specialist roles; agree fees and terms first |
+Prefer predictors with the best evidence. In the largest recent re-analysis (Sackett,
+Zhang, Berry & Lievens 2022, *J. Applied Psychology* 107(11)), mean operational validity
+was highest for structured interviews (about .42), then job knowledge tests (.40),
+empirically keyed biodata (.38), work samples (.33) and cognitive ability tests (.31).
+Unstructured interviews, years of experience and reference checks predict much less.
 
-Screen all applications against the same written must-haves, with a yes/no and reason
-per criterion; never screen on photos, names or unexplained gaps.
+* Combine 2-3 job-related methods (for example structured interview + work sample)
+  instead of adding interview rounds; each extra unstructured round adds noise.
+* Even the best methods leave most of job performance unexplained: expect some wrong
+  hires, and use probation (`onboarding-offboarding`) as the last check.
+* Cognitive tests show larger group differences than interviews or work samples: use
+  them only with a job analysis and pass-rate monitoring (section 8).
 
-AI tools: never use a tool that infers a candidate's emotions from face, voice or video
-("video interview analysis", "sentiment" or "engagement" scores). The EU AI Act bans AI
-that infers emotions in the workplace (Art. 5(1)(f), applies since 2025-02-02), and such
-scores have no evidence of predicting job performance anywhere. AI that screens, ranks
-or filters candidates is high-risk under the EU AI Act (Annex III point 4); a person
-makes every decision, candidates are told AI is used, and the tool is checked for bias. Applications written with AI are judged on evidence in the
-interview, not rejected for how they were written.
+## 4. Screening and AI tools
 
-## 4. Structured interviews
+Screen every application against the same written must-haves, yes/no with a reason per
+criterion; never on photos, names, age or unexplained gaps.
 
-* Same questions, same order, same rubric for every candidate in the round.
-* Behavioural ("Tell me about a time you ...") and situational ("What would you do if ...")
-  questions, each mapped to one competency. Probe for situation, action, result.
-* Panel of 2-3 with assigned competencies; include someone outside the team where possible.
-* Each interviewer scores alone before discussion, then the panel calibrates. Record
-  scores in [assets/interview-scorecard.csv](assets/interview-scorecard.csv), one
-  row per competency and question, with the evidence heard.
+* **Banned:** tools that infer a candidate's emotions from face, voice or video ("video
+  interview analysis", "engagement" or "sentiment" scores). The EU AI Act bans AI that
+  infers emotions in the workplace (Art. 5(1)(f), applies since 2025-02-02); the
+  Commission's 2025 guidelines on prohibited practices give recruitment as an example
+  (read in secondary summaries, not checked against the guidelines text). Elsewhere
+  such scores still have no evidence of predicting performance.
+* **High-risk:** AI that screens, ranks, filters or evaluates candidates is high-risk under
+  the EU AI Act (Annex III point 4(a)). After the Digital Omnibus on AI (Regulation (EU)
+  2026/1744, OJ 2026-07-24), the high-risk obligations for Annex III systems apply from
+  **2027-12-02** (Art. 113 as amended). Apply the controls now: a person makes every
+  decision, candidates are told AI is used, the vendor shows its bias audit, and you
+  check your own pass rates. General AI Act dates: `ai-in-aec`.
+* Applications drafted with AI are judged on evidence in the interview, not rejected for
+  how they were written.
+
+Last verified: 2026-12-17 (AI Act and Regulation (EU) 2026/1744 text from the EU Publications Office).
+
+## 5. Structured interviews
+
+* Same questions, order and rubric for every candidate in the round; behavioural ("Tell
+  me about a time...") and situational ("What would you do if...") questions, each mapped
+  to one competency; probe for situation, action, result.
+* Panel of 2-3 with assigned competencies, trained on the rubric; someone outside the team
+  where possible. No unscored "chat" phase: it is where bias returns.
+* Each interviewer writes notes and scores alone within 24 hours and **before** the panel
+  discussion. Record them in [assets/interview-scorecard.csv](assets/interview-scorecard.csv):
+  one row per competency and question with the evidence heard, `must_have`, `weight`,
+  `submitted_at`, `panel_at` and the interviewer's `recommendation`.
 
 | Score | Meaning |
 |---|---|
@@ -76,45 +91,83 @@ interview, not rejected for how they were written.
 | 3 | Meets the bar with clear examples |
 | 4 | Exceeds the bar; could teach others |
 
-Bias controls: notes as evidence, not impressions; values fit, not "culture fit"; no
-questions on family, religion, health or other protected matters (check local law).
+**Decision rule.** A 1 on any must-have is a no-hire whatever the average (no
+compensation across must-haves). Above that, compare weighted means against the bar set
+in section 1 and decide on the evidence table, not on a gut-feel discussion. Record the
+reason for every hire and no-hire. "Culture fit" is not a criterion; name the value and
+its evidence.
 
-## 5. Practical task
+Before the panel meets, run
+`uv run scripts/scorecard_summary.py <scorecards.csv...>` (`--format json`, `csv` or
+`issues` for issues@1): it prints per candidate and competency the mean, min, max and
+number of scores, the weighted mean and a no-hire flag, and flags scores out of range,
+scores without evidence, impression words ("seems", "culture fit"), unscored rows,
+interviewers 2+ points apart (calibrate those first), different questions for candidates
+in the same round and scores submitted after the panel met. Exit 1 means findings; fix
+or discuss them before deciding.
 
-* Mirrors real work, has a clear brief and a scoring rubric shared in advance.
-* Short (about 2 hours or less) or paid; never free real client work. Same task and
-  time for all; adjustments on request.
+## 6. Work sample
 
-## 6. References, offer, communication
+Mirrors real work, clear brief, rubric shared in advance; about 2 hours or less, or paid;
+never real client work; same task and time for all.
 
-* References with consent, after interviews; same factual questions for each referee.
-* Verbal offer first, then the letter (`document-writer`): title, start date, pay and
-  benefits, hours, location, probation, conditions, acceptance deadline.
-* Tell every candidate the timeline and keep it. Rejections: prompt, kind, short, with
-  feedback for interviewees if policy allows (`email-writer`).
+## 7. Adjustments, references, background checks, offer
+
+* Ask every candidate before each stage whether they need adjustments (extra time,
+  format, accessible venue, breaks); record what was given; score the competency, not
+  the format.
+* References with consent, after interviews, for the final candidate(s); same factual
+  questions per referee. They confirm facts; they are weak predictors, so they do not
+  overturn interview evidence on their own.
+* Background, credit or criminal-record checks only where the role justifies them and
+  the law allows, with notice, for the final candidate; many places allow
+  criminal-record questions only after a conditional offer.
+* Verbal offer, then the letter (`document-writer`): title, start date, pay and benefits,
+  hours, location, probation, conditions, acceptance deadline.
+* Tell every candidate the timeline and keep it. Rejections prompt, kind, short, with
+  feedback for interviewees where policy allows (`email-writer`).
 * Keep candidate data only as long as policy allows (`hr-policy`). Keeping a CV for future
-  roles needs the candidate's consent under data protection law (for example GDPR); ask at
-  rejection and record the answer.
+  roles is usually done on the candidate's consent (the safest basis under GDPR-style
+  laws, because refusing costs them nothing): ask at rejection, record the answer and a
+  deletion date.
 
-## 7. Metrics
+## 8. Metrics and adverse impact
 
-Track in a sheet (`spreadsheet-builder`): time to fill, time to hire, applicants and
-interviews per hire, source of hire, offer acceptance rate, candidate feedback, and
-new-hire retention at the end of probation. Review per role to fix the slowest stage.
+Track in a sheet (`spreadsheet-builder`):
+
+* Time to fill = approval of the role to accepted offer; time to hire = application to
+  accepted offer. Applicants and interviews per hire, source of hire, offer acceptance
+  rate and decline reasons, candidate feedback.
+* Quality of hire: performance and retention 6-12 months after start, by source and by
+  method, to learn which stages predict.
+* Pass rates per stage for groups where the data is lawfully collected (voluntary,
+  separated from the decision makers). A stage where one group passes at well under the
+  rate of the highest group (for example below four-fifths of it, the US EEOC rule of
+  thumb) needs review; with small numbers treat it as a signal, not proof.
+
+## Limits
+
+* This skill designs the process and the documents. It cannot verify a candidate's
+  claims, confirm a referee's identity, or show that a screening tool is unbiased (that
+  needs the vendor's bias audit and your own pass-rate data).
+* Validity figures are averages across many studies; local validity depends on the job
+  analysis, rubric quality and interviewer training. Structured interviews remain
+  imperfect predictors.
+* `scorecard_summary.py` checks recorded data only: it cannot tell whether the evidence is
+  true, whether the questions were job-related, or whether scores were changed before
+  `submitted_at` was written. Its impression-word list is English and incomplete.
+* Pay transparency, salary-history bans, background checks, retention periods and AI
+  rules are jurisdiction-specific and change; dates above are verified 2026-12-17 only.
 
 ## Pitfalls
 
-* **Pay history.** Asking about salary history is banned in many places; state the pay
-  range where the law requires it (section 2).
-* **Nice-to-haves as filters.** Rejecting on a learnable skill shrinks the pool for
-  nothing; screen only against the written must-haves.
-* **Panel scores after discussion.** The loudest voice sets the score; each interviewer
-  scores alone, then the panel calibrates.
-* **AI screening without controls.** Tools that rank or filter candidates are high-risk
-  under the EU AI Act; a person decides, candidates are told, bias is checked.
-* **Emotion or "engagement" scoring of video interviews.** Banned in the workplace under
-  the EU AI Act (Art. 5(1)(f)); switch the feature off or drop the tool.
-* **Long unpaid tasks.** Keep practical tasks about 2 hours or pay for them, and never
-  use real client work.
-* **CVs kept without consent.** Keeping a CV for future roles needs the candidate's
-  consent; ask at rejection.
+* **Compensatory averaging.** A strong score on a nice-to-have hides a 1 on a
+  must-have; apply the decision rule in section 5 before looking at means.
+* **Calibrating before scoring.** Once the panel talks, later scores converge on the
+  first or loudest speaker; `late-score` findings mean the record no longer shows
+  independent judgements.
+* **Extra rounds instead of better rounds.** A fourth unstructured interview adds delay
+  and dropout, not accuracy.
+* **Emotion or "engagement" scoring switched on by default** in a video-interview
+  platform; check the settings, not only the contract.
+* **Reference checks as a veto** on vague negative comments; ask for facts or ignore.
