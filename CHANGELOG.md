@@ -13,7 +13,8 @@ Fixes from the Claude plugin directory validation of 0.9.0.
   the generic names resembled other plugins in the directory. Folders are unchanged. Uninstall
   the old plugins and install `bim-<group>@bim-skills`; commands are now `/bim-data:ifc-summary`,
   `/bim-coordination:clash-run`, `/bim-coordination:qaqc-check` and `/bim-management:bep`.
-* Directory build: only Markdown, text, JSON and PNG files are bundled; CSV, XML, IDS and the
+* Directory build: writes a root `.claude-plugin/marketplace.json` (one submission for all
+  plugins), and bundles only Markdown, text, JSON and PNG files; CSV, XML, IDS and the
   CI workflow template are linked on GitHub like the scripts. It also checks the 500 KiB limit
   for files other than images.
 * aps-api and speckle examples use `YOUR_...` placeholders instead of reading tokens from the
