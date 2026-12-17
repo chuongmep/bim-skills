@@ -51,9 +51,12 @@ Agree with the hiring manager before writing anything:
 Screen all applications against the same written must-haves, with a yes/no and reason
 per criterion; never screen on photos, names or unexplained gaps.
 
-AI tools: AI that screens, ranks or filters candidates is high-risk under the EU AI Act
-(Annex III point 4); a person makes every decision, candidates are told AI is used, and
-the tool is checked for bias. Applications written with AI are judged on evidence in the
+AI tools: never use a tool that infers a candidate's emotions from face, voice or video
+("video interview analysis", "sentiment" or "engagement" scores). The EU AI Act bans AI
+that infers emotions in the workplace (Art. 5(1)(f), applies since 2025-02-02), and such
+scores have no evidence of predicting job performance anywhere. AI that screens, ranks
+or filters candidates is high-risk under the EU AI Act (Annex III point 4); a person
+makes every decision, candidates are told AI is used, and the tool is checked for bias. Applications written with AI are judged on evidence in the
 interview, not rejected for how they were written.
 
 ## 4. Structured interviews
@@ -109,6 +112,8 @@ new-hire retention at the end of probation. Review per role to fix the slowest s
   scores alone, then the panel calibrates.
 * **AI screening without controls.** Tools that rank or filter candidates are high-risk
   under the EU AI Act; a person decides, candidates are told, bias is checked.
+* **Emotion or "engagement" scoring of video interviews.** Banned in the workplace under
+  the EU AI Act (Art. 5(1)(f)); switch the feature off or drop the tool.
 * **Long unpaid tasks.** Keep practical tasks about 2 hours or pay for them, and never
   use real client work.
 * **CVs kept without consent.** Keeping a CV for future roles needs the candidate's

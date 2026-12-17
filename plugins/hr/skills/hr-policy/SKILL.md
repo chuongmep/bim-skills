@@ -52,10 +52,15 @@ Format and version the document with `document-writer`.
 
 ## 4. Employee data privacy basics
 
-* **Legal basis:** record the legal basis or consent for each purpose; sensitive data
-  (health, biometrics, union membership, criminal records) usually needs explicit
-  consent or a specific legal ground. Run an impact assessment where the law requires it
-  (for example a GDPR DPIA).
+* **Legal basis, not consent:** record one legal basis per purpose. Do not use employee
+  consent as the default: the power imbalance means it is rarely freely given (under
+  GDPR, EDPB Guidelines 05/2020 paras 21-22 say most processing at work cannot rest on
+  consent). Use the contract, a legal obligation or legitimate interests; for special-
+  category data (health, union membership, biometrics) use the employment-law ground
+  the local law provides (GDPR Art. 9(2)(b)); criminal-record data only where law
+  authorises it. Keep consent for genuinely optional processing (staff photos on the
+  website, voluntary diversity surveys) that people can refuse with no consequence.
+  Run an impact assessment where the law requires it (for example a GDPR DPIA).
 * **Minimum data:** collect only what is needed for employment, pay and legal duties.
 * **Access:** HR and the direct manager on a need-to-know basis; sensitive data (health,
   disciplinary, bank details) restricted further; HR files are Restricted in the
