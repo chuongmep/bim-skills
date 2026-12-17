@@ -87,7 +87,7 @@ Benefits before features; the reader's words, not internal jargon. UI and layout
 | Internal links | Link related pages with descriptive anchor text |
 | Images | Descriptive file names, alt text, compressed size |
 | URL | Short, readable, lower case, hyphens |
-| AI search (AI Overviews, chat assistants) | Answer the question directly in the first paragraph; schema.org structured data (`Article`, `Organization`, `FAQPage` where it fits); named author, date and cited sources so the page can be quoted |
+| AI search (AI Overviews, AI Mode, chat assistants) | No special markup: Google says generative AI search needs no extra schema.org markup and ignores llms.txt. Do not add `FAQPage` for Google (the FAQ rich result is no longer shown since 2026-05). Keep `Article`/`Organization` structured data for normal rich results; answer the question in the first paragraph, with named author, date and cited sources so the page can be quoted |
 
 ## 7. Repurposing
 

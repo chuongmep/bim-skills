@@ -86,7 +86,8 @@ no rapid flashing; sufficient text contrast and on-screen time; transcript on th
 ## 8. AI tools and rights
 
 * AI voice-over, transcription, subtitles and voice cloning: see `ai-voice-audio`.
-* Generative video (for example OpenAI Sora, Google Veo, Runway; check current versions):
+* Generative video (for example Google Veo or Runway; OpenAI announced the end of Sora,
+  app and API, on 2026-03-24, so check the product and its terms still exist):
   read the plan's commercial-use and ownership terms, avoid real people and brands,
   keep the prompt and output record, and disclose where the platform or law requires it
   (EU AI Act Art. 50 for deepfakes; see `ai-voice-audio`). AI stills of buildings:

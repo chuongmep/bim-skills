@@ -14,7 +14,7 @@ Use code when videos repeat (same template, new data) or must be reproducible. F
 
 | Tool | Language | Best for | Output | Notes |
 |---|---|---|---|---|
-| [Remotion](https://github.com/remotion-dev/remotion) | React / TypeScript | Branded templates, data-driven social clips, product updates | MP4, WebM, GIF, stills | Agent skills: [remotion-dev/skills](https://github.com/remotion-dev/skills). Free for individuals and for companies with up to 3 people; companies with 4 or more need a paid Company License (Remotion 5 counts founders and contractors in headcount): **check the current Remotion licence** |
+| [Remotion](https://github.com/remotion-dev/remotion) | React / TypeScript | Branded templates, data-driven social clips, product updates | MP4, WebM, GIF, stills | Agent skills: [remotion-dev/skills](https://github.com/remotion-dev/skills). Free for individuals and for companies with up to 3 people; companies with 4 or more need a Company License; freelancers or agencies you bring in count toward the headcount. Batch rendering falls under "Automators" (billed per render, monthly minimum): see section 5 |
 | [Motion Canvas](https://github.com/motion-canvas/motion-canvas) | TypeScript | Animated explanations, diagrams synced to voice-over | Image sequence, video via exporter | Generator-based timeline, live editor |
 | [Manim Community](https://github.com/ManimCommunity/manim) | Python | Maths and technical animations, equations, graphs | MP4, GIF, PNG | Needs ffmpeg; LaTeX for equations |
 | [gifenc](https://github.com/mattdesl/gifenc) | JavaScript | Fast GIF encoding in browser or Node | GIF | Encoder only: you supply RGBA frames |
