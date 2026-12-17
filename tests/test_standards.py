@@ -678,3 +678,107 @@ def test_next_warns_when_number_outgrows_width(tmp_path: Path, capsys: pytest.Ca
     out = capsys.readouterr()
     assert out.out.strip() == "PRJ1-ABC-ZZ-01-DR-A-10000"
     assert "warning" in out.err and "width" in out.err
+
+
+# --- midp-tidp: review v0.9.1 ---------------------------------------------------------
+
+MIDP_HEADER = "container_name,title,task_team,planned_date,information_type,suitability\n"
+
+
+def test_midp_reads_cp1252_and_utf16(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for encoding in ("cp1252", "utf-16"):
+        path = tmp_path / f"{encoding}.csv"
+        path.write_text(
+            MIDP_HEADER + "PRJ1-ARC-ZZ-01-DR-A-0001,Façade plan,ARC,2027-05-01,DR,S4\n", encoding=encoding
+        )
+        assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "md"]) == 0
+        assert "Façade plan" in capsys.readouterr().out
+
+
+def test_midp_undecodable_file_names_the_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "broken.csv"
+    path.write_bytes(MIDP_HEADER.encode() + b"PRJ1-ARC-ZZ-01-DR-A-0001,\x81\x8d,ARC,2027-05-01,DR,S4\n")
+    assert midp.main([str(path)]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("error:") and "broken.csv" in err
+
+
+def test_midp_reads_semicolon_csv(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "excel-eu.csv"
+    path.write_text(
+        MIDP_HEADER.replace(",", ";") + "PRJ1-ARC-ZZ-01-DR-A-0001;Plan;ARC;2027-05-01;DR;S4\n",
+        encoding="utf-8",
+    )
+    assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["issues"] == []
+
+
+def test_midp_checks_suitability_and_type_in_name(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "tidp.csv"
+    path.write_text(
+        MIDP_HEADER
+        + "PRJ1-ARC-ZZ-01-DR-A-0001,Plan,ARC,2027-05-01,DR,S5\n"  # withdrawn code
+        + "PRJ1-ARC-ZZ-01-M3-A-0002,Model,ARC,2027-05-01,DR,S4\n"  # type in name is M3
+        + "PRJ1-ARC-ZZ-01-DR-A-0003,Plan,ARC,2027-05-01,DR,A2\n",  # fine
+        encoding="utf-8",
+    )
+    assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "json"]) == 1
+    titles = [i["title"] for i in json.loads(capsys.readouterr().out)["issues"]]
+    assert titles == [
+        "Unknown suitability S5: PRJ1-ARC-ZZ-01-DR-A-0001",
+        "Type mismatch: PRJ1-ARC-ZZ-01-M3-A-0002",
+    ]
+    args = [
+        str(path),
+        "--as-of",
+        "2027-04-01",
+        "--format",
+        "json",
+        "--status-codes",
+        "S5,S4,A2",
+        "--type-field",
+        "0",
+    ]
+    assert midp.main(args) == 0
+    capsys.readouterr()
+
+
+def test_midp_lateness_severity_tiers(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "tidp.csv"
+    path.write_text(
+        "container_name,title,task_team,stage,planned_date\n"
+        "PRJ1-ARC-ZZ-01-DR-A-0001,A,ARC,4,2027-03-28\n"  # 4 days late -> minor
+        "PRJ1-ARC-ZZ-01-DR-A-0002,B,ARC,4,2027-03-01\n"  # 31 days late -> major
+        "PRJ1-ARC-ZZ-01-DR-A-0003,C,ARC,3,2027-03-01\n",  # milestone 3 passed -> critical
+        encoding="utf-8",
+    )
+    milestones = tmp_path / "m.csv"
+    milestones.write_text("stage,date\n3,2027-03-15\n4,2027-06-30\n", encoding="utf-8")
+    assert (
+        midp.main([str(path), "--milestones", str(milestones), "--as-of", "2027-04-01", "--format", "json"])
+        == 1
+    )
+    late = {
+        i["data"]["container_name"][-4:]: i["severity"]
+        for i in json.loads(capsys.readouterr().out)["issues"]
+        if i["title"].startswith("Late")
+    }
+    assert late == {"0001": "minor", "0002": "major", "0003": "critical"}
+
+
+def test_midp_forecast_and_kpis(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "tidp.csv"
+    path.write_text(
+        "container_name,title,task_team,planned_date,forecast_date,actual_date\n"
+        "PRJ1-ARC-ZZ-01-DR-A-0001,A,ARC,2027-03-01,,2027-03-01\n"  # on time
+        "PRJ1-ARC-ZZ-01-DR-A-0002,B,ARC,2027-03-01,,2027-03-05\n"  # delivered late
+        "PRJ1-STR-ZZ-01-DR-S-0001,C,STR,2027-05-01,2027-05-20,\n"  # forecast slips
+        "PRJ1-STR-ZZ-01-DR-S-0002,D,STR,2027-05-01,,\n",
+        encoding="utf-8",
+    )
+    assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "json"]) == 1
+    titles = [i["title"] for i in json.loads(capsys.readouterr().out)["issues"]]
+    assert "Forecast after plan: PRJ1-STR-ZZ-01-DR-S-0001" in titles
+    assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "md"]) == 1
+    out = capsys.readouterr().out
+    assert "Delivered: 2/4 (50 %)" in out and "on time: 1/2 (50 %)" in out
