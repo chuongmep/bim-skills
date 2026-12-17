@@ -1,0 +1,48 @@
+{
+  "skill": "document-writer",
+  "should_trigger": [
+    "Write a project report in Word using our company template",
+    "Draft a standard operating procedure for document control",
+    "Review this proposal.docx and fix headings and styles",
+    "Write a policy manual on our client's .dotx template",
+    "Create a memo to management about the new BIM workflow",
+    "Restructure this specification so each section starts with its conclusion",
+    "Check report.docx for leftover placeholders and styles outside the template",
+    "Write a technical proposal for a tender, Word format",
+    "turn these notes into a polished report document"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Make a slide deck from this report",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "Write the minutes of yesterday's meeting",
+      "better": "meeting-notes"
+    },
+    {
+      "query": "Write a README and API reference for our CLI",
+      "better": "technical-writing"
+    },
+    {
+      "query": "Write the test plan for the release",
+      "better": "test-documentation"
+    },
+    {
+      "query": "Translate this Word report into German",
+      "better": "translation-glossary"
+    },
+    {
+      "query": "Write a reply to the client's email",
+      "better": "email-writer"
+    },
+    {
+      "query": "Draft our BIM execution plan",
+      "better": "bep-builder"
+    },
+    {
+      "query": "Write the HR leave policy",
+      "better": "hr-policy"
+    }
+  ]
+}

@@ -95,6 +95,19 @@ Also check what a script cannot: the deliverables at each milestone are the ones
 asks for (the script checks only types and dates); durations are realistic; dependencies between teams (for example structure before MEP
 coordination) appear as predecessors; every container has one accountable person.
 
+## Pitfalls
+
+* TIDPs saved from Excel with locale dates (`01/04/2027`) fail the ISO date check; format
+  the date columns as `YYYY-MM-DD` before saving the CSV.
+* Without `--as-of` lateness is judged against today; give the reporting date for a
+  period report so re-runs give the same answer.
+* The default `--name-pattern` is the UK National Annex structure; for another
+  convention pass its regex, or every row is flagged.
+* `stage` values must match the milestones file exactly (`3`, not `Stage 3`), and
+  several predecessors are separated by `;`, not `,`.
+* A clean run checks only types and dates: it does not prove the deliverables are the ones
+  the EIR asks for (see Reviewing plans by hand).
+
 ## Related skills
 
 `naming-convention` (validate names with the full code lists), `bep-builder`,

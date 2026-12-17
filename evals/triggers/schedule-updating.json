@@ -1,0 +1,48 @@
+{
+  "skill": "schedule-updating",
+  "should_trigger": [
+    "Update the schedule with this month's progress and data date 30 November",
+    "Make a 3-week look-ahead from the master programme",
+    "Build a progress S-curve of planned vs earned",
+    "Write the monthly schedule narrative for the client",
+    "Should we re-baseline after the approved extension of time?",
+    "Compare this update to the baseline: finish variance and float changes",
+    "How do we handle out-of-sequence progress during the update?",
+    "What percent complete method should we use for concrete pours?",
+    "compare UPD06.xer and UPD07.xer for our monthly report"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Track progress from laser scans compared with the model",
+      "better": "progress-tracking"
+    },
+    {
+      "query": "Build a 4D simulation in Synchro",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Prepare the EOT claim for the client-caused delay",
+      "better": "delay-analysis"
+    },
+    {
+      "query": "Run a DCMA quality check on the baseline",
+      "better": "schedule-quality-check"
+    },
+    {
+      "query": "Set a baseline in MS Project for the first time",
+      "better": "ms-project"
+    },
+    {
+      "query": "Update the MIDP with actual delivery dates",
+      "better": "midp-tidp"
+    },
+    {
+      "query": "Write the minutes of today's progress meeting",
+      "better": "meeting-notes"
+    },
+    {
+      "query": "Update all the Python packages in this repo",
+      "better": null
+    }
+  ]
+}

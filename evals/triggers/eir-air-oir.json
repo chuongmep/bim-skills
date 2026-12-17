@@ -1,0 +1,48 @@
+{
+  "skill": "eir-air-oir",
+  "should_trigger": [
+    "Write an EIR for our new campus building, we are the client",
+    "What should go into asset information requirements for facility management?",
+    "Help me draft organizational information requirements for a housing association",
+    "Review our employer's information requirements and say which ones are not testable",
+    "Create PIR questions for each stage gate of a hospital project",
+    "We're the owner. Define the BIM requirements we should put in the tender",
+    "Turn the EIR requirements into a CSV of checks with thresholds",
+    "AIR template for pumps and AHUs so our CAFM gets the data it needs",
+    "Explain how OIR, AIR, PIR and EIR cascade into the PIM and AIM"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write our BEP in response to the client's EIR",
+      "better": "bep-builder"
+    },
+    {
+      "query": "Make a level of information need table for the structural elements",
+      "better": "lod-loin-guide"
+    },
+    {
+      "query": "Fill in the COBie spreadsheet for handover",
+      "better": "cobie-handover"
+    },
+    {
+      "query": "Collect manufacturer and warranty data for the asset register from O&M manuals",
+      "better": "fm-asset-data"
+    },
+    {
+      "query": "Write an IDS file that checks fire rating on all doors",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Validate model.ifc against the client's IDS",
+      "better": "ids-validation"
+    },
+    {
+      "query": "What does ISO 19650-5 say about security-minded information management?",
+      "better": "iso-19650"
+    },
+    {
+      "query": "Write the functional requirements spec for our new web app",
+      "better": null
+    }
+  ]
+}

@@ -46,11 +46,9 @@ pass, 1 means some fail, 2 means a read error (or several XER projects and no `-
 These thresholds follow the common DCMA 14-point practice; the contract or scheduling
 specification may set others. Total float is read from XER `total_float_hr_cnt` and MSPDI
 `TotalSlack` (tenths of a minute). MSPDI lags follow `LagFormat`: elapsed lags are
-converted to working hours, percent lags to that share of the predecessor's duration. Missed tasks and BEI compare with the XER Planned
-Finish (`target_end_date`) or MSPDI Baseline 0 finish: an XER export does not carry the
-baseline project, so make sure the planned dates reflect the baseline (or export the
-baseline as its own project) before trusting them. The script warns and skips them when
-no planned finish falls before the data date.
+converted to working hours, percent lags to that share of the predecessor's duration. Missed
+tasks and BEI compare with the XER Planned Finish (`target_end_date`) or MSPDI Baseline 0
+finish. The script warns and skips them when no planned finish falls before the data date.
 
 ## 3. Review the result
 
@@ -62,8 +60,18 @@ no planned finish falls before the data date.
 5. Report: metric table, examples, actions, owner and due date. Produce it with
    `spreadsheet-builder` or `document-writer`.
 
-Passing every metric does not make a schedule realistic. Check durations, productivity
-and sequence with the people who will do the work.
+## Pitfalls
+
+* An XER export does not carry the baseline project, so Missed tasks and BEI use the
+  Planned Finish; if it was re-planned, export the baseline as its own project first.
+* Wrong hours per day in a calendar shifts every day threshold (44 days, lags); check
+  the calendars or pass `--hours-per-day`.
+* Linking every open end to the finish milestone passes Missing logic but invents float;
+  check High float and the critical path afterwards.
+* Reporting against DCMA defaults when the scheduling specification sets other
+  thresholds; use the specification's numbers.
+* Passing every metric does not make a schedule realistic: check durations, productivity
+  and sequence with the people who will do the work.
 
 ## Resources
 

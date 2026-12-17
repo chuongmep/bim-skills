@@ -38,8 +38,8 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 
 Create or edit the file with Anthropic's **xlsx** skill
 (`/plugin install document-skills@anthropic-agent-skills` after
-`/plugin marketplace add anthropics/skills`), which writes formulas and recalculates. Without it, use openpyxl: write formulas as strings (`"=SUM(C2:C20)"`), then
-open the file in Excel or LibreOffice once so the cached values are calculated.
+`/plugin marketplace add anthropics/skills`), which writes formulas and recalculates.
+Without it, use openpyxl: write formulas as strings (`"=SUM(C2:C20)"`).
 
 ## Step 3: check
 
@@ -59,7 +59,7 @@ The script reports:
   copied formula with its cell range.
 
 Array formulas are checked too. An unknown `--sheet` name stops with exit 2 and lists the
-sheets. Error values are visible only after a recalculation.
+sheets.
 
 Then test by hand:
 
@@ -77,6 +77,20 @@ Hand over with:
 * the inputs the user must fill;
 * the assumptions;
 * the results of the check and the hand tests.
+
+## Pitfalls
+
+* openpyxl stores formulas without results: other readers and the check see no values,
+  and no error values, until the file is opened and recalculated in Excel or LibreOffice.
+* Loading with `data_only=True` and saving replaces every formula with its last value;
+  keep that mode for reading only.
+* Formulas written through openpyxl use English function names and commas whatever the
+  user's locale; newer functions need the `_xlfn.` prefix (`_xlfn.XLOOKUP`) or show
+  `#NAME?`, and older Excel versions lack them.
+* Dates typed as text (`01/04/2027`) sort and calculate wrongly; write real dates with a
+  number format.
+* Merged cells inside a data block break sorting, filtering and Excel Tables; merge only
+  in titles.
 
 ## Resources
 

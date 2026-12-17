@@ -67,8 +67,7 @@ References inherited from the element's type are reported too.
 
 1. Copy [assets/example-mapping.csv](assets/example-mapping.csv). Columns:
    `ifc_class, name_pattern, code, title, system`. `name_pattern` is a case-insensitive
-   regex on the element Name; leave it blank to match any name. First matching row wins,
-   so put specific rows first.
+   regex on the element Name; leave it blank to match any name.
 2. Replace the example codes with codes from the official table for your project. The
    example rows were checked against the NBS Uniclass site (EF_25_10 Walls,
    EF_25_10_25 External walls, EF_30_20 Floors, EF_20_10 Superstructure, EF_65_40
@@ -98,9 +97,19 @@ References inherited from the element's type are reported too.
    schema check.
 4. Re-run `list` to confirm coverage.
 
-The authoring tool is still the master: feed the corrected codes back into Revit
-(Assembly Code / Classification parameters), Archicad (Classification Manager) or the
-source of the IFC, otherwise the next export loses them.
+## Pitfalls
+
+* Fixing codes only in the IFC: the next export from the authoring tool loses them. Feed
+  them back into Revit (Assembly Code / Classification parameters), Archicad
+  (Classification Manager) or the source of the IFC.
+* Mapping rows in the wrong order: the first matching row wins, so a blank
+  `name_pattern` row above a specific one swallows its elements. Put specific rows first.
+* Mixing table levels: an EF code on a product type or a Pr code on a space; use EF
+  early, Ss on system types, Pr on products, SL on spaces.
+* Codes without an edition: Uniclass tables are revised quarterly and codes get retired,
+  so pass `--edition` and record the release in the BEP.
+* Retyping the COBie Category: take code and title from the same reference, or the two
+  drift apart.
 
 ## Related skills
 

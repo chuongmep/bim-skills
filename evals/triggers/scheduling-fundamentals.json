@@ -1,0 +1,48 @@
+{
+  "skill": "scheduling-fundamentals",
+  "should_trigger": [
+    "Explain total float vs free float with an example",
+    "Why does my critical path stop halfway through the project?",
+    "Write a scheduling specification for our contractors",
+    "What are schedule levels 1 to 5?",
+    "Should I use SS or FS links for overlapping slab works?",
+    "How should we name activities and break down the WBS?",
+    "Create a basis of schedule document for the baseline",
+    "When are constraints OK in a CPM schedule?",
+    "Start a new project schedule for a 6-storey residential building"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "In P6, where is the longest path option?",
+      "better": "primavera-p6"
+    },
+    {
+      "query": "In MS Project, how do I show multiple critical paths?",
+      "better": "ms-project"
+    },
+    {
+      "query": "Run the schedule check script on project.xer",
+      "better": "schedule-quality-check"
+    },
+    {
+      "query": "Link activities to model elements for 4D",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Which planning tool should we use for a railway, Tilos or P6?",
+      "better": "scheduling-tools"
+    },
+    {
+      "query": "Schedule a meeting with the design team next week",
+      "better": "email-writer"
+    },
+    {
+      "query": "Schedule a cron job to back up the database nightly",
+      "better": null
+    },
+    {
+      "query": "Plan a 3-week look-ahead for site",
+      "better": "schedule-updating"
+    }
+  ]
+}

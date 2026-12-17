@@ -82,3 +82,16 @@ One defect per report; reproduce it before filing; attach the smallest file that
 
 Write long plans and reports on the organisation's template with `document-writer`;
 keep matrices and logs in `spreadsheet-builder`.
+
+## Pitfalls
+
+* Expected results like "works correctly" or "as expected" cannot fail; state the value,
+  message or file the tester must see.
+* Confusing severity (impact of the defect) with priority (order of fixing); report both
+  when the team uses both.
+* Test cases that depend on the state left by another case: one failure cascades. Give
+  each case its own preconditions.
+* Requirement IDs must match exactly in both CSV files (`REQ-1` and `REQ-001` are different
+  requirements to the check).
+* Blocked cases counted as failed, or dropped from the metrics: report them separately
+  with the reason.

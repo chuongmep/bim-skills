@@ -1,0 +1,48 @@
+{
+  "skill": "midp-tidp",
+  "should_trigger": [
+    "Merge the TIDP CSVs in the tidps folder into one MIDP",
+    "Which deliverables in our MIDP are overdue as of 1 April?",
+    "Create a task information delivery plan template for the MEP team",
+    "Check our master information delivery plan for missing milestones and circular predecessors",
+    "Build a drawing register for stage 4 with planned delivery dates",
+    "Run build_midp.py with our milestones.csv and give me a markdown report",
+    "Our deliverables register has duplicates across teams, find them",
+    "Weekly progress report on the information delivery plan: what's late?",
+    "set up an MIDP for a bridge project with 5 task teams"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Log this transmittal and send the drawings to the client",
+      "better": "transmittal"
+    },
+    {
+      "query": "Check whether our file names follow the UK National Annex fields",
+      "better": "naming-convention"
+    },
+    {
+      "query": "Build a 4D construction sequence from the P6 schedule",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Update the construction programme with this month's progress",
+      "better": "schedule-updating"
+    },
+    {
+      "query": "Run DCMA checks on our XER before submission",
+      "better": "schedule-quality-check"
+    },
+    {
+      "query": "Write the responsibility matrix and BEP for the tender",
+      "better": "bep-builder"
+    },
+    {
+      "query": "Make an action log spreadsheet for our weekly design meetings",
+      "better": "meeting-notes"
+    },
+    {
+      "query": "Build a Gantt chart in Excel for my house renovation",
+      "better": "spreadsheet-builder"
+    }
+  ]
+}

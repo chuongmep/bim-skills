@@ -1,0 +1,48 @@
+{
+  "skill": "bep-builder",
+  "should_trigger": [
+    "Draft a pre-appointment BEP for our tender response to this EIR",
+    "We just got appointed, help me turn our tender BEP into the post-appointment version",
+    "Review this BIM execution plan and tell me what's missing against ISO 19650-2",
+    "Write a BIM execution plan for a 12-storey office project, we're the lead appointed party",
+    "Can you check BEP_v3.docx against the client's EIR and build a compliance table?",
+    "Need a federation strategy and responsibility matrix section for our BEP",
+    "help me respond to the client's exchange information requirements with a BIM plan",
+    "Update the software and CDE sections of our project BIM plan, we moved to IFC 4.3",
+    "Interview me and fill in a BEP template for a hospital refurbishment"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write the employer's information requirements for our new school as the client",
+      "better": "eir-air-oir"
+    },
+    {
+      "query": "Build the MIDP from the task teams' TIDP spreadsheets",
+      "better": "midp-tidp"
+    },
+    {
+      "query": "Make a LOIN matrix for walls, doors and MEP equipment per stage",
+      "better": "lod-loin-guide"
+    },
+    {
+      "query": "What are the CDE states in ISO 19650 and what does S2 mean?",
+      "better": "iso-19650"
+    },
+    {
+      "query": "Check these drawing file names against our naming convention",
+      "better": "naming-convention"
+    },
+    {
+      "query": "Write a project execution plan for the construction phase covering site safety and logistics",
+      "better": "site-logistics"
+    },
+    {
+      "query": "Set up folders and permissions in our ACC project for the new job",
+      "better": "cde-administration"
+    },
+    {
+      "query": "Draft a cover email sending our BEP to the client",
+      "better": "email-writer"
+    }
+  ]
+}

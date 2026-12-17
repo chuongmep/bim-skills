@@ -65,6 +65,17 @@ lychee --offline docs/ README.md                      # internal links; drop --o
 * [ ] Prerequisites, errors and rollback covered
 * [ ] Link and lint checks pass; owner and last-reviewed date set
 
+## Pitfalls
+
+* Shell prompts (`$`, `PS>`) or output inside a command block break copy and paste; keep
+  commands and output in separate blocks.
+* Writing what the product should do instead of what it does: run every step on the
+  current version.
+* Screenshots of UI that changes often go stale first; use the exact label text instead
+  where the UI is clear.
+* Release notes that list commits: write user-facing changes, and give migration steps for
+  every breaking change.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

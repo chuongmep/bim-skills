@@ -16,8 +16,7 @@ license: MIT
 | 4 | Site managers | Detailed work for an area or period (look-ahead) |
 | 5 | Crews | Daily or hourly tasks |
 
-Roll up lower levels into higher ones through the WBS and codes; never maintain two
-unrelated schedules for the same work.
+Roll up lower levels into higher ones through the WBS and codes.
 
 ## 2. WBS and activities
 
@@ -41,8 +40,7 @@ unrelated schedules for the same work.
 
 * Every activity has at least one predecessor and one successor, except the project
   start and finish milestones. Open ends hide the critical path.
-* Avoid leads (negative lags). Use lags only for real waiting (curing, approval periods)
-  and say why in a note; split the activity if the lag hides work.
+* Use lags only for real waiting (curing, approval periods) and say why in a note.
 * No redundant links and no logic loops.
 
 ## 4. Constraints and calendars
@@ -53,9 +51,7 @@ unrelated schedules for the same work.
 * Show contract dates without fixing them: an MS Project *Deadline*; in P6 the project
   *Must Finish By* date for completion, and for interim dates (P6 has no activity
   deadline field) a contract-date user field or baseline milestone to report variance
-  against. Finish-on-or-before (finish no later than) counts as a hard constraint in DCMA
-  checks and in `schedule-quality-check`; if the specification demands it, list each one
-  as an accepted exception in the basis of schedule.
+  against.
 * Calendars: working days, hours per day, holidays and weather allowance; a separate
   calendar for 24/7 activities, curing or approval periods. Mixed calendars change float,
   so check float on links that cross calendars.
@@ -86,3 +82,17 @@ define critical as "longest path", not "total float ≤ 0", in tools that offer 
   critical path narrative and the quality-check results with their thresholds.
 * Check the network with `schedule-quality-check` before issue; update it with
   `schedule-updating`.
+
+## Pitfalls
+
+* Two unrelated schedules for the same work (a site look-ahead in a spreadsheet beside
+  the contract schedule): they diverge within weeks; roll Level 4 up from Level 3.
+* Leads (negative lags), or a lag that stands for work ("10 days for formwork"): split the
+  activity and model the work.
+* Finish-on-or-before (finish no later than) for contract dates counts as a hard
+  constraint in DCMA checks and in `schedule-quality-check`; if the specification demands
+  it, list each one as an accepted exception in the basis of schedule.
+* Calling "total float <= 0" the critical path in a network with constraints or several
+  calendars; use longest path.
+* Deleting a constraint to make negative float disappear: the date is still owed; show
+  the negative float and a recovery plan.

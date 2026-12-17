@@ -50,8 +50,7 @@ Templates: [assets/bep-pre-appointment.md](assets/bep-pre-appointment.md),
   checking (IDS, rules), drawing production from models, quality checks before Shared.
 * Exchange: formats (native, IFC 4.3 ADD2 with the exchange requirement or IDS file, IFC 4
   ADD2 TC1 Reference View, BCF, COBie, PDF), exchange frequency, CDE platform and workflow
-  states, status codes. buildingSMART has published no classic MVD for IFC 4.3, so do not
-  write "IFC 4.3 Reference View".
+  states, status codes.
 * Software and hardware: products and versions per task team, interoperability tests.
 * Programme: information delivery milestones, links to MIDP/TIDP.
 * Security: sensitivity assessment outcome (ISO 19650-5), access rules.
@@ -69,6 +68,20 @@ Score each template section 0-2 (missing, partial, complete) and check:
 * The responsibility matrix covers every deliverable in the MIDP.
 
 Report results as a table plus a prioritised list of fixes.
+
+## Pitfalls
+
+* Writing "IFC 4.3 Reference View": buildingSMART has published no classic MVD for IFC 4.3.
+  Name the exchange requirement or the IDS file instead.
+* Filling the post-appointment BEP like the tender version: after appointment (5.4.1) it
+  must name people, confirm the detailed responsibility matrix and turn every proposal
+  ("we would") into a commitment.
+* Stopping at the BEP: the lead appointed party still owes each appointed party its own
+  EIR (5.4.3); without it the requirements never reach the task teams.
+* Volume/system codes in the federation strategy that differ from the naming
+  convention's code list: every container name then fails validation.
+* Qualitative acceptance criteria ("minimal clashes", "accurate model"): give tolerances
+  in mm, clash counts by priority and IDS pass rates, or nobody can accept a delivery.
 
 ## Related skills
 

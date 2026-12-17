@@ -68,10 +68,16 @@ Report reviews as a table: requirement ID, problem, severity, suggested rewrite.
 
 ## Pitfalls
 
-* "LOD 300/400" alone is ambiguous: specify LOIN (see `lod-loin-guide`).
-* Copying a generic EIR without removing irrelevant BIM uses inflates cost.
-* Forgetting the security assessment (ISO 19650-5) for sensitive assets.
-* Not defining the coordinate system and units; this breaks federation later.
+* "LOD 300/400" alone is ambiguous: state the level of information need per element
+  group and stage (see `lod-loin-guide`).
+* A generic EIR copied with BIM uses nobody needs inflates every bid; drop each
+  requirement that no decision or activity uses (workflow step 1).
+* One EIR for the whole project: an EIR is per appointment, so the lead appointed party
+  writes its own for each appointed party.
+* "Provide IFC" with no version, view or IDS: the delivery cannot be checked; name the
+  schema version and attach the IDS.
+* Leaving out the ISO 19650-5 sensitivity assessment outcome, or the coordinate system,
+  origin and units: the first exposes sensitive assets, the second breaks federation.
 
 ## Related skills
 

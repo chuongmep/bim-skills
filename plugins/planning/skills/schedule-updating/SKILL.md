@@ -88,8 +88,20 @@ durations; risks and mitigations; look-ahead summary. Write it with `document-wr
 
 ## Revision control and re-baselining
 
-* Keep every issued update unchanged; work on a copy.
+* Keep every issued update unchanged.
 * The baseline stays fixed. Re-baseline only with written approval (from the client or
   contract administrator), for example after a granted extension of time or a major
   scope change. Keep the original baseline for comparison and record the reason.
-* Never re-baseline to hide delay.
+
+## Pitfalls
+
+* Overwriting the last update instead of working on a copy: the update history is the
+  evidence for any later delay analysis.
+* Typing % complete on duration-type activities: the tool recalculates remaining duration
+  from the original estimate; enter remaining duration from the person doing the work.
+* Switching between retained logic and progress override from one update to the next
+  moves the critical path with no real change; keep one setting and record it.
+* Logic or duration changes without a change log: the compare report shows the float
+  moved but not why.
+* Re-baselining to absorb delay: it erases the variance the client and any claim rely
+  on.

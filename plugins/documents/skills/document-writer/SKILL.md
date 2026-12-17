@@ -35,8 +35,7 @@ uv run scripts/docx_template.py inspect template.dotx      # styles, page setup,
 uv run scripts/docx_template.py convert template.dotx base.docx
 ```
 
-Map each part of the document to a style by its exact name. python-docx cannot open
-a `.dotx` file, which is why `convert` exists.
+Map each part of the document to a style by its exact name.
 
 ## Step 2: outline, then write
 
@@ -73,7 +72,16 @@ or empty headings, leftover placeholders and an empty Title property. Fix them. 
 4. Hand over the file path, the template used, the assumptions to confirm and the open
    placeholders.
 
-Never accept or reject reviewers' tracked changes without the user's say-so.
+## Pitfalls
+
+* python-docx cannot open a `.dotx`; run `convert` first and build on `base.docx`.
+* python-docx does not update fields: contents, cross-references and page numbers stay
+  stale until they are updated in Word (or LibreOffice).
+* Bold body paragraphs used as headings are missing from the contents and the navigation
+  pane; apply the template's heading styles.
+* Template sample text and empty placeholders left behind; the check flags them, so fix
+  every finding before handover.
+* Accepting or rejecting reviewers' tracked changes without the user's say-so.
 
 ## Resources
 

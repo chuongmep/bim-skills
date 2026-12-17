@@ -1,0 +1,48 @@
+{
+  "skill": "test-documentation",
+  "should_trigger": [
+    "Write a test plan for the next release",
+    "Write test cases for the IFC export feature",
+    "Create a UAT script for the finance team",
+    "Write a bug report for this crash",
+    "Build a requirements traceability matrix",
+    "Write the test summary report with a release recommendation",
+    "Check test-cases.csv for requirements with no test",
+    "What entry and exit criteria should our test plan have?",
+    "review our test documents against ISO 29119"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write pytest tests for this function",
+      "better": null
+    },
+    {
+      "query": "Validate the model against the IDS file",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Write the README for the project",
+      "better": "technical-writing"
+    },
+    {
+      "query": "Write a QA/QC report on the federated model",
+      "better": "qaqc-report"
+    },
+    {
+      "query": "Run the model health check",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Set up CI to run the tests on every push",
+      "better": "devops-ci-cd"
+    },
+    {
+      "query": "Write the commissioning test sheets for the AHUs",
+      "better": null
+    },
+    {
+      "query": "Check the as-built model against the scan",
+      "better": "as-built-verification"
+    }
+  ]
+}
