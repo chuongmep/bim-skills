@@ -4,19 +4,31 @@
 # ///
 """Estimate embodied carbon (usually modules A1-A3) of an IFC model from a factor table.
 
-Factors CSV: ``material,unit,factor[,density][,source]``
+Factors CSV: ``material,unit,factor[,density][,source][,module][,biogenic]``
 
 * ``material``: material name as in the model, case-insensitive; ``*`` and ``?`` wildcards
-  allowed (``Concrete C30*``). The first matching row wins.
+  allowed (``Concrete C30*``). The first matching pattern wins; when the CSV has a
+  ``module`` column, every row with that pattern applies (one row per module).
 * ``unit``: ``m3`` (factor x volume), ``kg`` (factor x volume x density, or element weight),
   ``m2`` (factor x area) or ``item`` (factor per element).
 * ``factor``: kgCO2e per unit, taken from an EPD or a database, with the ``source`` noted.
+* ``module``: life-cycle module of the factor (``A1-A3``, ``A4``, ``A5``, ``C3``...); totals are
+  reported per module. Report module D yourself, apart from the total.
+* ``biogenic``: biogenic carbon per unit (kgCO2e, usually negative), reported as its own line
+  and never added to the total.
 
 Volumes are split between materials by layer thickness (layer sets) or constituent
-fraction. Quantities come from the elements' quantity sets (NetVolume, GrossVolume,
-NetSideArea, NetWeight...) and are converted to m3, m2 and kg with the file's own
-VOLUMEUNIT, AREAUNIT and MASSUNIT. ``--compute-volume`` falls back to the volume of the
-element's body geometry when it has no volume quantity.
+fraction; an ``m2`` factor takes the whole element area for each layer, and the fraction of
+it for a constituent set. Quantities come from the elements' quantity sets (Qto_* sets
+first, then other sets such as IFC2X3 ``BaseQuantities``: NetVolume, GrossVolume,
+NetSideArea, NetWeight...) and are converted to m3, m2 and kg with the quantity's own unit,
+else the file's VOLUMEUNIT, AREAUNIT and MASSUNIT. ``--compute-volume`` falls back to the
+volume of the element's body geometry when it has no volume quantity.
+
+Scope: building elements by default. Distribution (MEP), furnishing, transport and
+geographic elements are counted when they have a material and a factor, but a gap on them
+is listed under ``not_assessed`` (info) instead of being a finding; ``--strict`` makes them
+findings. ``--class IfcWall --class IfcSlab`` restricts the run to those classes.
 
 Only leaf elements are counted: an aggregate (IfcCurtainWall, IfcStair, IfcRoof,
 IfcElementAssembly...) that is decomposed into parts is skipped and its parts are counted,
@@ -30,6 +42,7 @@ Examples::
     uv run scripts/carbon_from_ifc.py model.ifc factors.csv
     uv run scripts/carbon_from_ifc.py model.ifc factors.csv --floor-area 5400 --format json
     uv run scripts/carbon_from_ifc.py model.ifc factors.csv --compute-volume --elements-csv el.csv
+    uv run scripts/carbon_from_ifc.py model.ifc factors.csv --class IfcWall --class IfcSlab
 
 Exit codes: 0 every element was counted, 1 findings, 2 usage or read error.
 """
@@ -48,6 +61,18 @@ VOLUME = ("NetVolume", "GrossVolume", "Volume")
 AREA = ("NetSideArea", "NetArea", "NetFootprintArea", "GrossSideArea", "GrossArea", "Area")
 WEIGHT = ("NetWeight", "GrossWeight", "Weight")
 UNITS = {"m3", "kg", "m2", "item"}
+# Classes outside the building fabric: a gap on them is info unless --strict.
+INFO_CLASSES = (
+    "IfcDistributionElement",
+    "IfcFurnishingElement",
+    "IfcTransportElement",
+    "IfcGeographicElement",
+)
+UNIT_TYPE = {
+    "IfcQuantityArea": "AREAUNIT",
+    "IfcQuantityVolume": "VOLUMEUNIT",
+    "IfcQuantityWeight": "MASSUNIT",
+}
 
 
 def load_factors(path: Path) -> list[dict]:
@@ -56,21 +81,42 @@ def load_factors(path: Path) -> list[dict]:
     if not rows or not {"material", "unit", "factor"} <= set(rows[0]):
         raise ValueError("factors CSV needs the columns material, unit, factor")
     factors = []
+    seen: set[tuple[str, str]] = set()
     for i, row in enumerate(rows, start=2):
-        unit = row["unit"].strip().lower()
+        unit = (row["unit"] or "").strip().lower()
         if unit not in UNITS:
             raise ValueError(f"line {i}: unit must be one of {', '.join(sorted(UNITS))}")
-        density = (row.get("density") or "").strip()
-        factors.append(
-            {
-                "pattern": row["material"].strip().lower(),
-                "unit": unit,
-                "factor": float(row["factor"]),
-                "density": float(density) if density else None,
-                "source": (row.get("source") or "").strip(),
-            }
-        )
+        pattern = (row["material"] or "").strip().lower()
+        module = (row.get("module") or "").strip() or "unspecified"
+        if (pattern, module) in seen:
+            raise ValueError(f"line {i}: {pattern!r} has two factors for module {module}")
+        seen.add((pattern, module))
+        try:
+            density = (row.get("density") or "").strip()
+            biogenic = (row.get("biogenic") or "").strip()
+            factors.append(
+                {
+                    "pattern": pattern,
+                    "unit": unit,
+                    "factor": float(row["factor"]),
+                    "density": float(density) if density else None,
+                    "source": (row.get("source") or "").strip(),
+                    "module": module,
+                    "biogenic": float(biogenic) if biogenic else 0.0,
+                }
+            )
+        except (TypeError, ValueError):
+            raise ValueError(f"line {i}: factor, density and biogenic must be numbers") from None
     return factors
+
+
+def matching_factors(name: str, factors: list[dict]) -> list[dict]:
+    """Rows of the first pattern that matches the material name (one per module)."""
+    lowered = name.lower()
+    first_row = next((f for f in factors if fnmatch.fnmatch(lowered, f["pattern"])), None)
+    if first_row is None:
+        return []
+    return [f for f in factors if f["pattern"] == first_row["pattern"]]
 
 
 def unit_to_si(unit) -> float:
@@ -109,8 +155,11 @@ def _name(material) -> str:
     return (material.Name if material is not None else None) or "(unnamed material)"
 
 
-def materials_of(element) -> list[tuple[str, float]]:
-    """(material name, share of the element volume)."""
+def materials_of(element) -> list[tuple[str, float, float]]:
+    """(material name, share of the element volume, share of the element area).
+
+    Layers each cover the whole element area; constituents and profiles share it.
+    """
     import ifcopenshell.util.element as ue
 
     mat = ue.get_material(element, should_inherit=True)
@@ -121,36 +170,54 @@ def materials_of(element) -> list[tuple[str, float]]:
     if mat.is_a("IfcMaterialProfileSetUsage"):
         mat = mat.ForProfileSet
     if mat.is_a("IfcMaterial"):
-        return [(_name(mat), 1.0)]
+        return [(_name(mat), 1.0, 1.0)]
     if mat.is_a("IfcMaterialLayerSet"):
         layers = [(_name(la.Material), la.LayerThickness or 0.0) for la in mat.MaterialLayers or []]
         if not layers:
             return []
         total = sum(t for _, t in layers)
-        return [(n, t / total if total else 1 / len(layers)) for n, t in layers]
+        return [(n, t / total if total else 1 / len(layers), 1.0) for n, t in layers]
     if mat.is_a("IfcMaterialConstituentSet"):
         parts = [(_name(c.Material), c.Fraction) for c in mat.MaterialConstituents or []]
         if not parts:
             return []
-        if parts and all(f for _, f in parts):
-            return [(n, float(f)) for n, f in parts]
-        return [(n, 1 / len(parts)) for n, _ in parts]
+        if all(f for _, f in parts):
+            return [(n, float(f), float(f)) for n, f in parts]
+        return [(n, 1 / len(parts), 1 / len(parts)) for n, _ in parts]
     if mat.is_a("IfcMaterialProfileSet"):
         profs = [_name(p.Material) for p in mat.MaterialProfiles or []]
-        return [(n, 1 / len(profs)) for n in profs]
+        return [(n, 1 / len(profs), 1 / len(profs)) for n in profs]
     if mat.is_a("IfcMaterialList"):
         mats = mat.Materials or []
-        return [(_name(m), 1 / len(mats)) for m in mats]
+        return [(_name(m), 1 / len(mats), 1 / len(mats)) for m in mats]
     return []
 
 
-def first(qtos: dict, names: tuple[str, ...]) -> float | None:
-    for name in names:
-        for qto in qtos.values():
-            value = qto.get(name)
-            if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
-                return float(value)
-    return None
+def si_quantities(model, element, scales: dict[str, float]) -> dict[str, float]:
+    """Area, volume and weight quantities of an element in m2, m3 and kg.
+
+    A name is taken from the first set that has it, Qto_* sets first, then other sets
+    (IFC2X3 BaseQuantities) in name order. A quantity's own Unit wins over the project unit.
+    """
+    import ifcopenshell.util.element as ue
+
+    qtos = ue.get_psets(element, qtos_only=True)
+    values: dict[str, float] = {}
+    for set_name in sorted(qtos, key=lambda n: (not n.startswith("Qto_"), n)):
+        for q in getattr(model.by_id(qtos[set_name]["id"]), "Quantities", None) or []:
+            unit_type = UNIT_TYPE.get(q.is_a())
+            if unit_type is None or q.Name in values:
+                continue
+            value = q[3]
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
+                continue
+            scale = unit_to_si(q.Unit) if getattr(q, "Unit", None) is not None else scales[unit_type]
+            values[q.Name] = float(value) * scale
+    return values
+
+
+def first(values: dict[str, float], names: tuple[str, ...]) -> float | None:
+    return next((values[n] for n in names if n in values), None)
 
 
 def geometry_volume(element) -> float | None:
@@ -179,88 +246,107 @@ def assess(
     factors: list[dict],
     floor_area: float | None,
     compute_volume: bool = False,
+    classes: list[str] | None = None,
+    strict: bool = False,
 ) -> dict:
     import ifcopenshell
-    import ifcopenshell.util.element as ue
 
     model = ifcopenshell.open(str(ifc_path))
     scales = project_scales(model)
-    vol_scale, area_scale, mass_scale = scales["VOLUMEUNIT"], scales["AREAUNIT"], scales["MASSUNIT"]
     by_material: dict[str, float] = defaultdict(float)
     by_class: dict[str, float] = defaultdict(float)
+    by_module: dict[str, float] = defaultdict(float)
+    biogenic: dict[str, float] = defaultdict(float)
     findings: dict[str, set] = defaultdict(set)
+    not_assessed: dict[str, set] = defaultdict(set)
     sources = {}
     rows: list[dict] = []
     skipped: list[str] = []
-    elements = [
-        e
-        for e in model.by_type("IfcElement")
-        if not e.is_a("IfcFeatureElement") and not e.is_a("IfcVirtualElement")
-    ]
+    if classes:
+        for cls in classes:
+            try:
+                model.by_type(cls)
+            except RuntimeError:
+                raise ValueError(f"{cls} is not an IFC class of {model.schema}") from None
+        pool = {e.id(): e for cls in classes for e in model.by_type(cls) if e.is_a("IfcElement")}.values()
+    else:
+        pool = model.by_type("IfcElement")
+    elements = [e for e in pool if not e.is_a("IfcFeatureElement") and not e.is_a("IfcVirtualElement")]
     for element in elements:
         label = f"{element.is_a()} {element.Name or element.GlobalId}"
+        info = not strict and not classes and any(element.is_a(c) for c in INFO_CLASSES)
+        gaps = not_assessed if info else findings
         if is_aggregate(element):
             skipped.append(label)  # its parts are counted instead
             continue
         parts = materials_of(element)
         if not parts:
-            findings["no-material"].add(label)
+            gaps["no-material"].add(label)
             continue
-        qtos = ue.get_psets(element, qtos_only=True)
-        volume = first(qtos, VOLUME)
-        volume_m3 = volume * vol_scale if volume else None
+        quantities = si_quantities(model, element, scales)
+        volume_m3 = first(quantities, VOLUME)
         if volume_m3 is None and compute_volume:
             volume_m3 = geometry_volume(element)
-        area = first(qtos, AREA)
-        weight = first(qtos, WEIGHT)
-        for name, share in parts:
-            row = next((f for f in factors if fnmatch.fnmatch(name.lower(), f["pattern"])), None)
-            if row is None:
-                findings["no-factor"].add(name)
+        area = first(quantities, AREA)
+        weight = first(quantities, WEIGHT)
+        for name, share, area_share in parts:
+            matched = matching_factors(name, factors)
+            if not matched:
+                gaps["no-factor"].add(name)
                 continue
-            if row["unit"] == "m3":
-                qty = volume_m3 * share if volume_m3 else None
-            elif row["unit"] == "kg":
-                if weight and len(parts) == 1:
-                    qty = weight * mass_scale
-                elif volume_m3 and row["density"]:
-                    qty = volume_m3 * share * row["density"]
+            for row in matched:
+                if row["unit"] == "m3":
+                    qty = volume_m3 * share if volume_m3 else None
+                elif row["unit"] == "kg":
+                    if weight and len(parts) == 1:
+                        qty = weight
+                    elif volume_m3 and row["density"]:
+                        qty = volume_m3 * share * row["density"]
+                    else:
+                        qty = None
+                elif row["unit"] == "m2":
+                    qty = area * area_share if area else None
                 else:
-                    qty = None
-            elif row["unit"] == "m2":
-                qty = area * area_scale if area else None
-            else:
-                qty = 1.0
-            if qty is None:
-                findings["no-quantity"].add(f"{label} ({name}, needs {row['unit']})")
-                continue
-            kg = qty * row["factor"]
-            by_material[name] += kg
-            by_class[element.is_a()] += kg
-            sources[name] = row["source"]
-            rows.append(
-                {
-                    "GlobalId": element.GlobalId,
-                    "class": element.is_a(),
-                    "name": element.Name or "",
-                    "material": name,
-                    "quantity": round(qty, 6),
-                    "unit": row["unit"],
-                    "kgCO2e": round(kg, 3),
-                }
-            )
+                    qty = 1.0
+                if qty is None:
+                    gaps["no-quantity"].add(f"{label} ({name}, needs {row['unit']})")
+                    continue
+                kg = qty * row["factor"]
+                by_material[name] += kg
+                by_class[element.is_a()] += kg
+                by_module[row["module"]] += kg
+                if row["biogenic"]:
+                    biogenic[name] += qty * row["biogenic"]
+                sources[name] = row["source"]
+                rows.append(
+                    {
+                        "GlobalId": element.GlobalId,
+                        "class": element.is_a(),
+                        "name": element.Name or "",
+                        "material": name,
+                        "quantity": round(qty, 6),
+                        "unit": row["unit"],
+                        "kgCO2e": round(kg, 3),
+                        "module": row["module"],
+                    }
+                )
     total = sum(by_material.values())
     return {
         "file": str(ifc_path),
+        "elements_assessed": len(elements),
         "total_kgCO2e": round(total, 3),
         "per_m2_floor": round(total / floor_area, 3) if floor_area else None,
+        "by_module": {k: round(v, 3) for k, v in sorted(by_module.items())},
         "by_material": [
             {"material": k, "kgCO2e": round(v, 3), "source": sources[k]}
             for k, v in sorted(by_material.items(), key=lambda kv: -kv[1])
         ],
         "by_class": {k: round(v, 3) for k, v in sorted(by_class.items(), key=lambda kv: -kv[1])},
+        "biogenic_kgCO2e": round(sum(biogenic.values()), 3),
+        "biogenic_by_material": {k: round(v, 3) for k, v in sorted(biogenic.items())},
         "aggregates_skipped": sorted(skipped),
         "findings": [{"rule": r, "detail": sorted(v)} for r, v in sorted(findings.items())],
+        "not_assessed": [{"rule": r, "detail": sorted(v)} for r, v in sorted(not_assessed.items())],
         "elements": rows,
     }
 
@@ -268,7 +354,17 @@ def assess(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("ifc", type=Path)
-    parser.add_argument("factors", type=Path, help="CSV: material,unit,factor[,density][,source]")
+    parser.add_argument(
+        "factors", type=Path, help="CSV: material,unit,factor[,density][,source][,module][,biogenic]"
+    )
+    parser.add_argument(
+        "--class", dest="classes", action="append", help="IFC class to assess (repeatable; subclasses too)"
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="report gaps on MEP, furnishing and transport elements as findings",
+    )
     parser.add_argument("--floor-area", type=float, help="gross floor area in m2, to report kgCO2e/m2")
     parser.add_argument(
         "--compute-volume",
@@ -287,15 +383,21 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {p} not found", file=sys.stderr)
             return 2
     try:
-        result = assess(args.ifc, load_factors(args.factors), args.floor_area, args.compute_volume)
+        factors = load_factors(args.factors)
+        result = assess(args.ifc, factors, args.floor_area, args.compute_volume, args.classes, args.strict)
     except Exception as exc:  # bad CSV, unreadable IFC
         print(f"error: {exc}", file=sys.stderr)
         return 2
     rows = result.pop("elements")
+    if not result["elements_assessed"]:
+        print("warning: no element matches the selected classes", file=sys.stderr)
+        result["findings"].append({"rule": "no-elements", "detail": args.classes or ["IfcElement"]})
     if args.elements_csv:
         fields = ["GlobalId", "class", "name", "material", "quantity", "unit", "kgCO2e"]
+        if any(f["module"] != "unspecified" for f in factors):
+            fields.append("module")
         with args.elements_csv.open("w", encoding="utf-8", newline="") as fh:
-            writer = csv.DictWriter(fh, fieldnames=fields)
+            writer = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
             writer.writeheader()
             writer.writerows(rows)
     if args.format == "json":
@@ -305,12 +407,19 @@ def main(argv: list[str] | None = None) -> int:
             f"{result['file']}: {result['total_kgCO2e']:,.1f} kgCO2e"
             + (f" ({result['per_m2_floor']:,.1f} kgCO2e/m2)" if result["per_m2_floor"] else "")
         )
+        if len(result["by_module"]) > 1 or "unspecified" not in result["by_module"]:
+            for module, kg in result["by_module"].items():
+                print(f"  module {module}: {kg:,.1f}")
         for row in result["by_material"]:
             print(f"  {row['material']}: {row['kgCO2e']:,.1f}  [{row['source'] or 'no source'}]")
+        if result["biogenic_by_material"]:
+            print(f"  biogenic carbon (not in the total): {result['biogenic_kgCO2e']:,.1f} kgCO2e")
         if result["aggregates_skipped"]:
             print(f"  aggregates counted through their parts: {len(result['aggregates_skipped'])}")
         for f in result["findings"]:
             print(f"  [{f['rule']}] {len(f['detail'])}: {', '.join(f['detail'][:8])}")
+        for f in result["not_assessed"]:
+            print(f"  info, not assessed [{f['rule']}] {len(f['detail'])}: {', '.join(f['detail'][:8])}")
     return 1 if result["findings"] else 0
 
 
