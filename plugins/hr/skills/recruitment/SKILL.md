@@ -50,13 +50,20 @@ Agree with the hiring manager before writing anything:
 Screen all applications against the same written must-haves, with a yes/no and reason
 per criterion; never screen on photos, names or unexplained gaps.
 
+AI tools: AI that screens, ranks or filters candidates is high-risk under the EU AI Act
+(Annex III point 4); a person makes every decision, candidates are told AI is used, and
+the tool is checked for bias. Applications written with AI are judged on evidence in the
+interview, not rejected for how they were written.
+
 ## 4. Structured interviews
 
 * Same questions, same order, same rubric for every candidate in the round.
 * Behavioural ("Tell me about a time you ...") and situational ("What would you do if ...")
   questions, each mapped to one competency. Probe for situation, action, result.
 * Panel of 2-3 with assigned competencies; include someone outside the team where possible.
-* Each interviewer scores alone before discussion, then the panel calibrates.
+* Each interviewer scores alone before discussion, then the panel calibrates. Record
+  scores in [templates/interview-scorecard.csv](templates/interview-scorecard.csv), one
+  row per competency and question, with the evidence heard.
 
 | Score | Meaning |
 |---|---|
@@ -82,8 +89,8 @@ questions on family, religion, health or other protected matters (check local la
 * Tell every candidate the timeline and keep it. Rejections: prompt, kind, short, with
   feedback for interviewees if policy allows (`email-writer`).
 * Keep candidate data only as long as policy allows (`hr-policy`). Keeping a CV for future
-  roles needs the candidate's consent (GDPR; Vietnam's Personal Data Protection Law
-  2025); ask at rejection and record the answer.
+  roles needs the candidate's consent under data protection law (for example GDPR); ask at
+  rejection and record the answer.
 
 ## 7. Metrics
 

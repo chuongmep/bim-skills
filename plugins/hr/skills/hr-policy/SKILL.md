@@ -1,15 +1,15 @@
 ---
 name: hr-policy
-description: Writes HR policies, handbook sections and HR letters - a standard policy structure (purpose, scope, policy, procedure, responsibilities, related documents, review date), common policies (leave, working hours and remote work, code of conduct, anti-harassment, disciplinary and grievance, expenses, employee data privacy), plain language, consistency with law and contracts, versioning and acknowledgement, employee data basics (minimum data, access, retention), templates for warning letters, confirmation of employment and reference letters, and a Vietnam reference (Labour Code 2019 internal labour rules, allowed disciplinary sanctions and time limits, annual leave, probation, final pay, and personal data law for HR records). Use when the user drafts or reviews an HR policy, handbook or HR letter, or asks how to handle employee records. Not for hiring steps (recruitment), joiner and leaver checklists (onboarding-offboarding) or review processes (performance-review).
+description: Writes HR policies, handbook sections and HR letters - a standard policy structure (purpose, scope, policy, procedure, responsibilities, related documents, review date), common policies (leave, working hours and remote work, code of conduct, anti-harassment, disciplinary and grievance, expenses, IT and AI use, employee data privacy), plain language, consistency with law and contracts, versioning and acknowledgement, employee data basics (minimum data, access, retention), a warning letter template and the content of confirmation of employment and reference letters. Use when the user drafts or reviews an HR policy, handbook or HR letter, or asks how to handle employee records. Not for hiring steps (recruitment), joiner and leaver checklists (onboarding-offboarding) or review processes (performance-review).
 ---
 
 # HR policy
 
 Not legal advice. Policies must agree with local labour law, data protection law,
 employment contracts and any collective agreement: check local labour law and have
-a qualified adviser review before publishing. Vietnam: the Labour Code 2019 sets the
-allowed sanctions, procedure, time limits and registration of internal labour rules;
-see [references/vietnam.md](references/vietnam.md) before drafting any rule there.
+a qualified adviser review before publishing. Some countries fix the allowed
+sanctions, the disciplinary procedure, time limits or the registration of internal work
+rules in law: check these before drafting any rule.
 
 ## 1. Policy structure
 
@@ -33,9 +33,11 @@ Format and version the document with `document-writer`.
 | Working hours and remote work | Core hours, overtime and approval, remote eligibility, equipment, security, expenses |
 | Code of conduct | Expected behaviour, conflicts of interest, gifts, confidentiality, use of company assets |
 | Anti-harassment | Definitions with examples, how to report (more than one route), no retaliation, investigation |
-| Disciplinary | Misconduct examples; the stages or sanctions the local law allows (they differ: some countries use informal → written warning → final warning → dismissal, Vietnam allows only four statutory sanctions and requires a disciplinary meeting); time limits; right to be heard and to be represented; appeal or complaint route |
+| Disciplinary | Misconduct examples; the stages or sanctions the local law allows (they differ: some countries use informal → written warning → final warning → dismissal, others allow only a fixed list of statutory sanctions and require a disciplinary meeting); time limits; right to be heard and to be represented; appeal or complaint route |
 | Grievance | How to raise a concern, timelines, who hears it, appeal |
 | Expenses | What is claimable, limits, approval, receipts, deadline |
+| IT and acceptable use | Company devices and accounts, personal devices, monitoring and what is logged (`it-governance` owns the IT policy set) |
+| AI use | Approved AI tools and the data classes allowed in each (`ai-security`), disclosure when AI drafted client work, human review before anything leaves the firm, AI literacy training for staff who use AI (EU AI Act Art. 4, in force since 2025-02-02) |
 | Employee data privacy | See section 4 |
 
 ## 3. Writing rules
@@ -52,8 +54,7 @@ Format and version the document with `document-writer`.
 * **Legal basis:** record the legal basis or consent for each purpose; sensitive data
   (health, biometrics, union membership, criminal records) usually needs explicit
   consent or a specific legal ground. Run an impact assessment where the law requires it
-  (GDPR DPIA; Vietnam's personal data processing impact assessment dossier, see
-  `it-governance`).
+  (for example a GDPR DPIA).
 * **Minimum data:** collect only what is needed for employment, pay and legal duties.
 * **Access:** HR and the direct manager on a need-to-know basis; sensitive data (health,
   disciplinary, bank details) restricted further; HR files are Restricted in the
@@ -81,4 +82,5 @@ Format and version the document with `document-writer`.
 | Reference letter | Facts only (title, dates, duties); opinions only if fair and evidence-based; marked confidential; with the employee's consent |
 
 Keep letters factual and neutral, signed by an authorised person, and filed in the
-personnel record. Use `email-writer` for the covering message.
+personnel record. A warning letter to copy and fill in:
+[templates/warning-letter.md](templates/warning-letter.md). Use `email-writer` for the covering message.
