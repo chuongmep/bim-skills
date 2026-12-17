@@ -43,7 +43,9 @@ asset tag) are the keys that join all other data.
 ## 4. Choosing a platform
 
 Score each platform against the use cases with weights agreed with the owner before
-the demos (scores 1-5, weighted sum; a "must" that fails rules the platform out):
+the demos (scores 1-5, weighted sum; a "must" that fails rules the platform out). The
+matrix below is in [templates/platform-scoring.csv](templates/platform-scoring.csv), with
+a score column per platform:
 
 | Criterion | Weight (example) | What to check |
 |---|---|---|
@@ -55,9 +57,11 @@ the demos (scores 1-5, weighted sum; a "must" that fails rules the platform out)
 | Security and hosting | 10 % | Certifications (ISO 27001, SOC 2), hosting region, SSO, OT access model |
 | Cost | 15 % | Licence model (per m², per point, per user), integration effort, 5-year total |
 
-Check each vendor's product status: platforms change fast. For example, check the AWS
-product lifecycle page before choosing AWS IoT TwinMaker, which a reseller reported as
-closed to new customers (unverified).
+Check each vendor's product status: platforms change fast. AWS ended IoT Analytics
+(December 2025) and IoT Events (May 2026); the status of AWS IoT TwinMaker, which a
+reseller reported as closed to new customers, is unverified, so check the
+[AWS product lifecycle page](https://aws.amazon.com/products/lifecycle) before choosing it
+(Last verified: 2026-12).
 
 **Proof of concept** (one building, before a portfolio decision):
 
