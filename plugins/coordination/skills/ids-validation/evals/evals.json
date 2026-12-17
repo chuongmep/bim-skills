@@ -1,0 +1,30 @@
+{
+  "skill_name": "ids-validation",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check examples/sample-model.ifc against the sample IDS and give me an HTML report.",
+      "expected_output": "Runs ids_validate.py with --html; 2 of 3 specifications pass; the wall WAL-EXT-200-03 lacks Pset_WallCommon.FireRating.",
+      "files": [
+        "examples/sample-model.ifc",
+        "plugins/coordination/skills/ids-validation/assets/sample-requirements.ids"
+      ],
+      "assertions": [
+        "Runs scripts/ids_validate.py with --html",
+        "Reports 2/3 specifications pass",
+        "Names WAL-EXT-200-03 and the missing FireRating",
+        "Does not change the ifcopenshell/ifctester version pin"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Can IDS check that ducts keep 50 mm from slabs?",
+      "expected_output": "No: IDS 1.0 checks one element at a time and has no geometry or clearance facet; points to clash-detection for clearances.",
+      "files": [],
+      "assertions": [
+        "Says IDS cannot check geometry or clearances",
+        "Points to clash-detection (clearance test)"
+      ]
+    }
+  ]
+}

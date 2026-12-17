@@ -23,6 +23,13 @@ Selections
 model files whose name matches a glob (``"*MEP*"``). Without ``--b`` the A set is
 checked against itself.
 
+``IfcSpace`` and ``IfcVirtualElement`` are excluded unless ``--include-spaces`` (config key
+``include_spaces``) is given, for access and maintenance zones modelled as spaces.
+
+Only elements that produce a triangulated shape are tested. Each test logs
+``tested M of N selected element(s)`` and names the elements without a shape; the
+issues output lists them per test under ``coverage``.
+
 ``--config tests.json`` runs several named tests (see assets/clash-matrix.json in the
 clash-matrix skill and SKILL.md for the format).
 
@@ -46,6 +53,7 @@ import datetime as dt
 import fnmatch
 import hashlib
 import json
+import multiprocessing
 import re
 import sys
 from dataclasses import dataclass, field
@@ -56,6 +64,9 @@ MODES = ("intersection", "clearance", "duplicates")
 CLASH_TYPES = {0: "protrusion", 1: "pierce", 2: "collision", 3: "clearance"}
 # Elements that are never meaningful clash participants by default.
 ALWAYS_EXCLUDED = ("IfcOpeningElement", "IfcVirtualElement", "IfcSpace", "IfcAnnotation", "IfcGrid")
+# Zones: excluded unless a test asks for them (access / maintenance zones exported as spaces).
+ZONE_CLASSES = ("IfcSpace", "IfcVirtualElement")
+UNTESTED_LISTED = 50  # untested elements listed per test in the issues "coverage" block
 DEFAULT_SEVERITY = {"intersection": "major", "clearance": "minor", "duplicates": "major"}
 
 
@@ -81,6 +92,7 @@ class ClashTest:
     severity: str | None = None
     labels: list[str] = field(default_factory=list)
     collision: bool = True  # intersection: add overlaps the intersection engine misses
+    include_spaces: bool = False  # test IfcSpace / IfcVirtualElement zones too
 
 
 @dataclass
@@ -123,9 +135,12 @@ def check_classes(query: str | None, models: list[LoadedModel]) -> None:
             raise UsageError(f"unknown IFC class {match.group(1)!r} in {query!r} (typo?)")
 
 
-def select(models: list[LoadedModel], sel: Selection) -> list[tuple[LoadedModel, Any]]:
+def select(
+    models: list[LoadedModel], sel: Selection, include_spaces: bool = False
+) -> list[tuple[LoadedModel, Any]]:
     import ifcopenshell.util.selector
 
+    excluded = tuple(c for c in ALWAYS_EXCLUDED if not (include_spaces and c in ZONE_CLASSES))
     check_classes(sel.query, models)
     out: list[tuple[LoadedModel, Any]] = []
     for m in models:
@@ -139,7 +154,7 @@ def select(models: list[LoadedModel], sel: Selection) -> list[tuple[LoadedModel,
         else:
             elements = m.ifc.by_type("IfcElement")
         for el in elements:
-            if any(el.is_a(c) for c in ALWAYS_EXCLUDED):
+            if any(el.is_a(c) for c in excluded):
                 continue
             if not getattr(el, "Representation", None):
                 continue
@@ -166,7 +181,8 @@ class GeometryIndex:
         if not todo:
             return
         settings = ifcopenshell.geom.settings()
-        iterator = ifcopenshell.geom.iterator(settings, model.ifc, 1, include=todo)
+        threads = max(1, multiprocessing.cpu_count() - 1)
+        iterator = ifcopenshell.geom.iterator(settings, model.ifc, threads, include=todo)
         if not iterator.initialize():
             _log(f"warning: no geometry could be generated for {len(todo)} element(s) in {model.name}")
             return
@@ -186,6 +202,10 @@ class GeometryIndex:
             self._done.add((id(model.ifc), shape.id))
             if not iterator.next():
                 break
+
+    def tested(self, model: LoadedModel, el: Any) -> bool:
+        """True when the element produced a triangulated shape (so the engine could test it)."""
+        return (id(model.ifc), el.id()) in self.bbox
 
 
 # --------------------------------------------------------------------------- results
@@ -212,10 +232,36 @@ def _bbox_overlap(geo: GeometryIndex, ma: LoadedModel, ea: Any, mb: LoadedModel,
     return min(min(ba[1][i], bb[1][i]) - max(ba[0][i], bb[0][i]) for i in range(3))
 
 
-def run_test(test: ClashTest, models: list[LoadedModel], geo: GeometryIndex) -> list[dict[str, Any]] | None:
-    """Results of one test, or None when it was skipped (empty set)."""
-    set_a = select(models, test.a)
-    set_b = select(models, test.b) if test.b else set_a
+def coverage(test: ClashTest, items: list[tuple[LoadedModel, Any]], geo: GeometryIndex) -> dict[str, Any]:
+    """How many selected elements were actually tested; log the ones without a shape."""
+    unique = {(m.name, el.id()): (m, el) for m, el in items}
+    untested = [(m, el) for m, el in unique.values() if not geo.tested(m, el)]
+    msg = f"[{test.name}] tested {len(unique) - len(untested)} of {len(unique)} selected element(s)"
+    if untested:
+        names = ", ".join(f"{el.is_a()} '{el.Name or el.GlobalId}'" for _, el in untested[:5])
+        more = f" and {len(untested) - 5} more" if len(untested) > 5 else ""
+        msg += (
+            f"; warning: {len(untested)} produced no shape and were NOT checked "
+            f"({names}{more}): 'no clash' is not proven for them (model-health-check H13)"
+        )
+    _log(msg)
+    return {
+        "test": test.name,
+        "selected": len(unique),
+        "tested": len(unique) - len(untested),
+        "untested": [_element_ref(m, el) for m, el in untested[:UNTESTED_LISTED]],
+    }
+
+
+def run_test(
+    test: ClashTest, models: list[LoadedModel], geo: GeometryIndex, report: list[dict[str, Any]] | None = None
+) -> list[dict[str, Any]] | None:
+    """Results of one test, or None when it was skipped (empty set).
+
+    ``report`` collects the coverage of each test (selected vs tested elements).
+    """
+    set_a = select(models, test.a, test.include_spaces)
+    set_b = select(models, test.b, test.include_spaces) if test.b else set_a
     self_check = test.b is None
     _log(f"[{test.name}] {test.mode}: A={len(set_a)} B={len(set_b)} element(s)")
     if not set_a or not set_b:
@@ -227,6 +273,9 @@ def run_test(test: ClashTest, models: list[LoadedModel], geo: GeometryIndex) -> 
 
     for m in models:
         geo.add(m, [e for mm, e in set_a + set_b if mm is m])
+    cover = coverage(test, set_a + set_b, geo)
+    if report is not None:
+        report.append(cover)
 
     if test.mode == "duplicates":
         return _duplicates(test, set_a if self_check else set_a + set_b, geo)
@@ -359,7 +408,9 @@ def _label(ref: dict[str, Any]) -> str:
     return f"{ref['ifc_class']} {ref['name'] or ref['guid']}"
 
 
-def to_issues(results: list[dict[str, Any]], models: list[LoadedModel]) -> dict[str, Any]:
+def to_issues(
+    results: list[dict[str, Any]], models: list[LoadedModel], cover: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
     issues = []
     for n, r in enumerate(results, start=1):
         a, b = r["a"], r["b"]
@@ -412,6 +463,8 @@ def to_issues(results: list[dict[str, Any]], models: list[LoadedModel]) -> dict[
         .isoformat()
         .replace("+00:00", "Z"),
         "models": [m.name for m in models],
+        # selected vs tested elements per test: an untested element is not proven clash-free
+        "coverage": cover or [],
         "issues": issues,
     }
 
@@ -487,6 +540,7 @@ def load_config(path: Path) -> list[ClashTest]:
                 severity=merged.get("severity"),
                 labels=list(merged.get("labels", [])),
                 collision=bool(merged.get("collision", True)),
+                include_spaces=bool(merged.get("include_spaces", False)),
             )
         )
     return tests
@@ -515,6 +569,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-collision",
         action="store_true",
         help="intersection: skip the collision pass that finds overlaps sharing faces (faster)",
+    )
+    p.add_argument(
+        "--include-spaces",
+        action="store_true",
+        help="also test IfcSpace and IfcVirtualElement (access or maintenance zones); excluded by default",
     )
     p.add_argument("--name", default=None, help="test name used in reports")
     p.add_argument(
@@ -559,14 +618,16 @@ def main(argv: list[str] | None = None) -> int:
                     clearance=args.clearance,
                     dup_tolerance=args.dup_tolerance,
                     collision=not args.no_collision,
+                    include_spaces=args.include_spaces,
                 )
             ]
 
         geo = GeometryIndex()
         results: list[dict[str, Any]] = []
+        cover: list[dict[str, Any]] = []
         ran = 0
         for test in tests:
-            found = run_test(test, models, geo)
+            found = run_test(test, models, geo, cover)
             if found is not None:
                 ran += 1
                 results.extend(found)
@@ -583,7 +644,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.format == "json":
         text = json.dumps(results, indent=2)
     else:
-        text = json.dumps(to_issues(results, models), indent=2)
+        text = json.dumps(to_issues(results, models, cover), indent=2)
 
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

@@ -20,6 +20,18 @@ Checks (see references/check-catalogue.md for the rationale of each):
                      GlobalId syntax); --no-validate skips it
   H12 far-from-origin  no geometry further than --max-distance (default 10 km) from 0,0,0
   H13 shape-failed   elements with a representation produce a shape (triangulation)
+  H14 storeys        no two storeys at the same elevation or with the same name, and
+                     every storey has an elevation
+  H15 site-building  an IfcSite and an IfcBuilding exist; the model context has a
+                     TrueNorth (missing TrueNorth is info)
+
+The summary prints the header first: originating application, exporter (preprocessor)
+and model view definition (MVD). Most findings are exporter settings, and the fix
+depends on which exporter wrote the file.
+
+``--group-by-class`` reports H04, H06, H07, H08, H09 and H13 as one finding per IFC class
+(``data.count`` elements) instead of one per element: the pattern view a reviewer needs,
+and what keeps a QA score meaningful on large models.
 
 Every issue has a stable ``data.key`` (hash of check id and element GlobalIds).
 
@@ -29,6 +41,7 @@ Usage::
     uv run scripts/model_health.py model.ifc --format json -o health.json
     uv run scripts/model_health.py model.ifc --format issues -o health-issues.json
     uv run scripts/model_health.py model.ifc --no-geometry        # skip H05, H12, H13 (fast)
+    uv run scripts/model_health.py model.ifc --group-by-class --format issues -o health.json
 
 Exit codes: 0 no findings (info only), 1 findings, 2 usage or input error.
 """
@@ -39,6 +52,7 @@ import argparse
 import hashlib
 import json
 import multiprocessing
+import re
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -66,7 +80,11 @@ CHECKS: dict[str, dict[str, str]] = {
     "H11": {"key": "schema-valid", "title": "File is valid against the schema", "severity": "major"},
     "H12": {"key": "far-from-origin", "title": "Geometry near the origin", "severity": "minor"},
     "H13": {"key": "shape-failed", "title": "Representations produce a shape", "severity": "minor"},
+    "H14": {"key": "storeys", "title": "Storey names and elevations", "severity": "minor"},
+    "H15": {"key": "site-building", "title": "Site, building and true north", "severity": "minor"},
 }
+GROUPABLE = ("H04", "H06", "H07", "H08", "H09", "H13")  # per-element checks (--group-by-class)
+STOREY_TOLERANCE = 0.01  # m: two storeys closer than this share an elevation
 VALIDATE_CAP = 50  # schema errors listed; the rest are counted in the note
 # IFC2X3 Revit exports carry georeferencing in these property sets on IfcProject/IfcSite.
 IFC2X3_GEOREF_PSETS = ("ePset_MapConversion", "ePset_ProjectedCRS")
@@ -176,12 +194,103 @@ def bounding_boxes(model: ifcopenshell.file, elements: list[ifcopenshell.entity_
     return boxes
 
 
+def header_info(model: ifcopenshell.file) -> dict[str, str | None]:
+    """Originating application, exporter and MVD from the STEP header (None when missing)."""
+    info: dict[str, str | None] = {"originating_system": None, "preprocessor": None, "mvd": None}
+    try:
+        info["originating_system"] = model.header.file_name.originating_system or None
+        info["preprocessor"] = model.header.file_name.preprocessor_version or None
+        for text in model.header.file_description.description or ():
+            match = re.search(r"ViewDefinition\s*\[([^\]]*)\]", str(text))
+            if match:
+                info["mvd"] = match.group(1).strip()
+    except Exception:  # minimal or broken headers
+        pass
+    return info
+
+
+def storey_findings(model: ifcopenshell.file) -> list[dict[str, Any]]:
+    """H14: duplicate names, shared elevations and storeys without an elevation."""
+    import ifcopenshell.util.placement as upl
+    import ifcopenshell.util.unit as uun
+
+    scale = uun.calculate_unit_scale(model)
+    found: list[dict[str, Any]] = []
+    levels = []
+    for storey in model.by_type("IfcBuildingStorey"):
+        z = None
+        if storey.ObjectPlacement is not None:
+            try:
+                z = float(upl.get_local_placement(storey.ObjectPlacement)[2][3]) * scale
+            except Exception:  # placements util.placement cannot solve
+                z = None
+        if z is None and storey.Elevation is not None:
+            z = float(storey.Elevation) * scale
+        if z is None:
+            found.append({"title": f"Storey '{storey.Name}' has no elevation", "elements": [storey]})
+        else:
+            levels.append((z, storey))
+    names: dict[str, list] = defaultdict(list)
+    for storey in model.by_type("IfcBuildingStorey"):
+        names[(storey.Name or "").strip().lower()].append(storey)
+    for _name, group in sorted(names.items()):
+        if len(group) > 1:
+            found.append(
+                {"title": f"{len(group)} storeys share the name '{group[0].Name}'", "elements": group}
+            )
+    levels.sort(key=lambda t: t[0])
+    for (za, a), (zb, b) in zip(levels, levels[1:], strict=False):
+        if zb - za <= STOREY_TOLERANCE:
+            found.append(
+                {
+                    "title": f"Storeys '{a.Name}' and '{b.Name}' at the same elevation ({za:+.3f} m)",
+                    "elements": [a, b],
+                }
+            )
+    return found
+
+
+def site_findings(model: ifcopenshell.file) -> list[dict[str, Any]]:
+    """H15: spatial root present and a true north in the model context."""
+    found: list[dict[str, Any]] = []
+    for cls in ("IfcSite", "IfcBuilding"):
+        if not model.by_type(cls):
+            found.append({"title": f"No {cls} in the spatial structure", "elements": []})
+    contexts = [
+        c
+        for c in model.by_type("IfcGeometricRepresentationContext")
+        if not c.is_a("IfcGeometricRepresentationSubContext") and c.ContextType == "Model"
+    ]
+    if contexts and not any(c.TrueNorth is not None for c in contexts):
+        found.append(
+            {
+                "title": "No TrueNorth in the model context: north is assumed to be +Y",
+                "elements": [],
+                "severity": "info",
+            }
+        )
+    return found
+
+
+def group_findings(items: list[dict[str, Any]], check_title: str) -> list[dict[str, Any]]:
+    """One finding per IFC class: the elements of all per-element findings, with a count."""
+    by_class: dict[str, list] = defaultdict(list)
+    for item in items:
+        for e in item["elements"]:
+            by_class[e.is_a() if not isinstance(e, dict) else e.get("ifc_class", "-")].append(e)
+    return [
+        {"title": f"{len(els)} x {cls}: {check_title.lower()} fails", "elements": els, "count": len(els)}
+        for cls, els in sorted(by_class.items())
+    ]
+
+
 def run_checks(
     path: Path,
     use_geometry: bool = True,
     tolerance: float = 0.01,
     validate: bool = True,
     max_distance: float = 10_000.0,
+    group_by_class: bool = False,
 ) -> dict[str, Any]:
     model = ifcopenshell.open(str(path))
     name = path.name
@@ -328,6 +437,15 @@ def run_checks(
         if not uel.get_decomposition(storey):
             findings["H10"].append({"title": f"Storey '{storey.Name}' is empty", "elements": [storey]})
 
+    # H14 storeys, H15 site / building / true north
+    findings["H14"].extend(storey_findings(model))
+    findings["H15"].extend(site_findings(model))
+
+    if group_by_class:
+        for cid in GROUPABLE:
+            if findings.get(cid):
+                findings[cid] = group_findings(findings[cid], CHECKS[cid]["title"])
+
     # Normalise element references and attach locations.
     for items in findings.values():
         for item in items:
@@ -348,6 +466,7 @@ def run_checks(
     return {
         "model": name,
         "schema": model.schema,
+        "header": header_info(model),
         "summary": {
             "physical_elements": len(elements),
             "storeys": len(model.by_type("IfcBuildingStorey")),
@@ -395,7 +514,11 @@ def to_issues(result: dict[str, Any]) -> dict[str, Any]:
                     "elements": item["elements"],
                     "labels": [check["id"], check["key"]],
                     "assigned_to": None,
-                    "data": {"check": check["id"], "key": finding_key(check["id"], item, result["model"])},
+                    "data": {
+                        "check": check["id"],
+                        "key": finding_key(check["id"], item, result["model"]),
+                        **({"count": item["count"]} if "count" in item else {}),
+                    },
                 }
             )
     return {
@@ -409,8 +532,10 @@ def to_issues(result: dict[str, Any]) -> dict[str, Any]:
 
 def to_table(result: dict[str, Any], detail_limit: int = 5) -> str:
     s = result["summary"]
+    h = result.get("header") or {}
     lines = [
-        f"Model: {result['model']} ({result['schema']})",
+        f"Model: {result['model']} ({result['schema']}, MVD {h.get('mvd') or '-'})",
+        f"Written by: {h.get('originating_system') or '-'} / exporter {h.get('preprocessor') or '-'}",
         f"Physical elements: {s['physical_elements']}  storeys: {s['storeys']}  "
         f"spaces: {s['spaces']}  types: {s['types']}",
         "",
@@ -440,6 +565,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--no-validate", action="store_true", help="skip the schema validation (H11)")
     parser.add_argument(
+        "--group-by-class",
+        action="store_true",
+        help="one finding per IFC class for H04, H06-H09 and H13 (data.count) instead of one per element",
+    )
+    parser.add_argument(
         "--max-distance",
         type=float,
         default=10_000.0,
@@ -462,6 +592,7 @@ def main(argv: list[str] | None = None) -> int:
             tolerance=args.tolerance,
             validate=not args.no_validate,
             max_distance=args.max_distance,
+            group_by_class=args.group_by_class,
         )
     except Exception as exc:
         print(f"error: cannot read {args.model}: {exc}", file=sys.stderr)

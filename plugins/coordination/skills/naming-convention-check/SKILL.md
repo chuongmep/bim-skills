@@ -48,6 +48,7 @@ Start from [assets/naming-rules.json](assets/naming-rules.json).
 | `description` | human-readable form, shown as "expected" in the report |
 | `severity` | `critical`, `major`, `minor` (default) or `info` |
 | `unique` | flag names used by more than one entity of this rule |
+| `attribute` | attribute to check: `Name` (default), `LongName`, `ObjectType`, `Tag`, `Description` |
 | `file_name` | optional rule for the model file name (without extension) |
 
 The **first** matching rule wins (see Pitfalls). Entities without a rule are not
@@ -58,10 +59,22 @@ checked; `--report-unmatched` lists their classes so gaps in the rules are visib
 1. Collect the naming table from the BEP (file names, types, rooms, levels, views).
 2. Convert each field to a regex token: fixed codes become alternations
    (`(EXT|INT)`), numbers become `\d{n}`, free text becomes `[A-Za-z0-9 ]+`.
-3. Test each regex on a handful of real names before running the full check.
-4. For ISO 19650-2 container names (UK National Annex form), the template pattern is
+3. Regex proves the shape, not the meaning: `ABC` passes as an originator code even if no
+   such company is appointed. For fields with a register (originator, role, volume),
+   write the agreed codes as an alternation (`(ABC|DEF|GHI)`), not `[A-Z]{3}`.
+4. Test each regex on a handful of real names before running the full check.
+5. For ISO 19650-2 container names (UK National Annex form), the template pattern is
    `Project-Originator-Volume-Level-Type-Role-Number`. Use the `naming-convention`
    skill in `management` for the field codes.
+
+## Limits
+
+* Only names inside one IFC file and that file's own name. It does not check sheet,
+  view or document names in the CDE, container metadata (status, revision) or the
+  names of files it was not given (`transmittal` checks an issue folder).
+* The first matching rule wins per entity, so one entity is checked against one pattern
+  on one attribute per run.
+* A regex cannot tell whether a code is registered or a number is the right one.
 
 ## Pitfalls
 
@@ -71,9 +84,9 @@ checked; `--report-unmatched` lists their classes so gaps in the rules are visib
 - Rule order matters: the first matching rule wins and subclasses match, so an `IfcWall`
   rule listed before an `IfcWallStandardCase` (IFC2X3) rule swallows those walls. List
   specific classes first.
-- Revit exports the Room Number to `IfcSpace.Name` and the Room Name to `LongName`. This
-  script checks `Name` only; check room names with an IDS attribute facet
-  (`ids-validation`).
+- Revit exports the Room Number to `IfcSpace.Name` and the Room Name to `LongName`. Add a
+  second `IfcSpace` rule with `"attribute": "LongName"` for room names (the first
+  matching rule per entity wins, so put it in its own rules file or run twice).
 - The template's file-name pattern uses the UK National Annex field lengths (originator
   3-6 characters) owned by `naming-convention`; change both together.
 - Identical instance names are often fine (many identical doors). Set `unique` only where

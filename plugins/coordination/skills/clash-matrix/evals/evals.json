@@ -1,0 +1,27 @@
+{
+  "skill_name": "clash-matrix",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Put our clash matrix into the BEP as a table.",
+      "expected_output": "Runs matrix_to_table.py on the config and pastes the Markdown table.",
+      "files": [
+        "plugins/coordination/skills/clash-matrix/assets/clash-matrix.json"
+      ],
+      "assertions": [
+        "Runs scripts/matrix_to_table.py",
+        "Does not hand-write the table from memory"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our clash count dropped after we raised the tolerance mid-stage. Good news?",
+      "expected_output": "No: a changed tolerance changes the clash population; trends before and after are not comparable; tolerances are fixed per stage.",
+      "files": [],
+      "assertions": [
+        "Says counts across a tolerance change are not comparable",
+        "Advises not to tune tolerances mid-stage"
+      ]
+    }
+  ]
+}

@@ -1,2 +1,2 @@
-id,title,discipline,raised_by,addressed_to,date_raised,required_by,date_answered,days_open,status,answer_summary,impact_cost,impact_time,linked_documents,closed_by
-PRJ-RFI-0001,"Beam B12 level vs duct route, L3 grid C-D/4-5",STR,MEP Contractor (A. Person),Structural Engineer,2026-12-01,2026-12-08,,,Open,,N,Y,"S-201 rev C; M-301 rev B; BCF 3f9a1c2b",
+id,title,discipline,raised_by,addressed_to,date_raised,required_by,response_period_days,date_answered,status,answer_summary,impact_cost,impact_time,linked_documents,closed_by
+PRJ-RFI-0001,"Beam B12 level vs duct route, L3 grid C-D/4-5",STR,MEP Contractor (A. Person),Structural Engineer,2026-12-01,2026-12-08,7,,Open,,N,Y,"S-201 rev C; M-301 rev B; BCF 3f9a1c2b",

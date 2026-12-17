@@ -10,13 +10,22 @@ validation, naming, completeness, clash results, ...
     uv run scripts/build_report.py health.json ids.json naming.json \
         --title "Tower A - Stage 4 QA" --project "PRJ01" --md qa-report.md --html qa-report.html
 
-Score: 100 minus a weighted penalty per open issue (critical 10, major 5, minor 2,
-info 0; change with --weights critical=10,major=5,minor=1), floored at 0. When two
-checks report the same problem (same category, same elements: IDS and completeness both
-flag a missing FireRating, model health and clash duplicates both flag a column), it is
-penalised once, by the check that weighs it most.
+Score (``--score-mode``), from weights per severity (critical 10, major 5, minor 2, info 0;
+change with --weights critical=10,major=5,minor=1):
+
+  pattern  (default) 100 minus one weight per *pattern* of open issues: same check, same
+           category, same severity, same IFC class. 300 untyped walls are one pattern, so
+           the score does not fall to 0 on every large model.
+  density  100 minus the summed per-issue weights per 100 elements (needs --elements N,
+           the number of elements checked): compares submissions of different size.
+  issue    100 minus the weight of every open issue (the score of bim-skills <= 0.9.1);
+           reaches 0 on any large model.
+
+All modes floor at 0. When two checks report the same problem (same category, same
+elements: IDS and completeness both flag a missing FireRating, model health and clash
+duplicates both flag a column), it is counted once, for the check that weighs it most.
 Grades: A >= 90, B >= 75, C >= 60, D >= 40, else F. The score is a trend indicator:
-compare it between submissions of the same model with the same checks.
+compare it between submissions of the same model with the same checks, weights and mode.
 
 Inputs written by this script (``source: coordination/qaqc-report``, the ``--merged``
 file) are skipped with a warning, so a rerun on ``out/*.json`` does not count twice.
@@ -41,6 +50,12 @@ DEFAULT_WEIGHTS = {"critical": 10.0, "major": 5.0, "minor": 2.0, "info": 0.0}
 OPEN_STATUSES = {"open", "in-progress"}
 GRADES = [(90, "A"), (75, "B"), (60, "C"), (40, "D"), (0, "F")]
 SELF_SOURCE = "coordination/qaqc-report"
+SCORE_MODES = ("pattern", "density", "issue")
+SCORE_NOTE = {
+    "pattern": "Score = 100 minus one weight per pattern of open issues (check, category, severity, class).",
+    "density": "Score = 100 minus weighted open issues per 100 elements checked.",
+    "issue": "Score = 100 minus the weight of every open issue.",
+}
 
 
 def parse_weights(text: str | None) -> dict[str, float]:
@@ -84,44 +99,95 @@ def fingerprint(issue: dict[str, Any]) -> tuple | None:
     return (issue.get("category"), guids) if guids else None
 
 
-def penalties(issues: list[dict[str, Any]], weights: dict[str, float]) -> tuple[float, int]:
-    """(penalty, overlapping findings counted once).
+def scored_issues(
+    issues: list[dict[str, Any]], weights: dict[str, float]
+) -> tuple[list[dict[str, Any]], int]:
+    """(open issues that count, overlapping findings dropped).
 
-    Issues of one check are all counted. When several checks report the same fingerprint,
-    only the check with the highest penalty for it counts.
+    Issues of one check are all kept. When several checks report the same fingerprint,
+    only the issues of the check with the highest penalty for it are kept.
     """
-    total = 0.0
-    per_fp: dict[tuple, dict[str, float]] = defaultdict(lambda: defaultdict(float))
-    per_fp_count: dict[tuple, Counter] = defaultdict(Counter)
+    kept: list[dict[str, Any]] = []
+    per_fp: dict[tuple, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
     for i in issues:
         if i["status"] not in OPEN_STATUSES:
             continue
-        weight = weights.get(i["severity"], 0)
         fp = fingerprint(i)
         if fp is None:
-            total += weight
+            kept.append(i)
         else:
-            per_fp[fp][i.get("_source", "")] += weight
-            per_fp_count[fp][i.get("_source", "")] += 1
+            per_fp[fp][i.get("_source", "")].append(i)
     overlaps = 0
-    for fp, by_source in per_fp.items():
-        best = max(by_source, key=lambda s: by_source[s])
-        total += by_source[best]
-        overlaps += sum(n for s, n in per_fp_count[fp].items() if s != best)
+    for by_source in per_fp.values():
+        best = max(by_source, key=lambda s: sum(weights.get(i["severity"], 0) for i in by_source[s]))
+        kept.extend(by_source[best])
+        overlaps += sum(len(items) for s, items in by_source.items() if s != best)
+    return kept, overlaps
+
+
+def pattern_of(issue: dict[str, Any]) -> tuple[str, str, str, str, str]:
+    """(source, check, category, severity, IFC class): one design or export fix, many elements."""
+    data = issue.get("data") or {}
+    check = next(
+        (str(data[k]) for k in ("check", "test", "specification", "kind") if data.get(k)),
+        str((issue.get("labels") or [""])[0]),
+    )
+    classes = sorted({str(e.get("ifc_class") or "-") for e in issue.get("elements") or []}) or ["-"]
+    return (
+        issue.get("_source", ""),
+        check,
+        issue.get("category", ""),
+        issue["severity"],
+        " x ".join(classes),
+    )
+
+
+def patterns(issues: list[dict[str, Any]], weights: dict[str, float]) -> list[tuple[tuple, int]]:
+    """Patterns of the scored issues with their counts, heaviest first."""
+    counts = Counter(pattern_of(i) for i in scored_issues(issues, weights)[0])
+    order = {s: n for n, s in enumerate(SEVERITIES)}
+    return sorted(counts.items(), key=lambda kv: (order.get(kv[0][3], 9), -kv[1], kv[0]))
+
+
+def penalties(
+    issues: list[dict[str, Any]],
+    weights: dict[str, float],
+    mode: str = "issue",
+    elements: int | None = None,
+) -> tuple[float, int]:
+    """(penalty, overlapping findings counted once) for one score mode."""
+    kept, overlaps = scored_issues(issues, weights)
+    if mode == "pattern":
+        return sum(weights.get(p[3], 0) for p, _ in patterns(issues, weights)), overlaps
+    total = sum(weights.get(i["severity"], 0) for i in kept)
+    if mode == "density":
+        if not elements:
+            raise ValueError("--score-mode density needs --elements N (elements checked)")
+        total = total * 100.0 / elements
     return total, overlaps
 
 
-def score(issues: list[dict[str, Any]], weights: dict[str, float]) -> tuple[float, str]:
-    penalty, _ = penalties(issues, weights)
+def score(
+    issues: list[dict[str, Any]],
+    weights: dict[str, float],
+    mode: str = "issue",
+    elements: int | None = None,
+) -> tuple[float, str]:
+    penalty, _ = penalties(issues, weights, mode, elements)
     value = max(0.0, round(100 - penalty, 1))
     grade = next(g for threshold, g in GRADES if value >= threshold)
     return value, grade
 
 
-def summarise(issues: list[dict[str, Any]], weights: dict[str, float]) -> dict[str, Any]:
+def summarise(
+    issues: list[dict[str, Any]],
+    weights: dict[str, float],
+    mode: str = "pattern",
+    elements: int | None = None,
+) -> dict[str, Any]:
     open_issues = [i for i in issues if i["status"] in OPEN_STATUSES]
-    value, grade = score(issues, weights)
-    _, overlaps = penalties(issues, weights)
+    value, grade = score(issues, weights, mode, elements)
+    _, overlaps = penalties(issues, weights, mode, elements)
     categories = sorted({i["category"] for i in issues})
     matrix = {c: Counter(i["severity"] for i in open_issues if i["category"] == c) for c in categories}
     return {
@@ -134,6 +200,8 @@ def summarise(issues: list[dict[str, Any]], weights: dict[str, float]) -> dict[s
         "score": value,
         "grade": grade,
         "overlaps": overlaps,
+        "mode": mode,
+        "patterns": patterns(issues, weights),
     }
 
 
@@ -191,6 +259,22 @@ def render_markdown(meta: dict[str, Any], summary: dict[str, Any], issues: list[
     lines.append(
         "| **Total** | " + " | ".join(f"**{summary['by_severity'].get(s, 0)}**" for s in SEVERITIES) + " |"
     )
+    if summary["patterns"]:
+        lines += [
+            "",
+            "## Patterns",
+            "",
+            "Open issues grouped by check, category, severity and IFC class: one export setting or",
+            "design rule usually fixes a whole row.",
+            "",
+            "| Issues | Severity | Category | Check | IFC class | Source |",
+            "|---:|---|---|---|---|---|",
+        ]
+        for (source, check, category, severity, classes), count in summary["patterns"][:30]:
+            row = [str(count), severity, cell(category), cell(check), cell(classes), cell(source)]
+            lines.append("| " + " | ".join(row) + " |")
+        if len(summary["patterns"]) > 30:
+            lines.append(f"\n{len(summary['patterns']) - 30} more pattern(s) in the issue table.")
     lines += [
         "",
         "## Issues",
@@ -203,7 +287,7 @@ def render_markdown(meta: dict[str, Any], summary: dict[str, Any], issues: list[
             f"| {cell(i.get('id'))} | {cell(i['severity'])} | {cell(i['category'])} | {cell(i.get('title'))} "
             f"| {cell(element_text(i))} | {cell(i['_source'])} |"
         )
-    lines += ["", "_Score = 100 minus weighted open issues; compare like-for-like submissions only._", ""]
+    lines += ["", f"_{SCORE_NOTE[summary['mode']]} Compare like-for-like submissions only._", ""]
     return "\n".join(lines)
 
 
@@ -272,7 +356,7 @@ def render_html(meta: dict[str, Any], summary: dict[str, Any], issues: list[dict
 <input id="q" placeholder="Filter issues..." aria-label="Filter issues">
 <table id="issues"><thead><tr><th>ID</th><th>Severity</th><th>Category</th><th>Status</th><th>Issue</th>
 <th>Elements</th><th>Source</th></tr></thead><tbody>{issue_rows}</tbody></table>
-<p class="meta">Score = 100 minus weighted open issues (weights: {e(json.dumps(meta["weights"]))}).
+<p class="meta">{e(SCORE_NOTE[summary["mode"]])} Weights: {e(json.dumps(meta["weights"]))}.
 Compare like-for-like submissions only.</p>
 <script>{FILTER_JS}</script>
 </body></html>
@@ -290,6 +374,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--html", type=Path, help="write a self-contained HTML report")
     parser.add_argument("--merged", type=Path, help="also write all issues as one issues JSON file")
     parser.add_argument("--weights", help="e.g. critical=10,major=5,minor=2,info=0")
+    parser.add_argument(
+        "--score-mode",
+        choices=SCORE_MODES,
+        default="pattern",
+        help="pattern (default): one penalty per pattern; density: per 100 elements (--elements); "
+        "issue: per open issue, the pre-0.9.2 score",
+    )
+    parser.add_argument("--elements", type=int, help="number of elements checked (for --score-mode density)")
     parser.add_argument(
         "--fail-on",
         choices=SEVERITIES[:3],
@@ -318,7 +410,12 @@ def main(argv: list[str] | None = None) -> int:
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "weights": weights,
     }
-    summary = summarise(issues, weights)
+    if args.score_mode == "density" and not (args.elements and args.elements > 0):
+        print(
+            "error: --score-mode density needs --elements N (the number of elements checked)", file=sys.stderr
+        )
+        return 2
+    summary = summarise(issues, weights, args.score_mode, args.elements)
 
     if args.md:
         args.md.parent.mkdir(parents=True, exist_ok=True)
@@ -349,7 +446,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {args.merged}", file=sys.stderr)
 
     sev = ", ".join(f"{s} {summary['by_severity'].get(s, 0)}" for s in SEVERITIES)
-    print(f"Score {summary['score']}/100 (grade {summary['grade']}): {summary['open']} open issues ({sev})")
+    print(
+        f"Score {summary['score']}/100 (grade {summary['grade']}, {args.score_mode} mode): "
+        f"{summary['open']} open issues in {len(summary['patterns'])} pattern(s) ({sev})"
+    )
     if summary["overlaps"]:
         print(
             f"note: {summary['overlaps']} finding(s) reported by more than one check were scored once",

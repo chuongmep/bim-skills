@@ -1,0 +1,28 @@
+{
+  "skill_name": "model-diff",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "What changed between old.ifc and new.ifc? Almost everything shows as removed and added.",
+      "expected_output": "Explains that GlobalIds were regenerated (the script warns below 50 % GUID match), asks to fix the export, and otherwise reruns with --match-by tag or name-placement, reporting the match method.",
+      "files": [],
+      "assertions": [
+        "Identifies regenerated GlobalIds as the cause",
+        "Suggests --match-by tag or name-placement",
+        "Says which match method the result used"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Compare examples/sample-model.ifc with itself.",
+      "expected_output": "Runs ifc_diff.py; exit 0, no differences, 100 % GlobalIds match.",
+      "files": [
+        "examples/sample-model.ifc"
+      ],
+      "assertions": [
+        "Runs scripts/ifc_diff.py",
+        "Reports no differences"
+      ]
+    }
+  ]
+}

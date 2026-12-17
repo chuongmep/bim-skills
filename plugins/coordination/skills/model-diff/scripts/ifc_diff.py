@@ -12,6 +12,7 @@ For every IfcProduct (or the classes given with ``--class``) the script reports:
 * a changed type (IfcRelDefinesByType) or container (storey or space);
 * changed, added or removed property and quantity values (``--no-psets`` to skip);
 * moved elements: placement origin shifted by more than ``--tolerance`` metres;
+* rotated elements: placement axes turned by more than ``--angle-tolerance`` rad;
 * with ``--geometry``: shape changes in place, as a change of the world bounding-box size
   (a thicker wall, a longer beam) by more than ``--tolerance``.
 
@@ -20,12 +21,19 @@ visually. GlobalIds must be stable between exports (see the skill). Issues carry
 ``data.key`` (hash of the change kind and the GlobalId). A ``--class`` that is not an IFC
 class of the models' schema is an input error.
 
+When fewer than half of the GlobalIds match, the export probably regenerated them and a
+GUID diff is meaningless: the script warns. ``--match-by tag`` (class + Tag, the Revit
+element id) or ``--match-by name-placement`` (class + Name + origin to the mm) matches
+elements without GlobalIds; ambiguous keys (two elements with the same key) stay
+unmatched, and a changed GlobalId is reported as a change.
+
 Usage::
 
     uv run scripts/ifc_diff.py old.ifc new.ifc
     uv run scripts/ifc_diff.py old.ifc new.ifc --class IfcWall --class IfcDoor --format json
     uv run scripts/ifc_diff.py old.ifc new.ifc --format issues -o diff-issues.json
     uv run scripts/ifc_diff.py old.ifc new.ifc --class IfcWall --geometry
+    uv run scripts/ifc_diff.py old.ifc new.ifc --match-by tag
 
 Exit codes: 0 no differences, 1 differences found, 2 usage or input error.
 """
@@ -37,6 +45,7 @@ import hashlib
 import json
 import math
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -100,7 +109,7 @@ def quantities_si(e, factors: dict[str, float]) -> dict[str, Any]:
         for qset_name, qtos in uel.get_psets(owner, qtos_only=True, should_inherit=False).items():
             if "id" not in qtos:
                 continue
-            for q in e.wrapped_data.file.by_id(qtos["id"]).Quantities or []:
+            for q in e.file.by_id(qtos["id"]).Quantities or []:
                 raw = q[3] if len(q) > 3 else None
                 if isinstance(raw, bool) or not isinstance(raw, (int, float)):
                     continue
@@ -162,7 +171,7 @@ def snapshot(
     for e in elements.values():
         if not getattr(e, "GlobalId", None):
             continue
-        rec: dict[str, Any] = {"class": e.is_a()}
+        rec: dict[str, Any] = {"class": e.is_a(), "guid": e.GlobalId}
         for a in ATTRS:
             if hasattr(e, a):
                 rec[a] = getattr(e, a)
@@ -170,13 +179,14 @@ def snapshot(
         rec["type"] = t.Name if t else None
         c = uel.get_container(e)
         rec["container"] = c.Name if c else None
-        rec["origin"] = None
+        rec["origin"] = rec["axes"] = None
         if getattr(e, "ObjectPlacement", None):
             try:
                 m = upl.get_local_placement(e.ObjectPlacement)
                 rec["origin"] = [round(float(m[i][3]) * scale, 6) for i in range(3)]
+                rec["axes"] = [[round(float(m[i][col]), 9) for i in range(3)] for col in (0, 2)]
             except Exception:  # IfcGridPlacement and other placements util.placement cannot solve
-                rec["origin"] = None
+                rec["origin"] = rec["axes"] = None
         if psets:
             rec["props"] = {
                 f"{ps}.{k}": _plain(v)
@@ -209,13 +219,51 @@ def _num_equal(a: Any, b: Any) -> bool:
     return a == b
 
 
-def diff(old: dict, new: dict, tolerance: float) -> dict[str, list]:
+MATCH_MODES = ("guid", "tag", "name-placement")
+
+
+def match_key(rec: dict[str, Any], mode: str) -> str | None:
+    if mode == "guid":
+        return rec["guid"]
+    if mode == "tag":
+        return f"{rec['class']}|{rec['Tag']}" if rec.get("Tag") else None
+    if rec.get("origin") is None or not rec.get("Name"):
+        return None
+    return f"{rec['class']}|{rec['Name']}|" + ",".join(f"{v:.3f}" for v in rec["origin"])
+
+
+def rekey(snap: dict[str, dict[str, Any]], mode: str) -> tuple[dict[str, dict[str, Any]], int]:
+    """Re-key a snapshot by the match mode; (keyed snapshot, ambiguous elements)."""
+    if mode == "guid":
+        return snap, 0
+    keys = {gid: match_key(rec, mode) for gid, rec in snap.items()}
+    counts = Counter(k for k in keys.values() if k)
+    out = {}
+    ambiguous = 0
+    for gid, rec in snap.items():
+        key = keys[gid]
+        if not key or counts[key] > 1:
+            ambiguous += bool(key)
+            key = f"unmatched:{gid}"
+        out[key] = rec
+    return out, ambiguous
+
+
+def _angle(u: list[float], v: list[float]) -> float:
+    dot = sum(a * b for a, b in zip(u, v, strict=True))
+    norm = math.sqrt(sum(a * a for a in u) * sum(b * b for b in v)) or 1.0
+    return math.acos(max(-1.0, min(1.0, dot / norm)))
+
+
+def diff(old: dict, new: dict, tolerance: float, angle_tolerance: float = 0.001) -> dict[str, list]:
     added = sorted(set(new) - set(old))
     removed = sorted(set(old) - set(new))
     changed = []
     for gid in sorted(set(old) & set(new)):
         a, b = old[gid], new[gid]
         changes = []
+        if a.get("guid") != b.get("guid"):
+            changes.append({"field": "GlobalId", "old": a.get("guid"), "new": b.get("guid")})
         for key in ("class", *ATTRS, "type", "container"):
             if key in a or key in b:
                 if not _num_equal(a.get(key), b.get(key)):
@@ -226,6 +274,12 @@ def diff(old: dict, new: dict, tolerance: float) -> dict[str, list]:
                 changes.append(
                     {"field": "placement", "old": a["origin"], "new": b["origin"], "moved_m": round(dist, 4)}
                 )
+        if a.get("axes") and b.get("axes"):
+            turn = max(_angle(p, q) for p, q in zip(a["axes"], b["axes"], strict=True))
+            if turn > angle_tolerance:
+                changes.append(
+                    {"field": "rotation", "old": a["axes"], "new": b["axes"], "rotated_rad": round(turn, 4)}
+                )
         if a.get("bbox_size") and b.get("bbox_size"):
             grow = max(abs(p - q) for p, q in zip(a["bbox_size"], b["bbox_size"], strict=True))
             if grow > tolerance:
@@ -235,12 +289,26 @@ def diff(old: dict, new: dict, tolerance: float) -> dict[str, list]:
                 if not _num_equal(a["props"].get(k), b["props"].get(k)):
                     changes.append({"field": k, "old": a["props"].get(k), "new": b["props"].get(k)})
         if changes:
-            changed.append({"guid": gid, "class": b["class"], "name": b.get("Name"), "changes": changes})
+            changed.append(
+                {"guid": b["guid"], "class": b["class"], "name": b.get("Name"), "changes": changes}
+            )
     return {
-        "added": [{"guid": g, "class": new[g]["class"], "name": new[g].get("Name")} for g in added],
-        "removed": [{"guid": g, "class": old[g]["class"], "name": old[g].get("Name")} for g in removed],
+        "added": [
+            {"guid": new[g]["guid"], "class": new[g]["class"], "name": new[g].get("Name")} for g in added
+        ],
+        "removed": [
+            {"guid": old[g]["guid"], "class": old[g]["class"], "name": old[g].get("Name")} for g in removed
+        ],
         "changed": changed,
     }
+
+
+def by_class(result: dict[str, Any]) -> dict[str, dict[str, int]]:
+    out: dict[str, dict[str, int]] = {}
+    for kind in ("added", "removed", "changed"):
+        for e in result[kind]:
+            out.setdefault(e["class"], {"added": 0, "removed": 0, "changed": 0})[kind] += 1
+    return dict(sorted(out.items()))
 
 
 def to_issues(result: dict[str, Any]) -> dict[str, Any]:
@@ -287,9 +355,17 @@ def to_table(result: dict[str, Any]) -> str:
     lines = [
         f"{result['old']} -> {result['new']}",
         f"Compared {s['old']} / {s['new']} elements: {s['added']} added, {s['removed']} removed, "
-        f"{s['changed']} changed",
+        f"{s['changed']} changed (matched by {result['match_by']}; "
+        f"{s['guid_match_percent']}% of GlobalIds match)",
         "",
     ]
+    if s["by_class"]:
+        lines.append("By class (added / removed / changed):")
+        lines += [
+            f"  {cls:<28} +{c['added']:<4} -{c['removed']:<4} ~{c['changed']}"
+            for cls, c in s["by_class"].items()
+        ]
+        lines.append("")
     for e in result["added"]:
         lines.append(f"+ {e['class']:<22} {e['name'] or ''}  {e['guid']}")
     for e in result["removed"]:
@@ -297,7 +373,10 @@ def to_table(result: dict[str, Any]) -> str:
     for e in result["changed"]:
         lines.append(f"~ {e['class']:<22} {e['name'] or ''}  {e['guid']}")
         for c in e["changes"]:
-            lines.append(f"      {c['field']}: {c['old']!r} -> {c['new']!r}")
+            if "rotated_rad" in c:
+                lines.append(f"      rotation: turned {c['rotated_rad']} rad")
+            else:
+                lines.append(f"      {c['field']}: {c['old']!r} -> {c['new']!r}")
     return "\n".join(lines)
 
 
@@ -316,6 +395,15 @@ def main(argv: list[str] | None = None) -> int:
         "--geometry",
         action="store_true",
         help="also compare bounding-box sizes (shape changed in place; slower)",
+    )
+    parser.add_argument(
+        "--angle-tolerance", type=float, default=0.001, help="rotation tolerance in radians (default 0.001)"
+    )
+    parser.add_argument(
+        "--match-by",
+        choices=MATCH_MODES,
+        default="guid",
+        help="guid (default); tag = class + Tag; name-placement = class + Name + origin (GUIDs regenerated)",
     )
     parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     parser.add_argument("-o", "--output", type=Path, help="write the result to this file")
@@ -343,11 +431,28 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: cannot read models: {exc}", file=sys.stderr)
         return 2
 
+    common = len(set(old) & set(new))
+    guid_match = round(100 * common / min(len(old), len(new)), 1) if old and new else 100.0
+    if guid_match < 50 and args.match_by == "guid":
+        print(
+            f"warning: only {guid_match}% of GlobalIds match; the export probably regenerated GlobalIds, "
+            "so this diff is not meaningful. Fix the export, or try --match-by tag or name-placement",
+            file=sys.stderr,
+        )
+    old_keyed, amb_old = rekey(old, args.match_by)
+    new_keyed, amb_new = rekey(new, args.match_by)
+    if amb_old or amb_new:
+        print(
+            f"warning: {amb_old + amb_new} element(s) share a {args.match_by} key with another one and "
+            "were left unmatched (reported as added/removed)",
+            file=sys.stderr,
+        )
     result: dict[str, Any] = {
         "old": args.old.name,
         "new": args.new.name,
         "classes": classes,
-        **diff(old, new, args.tolerance),
+        "match_by": args.match_by,
+        **diff(old_keyed, new_keyed, args.tolerance, args.angle_tolerance),
     }
     result["summary"] = {
         "old": len(old),
@@ -355,6 +460,8 @@ def main(argv: list[str] | None = None) -> int:
         "added": len(result["added"]),
         "removed": len(result["removed"]),
         "changed": len(result["changed"]),
+        "guid_match_percent": guid_match,
+        "by_class": by_class(result),
     }
     if args.format == "table":
         text = to_table(result)

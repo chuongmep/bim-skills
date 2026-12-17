@@ -1,0 +1,29 @@
+{
+  "skill_name": "parameter-completeness",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "How complete is the data in examples/sample-model.ifc against the sample requirements?",
+      "expected_output": "Runs check_completeness.py with assets/requirements.json: 96.2 % (25/26 checks); Pset_WallCommon.FireRating is 75 % filled on IfcWall.",
+      "files": [
+        "examples/sample-model.ifc",
+        "plugins/coordination/skills/parameter-completeness/assets/requirements.json"
+      ],
+      "assertions": [
+        "Reports 96.2 % overall",
+        "Names Pset_WallCommon.FireRating on IfcWall as the gap",
+        "Does not call the result a COBie check"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our EIR wants a Uniclass Pr_ code on every wall, set on each wall not the type. How do I check that?",
+      "expected_output": "Writes a requirement with \"classification\": {\"system\": \"Uniclass\", \"pattern\": \"^Pr_\"} and properties with \"level\": \"occurrence\".",
+      "files": [],
+      "assertions": [
+        "Uses the classification key with system and pattern",
+        "Uses level occurrence for per-element values"
+      ]
+    }
+  ]
+}

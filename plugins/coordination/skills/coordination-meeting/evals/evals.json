@@ -1,0 +1,30 @@
+{
+  "skill_name": "coordination-meeting",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Update the clash tracker with this week's triaged clashes.",
+      "expected_output": "Runs update_tracker.py with the triaged issues; only rows of tests that ran are closed; history row records models and tests; warns if fewer models or tests than last time.",
+      "files": [
+        "plugins/coordination/skills/coordination-meeting/assets/clash-tracker.csv"
+      ],
+      "assertions": [
+        "Runs scripts/update_tracker.py",
+        "Explains that tests that did not run do not close rows",
+        "Freezes the data drop before the run"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Draft the agenda for the coordination meeting.",
+      "expected_output": "Uses assets/agenda.md; open issues by discipline, decisions needing someone with authority, actions with owner and date.",
+      "files": [
+        "plugins/coordination/skills/coordination-meeting/assets/agenda.md"
+      ],
+      "assertions": [
+        "Starts from assets/agenda.md",
+        "Separates decisions from actions with owners and dates"
+      ]
+    }
+  ]
+}

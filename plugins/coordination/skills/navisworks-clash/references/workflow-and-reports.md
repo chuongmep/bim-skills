@@ -34,7 +34,7 @@ For each group save a viewpoint with: section box, only the clashing items in co
 rest transparent or hidden, and a redline note. Viewpoints export with HTML and XML
 reports, and BCF tools can import them as topics with snapshots.
 
-## Reports (Report tab)
+## Reports (Report tab up to 2026, Report window in 2027)
 
 * **Contents**: tick Summary, Clash Point, Distance, Status, Assigned To, Comments,
   Item Path, Image and the smart tags you need (Item Name, Item Type, GUID).

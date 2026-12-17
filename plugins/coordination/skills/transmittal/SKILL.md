@@ -1,6 +1,6 @@
 ---
 name: transmittal
-description: "Issues project information with a transmittal - transmittal content (number, from and to, date, purpose of issue, ISO 19650 status and suitability codes, revisions), document register with revision and suitability, issue checks before sending (file names, revisions, sheet versus register match, PDF, DWG and IFC sets, file integrity, superseded files removed), distribution matrix, CDE-based issue versus email or file share, acknowledgement and record keeping, and revision cloud and revision schedule consistency. Use when the user prepares a drawing or model issue, writes a transmittal or document register, checks an issue set before sending, or sets up a distribution matrix. Not for defining status codes or naming rules (iso-19650, naming-convention) or CDE setup (cde-administration)."
+description: "Issues project information with a transmittal: transmittal content, document register with revision and suitability, a script that checks an issue folder against the register and writes a SHA-256 manifest, distribution matrix, CDE versus email issue, acknowledgement and records. Use when the user prepares a drawing or model issue, writes a transmittal or document register, checks an issue set before sending, or sets up a distribution matrix. Not for defining status codes or naming rules (iso-19650, naming-convention) or CDE setup (cde-administration)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -18,7 +18,7 @@ revision. It is the evidence when someone later says "we never received that".
 | From / to | Organisation and person; cc from the distribution matrix |
 | Date | Issue date |
 | Purpose of issue | For information, coordination, review and comment, approval, construction, ... |
-| Status / suitability | ISO 19650 code per document: S-codes for shared (UK NA S1-S4, S6, S7; S0 is work in progress and is not issued), A1..An (authorised) and B1..Bn (partially authorised, with comments) for published, CR for as-constructed records; definitions in `iso-19650`, project codes in the BEP |
+| Status / suitability | Code per document from the project's list. ISO 19650-2 itself defines no codes; they come from a national annex or the project (for example S1-S4 shared, A/B published, CR as-constructed, S0 work in progress and never issued); see `iso-19650`, project codes in the BEP |
 | Document list | Number, title, revision, suitability, format, size (or sheet count) |
 | Method | CDE link, file share, email |
 | Remarks | What changed since the last issue, known limitations, RFIs answered |
@@ -36,8 +36,9 @@ One register per project (or per package), updated with every issue:
 
 Columns per issue (date across, revision in the cell) show the history at a glance.
 Build it with `spreadsheet-builder` or export from the CDE. The minimal CSV form the
-check script reads is [assets/document-register.csv](assets/document-register.csv)
-(`document_number`, `revision`, optional `format` such as `pdf;dwg`).
+check script reads is [assets/document-register.csv](assets/document-register.csv):
+`document_number`, `revision`, optional `status_code` (the suitability, checked against
+`--allowed-status`) and `format` (such as `pdf;dwg`). Delete the example rows before use.
 
 ## 3. Issue checks before sending
 
@@ -51,7 +52,16 @@ It reports register lines without a file, files not on the register, two revisio
 one document, a file-name revision that differs from the register, missing formats,
 empty (0-byte) files, Windows copies (`name (1).pdf`), and register lines with
 suitability `S0` or, with `--allowed-status S1 S2 ...`, codes outside the project list
-(exit 0 match, 1 problems, 2 bad input). The rest of the list is manual (whether a
+(exit 0 match, 1 problems, 2 bad input). `--format csv` gives the problems as a table
+for the issue log. Run it on the final folder, just before upload; then write the
+manifest and attach it to the transmittal:
+
+```bash
+uv run scripts/check_issue_set.py issue-folder/ document-register.csv --manifest transmittal-manifest.csv
+```
+
+The manifest lists every file with its size and SHA-256: proof of exactly which bytes
+were issued if a file is later disputed. The rest of the list is manual (whether a
 non-empty PDF is blank or cropped still needs a look).
 
 - [ ] File names match the naming convention (`naming-convention-check`)
@@ -75,13 +85,8 @@ the BEP appendix, and issue from it rather than from memory.
 
 ## 5. CDE issue vs email or file share
 
-| Method | Pros | Cons |
-|---|---|---|
-| CDE workflow (shared/published state) | Audit trail, metadata, status codes enforced, one version | Recipients need access; setup effort (`cde-administration`) |
-| File share link | Large files, quick | Links expire; weak audit; versions drift |
-| Email attachment | Universal | Size limits, no control, copies multiply |
-
-On ISO 19650 projects the CDE transition is the issue; the transmittal is generated
+A CDE workflow (shared or published state) gives the audit trail and one version;
+file-share links expire and drift; email attachments multiply copies. On ISO 19650 projects the CDE transition is the issue; the transmittal is generated
 from it or attached to it. If email is unavoidable, send the transmittal PDF with a
 link, not loose attachments.
 
@@ -92,6 +97,17 @@ link, not loose attachments.
   read-only, in the CDE archive.
 * Note issues returned with comments and link them to the next revision.
 * Write the cover note or issue report with `document-writer` when it is more than a line.
+
+## Limits
+
+* The script checks names, revisions, formats, sizes and duplicates against the
+  register; it does not open files, read title blocks or compare a sheet's revision
+  schedule with the register.
+* Status codes are checked only against the list you pass; the script does not know
+  which codes a purpose of issue allows.
+* Nothing here proves receipt: keep the acknowledgement (section 6).
+* Contract rules on what counts as a valid notice or issue (form, address, method) come
+  from the contract, not from this skill.
 
 ## Pitfalls
 

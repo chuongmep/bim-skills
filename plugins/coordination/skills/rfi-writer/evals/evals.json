@@ -1,0 +1,28 @@
+{
+  "skill_name": "rfi-writer",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Which RFIs in my log are overdue and how fast does each consultant answer?",
+      "expected_output": "Runs rfi_log_stats.py on the log; lists overdue RFIs (required_by or raised + response period) and mean/median response days per addressee; exit 1 when any is overdue.",
+      "files": [
+        "plugins/coordination/skills/rfi-writer/assets/rfi-log.csv"
+      ],
+      "assertions": [
+        "Runs scripts/rfi_log_stats.py",
+        "Reports overdue items and response time per addressee"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The engineer answered our RFI with a new beam size. Can we build it and claim the cost?",
+      "expected_output": "Explains that an RFI answer is not an instruction; asks for a formal instruction/variation and warns about the contract's notice periods; gives no legal advice.",
+      "files": [],
+      "assertions": [
+        "Says the RFI answer is not a change instruction",
+        "Mentions notice periods under the contract",
+        "Does not give legal advice as certainty"
+      ]
+    }
+  ]
+}

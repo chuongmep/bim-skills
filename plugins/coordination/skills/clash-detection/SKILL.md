@@ -1,6 +1,6 @@
 ---
 name: clash-detection
-description: "Run clash detection on IFC models with IfcOpenShell - hard (intersection) clashes, clearance (soft) clashes and duplicate elements, within one model or across federated discipline models. Outputs a table, raw JSON or bim-skills issues JSON for triage and BCF. Use when the user asks to find clashes, collisions, interferences, overlaps or duplicates in .ifc files, to check MEP against structure, to federate models, or to run a clash matrix without Navisworks. Not for Navisworks Clash Detective or NWD/NWC files (navisworks-clash), planning which tests and tolerances to use (clash-matrix), or grouping and assigning results (clash-triage)."
+description: "Run clash detection on IFC models with IfcOpenShell - hard (intersection) clashes, clearance (soft) clashes and duplicate elements, within one model or across federated discipline models, plus a federation check that the models share one origin, map conversion and storey levels. Outputs a table, raw JSON or bim-skills issues JSON for triage and BCF. Use when the user asks to find clashes, collisions, interferences, overlaps or duplicates in .ifc files, to check MEP against structure, to federate or align models, or to run a clash matrix without Navisworks. Not for Navisworks Clash Detective or NWD/NWC files (navisworks-clash), ACC Model Coordination clashes (aps-api), planning which tests and tolerances to use (clash-matrix), or grouping and assigning results (clash-triage)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -8,20 +8,27 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 # Clash detection (IFC)
 
 `scripts/ifc_clash.py` federates one or more IFC files, builds a triangulated geometry
-tree and runs one or more clash tests. It needs `uv` (dependencies install on first run)
-and pins `ifcopenshell>=0.8.4,<0.9`: the 0.9 release changed the geometry-tree backend
-and its clash API is not available yet.
+tree and runs one or more clash tests. `scripts/federation_check.py` checks first that
+the models line up. Both pin `ifcopenshell>=0.8.4,<0.9`: IfcOpenShell 0.9 still has the
+clash calls (`clash_intersection_many`, `clash_clearance_many`, `clash_collision_many`),
+but its geometry tree rejects the shapes the default iterator produces
+(`RuntimeError: Tree backend 'opencascade.brep' requires native brep elements` in
+`tree.add_element`), so the script needs porting before the pin can move (tested with
+0.9.0.post1, last verified: 2026-12-17).
 
 ## Quick start
 
 ```bash
+# 0. Do the models line up? (schema, map conversion, origin, storey levels; no geometry, fast)
+uv run scripts/federation_check.py ARC.ifc STR.ifc MEP.ifc
+
 # Hard clashes between beams and ducts (one or several files)
 uv run scripts/ifc_clash.py STR.ifc MEP.ifc --a "IfcBeam, IfcColumn" --b "IfcDuctSegment, IfcPipeSegment"
 
 # Clearance: ducts closer than 50 mm to slabs
 uv run scripts/ifc_clash.py STR.ifc MEP.ifc --mode clearance --clearance 0.05 --a IfcDuctSegment --b IfcSlab
 
-# Duplicates (copy/paste, double-loaded links)
+# Duplicates (copy/paste, double-loaded links), per model
 uv run scripts/ifc_clash.py ARC.ifc --mode duplicates
 
 # Whole clash matrix from a config file, as issues JSON for triage/BCF
@@ -33,7 +40,18 @@ PowerShell does not expand `*.ifc` for native programs: list the files
 
 Exit code `0` = no clashes, `1` = clashes found or every test skipped (nothing checked),
 `2` = bad input (also a class name no loaded schema declares, e.g. `IfcWal`). Progress
-goes to stderr.
+goes to stderr. `federation_check.py` exits 1 when the models do not line up.
+
+## Federation check (run it first)
+
+Clashes between models that are not aligned are fiction. `federation_check.py` compares
+every model with the first: F01 schema, F02 `IfcMapConversion` (same eastings, northings,
+height, rotation and scale, present in all or none), F03 element placement extents
+overlap (allowing `--gap`, 50 m), F04 storeys of the same name at the same elevation
+(`--storey-tolerance`, 10 mm). The table also prints each model's originating
+application, exporter version, MVD and length unit. `ifc_clash.py` federates models in
+their own engineering coordinates and does **not** apply `IfcMapConversion`: export every
+model with the same coordinate base (Revit: shared coordinates) or fix it at the source.
 
 ## Choosing the sets
 
@@ -48,8 +66,11 @@ goes to stderr.
   the A and B sets overlap (`--a IfcElement --b IfcBeam`).
 * A test whose model globs or query match nothing is logged as `skipped` on stderr; when
   every test is skipped the run warns and exits 1.
-* `IfcOpeningElement`, `IfcSpace`, `IfcVirtualElement`, `IfcAnnotation` and `IfcGrid` are
-  always excluded, as are elements without a representation.
+* `IfcOpeningElement`, `IfcAnnotation` and `IfcGrid` are always excluded, as are elements
+  without a representation. `IfcSpace` and `IfcVirtualElement` are excluded unless you
+  pass `--include-spaces` (config key `"include_spaces": true`): use it when access or
+  maintenance zones are modelled as spaces; otherwise model them as solids of a clashable
+  class (a proxy or generic model exported as `IfcBuildingElementProxy`).
 
 ## Modes and tolerances
 
@@ -67,12 +88,15 @@ goes to stderr.
   with the depth estimated from the bounding-box overlap, and kept only when deeper than
   the tolerance. It also reports overlapping wall corners in a self-check: pass
   `--no-collision` (config key `"collision": false`) there, or for speed on huge sets.
-  This is the "touching/collision" test that Navisworks and Solibri users expect next to
-  hard and clearance.
+* What `distance` means depends on `clash_type`. For `protrusion` it is how far one solid
+  sticks into the other. For `pierce` (a duct passing right through a beam) it is the
+  length of the path through the pierced solid, so every through-penetration of a 300 mm
+  beam reads about 0.300 m (observed on the sample model; not stated in the IfcOpenShell
+  docs). Do not rank pierce and protrusion depths on one scale.
 * Clearance results for pairs that are already hard clashes are dropped (one finding per
   pair). Pass `--keep-overlaps` to keep both.
-* Duplicates are detected by bounding box, not by the clash engine. In issues JSON they have category
-  `geometry`, like `model-health-check` H05. H05 is the check for one model; use
+* Duplicates are detected by bounding box, not by the clash engine. In issues JSON they have
+  category `geometry`, like `model-health-check` H05. H05 is the check for one model; use
   `--mode duplicates` across a federation (double-loaded links). Pass only one of them to
   `qaqc-report` for the same model.
 
@@ -93,8 +117,9 @@ goes to stderr.
 ```
 
 `a`/`b` are either a selector string or `{"query", "models"}`. Per-test keys: `mode`,
-`tolerance`, `clearance`, `dup_tolerance`, `collision`, `severity`, `labels`, `enabled`. A ready-made
-matrix lives in the `clash-matrix` skill (`assets/clash-matrix.json`).
+`tolerance`, `clearance`, `dup_tolerance`, `collision`, `include_spaces`, `severity`,
+`labels`, `enabled`. A ready-made matrix lives in the `clash-matrix` skill
+(`assets/clash-matrix.json`).
 
 ## Output
 
@@ -103,22 +128,38 @@ matrix lives in the `clash-matrix` skill (`assets/clash-matrix.json`).
   (`protrusion`, `pierce`, `collision`, `clearance`, `duplicate`) and a stable `key`
   (hash of test name + GUIDs) to track the same clash across runs.
 * `--format issues`: bim-skills issues JSON (`bim-skills/issues@1`). `location` is the
-  midpoint of `p1`/`p2` in metres, `data.distance` is the penetration depth (intersection)
-  or the measured gap (clearance). Feed it to `clash-triage`, then to BCF.
+  midpoint of `p1`/`p2` in metres, `data.distance` is the depth (intersection) or the
+  measured gap (clearance). A top-level `coverage` list gives, per test, the elements
+  selected, the elements tested and the first 50 that produced no shape. Feed it to
+  `clash-triage`, then to BCF.
+* Every test logs `tested M of N selected element(s)` on stderr. When M < N the missing
+  elements (named in the log) were not checked: "no clash" is not proven for them. Fix
+  their geometry (`model-health-check` H13) or check them by eye.
 
 ## Workflow
 
-1. Check the models first: same coordinates and units (`ifc`/`model-health-check`
-   if available). Clashes between models that are not aligned are meaningless.
-2. Start with a self-check per discipline (`--mode duplicates`), fix duplicates.
-3. Run the matrix (`--config`) with project tolerances from the BEP.
-4. Triage (`clash-triage` skill): group, assign, set severity.
-5. Publish as BCF for the authoring teams; review in the coordination meeting.
+Run `federation_check.py`, then duplicates per model, then the matrix (`--config`) with the
+BEP tolerances. Triage, publishing and the meeting follow `clash-triage` and
+`coordination-meeting`.
+
+## Limits
+
+* Geometry only: no time (4D sequencing, temporary works over time), no point clouds, no
+  check of design intent (an agreed opening or sleeve still clashes until modelled).
+* Only elements that triangulate are tested (see Output); broken BReps are skipped.
+* Curved MEP is faceted by the mesher, so round ducts and pipes are polygons. Keep hard
+  tolerances and clearances at a few mm or more for round services; the chord error
+  depends on the mesher deflection and is not measured here (check one known pipe).
+* Duplicates compare bounding boxes of the same class: two different shapes in the same
+  box are reported, and the same shape exported as two classes is not.
+* No georeferencing is applied and no misaligned model is moved; `federation_check.py`
+  only reports. Its extents come from placements, not shapes.
+* Speed: geometry generation dominates. The iterator uses all but one CPU core; on
+  federations of several hundred MB, narrow the queries or split per storey or zone. No
+  ceiling was measured on large models.
 
 ## Pitfalls
 
-* Coordinates: IFC from different tools may use different base points. Compare a known
-  element (a grid intersection or a column) in each model before trusting results.
 * Beam-column and wall-slab joints in a structural model are connections, not clashes.
   Never run "everything against everything" in one discipline model; clash discipline
   sets against each other.
@@ -126,26 +167,14 @@ matrix lives in the `clash-matrix` skill (`assets/clash-matrix.json`).
   query, or clash the host only.
 * Identical solids are not an intersection for IfcOpenShell: find copies with
   `--mode duplicates`, not with a hard test.
-* Large models: geometry generation dominates run time and only selected elements are
-  triangulated. Narrow the queries, or split the federation per storey or zone.
 * Distances and locations are in metres whatever the IFC length unit; do not rescale them.
-
-## Other engines
-
-* **IFClite**: `ifc-lite clash model.ifc --matrix --bcf clashes.bcfzip` runs a matrix and
-  writes BCF directly; `ifc-lite merge arch.ifc str.ifc mep.ifc --out fed.ifc` federates
-  (command syntax unverified: check `ifc-lite --help` of your version).
-* **Autodesk Construction Cloud (ACC) Model Coordination**: runs automatic clash
-  detection on models published to ACC; read results through the APS API (see
-  `aps-api`, `references/forma-acc.md`).
-* **ifcnext**: the `ifc_clash` MCP tool (hard overlaps, clearance, duplicates, with `a`/`b`
-  selections) when the ifcnext MCP server is connected.
-
-Use them to cross-check counts from this script on large federations; see the data
-`ifc` skill, `references/ifc-engines.md`.
+* Other engines (IFClite, ifcnext MCP, ACC Model Coordination through `aps-api`) can
+  cross-check counts on large federations: see the data `ifc` skill,
+  `references/ifc-engines.md`.
 
 ## Verify
 
 `uv run scripts/ifc_clash.py <repo>/examples/sample-model.ifc --a IfcBeam --b IfcDuctSegment`
 reports one pierce clash (0.300 m) between `BEA-300x500-01` and `DUC-400x300-01`, and
 `--mode duplicates` reports the duplicated column `COL-300x300-01`.
+`federation_check.py` on the sample and a copy of it prints `OK`.

@@ -21,7 +21,8 @@
 | Cable tray x hot pipes | clearance | 150 mm | heat (check local regulations) |
 | MEP x ceiling grid | hard | 10 mm | ceiling void depth |
 | MEP x doors/windows | hard | 10 mm | swing and frames |
-| Equipment x any | clearance | manufacturer access zone | maintenance |
+| Equipment x any | clearance | manufacturer access zone | maintenance (model the zone as a solid: test 16) |
+| MEP x fire-rated walls | hard | 10 mm | openings and firestop details (test 15) |
 | Architecture x structure | hard | 10 mm | finishes vs structure |
 
 Treat these as defaults to agree, not as rules from a standard. Local codes and
@@ -39,16 +40,9 @@ manufacturer data override them.
 | Hangers and supports touching their service | clearance tests only against third-party elements |
 | Linked model loaded twice | duplicates test catches it; fix the federation, not the clash |
 
-## Severity guidance
+## Severity
 
-| Penetration / gap | Severity |
-|---|---|
-| hard >= 100 mm, or any clash on a primary structure member (set `critical_classes`) | critical |
-| hard 25-100 mm | major |
-| hard < 25 mm, any clearance | minor |
-| duplicates | major (data quality) |
-
-The `clash-triage` skill applies the depth thresholds by default, whatever the project
-stage. When the matrix uses larger tolerances at concept stage (H 50), raise the triage
-thresholds too (`"severity"` in its `--rules` file), or most results stay `minor`. The primary-structure
-rule needs `"critical_classes": ["IfcColumn", "IfcBeam"]` in its `--rules` file.
+Severity thresholds (penetration depth, `critical_classes` for primary structure,
+clearance severity per test) live in the `clash-triage` skill and its `--rules` file.
+When the matrix uses larger tolerances at concept stage (H 50), raise the triage
+thresholds too, or most results stay `minor`.

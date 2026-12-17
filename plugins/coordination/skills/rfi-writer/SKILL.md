@@ -1,7 +1,8 @@
 ---
 name: rfi-writer
-description: "Writes and manages Requests for Information - deciding when an RFI is the right tool versus a BCF issue, design query or change request, one question per RFI, structure with references (drawing, model, spec clause, gridlines), proposed solution, cost and time impact, required-by date and attachments, clear question wording, RFI log fields and statuses, response time tracking, closing and linking answers back into model and drawings, and contract notice implications. Use when the user drafts an RFI, reviews a weak one, sets up or audits an RFI log, chases overdue responses or closes RFIs out. Not for model coordination issues (bcf-workflow), clash results (clash-triage) or general emails (email-writer)."
+description: "Drafts, reviews and tracks Requests for Information (RFIs) on construction and design projects: whether an RFI is the right tool, one clear question with references and a required-by date, the RFI log, overdue and response-time statistics, closing answers into models and drawings, and where an RFI is not a contract notice. Use when the user drafts an RFI, reviews a weak one, sets up or audits an RFI log, chases overdue responses or closes RFIs out. Not for model coordination issues (bcf-workflow), clash results (clash-triage) or general emails (email-writer)."
 license: MIT
+compatibility: "rfi_log_stats.py needs uv and Python 3.10+ (standard library only)."
 ---
 
 # RFI writer
@@ -19,7 +20,12 @@ question that blocks work. It creates a record; use it when that record matters.
 | Client or contractor wants something different from the contract | Change request / variation, not an RFI |
 | Approval of a submittal or material | Submittal process |
 
-An answer that changes scope, cost or time is a change, whatever the RFI says.
+Contracts and companies name the same thing differently: technical query (TQ), request
+for clarification, site query. Use the name and the procedure the contract gives.
+
+**An RFI answer is not an instruction.** If the answer changes the work, get the
+instruction or variation the contract names (signed by the person the contract
+empowers) before building it; otherwise the extra cost may not be recoverable.
 
 ## 2. Structure
 
@@ -52,10 +58,11 @@ Start from [assets/rfi.md](assets/rfi.md); log it in
 
 ## 4. RFI log
 
-Fields: ID, title, discipline, raised by, addressed to, date raised, required by, date
-answered, days open, status, answer summary, impact (cost/time Y/N), linked documents
-(revisions, BCF, change request), closed by. Dates are ISO (`YYYY-MM-DD`). In Excel,
-days open is `=IF(H2="",TODAY(),H2)-F2` (date answered in H, date raised in F).
+Columns of `assets/rfi-log.csv`: id, title, discipline, raised_by, addressed_to,
+date_raised, required_by, response_period_days, date_answered, status, answer_summary,
+impact_cost, impact_time, linked_documents, closed_by. Dates are ISO (`YYYY-MM-DD`).
+`response_period_days` is the period the contract gives the addressee (empty: only
+`required_by` counts).
 
 | Status | Meaning |
 |---|---|
@@ -66,13 +73,22 @@ days open is `=IF(H2="",TODAY(),H2)-F2` (date answered in H, date raised in F).
 | Closed - change | Answer leads to a change request |
 | Void | Withdrawn or duplicate (keep the record, state why) |
 
-Track days open against the response period in the contract; report overdue RFIs and
-average response time weekly. Review the overdue list at each coordination meeting.
+Before each coordination meeting, run the log statistics (overdue list, response time
+per addressee, share of RFIs that led to a change):
+
+```bash
+uv run scripts/rfi_log_stats.py rfi-log.csv                   # table; exit 1 if any RFI is overdue
+uv run scripts/rfi_log_stats.py rfi-log.csv --today 2026-12-17 --format json
+```
+
+An open RFI is overdue when today is past `required_by`, or past `date_raised` +
+`response_period_days`. A high "closed - change" share on one package usually means the
+design was issued too early, which is worth raising with the lead designer.
 
 ## 5. Closing
 
 1. Check the answer actually answers the question; if not, reply on the same RFI.
-2. Raise a change request if the answer affects scope, cost or time.
+2. Raise a change request if the answer affects scope, cost or time (section 1).
 3. Incorporate the answer in the model and drawings: revise, cloud, and cite the RFI
    number in the revision description.
 4. Close the linked BCF topic with the RFI reference.
@@ -82,16 +98,36 @@ average response time weekly. Review the overdue list at each coordination meeti
 
 RFIs can carry contractual weight: response periods, notice of delay, deemed
 instructions. Whether an RFI counts as notice depends on the contract; **check your
-contract** and send a separate formal notice when it requires one. Examples:
+contract** and send a separate formal notice when it requires one. Examples (clause
+numbers checked against published commentary, last verified: 2026-12-17; read the
+contract and its particular conditions, which often change periods):
 
-* FIDIC 2017 (Red and Yellow Books): Sub-Clause 1.9 *Delayed Drawings or Instructions*
-  needs a separate Notice when late drawings or instructions will cause delay or cost;
-  an RFI alone is not that Notice.
+* FIDIC 2017 Red Book: Sub-Clause 1.9 *Delayed Drawings or Instructions* needs a
+  separate Notice when late drawings or instructions from the Engineer will cause delay
+  or cost; an RFI alone is not that Notice. In the 2017 Yellow Book (contractor's
+  design) Sub-Clause 1.9 is *Errors in the Employer's Requirements*, a different risk.
+* FIDIC 2017 (all three books): a claim needs a Notice of Claim no later than 28 days
+  after the party became aware, or should have become aware, of the event
+  (Sub-Clause 20.2.1); a late Notice can lose the claim. An open RFI does not stop that
+  clock.
 * NEC4 ECC: notify an early warning (clause 15) as soon as a late answer threatens time
   or cost; information the Client does not provide by the date in the Accepted Programme
-  is a compensation event (clause 60.1(3)), notified within eight weeks (clause 61.3).
+  is a compensation event (clause 60.1(3)), notified within eight weeks of becoming
+  aware (clause 61.3; Z clauses often shorten it).
 
 Late answers that delay work feed `delay-analysis` (planning); keep dates exact.
+
+## Limits
+
+* This skill gives drafting and tracking practice, not legal advice. Whether an RFI or
+  its answer has contractual effect (notice, instruction, deemed acceptance) is decided
+  by the contract and the law of the project; ask the contract administrator.
+* Clause references above cover three standard forms in their unamended text only.
+  Amended or bespoke contracts are common; never quote a period without reading it.
+* `rfi_log_stats.py` trusts the log: a status or date typed wrongly gives a wrong overdue
+  list. It does not read e-mail, the CDE or BCF to find answers that were not logged.
+* It counts calendar days; working days, holidays and contract "day" definitions are
+  not modelled.
 
 ## Pitfalls
 
