@@ -245,6 +245,7 @@ def test_cobie_xlsx(sample_ifc: Path, tmp_path: Path) -> None:
         "Type",
         "Component",
         "System",
+        "Attribute",
         "Gaps",
     ]
 
@@ -374,3 +375,120 @@ def test_replacement_forecast(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     assert [s["asset"] for s in r["skipped"]] == ["AHU-01"]
     assert any(e["overdue"] for e in r["events"])
     assert forecast.main([str(reg), "--asset-column", "tag"]) == 2
+
+
+# --- review 2 fixes -------------------------------------------------------------------
+
+
+def base_quantities_model(path: Path) -> Path:
+    """IFC2X3-style space areas in a set named BaseQuantities, one in square feet."""
+    m = ifcopenshell.open(str(path))
+    level1 = next(s for s in m.by_type("IfcBuildingStorey") if s.Name == "Level 1")
+    for name, area in (("B-01", 25.0), ("B-02", None)):
+        space = ifcopenshell.api.root.create_entity(m, ifc_class="IfcSpace", name=name)
+        ifcopenshell.api.aggregate.assign_object(m, products=[space], relating_object=level1)
+        qto = ifcopenshell.api.pset.add_qto(m, product=space, name="BaseQuantities")
+        if area is not None:  # in m2, whatever the project area unit
+            m2 = m.createIfcSIUnit(None, "AREAUNIT", None, "SQUARE_METRE")
+            qto.Quantities = [
+                m.createIfcQuantityArea("NetFloorArea", None, m2, area),
+                m.createIfcQuantityArea("GrossFloorArea", None, m2, 27.5),
+            ]
+        else:  # 100 ft2 in the quantity's own unit
+            dims = m.createIfcDimensionalExponents(2, 0, 0, 0, 0, 0, 0)
+            m2 = m.createIfcSIUnit(None, "AREAUNIT", None, "SQUARE_METRE")
+            factor = m.createIfcMeasureWithUnit(m.createIfcAreaMeasure(0.09290304), m2)
+            ft2 = m.createIfcConversionBasedUnit(dims, "AREAUNIT", "square foot", factor)
+            qto.Quantities = [m.createIfcQuantityArea("NetFloorArea", None, ft2, 100.0)]
+    m.write(str(path))
+    return path
+
+
+def test_space_inventory_reads_base_quantities(
+    sample_ifc_copy: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = base_quantities_model(sample_ifc_copy)
+    spaces.main([str(path), "--format", "json"])
+    rows = {r["Number"]: r for r in json.loads(capsys.readouterr().out)["spaces"]}
+    assert rows["B-01"]["Area_m2"] == pytest.approx(25.0)
+    assert rows["B-02"]["Area_m2"] == pytest.approx(9.29, abs=1e-3)
+    assert spaces.unit_to_si(None) == 1.0
+
+
+def test_cobie_areas_asset_type_and_attributes(sample_ifc_copy: Path, tmp_path: Path) -> None:
+    path = base_quantities_model(cobie_model(sample_ifc_copy))
+    m = ifcopenshell.open(str(path))
+    chair_type = ifcopenshell.api.root.create_entity(m, ifc_class="IfcFurnitureType", name="CHAIR-A")
+    chair = ifcopenshell.api.root.create_entity(m, ifc_class="IfcFurniture", name="CH-01")
+    ifcopenshell.api.type.assign_type(m, related_objects=[chair], relating_type=chair_type)
+    m.write(str(path))
+    out = tmp_path / "cobie"
+    assert cobie.main([str(path), "-o", str(out), "--format", "csv"]) == 1
+    space_rows = {r["Name"]: r for r in read_sheet(out, "Space")}
+    assert float(space_rows["B-01"]["GrossArea"]) == pytest.approx(27.5)
+    assert float(space_rows["B-02"]["NetArea"]) == pytest.approx(9.29)
+    types = {r["Name"]: r for r in read_sheet(out, "Type")}
+    assert types["CHAIR-A"]["AssetType"] == "Movable"
+    fan = next(r for r in read_sheet(out, "Type") if r["ExtObject"] == "IfcFanType")
+    assert fan["AssetType"] == ""  # never a placeholder
+    gaps = {(g["Sheet"], g["Name"], g["Field"]) for g in read_sheet(out, "Gaps")}
+    assert ("Space", "B-02", "GrossArea") in gaps
+    assert ("Type", "FAN-TYPE-A", "AssetType") in gaps
+    attrs = {(a["SheetName"], a["RowName"], a["Name"]): a for a in read_sheet(out, "Attribute")}
+    warranty = attrs[("Type", "FAN-TYPE-A", "WarrantyIdentifier")]
+    assert warranty["Value"] == "W-123" and warranty["Category"] == "Pset_Warranty"
+    assert ("Component", "FAN-01", "Manufacturer") in attrs
+
+
+def test_ifc_to_brick_prefers_referenced_room(sample_ifc_copy: Path, tmp_path: Path) -> None:
+    path = fm_model(sample_ifc_copy)
+    m = ifcopenshell.open(str(path))
+    pump1 = next(e for e in m.by_type("IfcPump") if e.Name == "PMP-01")  # contained in Level 1
+    space = next(s for s in m.by_type("IfcSpace") if s.Name == "L1-01")
+    ifcopenshell.api.spatial.reference_structure(m, products=[pump1], relating_structure=space)
+    m.write(str(path))
+    ttl = tmp_path / "b.ttl"
+    brick.main([str(path), str(ttl), "--namespace", "urn:test:"])
+    g = rdflib.Graph().parse(ttl, format="turtle")
+    names = {str(g.value(s, rdflib.RDFS.label)): s for s in g.subjects(rdflib.RDF.type, None)}
+    assert (names["PMP-01"], B.hasLocation, names["L1-01"]) in g
+    assert (names["PMP-01"], B.hasLocation, names["Level 1"]) not in g
+
+
+def test_bms_points_ignore_case(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    points = tmp_path / "points.csv"
+    points.write_text("name\nahu1_sat\nAHU1_SAT\n", encoding="utf-8")
+    pmap = tmp_path / "p.csv"
+    pmap.write_text("code,point_type\nSAT,Supply_Air_Temperature_Sensor\n", encoding="utf-8")
+    emap = tmp_path / "e.csv"
+    emap.write_text("code,asset\nAHU1,B1-AHU-001\n", encoding="utf-8")
+    out = tmp_path / "map.csv"
+    base = [str(points), "--pattern", r"^(?P<equip>AHU\d+)_(?P<point>[A-Z]+)$", "--point-map", str(pmap)]
+    base += ["--equip-map", str(emap), "-o", str(out)]
+    assert bms.main(base) == 1  # lower case is unparsed
+    assert bms.main([*base, "--ignore-case"]) == 0
+    rows = list(csv.DictReader(out.open(encoding="utf-8")))
+    assert {(r["asset"], r["point_type"]) for r in rows} == {("B1-AHU-001", "Supply_Air_Temperature_Sensor")}
+    pmap.write_text("code,point_type\nSAT,A\nsat,B\n", encoding="utf-8")
+    assert bms.main([*base, "--ignore-case"]) == 2  # codes that differ only by case
+    points.write_text("name\n", encoding="utf-8")
+    assert bms.main([str(points), "--pattern", "(?P<point>x)"]) == 1  # no rows
+
+
+def test_replacement_forecast_dates_and_npv(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    reg = tmp_path / "assets.csv"
+    reg.write_text(
+        "asset,install_date,expected_life,replacement_cost\n"
+        "A,2007,20.5,100\n"  # due mid-2027: 2027
+        "B,2008,20.5,100\n"  # due mid-2028: 2028 (banker's rounding put it in 2028 too)
+        "C,2008-07-01,20.5,100\n"  # due 2029-01-01: 2029, not 2028
+        "D,2008-12-01,20,100\n",  # due 2028-12-01: 2028
+        encoding="utf-8",
+    )
+    args = [str(reg), "--start-year", "2027", "--years", "3", "--discount", "0.05", "--format", "json"]
+    assert forecast.main(args) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["per_year"] == {"2027": 100.0, "2028": 200.0, "2029": 100.0}
+    assert r["npv"] == pytest.approx(100 + 200 / 1.05 + 100 / 1.05**2, abs=0.01)
+    assert {e["asset"]: e["present_value"] for e in r["events"]}["C"] == pytest.approx(90.70, abs=0.01)
+    assert forecast.main([str(reg), "--discount", "-1"]) == 2
