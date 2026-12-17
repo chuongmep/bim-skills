@@ -7,7 +7,8 @@
 Reads a CSV, validates each row (id, required fields, maximum text lengths, numbers),
 writes ``<data-dir>/<id>.json`` and runs ``npx remotion render <composition>
 <out-dir>/<id>.mp4 --props=<json>`` for each valid row. Every row gets a line in the
-log CSV (id, status, output, seconds, error).
+log CSV (id, status, output, seconds, error, run time). ``--only-failed <log>`` re-runs
+only the rows that failed or were invalid in that log and keeps the other entries.
 
 Exit codes: 0 all rows rendered (or validated with --dry-run), 1 one or more rows failed
 validation or rendering, 2 usage or input error.
@@ -16,6 +17,7 @@ Examples:
     uv run scripts/render_batch.py rows.csv --composition Update --required title \
         --max-length title=40 --numeric value --dry-run
     uv run scripts/render_batch.py rows.csv --composition Update --required title
+    uv run scripts/render_batch.py rows.csv --composition Update --only-failed render-log.csv
 """
 
 from __future__ import annotations
@@ -31,7 +33,17 @@ import time
 from pathlib import Path
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
-LOG_FIELDS = ["id", "status", "output", "seconds", "error"]
+SAFE_EXT = re.compile(r"^[A-Za-z0-9]+$")
+LOG_FIELDS = ["id", "status", "output", "seconds", "error", "run"]
+RETRY = {"failed", "invalid"}
+
+
+def read_log(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    if rows and not {"id", "status"} <= set(rows[0]):
+        raise ValueError(f"{path} is not a render log (needs id and status columns)")
+    return rows
 
 
 def parse_limits(items: list[str]) -> dict[str, int]:
@@ -124,6 +136,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--extension", default="mp4", help="output file extension (default: mp4)")
     parser.add_argument("--dry-run", action="store_true", help="validate and write JSON only; do not render")
+    parser.add_argument(
+        "--only-failed",
+        type=Path,
+        metavar="LOG",
+        help="re-run only the rows whose status is failed or invalid in this earlier log; the other "
+        "rows keep their entry, so the new log is still complete",
+    )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -133,6 +152,20 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    # On Windows npx is a .cmd run through cmd.exe: only plain ids reach the command line.
+    if not SAFE_ID.match(args.composition):
+        print("error: --composition must use letters, digits, '-' or '_'", file=sys.stderr)
+        return 2
+    if not SAFE_EXT.match(args.extension):
+        print("error: --extension must use letters and digits only", file=sys.stderr)
+        return 2
+    previous: list[dict[str, str]] = []
+    if args.only_failed:
+        try:
+            previous = read_log(args.only_failed)
+        except (OSError, UnicodeDecodeError, csv.Error, ValueError) as exc:
+            print(f"error: cannot read --only-failed log: {exc}", file=sys.stderr)
+            return 2
     try:
         with args.csv.open(encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
@@ -149,6 +182,22 @@ def main(argv: list[str] | None = None) -> int:
     if not rows:
         print(f"error: {args.csv} has no data rows", file=sys.stderr)
         return 2
+    total = len(rows)
+    if args.only_failed:
+        retry = {r["id"] for r in previous if r.get("status") in RETRY}
+        numbered = [
+            (n, r)
+            for n, r in enumerate(rows, start=2)
+            if ((r.get(args.id_column) or "").strip() or f"line-{n}") in retry
+        ]
+        if not numbered:
+            print(
+                f"warning: no failed or invalid rows in {args.only_failed} match {args.csv}", file=sys.stderr
+            )
+            return 1 if retry else 0
+    else:
+        numbered = list(enumerate(rows, start=2))  # line 1 is the header
+    run_at = time.strftime("%Y-%m-%dT%H:%M:%S")
 
     npx = None if args.dry_run else shutil.which("npx")
     if not args.dry_run and npx is None:
@@ -161,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
     seen: set[str] = set()
     log_rows: list[dict[str, str]] = []
     failed = 0
-    for number, row in enumerate(rows, start=2):  # line 1 is the header
+    for number, row in numbered:
         props, errors = validate_row(row, args.id_column, args.required, limits, args.numeric, seen)
         row_id = (row.get(args.id_column) or "").strip() or f"line-{number}"
         if props is None:
@@ -196,13 +245,21 @@ def main(argv: list[str] | None = None) -> int:
                 {"id": row_id, "status": "failed", "output": "", "seconds": seconds, "error": tail[0]}
             )
 
+    for entry in log_rows:
+        entry["run"] = run_at
+    if args.only_failed:
+        redone = {e["id"]: e for e in log_rows}
+        kept = [{k: r.get(k, "") for k in LOG_FIELDS} for r in previous if r["id"] not in redone]
+        log_rows = kept + log_rows
     with args.log.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=LOG_FIELDS)
         writer.writeheader()
         writer.writerows(log_rows)
-    done = len(rows) - failed
     verb = "validated" if args.dry_run else "rendered"
-    print(f"{done} of {len(rows)} rows {verb}; {failed} failed; log: {args.log}")
+    print(
+        f"{len(numbered) - failed} of {len(numbered)} rows {verb} (CSV has {total}); {failed} failed; "
+        f"log: {args.log}"
+    )
     return 1 if failed else 0
 
 

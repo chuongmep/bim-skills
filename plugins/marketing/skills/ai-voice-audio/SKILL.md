@@ -12,10 +12,14 @@ description: Uses open-source voice and audio AI for videos, tutorials and conte
 * Disclose synthetic voices where the platform, client or law requires it; keep the
   consent record with the project. In the EU, AI Act Art. 50 (applicable since
   2026-08-02) requires deployers to disclose deepfake audio and video, such as a cloned
-  voice of a real person; check the current Commission guidance and local law.
+  voice of a real person; check the current Commission guidance and local law. The 2026
+  Digital Omnibus moved only the Art. 50(2) machine-marking duty for generative systems
+  already on the market (to 2026-12-02); the deployer's deepfake disclosure is unchanged.
 * Check the licence of the **code and the model weights separately**: several projects
   have permissive code but non-commercial weights. Check before commercial use.
-* Do not upload confidential recordings to online services; these tools run locally.
+* Do not upload confidential recordings or scripts to online services; the tools in the
+  map run locally. Online TTS services (for example `edge-tts`, which uses Microsoft
+  Edge's online Read Aloud service) are for non-confidential text only.
 
 ## 2. Tool map
 
@@ -25,11 +29,10 @@ Commercial marketing videos need commercial-use weights.
 
 | Task | Tool | Code licence | Weights licence | Commercial voice-over? | Notes |
 |---|---|---|---|---|---|
-| Speech-to-text, subtitles, translation to English | Whisper (github.com/openai/whisper) | MIT | MIT | Yes | Many languages incl. Vietnamese; txt, srt, vtt |
+| Speech-to-text, subtitles, translation to English | Whisper (github.com/openai/whisper) | MIT | MIT | Yes | Many languages; txt, srt, vtt |
 | TTS, preset voices, small and fast | Kokoro-82M (huggingface.co/hexgrad/Kokoro-82M) | Apache-2.0 | Apache-2.0 | Yes | No cloning; check language support for your market |
 | TTS, zero-shot from a short reference clip | F5-TTS (github.com/SWivid/F5-TTS) | MIT | **CC-BY-NC-4.0** (official checkpoints) | **No** | Internal drafts only, unless you train your own weights on licensed data |
 | TTS toolkit, many models, training | Coqui TTS fork (github.com/idiap/coqui-ai-TTS) | MPL-2.0 | Per model; **XTTS-v2 is Coqui Public Model License (non-commercial)** | XTTS-v2: **No** | Coqui the company closed (early 2024), so a commercial XTTS licence is likely unobtainable (check) |
-| Vietnamese TTS with cloning | VieNeu-TTS (github.com/pnnbao97/VieNeu-TTS) | Check | Differs by model: 0.5B reported Apache-2.0, 0.3B reported CC-BY-NC-4.0 | Only with a commercial-use model (check) | Read the LICENSE of the exact version |
 | Expressive speech, laughs, sound effects | Bark (github.com/suno-ai/bark) | MIT | MIT | Yes | Little maintained since 2023; output varies per run |
 | Voice conversion (your recording in another voice) | RVC (github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) | MIT | Your trained voice model; base models: check | Yes with a consented, self-trained voice | Keeps timing and intonation of the source |
 | Voice cloning with tone and style control | OpenVoice V2 (github.com/myshell-ai/OpenVoice) | MIT | MIT (V1 and V2 since 2024; check) | Yes (check) | Clone from a short clip; multilingual |

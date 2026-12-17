@@ -113,3 +113,30 @@ def test_csv_templates_are_rectangular(path: Path) -> None:
         rows = list(csv.reader(handle))
     assert len(rows) >= 2, "template needs a header and at least one example row"
     assert all(len(row) == len(rows[0]) for row in rows), "every row must have as many cells as the header"
+
+
+def test_only_failed_reruns_failed_rows_and_keeps_log(tmp_path: Path) -> None:
+    rows = write_csv(tmp_path / "rows.csv", [["id", "title"], ["a", "Fine"], ["b", ""], ["c", "Also fine"]])
+    assert run(tmp_path, rows, "--required", "title") == 1
+    assert read_log(tmp_path)["b"]["status"] == "invalid"
+    previous = tmp_path / "previous.csv"
+    previous.write_text((tmp_path / "log.csv").read_text(encoding="utf-8"), encoding="utf-8")
+    write_csv(tmp_path / "rows.csv", [["id", "title"], ["a", "Fine"], ["b", "Fixed"], ["c", "Also fine"]])
+    (tmp_path / "data" / "a.json").unlink()
+    assert run(tmp_path, rows, "--required", "title", "--only-failed", str(previous)) == 0
+    log = read_log(tmp_path)
+    assert set(log) == {"a", "b", "c"} and log["b"]["status"] == "validated" and log["b"]["run"]
+    assert not (tmp_path / "data" / "a.json").exists()  # only the failed row was redone
+
+
+def test_only_failed_with_nothing_to_retry(tmp_path: Path) -> None:
+    rows = write_csv(tmp_path / "rows.csv", [["id", "title"], ["a", "Fine"]])
+    assert run(tmp_path, rows) == 0
+    assert run(tmp_path, rows, "--only-failed", str(tmp_path / "log.csv")) == 0
+    assert run(tmp_path, rows, "--only-failed", str(tmp_path / "missing.csv")) == 2
+
+
+@pytest.mark.parametrize("composition", ["Up&date", "a b", 'x"y'])
+def test_composition_must_be_a_plain_id(tmp_path: Path, composition: str) -> None:
+    rows = write_csv(tmp_path / "rows.csv", [["id"], ["a"]])
+    assert render_batch.main([str(rows), "--composition", composition, "--dry-run"]) == 2
