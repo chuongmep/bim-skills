@@ -261,9 +261,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--data-dir", type=Path, default=Path("data"), help="where props JSON files go (default: data)"
     )
-    parser.add_argument(
-        "--out-dir", type=Path, default=Path("out"), help="where videos go (default: out)"
-    )
+    parser.add_argument("--out-dir", type=Path, default=Path("out"), help="where videos go (default: out)")
     parser.add_argument(
         "--log",
         type=Path,
@@ -271,9 +269,7 @@ def main(argv: list[str] | None = None) -> int:
         help="status log CSV (default: render-log.csv)",
     )
     parser.add_argument("--extension", default="mp4", help="output file extension (default: mp4)")
-    parser.add_argument(
-        "--timeout", type=int, help="seconds before one render is stopped and marked failed"
-    )
+    parser.add_argument("--timeout", type=int, help="seconds before one render is stopped and marked failed")
     parser.add_argument(
         "--render-arg",
         action="append",
@@ -281,9 +277,7 @@ def main(argv: list[str] | None = None) -> int:
         metavar="FLAG",
         help="extra flag for 'remotion render', written as --render-arg=--crf=18 (repeatable)",
     )
-    parser.add_argument(
-        "--dry-run", action="store_true", help="validate and write JSON only; do not render"
-    )
+    parser.add_argument("--dry-run", action="store_true", help="validate and write JSON only; do not render")
     parser.add_argument(
         "--emit-node-script",
         type=Path,
