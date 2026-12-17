@@ -4,7 +4,7 @@
     "Build an existing ground surface in Civil 3D from survey points with breaklines",
     "Set up data shortcuts for a Civil 3D road project: EG, alignments, corridors, pipes",
     "Create a corridor from an alignment, profile and assembly in Civil 3D",
-    "Check this LandXML export: uv run scripts/landxml_summary.py corridor.xml",
+    "Civil 3D gave me corridor.xml as LandXML, does it have the coordinate system and the profiles?",
     "Export Civil 3D corridors and pipe networks to IFC 4.3",
     "Description keys for survey codes in Civil 3D",
     "Gravity pipe network rules for cover and slope in Civil 3D",

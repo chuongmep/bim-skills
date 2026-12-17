@@ -23,7 +23,7 @@ compatibility: "Needs Autodesk 3ds Max (Windows)."
 
 | Source | Method | Notes |
 |---|---|---|
-| Revit | **File Link Manager** (`.rvt` or `.fbx`), or an FBX exported from a 3D view | Link it to update after design changes. Combine by Revit material or category to keep the object count low. Export only the 3D view you need |
+| Revit | **File Link Manager** (`.rvt` or `.fbx`), or an FBX exported from a 3D view | Link it to update after design changes. Combine by Revit material or category to keep the object count low. Export only the 3D view you need. RVT linking needs the Revit Interoperability component (installed on demand, internet the first time) and reads RVT from the same year and the three previous Revit years (Autodesk help); a newer RVT is reported to fail, so export FBX from Revit instead |
 | Rhino | Import `.3dm` (or FBX/OBJ), by layer | Set the mesh quality on import. Check normals |
 | SketchUp | Import `.skp` | Check the faces (reversed faces), groups and tags |
 | AutoCAD | Link or import `.dwg` | Use it for site context. Combine by layer |
@@ -57,8 +57,8 @@ compatibility: "Needs Autodesk 3ds Max (Windows)."
 
 ## Units
 
-* System units are what is stored; display units only change the readout. Unit checks
-  after every link or import: `cad-interop`.
+* System units are what is stored; display units only change the readout (set both
+  before import, above). Unit checks after every link or import: `cad-interop`.
 
 ## Render-ready checklist
 
@@ -81,6 +81,15 @@ compatibility: "Needs Autodesk 3ds Max (Windows)."
   renders; offset or delete one of the faces.
 * **Absolute paths:** maps and proxies with absolute paths render locally and go missing
   on a render farm; check *Asset Tracking* before submitting.
+
+## Limits
+
+* A Revit link carries geometry, materials and object names, not parameters; scheduling
+  or data work stays in Revit.
+* RVT files newer than the 3ds Max year do not link; older ones are upgraded on every
+  load, which is slow.
+* Changing system units does not rescale existing geometry.
+* Windows only.
 
 ## Resources
 

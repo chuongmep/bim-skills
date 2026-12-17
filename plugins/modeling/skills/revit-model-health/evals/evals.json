@@ -1,0 +1,30 @@
+{
+  "skill_name": "revit-model-health",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Audit this Revit warnings export. Baseline last month: 412 warnings (Highlighted walls overlap 180, Identical instances in the same place 40, Room is not in a properly enclosed region 12, others joins). Today: 410 warnings (Highlighted walls overlap 120, Identical instances in the same place 95, Room is not in a properly enclosed region 30). The model has 52 000 elements. Is the clean-up working?",
+      "expected_output": "Says the total barely moved but two major types grew (identical instances +55, unenclosed rooms +18): a regression hidden by the total; ranks fixes by severity; gives warnings per 1000 elements; recommends warnings_summary.py with --baseline.",
+      "files": [],
+      "assertions": [
+        "States the totals 412 -> 410 and does not call the clean-up a success",
+        "Names identical instances and unenclosed rooms as increased types",
+        "Computes about 7.9 warnings per 1000 elements",
+        "Ranks duplicate instances, overlapping walls and unenclosed rooms before join warnings",
+        "Mentions warnings_summary.py with --baseline (or its new-type/type-increase findings)"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our central Revit model takes 9 minutes to open and syncs are slow. How do we prove whether last week's purge and compact helped?",
+      "expected_output": "Asks for journal-based open and sync times and central size before and after under the same conditions; explains compact reclaims space but removes no content; lists likely growth causes.",
+      "files": [],
+      "assertions": [
+        "Points to Revit journal files or the Worksharing Monitor for open/sync times",
+        "Says to compare under the same machine/network conditions",
+        "Explains Compact removes no content",
+        "Names images, CAD in families or nested groups as growth causes"
+      ]
+    }
+  ]
+}

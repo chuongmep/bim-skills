@@ -64,6 +64,8 @@ Keep the stack non-destructive until the end.
   Detailed settings, denoising and sampling belong to `render-engines`.
 * Cameras at eye height (about 1.6 m), focal length 24-35 mm for interiors; use
   **Shift X/Y** to keep verticals straight (two-point perspective).
+* Set the camera (and viewport) *Clip Start/End* to the scene scale: a 1 cm clip start
+  on a 2 km site gives z-fighting and flicker.
 * Colour management: use the default view transform (AgX in recent versions) and set
   exposure, not light strength, for overall brightness.
 * Walkthroughs: camera on a path (Follow Path constraint) or keyframes with smooth
@@ -88,6 +90,16 @@ Keep the stack non-destructive until the end.
   set them to *Non-Color*.
 * **Appending the model:** an appended import is copied into every scene file, so each
   design update must be redone in each; link it from its own .blend.
+
+## Limits
+
+* Blender has no BIM data outside Bonsai: FBX/OBJ/glTF imports carry geometry and
+  materials, not parameters or IFC classes.
+* glTF export holds only the Principled BSDF subset that glTF defines; procedural
+  textures and complex node set-ups must be baked.
+* Single-precision geometry: large survey coordinates jitter whatever the settings; only
+  moving the set to the origin fixes it.
+* Imported CAD materials rarely map cleanly; plan time to rebuild them.
 
 ## Resources
 

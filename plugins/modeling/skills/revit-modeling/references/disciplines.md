@@ -13,8 +13,8 @@
   separation lines that create unwanted rooms.
 * **Curtain walls:** grid by rules, and use panel and mullion types instead of single
   overrides.
-* **Stairs and railings:** use the stair tool, and check rise/going against the
-  building codes.
+* **Stairs and railings:** use the stair tool, with the maximum riser and minimum tread
+  depth set in the stair type, so Revit warns when a run breaks them.
 
 ## Structure
 

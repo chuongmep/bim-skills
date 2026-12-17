@@ -23,6 +23,9 @@ Combine methods (TLS for the building, drone for the site) and register them to 
 * **Target-based:** spheres or checkerboards seen from several setups. Robust, auditable.
 * **Cloud-to-cloud:** surface overlap (30 % or more is a common rule of thumb). Fast, but can creep on long, featureless runs.
 * **Control points:** surveyed targets (total station or GNSS) that fix the whole network to site coordinates and stop drift.
+* Registration needs ReCap Pro, Cyclone, RealWorks or Scene: the free ReCap tier imports,
+  views and measures but does not register (Autodesk ReCap product tiers, last verified:
+  2026-12-17; current ReCap Pro 2027).
 * Read the **registration report**: per-link residual, overall mean and max error, overlap, and which links were weak or removed.
 * Acceptance: agree the max residual against the LOA required (section 6) before capture; re-scan or add control where links fail.
 
@@ -68,9 +71,22 @@ CloudCompare -SILENT -O scan.e57 -SS SPATIAL 0.005 -C_EXPORT_FMT LAS -SAVE_CLOUD
 
 `pointcloud_summary.py` flags a missing CRS, a non-metre CRS unit (the horizontal unit
 of a compound WKT), an EPSG code with no unit key (`unit-unknown`: look the code up),
-coordinates more than 10 000 units from the origin and an empty file. It reads LAS and LAZ
-headers, VLRs and LAS 1.4 extended VLRs with the standard library; per-class counts need
-uncompressed LAS. For E57 use `pdal info`.
+coordinates more than 10 000 units from the origin, an empty file, a scale coarser than
+1 mm (`coarse-scale`; pass `--max-scale 0.01` for airborne data), an offset far from the
+data (`offset-far-from-data`) and GeoTIFF keys in point formats 6-10
+(`geotiff-in-pdrf6+`). It reports density as `points_per_m2`, the mean over the bounding
+box (not the point spacing on a surface). `--format issues` writes issues@1. It reads LAS
+and LAZ headers, VLRs and LAS 1.4 extended VLRs with the standard library; per-class
+counts need uncompressed LAS. For E57 use `pdal info`.
+
+**LAS storage rules** (ASPRS LAS 1.4 R15):
+
+* Coordinates are 32-bit integers times the header scale, plus the offset. A scale of
+  0.01 quantises every point to 1 cm, coarser than LOA40/LOA50 needs; ask for 0.001 (mm)
+  for building scans. Put the offset near the data (PDAL `writers.las` with
+  `offset_x=auto`), or large coordinates overflow the integer range on write.
+* Point formats 6-10 must carry the CRS as WKT (and set the WKT bit); GeoTIFF keys there
+  are non-conformant, and some readers ignore them.
 
 * Size: a building can be tens to hundreds of GB raw. Index (RCP/RCS) on local SSD; do not open from a network share.
 * Deliver per-level or per-zone files plus one overview file.
@@ -93,7 +109,9 @@ Deliverable spec checklist:
 ## Units
 
 * E57 is in metres by specification. LAS/LAZ store scaled integers in the unit of the CRS in the header (US State Plane clouds are often in US survey feet), with a scale and offset; read them with `pointcloud_summary.py` or `pdal info --metadata` before linking.
-* Revit internal units are feet; check the insertion and scale on link.
+* Revit internal units are feet; check the insertion and scale on link. Revit links only
+  ReCap RCP/RCS and draws a limited number of points per view (a display density
+  setting), so never judge a cloud's completeness from a Revit view.
 * Scanner software may export in the session's display units (mm, ft) for PTS/XYZ; the file does not say, so record it.
 * General unit checks: `cad-interop`.
 
@@ -106,8 +124,18 @@ Deliverable spec checklist:
 * **Reflections:** glass, mirrors and polished floors create ghost points behind them;
   clean them before anyone models from the cloud.
 * **Thinning the master:** decimate working copies only; a decimated master cannot be undone.
-* **Unknown units:** LAS in State Plane is often in US survey feet, and PTS/XYZ carry no
-  unit at all; read the header or record the unit (see Units).
+* **Centimetre steps in a "millimetre" scan:** the LAS scale is 0.01; the data cannot be
+  recovered, re-export from the registration project at 0.001.
+
+## Limits
+
+* The script reads headers only: it does not check registration, noise or coverage, and
+  it cannot read E57, RCP/RCS or PTS.
+* Per-class counts need uncompressed LAS; LAZ counts need `pdal info --stats`.
+* Accuracy cannot be read from any file: it needs independent checkpoints (section 6).
+* Scanners do not see behind objects, inside walls or above closed ceilings; occluded
+  areas stay empty however long you scan from the same setups.
+* Decimation is irreversible on the file it is applied to.
 
 ## Resources
 

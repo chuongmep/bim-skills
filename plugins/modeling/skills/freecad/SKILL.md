@@ -95,6 +95,16 @@ Choose one per file and say which in the project notes.
 * **Headless and version drift:** `freecadcmd` cannot run GUI-only modules, and the IFC
   exporter module moved between releases; check both for your version.
 
+## Limits
+
+* NativeIFC writes back only what IfcOpenShell can represent for the edited objects:
+  Part booleans and Draft objects added to a NativeIFC file may be stored as faceted
+  geometry, not as parametric walls or extrusions.
+* TechDraw output needs more set-up than Revit or Archicad for a full drawing set; no
+  sheet collections or revision schedules of the same depth.
+* `assets/export_ifc.py` was written for 1.0 and is not tested on 1.1; run it on a copy.
+* Large models (tens of thousands of objects) recompute slowly; split by building or level.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

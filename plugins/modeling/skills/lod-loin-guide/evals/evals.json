@@ -1,0 +1,28 @@
+{
+  "skill_name": "lod-loin-guide",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write a LOIN matrix row set for doors at handover for FM.",
+      "expected_output": "Gives rows with purpose, supplier, receiver, stage, geometry aspects, properties as Pset.Property, documents and an IDS file name; mentions loin_matrix_check.py.",
+      "files": [],
+      "assertions": [
+        "Includes Purpose, Supplier and Receiver columns",
+        "Writes properties as PropertySet.Property",
+        "Names an IDS file for the properties",
+        "Separates geometry into aspects or states which are not required",
+        "Mentions loin_matrix_check.py"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The contract says 'model to LOD 300'. Is that enough?",
+      "expected_output": "Explains LOD per element and stage, LOD spec not binding without an element table, asks for a matrix.",
+      "files": [],
+      "assertions": [
+        "Says LOD applies per element and stage, not to a whole model",
+        "Says the LOD spec obliges nothing without an adopted element table"
+      ]
+    }
+  ]
+}

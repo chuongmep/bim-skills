@@ -1,7 +1,8 @@
 ---
 name: lod-loin-guide
-description: "Explains Level of Development (BIMForum LOD 100-500) and ISO 7817-1 Level of Information Need, and builds element-by-stage LOD/LOIN matrices. Use when the user asks what a LOD number means (350 vs 300, whether 500 is more detail), compares LOD, LOI and LOG, sets geometry, property and document requirements per milestone, or writes a LOD/LOIN matrix for an EIR or BEP. Not for writing the EIR or BEP (eir-air-oir, bep-builder), IDS files (ids-authoring) or scan accuracy LOA (point-cloud-processing)."
+description: "Explains Level of Development (BIMForum LOD 100-500) and ISO 7817-1 Level of Information Need, and builds and checks element-by-stage LOD/LOIN matrices (CSV). Use when the user asks what a LOD number means (350 vs 300, whether 500 is more detail), compares LOD, LOI and LOG, sets geometry, property and document requirements per milestone, or writes a LOD/LOIN matrix for an EIR or BEP. Not for writing the EIR or BEP (eir-air-oir, bep-builder), IDS files (ids-authoring) or scan accuracy LOA (point-cloud-processing)."
 license: MIT
+compatibility: "The matrix check script needs uv and Python 3.10+ (standard library only)."
 ---
 
 # LOD and Level of Information Need
@@ -37,12 +38,30 @@ Define each requirement with:
 * Then the three parts: **geometrical** (detail, dimensionality, location, appearance, parametric behaviour), **alphanumerical** (identification and properties), **documentation** (drawings, datasheets, certificates).
 
 LOIN describes need, not a number; a LOD label is at most a shorthand for its geometry part.
+One LOD number cannot express the five geometry aspects; when the purpose needs them,
+write them as separate columns (for example location ±50 mm, dimensionality 3D,
+appearance not required).
+
+The BIMForum LOD Specification is a reference, not a contract: LOD obliges nobody until
+the contract or BEP adopts it with an element table.
 
 ## 4. Build the matrix
 
 Start from [assets/loin-matrix.csv](assets/loin-matrix.csv): one row per element,
-classification and stage, with LOD, property sets, documents, supplier, receiver, purpose
-and the IDS file that checks it (same columns as `ids-authoring` needs).
+classification and stage, with purpose, supplier, receiver, LOD, the five geometry aspects
+(detail, dimensionality, location, appearance, parametric behaviour; leave blank when not
+needed), property sets, documents and the IDS file that checks it (same columns as
+`ids-authoring` needs). Check the matrix before it goes into the BEP:
+
+```bash
+uv run scripts/loin_matrix_check.py loin-matrix.csv --ids-dir ids/
+```
+
+It flags missing required columns, rows without element, stage, purpose, supplier or
+receiver, properties not written as `PropertySet.Property`, rows with properties but no
+IDS file (or, with `--ids-dir`, an IDS file that does not exist), duplicate
+element/classification/stage rows and LOD cells without a BIMForum value. Exit code 1
+means findings.
 
 1. List elements by classification (rows) and stages or milestones (columns).
 2. Per cell: LOD (geometry), required properties (by property set), required documents, responsible party.
@@ -70,3 +89,13 @@ and the IDS file that checks it (same columns as `ids-authoring` needs).
 * **Higher LOD everywhere is not better:** it costs time and file size with no purpose.
 * **Geometry and information progress separately:** a LOD 200 object may need full FM data, and vice versa.
 * **Regional terms differ;** state which definition the contract uses.
+
+## Limits
+
+* LOD and LOIN say nothing about measured accuracy of existing conditions; that is LOA
+  (`point-cloud-processing`).
+* A matrix only states requirements; whether a model meets them is checked with IDS
+  (`ids-validation`) for data and by review for geometry, which no IDS checks.
+* `loin_matrix_check.py` checks the form of the matrix, not whether a requirement is
+  sensible, nor that property names exist in the IFC schema or the IDS.
+* The BIMForum specification is updated yearly; cite the edition the contract adopts.

@@ -7,8 +7,9 @@ compatibility: "Needs Vectorworks Architect or Landmark."
 
 # Vectorworks (Architect and Landmark)
 
-Tool names and the IFC mapping options change between versions - check the current
-version.
+Current release: Vectorworks 2027 (English edition September 2026); facts below were
+checked in the 2026 help (last verified: 2026-12-17). Tool names and IFC mapping options
+change between versions.
 
 ## Template and structure
 
@@ -53,8 +54,10 @@ version.
 1. In the **Data Manager** (*Tools > Data Manager*), map Vectorworks objects and records to IFC entities and
    property sets; map classes to IFC types where the office standard says so.
 2. Check IFC data on selected objects in the Object Info palette.
-3. Export with *File > Export > Export IFC Project* (IFC2x3 or IFC4, as agreed) with the right stories, georeference and model
-   view; export only the layers and classes needed.
+3. Export with *File > Export > Export IFC Project* (IFC2x3, IFC4 or IFC4x3 in
+   Vectorworks 2026, as agreed) with the right stories, georeference and model view;
+   export only the layers and classes needed. Assigning layers to IFC storeys needs
+   Architect or Landmark.
 4. Before sharing, check the file with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
 
 ## Site and landscape (Landmark)
@@ -69,7 +72,10 @@ version.
 
 ## Collaboration and automation
 
-* **Project Sharing** for multi-user work: check out only what you edit and commit often.
+* **Project Sharing** for multi-user work: one shared project file, a local working
+  file per user. Host it on a shared drive, Vectorworks Cloud or a Project Sharing
+  Server; everyone runs the same Vectorworks version. Check out by layer or object only
+  what you edit, and commit often; checked-out items stay editable offline.
 * Automate with **Marionette** (visual scripting) or **Python** scripts for repeated
   tasks; keep scripts in the office library.
 
@@ -89,6 +95,15 @@ version.
 * **Worksheet edits:** editing a database row cell changes the model.
 * **Georeference after import:** survey or GIS data imported before document
   georeferencing lands at the wrong place.
+
+## Limits
+
+* Project Sharing needs one Vectorworks version for the whole team and is not supported
+  on virtual machines (Vectorworks help).
+* Objects drawn as generic solids carry no IFC meaning until mapped in the Data Manager.
+* Worksheet database rows write back to the model: a worksheet is not a safe read-only
+  report.
+* IFC storey mapping and Landmark site tools depend on the product (Architect, Landmark).
 
 ## Resources
 

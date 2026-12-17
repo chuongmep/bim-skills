@@ -7,6 +7,14 @@ compatibility: "Needs Tekla Structures."
 
 # Tekla Structures
 
+Yearly releases (2025, 2026, ...); facts below are for Tekla Structures 2026 unless a
+version is named. The **subscription** decides what you can do (last verified:
+2026-12-17, help.trimble.com `ts_configurations`): *Diamond* for detailing and production,
+*Graphite* for modelling and design documentation (no numbering of steel or precast
+assemblies; CNC and MIS export only from models numbered in Diamond), *Carbon* for
+viewing and collaboration. Check the subscription before promising drawings, numbering
+or NC files.
+
 ## Set-up
 
 * Use the right **environment and role** (region and company settings). They decide the
@@ -59,14 +67,23 @@ compatibility: "Needs Tekla Structures."
   carry the coordination issues (`bcf-workflow`). Platform set-up: `cde-administration`.
 * Use **IFC** to and from design models: reference the architectural and structural
   design IFC as reference models.
-* IFC export (*File > Export > IFC*):
-  * IFC4 *Reference view* for coordination, *Design transfer view* only when the receiver
-    edits geometry;
+* IFC export (*File > Export > IFC*). Since **Tekla Structures 2026** (released March
+  2026) one *Export IFC* dialog covers IFC2x3, IFC4 and IFC 4.3 (buildingSMART 4.3.2, the
+  `IFC4X3_ADD2` release); earlier versions had separate IFC2x3 and IFC4 dialogs. Last
+  verified: 2026-12-17 against the Tekla 2026 release notes
+  (help.trimble.com/doc/tekla-structures/2026/rel_int_enhanced_ifc_interoperability).
+  * Schema: IFC4 *Reference view* for coordination, *Design transfer view* only when the
+    receiver edits geometry; IFC 4.3 when the receiver asks for it (infrastructure,
+    bridges). Check the receiver can read 4.3 before switching.
+  * Entity mapping: 2026 adds `IfcCovering`, `IfcCurtainWall`, `IfcRampFlight` and
+    `IfcStairFlight`, a choosable entity for rebar, and *None* for assemblies (parts
+    exported without an `IfcElementAssembly`). Older versions map these to
+    `IfcBuildingElementProxy` or plates.
   * property sets from the property set definition files (`.xml`, *Additional property
     sets*), mapping UDAs to `Pset_*` names;
   * *Location by*: model origin, work plane or a named base point; use the same base
     point as `shared-coordinates` on every export.
-  Details: `ifc`, references/export-mapping.md.
+  Mapping rules and checks: `ifc` (its references/export-mapping.md).
 * Use **Organizer** for categories, property reports and model quantity checks before
   issue.
 
@@ -77,15 +94,27 @@ compatibility: "Needs Tekla Structures."
 
 ## Pitfalls
 
-* **Numbering out of step:** number after the clash check and after every fabrication
-  change, or drawings and NC files carry stale marks.
+* **Stale marks on drawings and NC files:** numbering ran before the last clash fix or
+  fabrication change; number again before issue.
 * **False identicals:** parts with one number must match in profile, material, holes and
-  welds; check what the numbering settings compare.
-* **Renumbering issued parts** without a revision breaks shop and site records.
-* **Per-model catalogue additions:** profiles and components added in one model are
-  missing from the next; add them to the firm folder.
-* **Shifting IFC exports:** a different *Location by* per export moves the model; use the
+  welds; numbering compares only what its settings list.
+* **A profile or component missing in the next model:** it was added to one model's
+  catalogue, not to the firm folder.
+* **Model shifts between IFC issues:** a different *Location by* per export; use the
   agreed base point every time.
+
+## Limits
+
+* Model Sharing does not lock objects: two users changing the same object conflict at
+  *Read in*, and one change wins. Agree who models what (by phase or area).
+* Numbering is only as strict as the numbering settings; it does not compare attributes
+  they leave out.
+* Open API plug-ins are built against one version's assemblies; rebuild and test them
+  for each yearly release.
+* IFC 4.3 export needs Tekla Structures 2026 or later; older versions write IFC2x3 or IFC4
+  only.
+* Graphite and Carbon subscriptions cannot number steel or precast assemblies or start
+  production output on their own (see the subscription note above).
 
 ## Resources
 

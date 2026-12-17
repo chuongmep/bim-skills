@@ -50,15 +50,15 @@ Write it into the BEP or the survey brief; most disputes come from an unwritten 
 
 * Idealised: model straight and plumb if the deviation is within the agreed threshold; record where it is not.
 * As-is: follow the cloud (in-place or shape-edited elements) where it matters, for example a leaning wall next to new work.
-* Deviation analysis: compare model against cloud (Revit add-ins, Navisworks, CloudCompare, vendor tools; check current offerings). In CloudCompare: export the model as a mesh (Revit: FBX or OBJ from a 3D view, same coordinates as the cloud), load both, then *Tools > Distances > Cloud/Mesh Dist* (command line: `CloudCompare -SILENT -O cloud.e57 -O model.obj -C2M_DIST`). Produce heat maps by element with the threshold colours agreed.
-
-Example colour bands, tied to the represented LOA in the scope (USIBD LOA Specification v3.1 ranges at 95 %; agree the real ones in the scope):
-
-| Represented LOA | Green | Yellow | Red |
-|---|---|---|---|
-| LOA20 (15-50 mm) | ≤ 15 mm | 15-50 mm | > 50 mm |
-| LOA30 (5-15 mm) | ≤ 5 mm | 5-15 mm | > 15 mm |
-| LOA40 (1-5 mm) | ≤ 1 mm | 1-5 mm | > 5 mm |
+* Deviation analysis (model against cloud, CloudCompare command, colour bands by LOA and
+  `deviation_classes.py`): `as-built-verification` (construction plugin) owns it. Two
+  rules for scan-to-BIM models before you run it:
+  * Export the model mesh (Revit: FBX or OBJ from a 3D view, built in since 2022.1) in the
+    same coordinates as the cloud (shared or internal, matching how the cloud was linked),
+    and check one known point in both before computing distances.
+  * Cloud-to-mesh distance is signed only when mesh normals are consistent; Revit exports
+    can flip normals on some families, so map the absolute distance unless the normals
+    are checked.
 * Elements beyond threshold: fix, or flag with a parameter (for example `Deviation_Note`) and list them in the report.
 
 ## 6. QA and sign-off
@@ -81,6 +81,16 @@ Example colour bands, tied to the represented LOA in the scope (USIBD LOA Specif
   the scan date and cloud file used.
 * **Model treated as the survey:** the cloud stays the reference; the model only meets its
   represented LOA.
+
+## Limits
+
+* What was not scanned cannot be modelled from the cloud: hidden structure, services in
+  walls and above closed ceilings are assumptions and must be flagged as such.
+* A deviation heat map measures visible surfaces only; it says nothing about thickness,
+  material or what is inside an element.
+* Tracing in Revit works on slices of a display-limited cloud (`point-cloud-processing`);
+  fine features can be missed in a dense area at the default density.
+* The model's represented accuracy can never be better than the cloud's measured LOA.
 
 ## Units
 

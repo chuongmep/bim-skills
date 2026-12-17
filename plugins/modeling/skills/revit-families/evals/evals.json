@@ -1,0 +1,27 @@
+{
+  "skill_name": "revit-families",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "My type catalogue Door_Single.txt was saved from Excel in Germany: ';Width##LENGTH##MILLIMETERS;Height##LENGTH##MILLIMETERS' then 'D900;900;2100,5'. Revit shows no types. Why?",
+      "expected_output": "Identifies semicolon delimiter and decimal comma; tells to save comma-separated with decimal points and run catalog_check.py.",
+      "files": [],
+      "assertions": [
+        "Identifies the semicolon delimiter as the cause",
+        "Identifies 2100,5 as a decimal comma",
+        "Gives the corrected header line with commas and an empty first cell",
+        "Recommends running catalog_check.py"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Can a type parameter Width_Total = Width + Frame_Offset work if Frame_Offset is an instance parameter?",
+      "expected_output": "No: a type formula cannot reference an instance parameter; make Width_Total instance or Frame_Offset type.",
+      "files": [],
+      "assertions": [
+        "Says it is not allowed",
+        "Offers making both the same kind (both instance or both type) as the fix"
+      ]
+    }
+  ]
+}

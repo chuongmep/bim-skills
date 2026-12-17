@@ -19,7 +19,9 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
   * `PIPE` (networks);
   * `SHEETS` (production).
 
-  Data shortcuts keep the drawings small and the ownership clear. Use xrefs for
+  Data shortcuts keep the drawings small and the ownership clear. They are read-only
+  references: the consumer cannot edit the object, and a renamed or moved source breaks
+  the path until it is fixed with *Data Shortcuts > Repair Broken References*. Use xrefs for
   background graphics only. On Autodesk Docs, use cloud data shortcuts (Collaboration
   for Civil 3D) instead of a file-server working folder; data for Forma goes through the
   Civil 3D data exchange (public beta in 2026, unverified for later releases).
@@ -36,7 +38,7 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 | Profiles | Existing ground profile from the surface; the design profile with K-values and grades within the criteria |
 | Assemblies | Subassemblies (lanes, kerbs, daylight) with target parameters, kept in a shared tool palette |
 | Corridors | Regions and targets (width, elevation, surface). Use a frequency fine enough for curves. Build the corridor surfaces with boundaries |
-| Sections | Sample lines, then material lists, then cut/fill volumes by average end area. Compare them with a TIN-to-TIN volume surface |
+| Sections | Sample lines, then material lists, then cut/fill volumes by average end area. Average end area errs on curves and with sparse sample lines: treat the TIN-to-TIN volume surface as the reference and explain the difference |
 | Grading | Feature lines and grading groups for platforms and ponds. Check that the slopes close. Civil 3D 2026.1 and later add *Daylight Feature Line* (Tech Preview; still a preview in 2027), which builds the daylight line from grading criteria without a grading group |
 | Pipes | Parts lists, then rules (cover, slope), then the network. Check for interference and the profile view clearances |
 | Drainage | Catchments from the surface (flow paths, time of concentration), then analysis: the integrated drainage tools of Civil 3D 2026.2 and later (catchments, channels, gravity pipes, ponds, underground storage, analysed by InfoDrainage cloud services), or Storm and Sanitary Analysis / InfoDrainage in older releases. Check flows, HGL and pond levels against the design storm the standard requires (last verified: 2026-12-17) |
@@ -51,10 +53,13 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
   ```
 
   It reports the units, coordinate system, surfaces (points, faces, Z range),
-  alignments (length, geometry elements, profiles) and pipe networks. It flags a
-  missing or empty coordinate system, empty surfaces, alignments without a design
-  profile (`ProfAlign`), and zero length. It streams the file and drops each counted
-  surface point, so large surfaces are fine. Exit code 1 means there are findings.
+  alignments (length, geometry elements, profiles) and pipe networks, with lengths and
+  elevations also in metres (`length_m`, `z_range_m`). It flags a missing or empty
+  coordinate system, empty surfaces, alignments without a design profile (`ProfAlign`),
+  zero length, an unknown unit, and `linearUnit="foot"` (`ambiguous-foot`: LandXML has
+  `USSurveyFoot` for survey feet). It streams the file and keeps only counts and the Z
+  range, so memory does not grow with the surface. Exit code 1 means there are findings;
+  `--format issues` writes issues@1.
 * **IFC:** for IFC 4.3 use the IFC 4.3 Extension (Autodesk, May 2023; Civil 3D 2024+)
   and its command `IFCINFRAEXPORT` (`IFCINFRAEXPORTSELECTED` for a selection; unverified
   in Civil 3D 2027: check the command list of your release). It
@@ -78,20 +83,29 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 
 ## Before issue
 
-* Rebuild the surfaces and corridors and resolve any out-of-date data shortcuts.
+* Rebuild the surfaces and corridors and resolve any out-of-date data shortcuts. While
+  editing, keep *Rebuild - Automatic* off on large surfaces and corridors (a
+  multi-million-triangle rebuild stalls every edit) and rebuild once before quantities.
 * Run a design criteria check on the alignments and profiles.
 * Report quantities by material, with their source and date.
 * Purge and audit the production drawings.
 
 ## Pitfalls
 
-* **Points before the coordinate system:** survey imported before `MAPCSASSIGN` has no CRS
-  behind it, so maps, GIS data and LandXML exports do not line up; set the system first.
-* **Surface without a boundary:** the TIN triangulates across concave edges and gaps and
-  inflates volumes; add an outer boundary and a maximum triangle length.
-* **Coarse corridor frequency** cuts corners on curves and in superelevation transitions,
-  and misstates sections and volumes; tighten it there.
-* **Out-of-date data shortcuts:** a drawing keeps the old surface or alignment until the
-  reference is synchronised; resolve every shortcut before issue.
-* **Missing `IfcAlignment`:** `IFCEXPORT` writes alignments only with the 4x1 schema, and
-  the 4.3 extension varies by release; search the file for `IfcAlignment`.
+* **Survey that does not line up with GIS or LandXML:** points were imported before the
+  coordinate system was set.
+* **Inflated volumes:** a surface without an outer boundary or maximum triangle length
+  triangulates across concave edges and gaps.
+* **Sections and volumes wrong on curves:** corridor frequency too coarse on curves and
+  superelevation transitions.
+* **Old surface or alignment in a sheet drawing:** the data shortcut was not synchronised.
+
+## Limits
+
+* LandXML carries geometry (points, surfaces, alignments, profiles, pipes), not corridors,
+  assemblies, styles or labels; the receiver rebuilds the design intent.
+* *Export Civil 3D Drawing* explodes objects: the result has no dynamic behaviour.
+* Which IFC 4.3 entities the Infrastructure extension writes changes per release; check
+  the file, not the documentation.
+* `landxml_summary.py` checks structure and units only: not geometry continuity (gaps
+  between alignment elements), triangle quality or design criteria.
