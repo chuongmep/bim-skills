@@ -18,4 +18,4 @@ Design and presentation: Grasshopper, Rhino.Inside.Revit, computational design, 
 | [area-calculation](skills/area-calculation/SKILL.md) | Gross, net and saleable areas to measurement standards; Revit area schemes; IfcSpace area totals and checks | `area_check.py` |
 | [building-codes](skills/building-codes/SKILL.md) | Code analysis sheets and turning code rules into model checks | – |
 
-Install: `/plugin install bim-design@bim-skills`.
+Install: `/plugin install design@chuongmep-aec-skills`.

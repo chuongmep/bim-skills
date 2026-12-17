@@ -93,7 +93,7 @@ changes and keep the issued versions.
 ## Pitfalls
 
 * The pick radius often governs: a load picked from a truck bay or laydown area further
-  from the crane than its set-down point travels through the larger radius; pass `--pick`.
+  from the crane than its set-down point travels through the larger radius; add `--pick`.
 * A load chart for another jib length, counterweight or reeving is a different crane: copy
   the chart for the exact configuration.
 * One `--density` per run: steel and concrete in the same run get wrong masses; run them

@@ -21,4 +21,4 @@ Model QA/QC and coordination: model health, IDS validation, naming and completen
 * Commands: `/clash-run`, `/qaqc-check`
 * Agents: `bim-auditor`, `clash-coordinator`
 
-Install: `/plugin install bim-coordination@bim-skills`. Roadmap: [docs/catalog.md](../../docs/catalog.md).
+Install: `/plugin install coordination@chuongmep-aec-skills`. Roadmap: [docs/catalog.md](../../docs/catalog.md).

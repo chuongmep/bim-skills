@@ -39,7 +39,7 @@ Which elements become components: the maintainable assets defined in `fm-asset-d
 (§3 there), plus `IfcDoor`, `IfcWindow` and `IfcFurnishingElement`. Pipe, duct and cable
 segments, fittings and ports (`IfcFlowSegment`, `IfcFlowFitting`, `IfcDistributionPort`)
 are never components, even if you pass a parent class. Ask the client's AIR for the exact
-list and pass it with `--component-classes`.
+list and add it with `--component-classes`.
 
 ## Where each field comes from
 

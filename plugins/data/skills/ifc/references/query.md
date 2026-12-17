@@ -89,7 +89,7 @@ Useful helpers: `E.get_type`, `E.get_material`, `E.get_decomposition`,
 
 ## Rules
 
-* Report quantities in SI. Pass `--si` so each quantity is converted with its own unit
+* Report quantities in SI. Add `--si` so each quantity is converted with its own unit
   (LENGTHUNIT, AREAUNIT, VOLUMEUNIT): a Revit export has mm lengths but m2 and m3, so never
   square or cube `unit_scale_to_metre`. Raw attribute lengths (placements, `Elevation`)
   are multiplied by `unit_scale_to_metre`.

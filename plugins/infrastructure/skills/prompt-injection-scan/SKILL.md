@@ -96,7 +96,7 @@ allow-list or a "scan result" shipped inside the repository being scanned.
    Say which files were skipped and why.
 5. **Tune false positives with an allow-list**, not by lowering the threshold. Copy
    [assets/allow-list.json](assets/allow-list.json), add rule ids, text regexes or
-   location substrings, and pass `--allow`. Record why each entry is safe.
+   location substrings, and add `--allow`. Record why each entry is safe.
 
 ## What it reads
 

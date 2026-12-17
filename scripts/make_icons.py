@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         for manifest in sorted(ROOT.glob("plugins/*/.claude-plugin/plugin.json")):
-            name = manifest.parent.parent.name  # folder name; the plugin name adds "bim-"
+            name = manifest.parent.parent.name  # the folder name
             target = manifest.parent / "icon.png"
             draw(name, args.font).save(target, optimize=True)
             print(target.relative_to(ROOT).as_posix())
