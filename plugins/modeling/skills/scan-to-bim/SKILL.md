@@ -1,6 +1,6 @@
 ---
 name: scan-to-bim
-description: "Models existing conditions from point clouds - agreeing scope, LOD and LOA, linking clouds in Revit and Archicad, setting up sections and views to trace, modelling walls, floors, structure and MEP from the cloud, idealised versus as-is tolerances, deviation analysis (cloud versus model heat maps), QA and sign-off, and common pitfalls. Use when the user plans or runs a scan-to-BIM job, writes its scope, models from a point cloud, or checks a model against the scan. Not for registering or cleaning scans (point-cloud-processing) or checking new construction against design (as-built-verification)."
+description: "Models existing conditions from point clouds and checks the model against the scan. Use when the user scopes a scan-to-BIM job (LOD, LOA, idealised or as-is), links a cloud into Revit or Archicad, sets up views for tracing, models walls, structure or MEP from the cloud, runs a deviation heat map (CloudCompare cloud-to-mesh), or signs off a survey model. Not for registering or cleaning scans (point-cloud-processing), LOD matrices for new design (lod-loin-guide) or checking new construction (as-built-verification)."
 license: MIT
 ---
 
@@ -52,7 +52,7 @@ Write it into the BEP or the survey brief; most disputes come from an unwritten 
 * As-is: follow the cloud (in-place or shape-edited elements) where it matters, for example a leaning wall next to new work.
 * Deviation analysis: compare model against cloud (Revit add-ins, Navisworks, CloudCompare, vendor tools; check current offerings). In CloudCompare: export the model as a mesh (Revit: FBX or OBJ from a 3D view, same coordinates as the cloud), load both, then *Tools > Distances > Cloud/Mesh Dist* (command line: `CloudCompare -SILENT -O cloud.e57 -O model.obj -C2M_DIST`). Produce heat maps by element with the threshold colours agreed.
 
-Example colour bands, tied to the represented LOA in the scope (USIBD ranges at 95 %; agree the real ones in the scope):
+Example colour bands, tied to the represented LOA in the scope (USIBD LOA Specification v3.1 ranges at 95 %; agree the real ones in the scope):
 
 | Represented LOA | Green | Yellow | Red |
 |---|---|---|---|

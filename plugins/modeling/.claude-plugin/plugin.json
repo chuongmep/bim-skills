@@ -1,6 +1,6 @@
 {
   "name": "modeling",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Model authoring across tools: Revit (modelling, families, documentation, model health), AutoCAD, Civil 3D, 3ds Max, SketchUp, Archicad, Tekla Structures, Bonsai, Blender, FreeCAD, FormIt, MicroStation/OpenRoads, Allplan, Vectorworks and BricsCAD BIM, plus shared coordinates and CAD/BIM exchange, with DXF and LandXML check scripts.",
   "author": {
     "name": "bim-skills contributors"

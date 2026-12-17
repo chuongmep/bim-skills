@@ -1,6 +1,6 @@
 ---
 name: bonsai-blenderbim
-description: "Guides native IFC authoring and editing in Bonsai (formerly BlenderBIM, the IfcOpenShell add-on for Blender) - installing, opening and saving IFC directly, spatial tree, types and classes, property sets, drawings and sheets, clash, IDS and BCF panels, and scripting Bonsai with Python. Use when the user works in Blender or Bonsai, wants a free/open-source IFC authoring tool, or asks how to do an IFC task in Bonsai. Not for rendering and visualisation in Blender (blender), IfcOpenShell scripts outside Blender (ifc) or FreeCAD's BIM workbench (freecad)."
+description: "Authors and edits IFC natively in Bonsai (formerly BlenderBIM), the free IfcOpenShell add-on for Blender. Use when the user installs Bonsai, opens or fixes an IFC without the original authoring tool, edits classes, types or property sets, makes drawings and sheets, runs IDS, clash or BCF from Bonsai, georeferences a project, or scripts Bonsai in Python. Not for rendering in Blender (blender), IfcOpenShell scripts outside Blender (ifc) or FreeCAD (freecad)."
 license: MIT
 compatibility: "Needs Blender with the Bonsai add-on."
 ---
@@ -13,9 +13,12 @@ the `ifc` skill work inside Bonsai too.
 
 ## Install
 
-Install the Blender version the Bonsai release supports: Bonsai 0.8.5 (April 2026) is
-built for Blender 5.1 and newer; check the version table on the extension page, as an
-older Blender gets an older build or none (last verified: 2026-12). Then *Edit >
+Install the Blender version the Bonsai release supports: Bonsai 0.8.5 (April 2026) needs
+Blender 5.1 or newer, and 0.9.x (alpha in December 2026) is current on the download page;
+current Blender is 5.3, with 5.2 as the LTS. Check the version table on the extension page,
+as an older Blender gets an older build or none (last verified: 2026-12-17). The `ifc`
+skill's scripts are tested with IfcOpenShell 0.8.x; check them before relying on them in
+a Bonsai 0.9 session. Then *Edit >
 Preferences > Get Extensions*, search **Bonsai**, install (from the extensions.blender.org
 repository). For daily builds, add the repository
 `https://raw.githubusercontent.com/IfcOpenShell/bonsai_unstable_repo/main/index.json`

@@ -1,6 +1,6 @@
 ---
 name: civil3d
-description: "Models civil and site works in Autodesk Civil 3D - drawing set-up and coordinate system, points and description keys, surfaces (TIN from points, breaklines, boundaries), alignments, profiles and assemblies, corridors and sections, grading and feature lines, gravity and pressure pipe networks, data shortcuts between drawings, quantity takeoff, and exchange through LandXML, IFC and DWG - with a LandXML check script. Use when the user designs roads, site grading, drainage or utilities in Civil 3D, structures a Civil 3D project, or exchanges civil data with other tools. Not for IFC 4.3 rules (ifc-infrastructure in civil), road design criteria and earthworks method (alignment-corridor, earthworks), Civil 3D API code (civil3d-api) or plain drafting (autocad)."
+description: "Models roads, site grading, drainage and utilities in Autodesk Civil 3D, with a LandXML check script. Use when the user builds surfaces from survey, sets the coordinate system or data shortcuts, creates alignments, profiles, assemblies and corridors, grades with feature lines, lays out pipe networks, computes cut and fill, or exchanges Civil 3D data through LandXML, IFC 4.3 or DWG. Not for road design criteria and earthworks method (alignment-corridor, earthworks), IFC 4.3 schema rules (ifc-infrastructure), Civil 3D API code (civil3d-api) or plain drafting (autocad)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Modelling steps need Autodesk Civil 3D; the script reads LandXML files without it."
 ---
@@ -37,9 +37,9 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 | Assemblies | Subassemblies (lanes, kerbs, daylight) with target parameters, kept in a shared tool palette |
 | Corridors | Regions and targets (width, elevation, surface). Use a frequency fine enough for curves. Build the corridor surfaces with boundaries |
 | Sections | Sample lines, then material lists, then cut/fill volumes by average end area. Compare them with a TIN-to-TIN volume surface |
-| Grading | Feature lines and grading groups for platforms and ponds. Check that the slopes close. Civil 3D 2027 adds *Daylight Feature Line* (Tech Preview), which builds the daylight line from grading criteria without a grading group |
+| Grading | Feature lines and grading groups for platforms and ponds. Check that the slopes close. Civil 3D 2026.1 and later add *Daylight Feature Line* (Tech Preview; still a preview in 2027), which builds the daylight line from grading criteria without a grading group |
 | Pipes | Parts lists, then rules (cover, slope), then the network. Check for interference and the profile view clearances |
-| Drainage | Catchments from the surface (flow paths, time of concentration), then analysis: the integrated drainage tools of Civil 3D 2027+ (catchments, channels, gravity pipes, ponds, underground storage, analysed by InfoDrainage cloud services), or Storm and Sanitary Analysis / InfoDrainage in older releases. Check flows, HGL and pond levels against the design storm the standard requires (last verified: 2026-12) |
+| Drainage | Catchments from the surface (flow paths, time of concentration), then analysis: the integrated drainage tools of Civil 3D 2026.2 and later (catchments, channels, gravity pipes, ponds, underground storage, analysed by InfoDrainage cloud services), or Storm and Sanitary Analysis / InfoDrainage in older releases. Check flows, HGL and pond levels against the design storm the standard requires (last verified: 2026-12-17) |
 
 ## Exchange and check
 
@@ -56,7 +56,8 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
   profile (`ProfAlign`), and zero length. It streams the file and drops each counted
   surface point, so large surfaces are fine. Exit code 1 means there are findings.
 * **IFC:** for IFC 4.3 use the IFC 4.3 Extension (Autodesk, May 2023; Civil 3D 2024+)
-  and its command `IFCINFRAEXPORT` (`IFCINFRAEXPORTSELECTED` for a selection). It
+  and its command `IFCINFRAEXPORT` (`IFCINFRAEXPORTSELECTED` for a selection; unverified
+  in Civil 3D 2027: check the command list of your release). It
   writes corridors, pipe networks, bridges and other objects. The older `IFCEXPORT`
   writes IFC2x3 or IFC4x1, with alignments only when the schema is set to 4x1. What the
   extension writes for alignments depends on the release, so check that `IfcAlignment` is

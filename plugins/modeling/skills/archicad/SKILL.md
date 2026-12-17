@@ -1,6 +1,6 @@
 ---
 name: archicad
-description: "Models and documents in Graphisoft Archicad to a BIM standard - template and attributes (layers and layer combinations, building materials with intersection priority, composites, complex profiles, pens and line types), stories and reference lines, Teamwork, renovation filters, graphic overrides and model view options, classifications and properties, GDL objects, and IFC export with translators. Use when the user models, documents or sets up a project in Archicad, writes or fixes a GDL object, or exports Archicad models to IFC for coordination. Not for Revit (revit-modeling) or IFC checks after export (model-health-check, ids-validation)."
+description: "Models, documents and exports projects in Graphisoft Archicad. Use when the user sets up an Archicad template or attributes (layer combinations, building materials, intersection priority), works with Teamwork, renovation filters or Design Options, writes a GDL object, scripts Archicad through the JSON API or Tapir, or exports IFC with translators and georeferencing. Not for Revit (revit-modeling), Vectorworks (vectorworks) or IFC checks after export (model-health-check, ids-validation)."
 license: MIT
 compatibility: "Needs Graphisoft Archicad."
 ---
@@ -61,8 +61,9 @@ compatibility: "Needs Graphisoft Archicad."
    coordination and handover, *Design Transfer View* only when the receiver must edit
    geometry. Do not use the default for everything. IFC4.3 export (Archicad 29+) is
    schema-valid but still uses IFC4 type mapping and cannot write IfcBridge or
-   IfcTunnel; for building coordination keep IFC4 Reference View unless the receiver
-   needs 4.3 (last verified: 2026-12).
+   IfcTunnel (Archicad 30, October 2026, reads more IFC 4.3 entities on import; check its
+   export before relying on it); for building coordination keep IFC4 Reference View
+   unless the receiver needs 4.3 (last verified: 2026-12-17).
 2. Map classifications to IFC entities (*Type Mapping for Export*) and properties to
    property sets (*Property Mapping for Export*; custom IFC properties in *IFC Scheme
    Setup*). Details: `ifc`, references/export-mapping.md.
@@ -99,8 +100,8 @@ compatibility: "Needs Graphisoft Archicad."
   ```
 
   Written against the documented JSON API, not run against a live Archicad here.
-* For larger scripts use `multiconn_archicad` (Python 3.12+), the official typed client
-  for both Tapir and official commands.
+* For larger scripts use `multiconn_archicad`, a community-maintained typed
+  client (not from Graphisoft; Python 3.12-3.14) for both Tapir and official commands.
 * Read before you write: run commands that delete or change with `"dryRun": true` first,
   check `wouldDelete` / `wouldChange`, then run for real on a copy of the project.
 * AI assistants: the Tapir MCP server lets an agent call the commands directly; the

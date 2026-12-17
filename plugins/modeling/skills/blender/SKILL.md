@@ -1,6 +1,6 @@
 ---
 name: blender
-description: "Uses Blender for AEC visualisation and general modelling outside the BIM add-on - importing FBX, OBJ, glTF and IFC-derived meshes (units, scale, origin, normals), collections and naming, linking versus appending, modifiers, Principled BSDF materials and PBR textures, Cycles versus Eevee, architectural cameras, rendering output and walkthrough animation. Use when the user brings a Revit, Archicad, SketchUp or IFC model into Blender for renders, cleans imported geometry, sets up materials or cameras, or animates a walkthrough. Not for native IFC/BIM authoring in Blender (bonsai-blenderbim) or renderer settings in depth (render-engines)."
+description: "Uses Blender for AEC visualisation of models from Revit, Archicad, SketchUp or IFC. Use when the user imports FBX, OBJ, glTF or IFC-derived meshes into Blender and gets the wrong scale, flipped normals or bad shading, links or appends a building, sets up PBR materials or architectural cameras, picks Cycles or Eevee, or animates a walkthrough. Not for native IFC editing in Blender (bonsai-blenderbim) or renderer settings in depth (render-engines)."
 license: MIT
 compatibility: "Needs Blender."
 ---

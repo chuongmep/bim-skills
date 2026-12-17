@@ -1,6 +1,6 @@
 ---
 name: point-cloud-processing
-description: "Registers and prepares laser scan and photogrammetry point clouds for design use - scanner types (terrestrial, mobile/SLAM, photogrammetry, drone LiDAR), registration with targets, cloud-to-cloud and control points, error reports and acceptance, georeferencing to survey control, cleaning, segmentation and classification, decimation, formats (E57, LAS/LAZ, RCP/RCS, PTS/XYZ), PDAL and CloudCompare commands, a LAS/LAZ header check script, tools, file sizes and indexing, accuracy versus precision, and a deliverable spec with USIBD LOA levels. Use when the user plans a scan survey, registers or cleans scans, checks a registration report, picks a point cloud format, or writes a scan deliverable spec. Not for modelling from the cloud (scan-to-bim)."
+description: "Plans, registers, cleans and delivers laser scan and photogrammetry point clouds, with a LAS/LAZ header check script and PDAL and CloudCompare commands. Use when the user plans a scan survey (TLS, SLAM, drone), reads a registration report, georeferences or decimates a cloud, removes noise, picks a format (E57, LAS/LAZ, RCP), or writes a scan deliverable spec with USIBD LOA. Not for modelling from the cloud or deviation heat maps (scan-to-bim) or checking new construction (as-built-verification)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -78,7 +78,7 @@ uncompressed LAS. For E57 use `pdal info`.
 ## 6. Accuracy and the deliverable spec
 
 * **Accuracy** = closeness to true position (proved against control). **Precision** = repeatability, point noise. A tight-looking cloud can still be wrong by centimetres.
-* Specify LOA per element group using the USIBD Level of Accuracy specification (check current version), separately for **measured** (the cloud) and **represented** (the model) accuracy.
+* Specify LOA per element group using the USIBD Level of Accuracy (LOA) Specification (v3.1, January 2025; last verified: 2026-12-17), separately for **measured** (the cloud) and **represented** (the model) accuracy.
 
 Deliverable spec checklist:
 
