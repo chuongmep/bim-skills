@@ -864,3 +864,136 @@ def test_list_issues_format(sample_ifc: Path, capsys: pytest.CaptureFixture[str]
     issue = report["issues"][0]
     assert issue["category"] == "classification" and len(issue["data"]["key"]) == 12
     assert issue["elements"][0]["guid"]
+
+
+# --- eir-air-oir: eir_req_check.py -------------------------------------------------------
+
+eir_check = load_script(f"{SKILLS}/eir-air-oir/scripts/eir_req_check.py")
+EIR_HEADER = "requirement_id,stage,element_group,spec,threshold,check_method,accepted_by\n"
+
+
+def test_eir_check_clean_csv(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "project.ids").write_text("<ids/>", encoding="utf-8")
+    path = tmp_path / "eir.csv"
+    path.write_text(
+        EIR_HEADER
+        + "EIR-A01,3,All containers,naming-config.json,100 %,naming check,Client IM\n"
+        + "EIR-A02,3,Walls,project.ids,100 %,IDS validation,Client IM\n"
+        + "EIR-A03,3,All models,clash matrix,<= 25 mm,clash detection,Lead IM\n",
+        encoding="utf-8",
+    )
+    assert eir_check.main([str(path)]) == 0
+    assert "3 requirement(s), 0 issue(s)" in capsys.readouterr().out
+
+
+def test_eir_check_finds_unmeasurable_rows(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "eir.csv"
+    path.write_text(
+        EIR_HEADER
+        + "EIR-A01,3,Walls,missing.ids,100 %,IDS validation,Client IM\n"  # IDS file absent
+        + "EIR-A01,3,Doors,,minimal clashes,clash detection,\n"  # duplicate, vague, no acceptor
+        + "REQ 4,,Model,,95 %,eyeballing,Client IM\n",  # bad ID, no stage, unknown method
+        encoding="utf-8",
+    )
+    assert eir_check.main([str(path), "--format", "issues"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    titles = {i["title"] for i in report["issues"]}
+    for expected in (
+        "IDS file not found: EIR-A01",
+        "Duplicate requirement_id: EIR-A01",
+        "Threshold not measurable: EIR-A01",
+        "Missing accepted_by: EIR-A01",
+        "Unexpected ID format: REQ 4",
+        "Missing stage: REQ 4",
+        "Unknown check method: REQ 4",
+    ):
+        assert expected in titles, titles
+    assert all(len(i["data"]["key"]) == 12 for i in report["issues"])
+
+
+def test_eir_check_input_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    bad = tmp_path / "bad.csv"
+    bad.write_text("requirement_id,stage\nEIR-A01,3\n", encoding="utf-8")
+    assert eir_check.main([str(bad)]) == 2
+    assert eir_check.main([str(tmp_path / "none.csv")]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+# --- bep-builder: bep_check.py -----------------------------------------------------------
+
+bep_check = load_script(f"{SKILLS}/bep-builder/scripts/bep_check.py")
+NAMING_CONFIG = ROOT / SKILLS / "naming-convention/assets/naming-config.json"
+
+GOOD_POST_BEP = """# BIM Execution Plan (post-appointment)
+
+## 2. Information management roles and contacts
+
+| Role | Name | Organisation | Authority | Contact |
+|---|---|---|---|---|
+| Delivery team information manager | A. Person | Org | Authorization | a.person@example.com |
+
+### 3.2 Federation strategy and information container breakdown
+
+| Volume / system code | Description | Model container | Owner task team |
+|---|---|---|---|
+| ZZ | Whole building | PRJ1-ABC-ZZ-ZZ-M3-A-0001 | ARC |
+
+## Appendix A - EIR compliance matrix
+
+| EIR clause | Requirement (summary) | BEP section | Compliance | Comment |
+|---|---|---|---|---|
+| EIR-A01 | Names conform | 4 | Yes | |
+| EIR-A02 | IDS passes | 5.2 | Yes | |
+"""
+
+
+def _eir_csv(path: Path) -> Path:
+    path.write_text(
+        EIR_HEADER + "EIR-A01,3,All,n.json,100 %,naming,IM\nEIR-A02,3,All,p.ids,100 %,ids,IM\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_bep_check_clean_post_bep(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    bep = tmp_path / "bep.md"
+    bep.write_text(GOOD_POST_BEP, encoding="utf-8")
+    args = [str(bep), "--eir-csv", str(_eir_csv(tmp_path / "eir.csv")), "--naming-config", str(NAMING_CONFIG)]
+    assert bep_check.main(args) == 0
+    assert "post-appointment BEP bep.md: 0 gap(s)" in capsys.readouterr().out
+
+
+def test_bep_check_finds_gaps(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    text = (
+        GOOD_POST_BEP.replace("A. Person", "TBC")
+        .replace("a.person@example.com", "{{email}}")
+        .replace("| ZZ |", "| VOL1 |")
+        .replace("| EIR-A02 |", "| EIR-A20 |")
+    )
+    bep = tmp_path / "bep.md"
+    bep.write_text(text, encoding="utf-8")
+    args = [str(bep), "--eir-csv", str(_eir_csv(tmp_path / "eir.csv")), "--naming-config", str(NAMING_CONFIG)]
+    assert bep_check.main([*args, "--format", "issues"]) == 1
+    titles = {i["title"] for i in json.loads(capsys.readouterr().out)["issues"]}
+    for expected in (
+        "Unfilled placeholder {{email}}",
+        "1 TBC item(s)",
+        "No named person: Delivery team information manager",
+        "No e-mail contact: Delivery team information manager",
+        "EIR requirement not answered: EIR-A02",
+        "Federation code not in the naming convention: VOL1",
+    ):
+        assert expected in titles, titles
+
+
+def test_bep_check_pre_template_and_type_detection(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    template = ROOT / SKILLS / "bep-builder/assets/bep-pre-appointment.md"
+    assert bep_check.main([str(template)]) == 1  # the template is all placeholders
+    assert "pre-appointment BEP" in capsys.readouterr().out
+    untitled = tmp_path / "x.md"
+    untitled.write_text("# Plan\n", encoding="utf-8")
+    assert bep_check.main([str(untitled)]) == 2
+    assert bep_check.main([str(untitled), "--type", "pre"]) == 0
+    capsys.readouterr()

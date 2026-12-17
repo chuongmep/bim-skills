@@ -21,7 +21,7 @@
 
 | ID | Stage / milestone | Element group (classification) | Geometry | Alphanumeric information | Documentation | Machine-checkable spec |
 |---|---|---|---|---|---|---|
-| EIR-L01 | {{stage 3}} | {{walls EF_25_10}} | {{detail: low; dimensionality: 3D; location: absolute; appearance: symbolic}} | {{IsExternal, LoadBearing, FireRating}} | {{wall type schedule}} | {{project.ids / spec "Walls stage 3"}} |
+| EIR-L01 | {{stage 3}} | {{walls EF_25_10}} | {{detail: low; dimensionality: 3D; location: absolute; appearance: symbolic; parametric behaviour: none}} | {{IsExternal, LoadBearing, FireRating}} | {{wall type schedule}} | {{project.ids / spec "Walls stage 3"}} |
 
 ### 1.3 Acceptance criteria
 
@@ -36,7 +36,7 @@
 
 | Milestone | Date | Information to be delivered | Status code |
 |---|---|---|---|
-| {{stage 2 end}} | {{date}} | {{federated model, drawings, cost plan}} | {{S4 -> A2}} |
+| {{stage end}} | {{date}} | {{federated model, drawings, cost plan}} | {{S4 -> A<n>}} |
 
 ## 3. Management requirements
 
@@ -45,7 +45,8 @@
 * CDE to be used: {{platform provided by appointing party / delivery team}}, states and
   approval workflow: {{...}}
 * Coordination and issue management: {{BCF 3.0, meeting cadence}}
-* Security requirements (ISO 19650-5): {{...}}
+* Security requirements (ISO 19650-5): {{triage outcome; security management plan reference or "not required"; access restrictions per container}}
+* Information protocol (appointment document, legal input needed): {{licences and permitted use, liability for reliance, confidentiality, intellectual property}}
 * Health and safety information (ISO 19650-6): {{...}}
 
 ## 4. Reference information and shared resources
@@ -65,11 +66,11 @@ Provided by the appointing party with the invitation to tender (ISO 19650-2, 5.1
 
 | Topic | Requirement |
 |---|---|
-| Exchange formats | {{IFC 4.3 ADD2 (ISO 16739-1:2024) or IFC 4 ADD2 TC1 Reference View; BCF 3.0; COBie; PDF}} |
+| Exchange formats | {{IFC 4 ADD2 TC1 Reference View (buildings) or IFC 4.3 ADD2, ISO 16739-1:2024 (infrastructure), with the IDS file; BCF 3.0; COBie; PDF}} |
 | Native formats | {{if required, with software version and reason}} |
 | Coordinates | {{CRS, project origin, survey point}} |
 | Units | {{SI, mm}} |
-| Classification | {{Uniclass 2015 tables ...}} |
+| Classification | {{Uniclass release date and table versions, e.g. Pr v1.44 ...}} |
 | Naming | {{national annex / project standard}} |
 
 ## 6. Tender response requirements
