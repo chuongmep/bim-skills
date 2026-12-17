@@ -388,9 +388,6 @@ def test_xer_original_duration_calendars_and_progress_metrics(
     assert r["high-duration"]["count"] == 1 and r["high-duration"]["examples"] == ["A2 Long task"]
     assert r["out-of-sequence"]["count"] == 1 and "A3" in r["out-of-sequence"]["examples"][0]
     assert r["dangling"]["count"] == 1 and r["dangling"]["examples"] == ["A4 Dangling finish"]
-    # planned to finish by 2027-03-01: M1, A1, A5; A1 not finished and A5 finished late
-    assert r["missed-tasks"]["count"] == 2 and r["missed-tasks"]["of"] == 3
-    assert r["bei"]["value"] == round(2 / 3, 2) and not r["bei"]["pass"]
 
 
 def test_xer_multi_project_needs_a_choice(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -437,6 +434,7 @@ def test_msp_reads_total_slack_dates_and_baseline(tmp_path: Path, capsys: pytest
     # Design is forecast to finish before the status date without an actual finish
     assert r["invalid-dates"]["examples"] == ["2 Design"]
     assert r["missed-tasks"]["count"] == 1 and r["bei"]["value"] == 0.5
+    assert r["bei"]["unit"] == "ratio" and r["bei"]["count"] == 1 and r["bei"]["of"] == 2
 
 
 def test_msp_lag_formats_and_baseline_duration(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -484,6 +482,120 @@ def test_help_and_bad_hours(tmp_path: Path) -> None:
     f = tmp_path / "x.xer"
     f.write_text(xer(GOOD_TASKS, GOOD_PREDS), encoding="cp1252")
     assert check.main([str(f), "--hours-per-day", "0"]) == 2
+
+
+def baseline_xer(tmp_path: Path) -> Path:
+    """Baseline of progress_xer: nothing started, early finish = baseline finish."""
+    finishes = {
+        "M1": "2027-01-04 08:00",
+        "A1": "2027-02-20 17:00",
+        "A2": "2027-03-10 17:00",
+        "A3": "2027-03-05 17:00",
+        "A4": "2027-02-25 17:00",  # due before the data date, not started in the update
+        "A5": "2027-02-01 17:00",
+        "M2": "2027-03-10 17:00",
+    }
+    tasks = [
+        (i, 1, 1, code, code, "TT_Task", "TK_NotStart", 8, 8, 0, "", "", "", end, end)
+        for i, (code, end) in enumerate(finishes.items(), 1)
+    ]
+    f = tmp_path / "baseline.xer"
+    f.write_text(
+        xer_tables(
+            {
+                "PROJECT": (
+                    ["proj_id", "proj_short_name", "last_recalc_date"],
+                    [(1, "DEMO", "2027-01-04 08:00")],
+                ),
+                "TASK": (TASK_F, tasks),
+            }
+        ),
+        encoding="cp1252",
+    )
+    return f
+
+
+def test_xer_without_baseline_skips_bei(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # P6 Planned Finish follows the early finish of not-started work, so it is never "due":
+    # BEI and missed tasks from target_end_date would be inflated; skip them and warn.
+    check.main([str(progress_xer(tmp_path)), "--format", "json"])
+    captured = capsys.readouterr()
+    r = {m["metric"]: m for m in json.loads(captured.out)["metrics"]}
+    assert "bei" not in r and "missed-tasks" not in r
+    assert "--baseline" in captured.err
+
+
+def test_xer_with_baseline_counts_not_started_due_work(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    r = run_json([str(progress_xer(tmp_path)), "--baseline", str(baseline_xer(tmp_path))], capsys)
+    # due by 2027-03-01: M1, A1, A4, A5; done: M1, A5; missed: A1, A4 (not finished), A5 (late)
+    assert r["missed-tasks"]["count"] == 3 and r["missed-tasks"]["of"] == 4
+    assert "A4 Dangling finish" in r["missed-tasks"]["examples"]
+    assert r["bei"]["value"] == 0.5 and r["bei"]["unit"] == "ratio" and not r["bei"]["pass"]
+    assert check.main([str(progress_xer(tmp_path)), "--baseline", str(tmp_path / "none.xer")]) == 2
+
+
+def test_bei_table_shows_a_ratio_not_percent(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = tmp_path / "progress.xml"
+    f.write_text(MSP_PROGRESS, encoding="utf-8")
+    check.main([str(f)])
+    line = next(x for x in capsys.readouterr().out.splitlines() if " bei " in x)
+    assert "0.5 (" in line and "%" not in line
+
+
+def test_relationship_metrics_skip_completed_successors(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    r = run_json([str(progress_xer(tmp_path))], capsys)
+    # 8 relationships, one into the completed A5: DCMA counts the other 7
+    assert r["lags"]["of"] == 7 and r["relationship-types"]["of"] == 7
+    assert r["out-of-sequence"]["of"] == 8
+
+
+def test_issues_and_csv_output(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = progress_xer(tmp_path)
+    assert check.main([str(f), "--format", "issues"]) == 1
+    first = json.loads(capsys.readouterr().out)
+    check.main([str(f), "--format", "issues"])
+    second = json.loads(capsys.readouterr().out)
+    assert first["schema"] == "bim-skills/issues@1"
+    keys = [i["data"]["key"] for i in first["issues"]]
+    assert keys == [i["data"]["key"] for i in second["issues"]] and len(set(keys)) == len(keys)
+    oos = [i for i in first["issues"] if i["data"]["metric"] == "out-of-sequence"]
+    assert len(oos) == 1 and oos[0]["severity"] == "major" and oos[0]["data"]["activity"] == "A1->A3"
+    check.main([str(f), "--format", "csv", "--all-examples"])
+    rows = capsys.readouterr().out.splitlines()
+    assert rows[0].startswith("metric,pass,value") and any(r.startswith("high-duration,False") for r in rows)
+
+
+def test_all_examples_lifts_the_cap(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    tasks = [
+        (i, 1, f"X{i}", f"Orphan {i}", "TT_Task", "TK_NotStart", 8, 0, "", "", "", "", "")
+        for i in range(10, 18)
+    ]
+    f = tmp_path / "orphans.xer"
+    f.write_text(xer([*GOOD_TASKS, *tasks], GOOD_PREDS), encoding="cp1252")
+    assert len(run_json([str(f)], capsys)["missing-logic"]["examples"]) == 5
+    assert len(run_json([str(f), "--all-examples"], capsys)["missing-logic"]["examples"]) == 8
+
+
+def test_text_encodings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    text = xer(GOOD_TASKS, GOOD_PREDS).replace("Excavation", "Excavaci\u00f3n")
+    f16 = tmp_path / "u16.xer"
+    f16.write_text(text, encoding="utf-16")
+    assert check.main([str(f16), "--format", "json"]) == 0
+    capsys.readouterr()
+    bad = tmp_path / "bad.xer"
+    bad.write_bytes(text.encode("cp1252") + b"\x81\x8d")
+    assert check.main([str(bad)]) == 2
+
+
+def test_help_is_not_truncated(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        check.main(["--help"])
+    out = " ".join(capsys.readouterr().out.split())
+    assert "against DCMA 14-point style metrics" in out and "--baseline" in out
 
 
 # --- scheduling-tools: schedule_compare ------------------------------------------------
@@ -564,3 +676,324 @@ def test_compare_duplicate_names_are_not_paired(tmp_path: Path, capsys: pytest.C
     assert r["unmatched_duplicates"] == ["Design"]
     assert r["only_in_source"] == [] and r["only_in_target"] == []
     assert "1 name(s) used more than once in the source" in captured.err
+
+
+def test_compare_relationship_pairs_with_equal_counts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # same number and type of links, but one link moved: counts agree, the pair diff does not
+    source = tmp_path / "s.xer"
+    source.write_text(xer(GOOD_TASKS, GOOD_PREDS), encoding="cp1252")
+    target = tmp_path / "t.xer"
+    target.write_text(
+        xer(GOOD_TASKS, [(1, 2, 1, "PR_FS", 0), (2, 3, 2, "PR_FS", 0), (3, 4, 2, "PR_FS", 0)]), "cp1252"
+    )
+    assert compare.main([str(source), str(target), "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    assert "relationships" not in r["totals_differ"] and "relationship_types" not in r["totals_differ"]
+    assert r["relationships_removed"] == ["A200 -> M200 FS +0d"]
+    assert r["relationships_added"] == ["A100 -> M200 FS +0d"]
+
+
+def test_compare_update_mode_ignores_expected_date_moves(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    upd6 = tmp_path / "upd06.xer"
+    upd6.write_text(xer(GOOD_TASKS, GOOD_PREDS), encoding="cp1252")
+    moved = [list(t) for t in GOOD_TASKS]
+    moved[2][7] = -16  # Foundations: float 0 -> -2 days, finish slips
+    moved[2][12] = moved[3][11] = moved[3][12] = "2027-02-23 17:00"
+    upd7 = tmp_path / "upd07.xer"
+    upd7.write_text(xer([tuple(t) for t in moved], GOOD_PREDS, data_date="2027-03-01 08:00"), "cp1252")
+    assert compare.main([str(upd6), str(upd7)]) == 1  # conversion mode: dates differ
+    capsys.readouterr()
+    assert compare.main([str(upd6), str(upd7), "--mode", "update", "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["totals_differ"] == [] and r["finish_movement_days"] == 4.0
+    assert [d["key"] for d in r["differences"]] == ["A200", "M200"]
+    # logic change in update mode is a difference
+    upd8 = tmp_path / "upd08.xer"
+    upd8.write_text(xer(GOOD_TASKS, GOOD_PREDS[:2]), "cp1252")
+    assert compare.main([str(upd6), str(upd8), "--mode", "update"]) == 1
+    out = capsys.readouterr().out
+    assert "relationships removed: 1" in out and "{" not in out  # no Python dicts in the table
+
+
+def test_compare_critical_set_and_calendars(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    a = progress_xer(tmp_path)
+    text = a.read_text(encoding="cp1252").replace("5d10h\t10", "5d10h\t9")
+    text = text.replace(
+        "Dangling finish\tTT_Task\tTK_NotStart\t40\t40\t0",
+        "Dangling finish\tTT_Task\tTK_NotStart\t40\t40\t80",
+    )
+    b = tmp_path / "b.xer"
+    b.write_text(text, encoding="cp1252")
+    compare.main([str(a), str(b), "--format", "json"])
+    r = json.loads(capsys.readouterr().out)
+    assert "calendars" in r["totals_differ"]
+    assert "5d10h (10 h/d)" in r["source"]["calendars"] and "5d10h (9 h/d)" in r["target"]["calendars"]
+    assert r["critical_left"] == ["A4"] and r["critical_joined"] == []
+
+
+# --- scheduling-fundamentals: cpm_calc ------------------------------------------------
+
+cpm = load_script("plugins/planning/skills/scheduling-fundamentals/scripts/cpm_calc.py")
+
+
+def cpm_xer(tmp_path: Path, preds: list[tuple]) -> Path:
+    """A (5 d) -> B (10 d) -> M (finish); C (3 d) off A with float; D linked SS only into M."""
+    rows = [
+        (1, 1, 1, "A", "Excavate", "TT_Task", "TK_NotStart", 40, 40, 0, "", "", "", "", ""),
+        (2, 1, 1, "B", "Foundations", "TT_Task", "TK_NotStart", 80, 80, 0, "", "", "", "", ""),
+        (3, 1, 1, "C", "Drainage", "TT_Task", "TK_NotStart", 24, 24, 0, "", "", "", "", ""),
+        (4, 1, 1, "D", "Dangling", "TT_Task", "TK_NotStart", 16, 16, 0, "", "", "", "", ""),
+        (5, 1, 1, "M", "Finish", "TT_FinMile", "TK_NotStart", 0, 0, 0, "", "", "", "", ""),
+        (6, 1, 1, "L", "Supervision", "TT_LOE", "TK_NotStart", 400, 400, 0, "", "", "", "", ""),
+    ]
+    f = tmp_path / "cpm.xer"
+    f.write_text(
+        xer_tables(
+            {
+                "PROJECT": (
+                    ["proj_id", "proj_short_name", "last_recalc_date"],
+                    [(1, "DEMO", "2027-03-01 08:00")],
+                ),
+                "CALENDAR": (["clndr_id", "clndr_name", "day_hr_cnt"], [(1, "5d8h", 8)]),
+                "TASK": (TASK_F, rows),
+                "TASKPRED": (PRED_F, preds),
+            }
+        ),
+        encoding="cp1252",
+    )
+    return f
+
+
+CPM_PREDS = [
+    (1, 2, 1, "PR_FS", 0),
+    (2, 5, 2, "PR_FS", 0),
+    (3, 3, 1, "PR_FS", 0),
+    (4, 5, 3, "PR_FS", 0),
+    (5, 4, 1, "PR_FS", 0),
+    (6, 5, 4, "PR_SS", 0),  # D's finish drives nothing
+    (7, 6, 1, "PR_SS", 0),  # LOE: dropped
+]
+
+
+def test_cpm_driving_path_and_float(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cpm.main([str(cpm_xer(tmp_path, CPM_PREDS)), "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["finish_workdays"] == 15 and r["finish_activity"] == "M"
+    assert [p["code"] for p in r["driving_path"]] == ["A", "B", "M"]
+    assert r["zero_float"] == ["A", "B", "M"]
+    assert r["finish_date_approx"] == "2027-03-22"  # 15 working days after Mon 1 Mar
+
+
+def test_cpm_critical_path_test(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = cpm_xer(tmp_path, CPM_PREDS)
+    assert cpm.main([str(f), "--delay", "B=5", "--delay", "C=10", "--format", "json"]) == 0
+    tests = {t["activity"]: t for t in json.loads(capsys.readouterr().out)["critical_path_tests"]}
+    assert tests["B"]["finish_moved_days"] == 5 and tests["B"]["pass"]
+    assert tests["C"]["total_float_days"] == 7 and tests["C"]["finish_moved_days"] == 3
+    # D has float 10 by the backward pass, but its duration drives nothing: delaying it
+    # never moves the finish; with 20 days the test expects 10 and fails
+    assert cpm.main([str(f), "--delay", "D=20"]) == 1
+    assert "FAIL" in capsys.readouterr().out
+
+
+def test_cpm_loop_and_bad_args(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    looped = cpm_xer(tmp_path, [*CPM_PREDS, (8, 1, 2, "PR_FS", 0)])
+    assert cpm.main([str(looped)]) == 2
+    assert "logic loop" in capsys.readouterr().err
+    f = cpm_xer(tmp_path, CPM_PREDS)
+    assert cpm.main([str(f), "--delay", "B"]) == 2
+    assert cpm.main([str(f), "--delay", "ZZ=3"]) == 2
+    assert cpm.main([str(tmp_path / "none.xer")]) == 2
+
+
+def test_cpm_mspdi(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = tmp_path / "p.xml"
+    f.write_text(MSP_PROGRESS, encoding="utf-8")
+    assert cpm.main([str(f), "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["finish_workdays"] == 20 and [p["code"] for p in r["driving_path"]] == ["2", "3", "4"]
+
+
+# --- schedule-risk-analysis: qsra -------------------------------------------------------
+
+qsra = load_script("plugins/planning/skills/schedule-risk-analysis/scripts/qsra.py")
+
+
+def run_qsra(argv: list[str], capsys: pytest.CaptureFixture[str]) -> dict:
+    assert qsra.main([*argv, "--format", "json"]) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+def test_qsra_without_ranges_is_deterministic(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    r = run_qsra([str(cpm_xer(tmp_path, CPM_PREDS)), "--iterations", "100"], capsys)
+    assert r["deterministic_workdays"] == 15 and set(r["percentiles_workdays"].values()) == {15}
+    assert r["criticality_index"][0]["pct"] == 100.0
+
+
+def test_qsra_ranges_merge_bias_and_risks(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = cpm_xer(tmp_path, CPM_PREDS)
+    ranges = tmp_path / "ranges.csv"
+    ranges.write_text("code,min,most_likely,max\nB,8,10,16\nC,2,3,14\n", encoding="utf-8")
+    args = [str(f), "--ranges", str(ranges), "--iterations", "500", "--seed", "3"]
+    r = run_qsra(args, capsys)
+    p = r["percentiles_workdays"]
+    assert p["P10"] <= p["P50"] <= p["P80"] <= p["P90"] and p["P80"] > 15
+    assert r["deterministic_percentile"] < 50  # right-skewed ranges: the CPM date is optimistic
+    codes = {c["code"]: c["pct"] for c in r["criticality_index"]}
+    assert codes["A"] == 100.0 and 0 < codes["C"] < codes["B"]  # merge bias: C sometimes drives
+    assert run_qsra(args, capsys)["percentiles_workdays"] == p  # same seed, same answer
+    risks = tmp_path / "risks.csv"
+    risks.write_text("id,code,probability,min,most_likely,max\nR1,B,1.0,5,5,5\n", encoding="utf-8")
+    r2 = run_qsra([*args, "--risks", str(risks), "--target", "2027-03-22"], capsys)
+    assert r2["percentiles_workdays"]["P50"] > p["P50"] and r2["risk_occurrence_pct"] == {"R1": 100.0}
+    assert r2["probability_of_target_pct"] == 0.0
+
+
+def test_qsra_bad_input(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = cpm_xer(tmp_path, CPM_PREDS)
+    bad = tmp_path / "bad.csv"
+    bad.write_text("code,min,most_likely,max\nB,12,10,16\n", encoding="utf-8")
+    assert qsra.main([str(f), "--ranges", str(bad)]) == 2
+    assert "min <= most_likely <= max" in capsys.readouterr().err
+    assert qsra.main([str(f), "--default-range", "1.2,1,1.1"]) == 2
+    assert qsra.main([str(f), "--iterations", "10"]) == 2
+    assert qsra.main([str(f), "--target", "31/12/2027"]) == 2
+
+
+# --- schedule-updating: update_trend / delay-analysis: windows_analysis ------------------
+
+trend = load_script("plugins/planning/skills/schedule-updating/scripts/update_trend.py")
+windows = load_script("plugins/planning/skills/delay-analysis/scripts/windows_analysis.py")
+
+
+def update_files(tmp_path: Path) -> list[Path]:
+    """Three monthly updates: Foundations slips 4 days, then 3 more and a link is added."""
+    files = []
+    for n, (dd, found_end, tf) in enumerate(
+        [
+            ("2027-02-01 08:00", "2027-02-19 17:00", 0),
+            ("2027-03-01 08:00", "2027-02-23 17:00", -32),
+            ("2027-04-01 08:00", "2027-02-26 17:00", -56),
+        ],
+        1,
+    ):
+        tasks = [list(t) for t in GOOD_TASKS]
+        tasks[2][7] = tf
+        tasks[2][12] = tasks[3][11] = tasks[3][12] = found_end
+        tasks[1][7] = 40  # Excavation has a week of float
+        preds = GOOD_PREDS + ([(4, 4, 2, "PR_FS", 0)] if n == 3 else [])
+        f = tmp_path / f"UPD0{n}.xer"
+        f.write_text(xer([tuple(t) for t in tasks], preds, data_date=dd), encoding="cp1252")
+        files.append(f)
+    return files
+
+
+def test_update_trend(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    files = update_files(tmp_path)
+    assert trend.main([str(files[2]), str(files[0]), str(files[1]), "--format", "json"]) == 0
+    captured = capsys.readouterr()
+    rows = json.loads(captured.out)
+    assert "out of data-date order" in captured.err
+    assert [r["update"] for r in rows] == ["UPD01.xer", "UPD02.xer", "UPD03.xer"]
+    assert [r["slip_prev_days"] for r in rows] == [None, 4.0, 3.0] and rows[2]["slip_total_days"] == 7.0
+    assert [r["min_float_days"] for r in rows] == [0.0, -4.0, -7.0]
+    assert rows[2]["links_added"] == 1 and rows[1]["links_added"] == 0
+    assert trend.main([str(files[0]), "--format", "csv"]) == 2
+    assert trend.main([str(files[0]), str(files[1]), "--milestone", "NOPE"]) == 2
+
+
+def test_windows_analysis(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    files = update_files(tmp_path)
+    assert windows.main([*map(str, files), "--milestone", "M200", "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert [w["delay_days"] for w in r["windows"]] == [4.0, 3.0]
+    first = r["windows"][0]
+    assert (
+        first["critical_slips"][0]["code"] in ("A200", "M200")
+        and first["critical_slips"][0]["finish_slip_days"] == 4.0
+    )
+    assert r["reconciliation"]["reconciles"] and r["reconciliation"]["total_movement_days"] == 7.0
+    assert windows.main([*map(str, files)]) == 0
+    assert "reconciles" in capsys.readouterr().out
+    same = tmp_path / "copy.xer"
+    same.write_bytes(files[0].read_bytes())
+    assert windows.main([str(files[0]), str(same)]) == 2  # two files with one data date
+
+
+# --- primavera-p6: xer_summary ----------------------------------------------------------
+
+xsum = load_script("plugins/planning/skills/primavera-p6/scripts/xer_summary.py")
+
+
+def test_xer_summary(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    text = xer_tables(
+        {
+            "PROJECT": (
+                ["proj_id", "proj_short_name", "last_recalc_date", "critical_path_type", "scd_end_date"],
+                [(1, "DEMO", "2027-02-01 08:00", "CT_DrivPath", "2027-06-30 17:00")],
+            ),
+            "SCHEDOPTIONS": (
+                ["schedoptions_id", "proj_id", "sched_retained_logic", "sched_float_type", "odd_field"],
+                [(1, 1, "Y", "FT_Smallest", "x")],
+            ),
+            "CALENDAR": (
+                ["clndr_id", "clndr_name", "clndr_type", "day_hr_cnt", "clndr_data"],
+                [
+                    (1, "Global 5d", "CA_Base", 8, "(0||Exceptions()((0||0(d|46023)())(0||1(d|46024)())))"),
+                    (2, "Night", "CA_Project", 10, ""),
+                ],
+            ),
+            "ACTVTYPE": (
+                ["actv_code_type_id", "actv_code_type", "actv_code_type_scope"],
+                [(1, "Area", "AS_Global")],
+            ),
+            "TASK": (
+                ["task_id", "proj_id", "clndr_id", "task_code", "task_type", "status_code"],
+                [(1, 1, 1, "A1", "TT_Task", "TK_Active"), (2, 1, 1, "M1", "TT_FinMile", "TK_NotStart")],
+            ),
+            "TASKPRED": (
+                ["task_pred_id", "task_id", "pred_task_id", "proj_id", "pred_proj_id"],
+                [(1, 2, 1, 1, 1), (2, 1, 99, 1, 7)],
+            ),
+        }
+    )
+    f = tmp_path / "in.xer"
+    f.write_text(text, encoding="cp1252")
+    assert xsum.main([str(f), "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["p6_version"] == "19.12" and r["activities"] == 2 and r["external_relationships"] == 1
+    opts = r["projects"][0]["options"]
+    assert any(v == "CT_DrivPath" for v in opts.values()) and opts["odd_field"] == "x"
+    cal = {c["name"]: c for c in r["calendars"]}
+    assert cal["Global 5d"]["exception_days_approx"] == 2 and not cal["Night"]["used_by_activities"]
+    assert any("global calendar" in w for w in r["warnings"]) and any(
+        "global activity code" in w for w in r["warnings"]
+    )
+    assert xsum.main([str(f)]) == 0
+    assert "Out-of-sequence: retained logic" in capsys.readouterr().out
+    assert xsum.main([str(tmp_path / "none.xer")]) == 2
+    bad = tmp_path / "bad.xer"
+    bad.write_text("hello", encoding="utf-8")
+    assert xsum.main([str(bad)]) == 2
+
+
+def test_copied_readers_agree(tmp_path: Path) -> None:
+    """The XER/MSPDI readers are copied into each skill (self-contained); keep them in step."""
+    xer_file = progress_xer(tmp_path)
+    msp_file = tmp_path / "p.xml"
+    msp_file.write_text(MSP_PROGRESS, encoding="utf-8")
+    for f in (xer_file, msp_file):
+        a = check.read(f, None, None)
+        b = compare.read(f, None)
+        c = trend.read(f, None)
+        d = windows.read(f, None)
+        assert len(a["activities"]) == len(b["activities"]) == len(c["activities"]) == len(d["activities"])
+        assert len(a["relationships"]) == len(b["relationships"]) == len(c["relationships"])
+        assert a["data_date"] == b["data_date"] == c["data_date"]
+        e = cpm.read(f, None)
+        assert len(e["relationships"]) == len(a["relationships"])
+        assert cpm.read_xer.__code__.co_code == qsra.read_xer.__code__.co_code

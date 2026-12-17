@@ -1,7 +1,8 @@
 ---
 name: schedule-updating
-description: "Runs the schedule update cycle - setting the data date, collecting progress (actual start and finish, remaining duration, percent complete by a defined method), handling out-of-sequence progress with retained logic or progress override, re-forecasting, comparing to the baseline (start, finish and float variance, critical path changes), three to six week look-ahead schedules for site, progress S-curves of planned against actual or earned, the monthly schedule narrative, revision control and when to re-baseline. Use when the user updates a schedule with progress, prepares a look-ahead, a progress S-curve or a monthly schedule report, or asks whether to re-baseline. Not for model-based progress or 4D (progress-tracking, 4d-scheduling) or claims (delay-analysis)."
+description: "Runs the schedule update cycle - setting the data date, collecting progress (actual start and finish, remaining duration, percent complete by a defined method), suspended work, out-of-sequence progress with retained logic or progress override, re-forecasting, comparing an update with the previous one and the baseline (finish, float erosion, critical path changes), a float-trend script across many updates, three to six week look-ahead schedules, progress S-curves with early and late planned curves and earned schedule SPI(t), the monthly schedule narrative template, revision control and when to re-baseline. Use when the user updates a schedule with progress, compares two updates (for example UPD06 and UPD07), prepares a look-ahead, an S-curve or a monthly report, or asks whether to re-baseline. Not for model-based progress (progress-tracking), 4D (4d-scheduling), comparing a converted schedule with its source (scheduling-tools) or claims (delay-analysis)."
 license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Schedule updating
@@ -19,38 +20,46 @@ Tool steps: `primavera-p6`, `ms-project`. Concepts (data date, float, baselines)
 | Field | Rule |
 |---|---|
 | Actual start / finish | Real dates from diaries, inspections, delivery notes; never planned dates copied |
-| Remaining duration | Estimated by the person responsible for the work, in working days from the data date |
+| Remaining duration | Estimated by the person responsible for the work, in working days from the data date. Do not type % complete on duration-type activities: the tool recalculates remaining duration from the original estimate |
 | % complete | One method agreed per activity type: physical (measured quantity), duration, or units/steps (e.g. form 30 %, rebar 30 %, pour 40 %). Record it in the plan |
+| Suspended work | Suspend/Resume (P6) or split the task (MS Project); do not stretch remaining duration |
 | Not started | Leave dates to logic; no actuals |
 
+   Never status real work with the tools' auto-statusing (*Update Progress* in P6,
+   *Update Project as scheduled* or *Mark on Track* in MS Project): they write planned
+   dates as actuals and hide slippage.
 4. **Out-of-sequence progress** (a successor started before its predecessor finished):
    *Retained logic* keeps the remaining work of the successor waiting for the
    predecessor; *progress override* ignores the link. Use retained logic by default,
-   then fix the logic where the real sequence changed. Record which setting you used.
+   then fix the logic where the real sequence changed, with a change-log entry. Keep the
+   same setting in every update: switching moves the critical path with no real change.
 5. **Schedule** (F9 in P6 / recalculate) and **re-forecast**: review remaining
-   durations, add new work, change logic only with a note.
-6. **Check** with `schedule-quality-check`: invalid dates (actuals after the data date),
-   open ends, dangling and out-of-sequence activities, missed tasks and BEI.
-7. **Compare and report** (below), then issue and archive.
+   durations, add new work, change logic only with a note in the change log.
+6. **Check** with `schedule-quality-check` (pass the baseline file for BEI and missed
+   tasks on an XER): invalid dates, open ends, dangling and out-of-sequence activities.
+7. **Compare and report** (below), then issue the update and archive it unchanged.
 
-## Compare to baseline
+## Compare
 
-Get the numbers from the tool, not by eye:
+* **With the previous update:** `uv run ../scheduling-tools/scripts/schedule_compare.py
+  UPD06.xer UPD07.xer --mode update` (owner: `scheduling-tools`). Update mode reports date
+  and float movement and sets exit code 1 only for scope and logic changes, which must
+  appear in the change log.
+* **Across all updates:** the float trend, with this skill's script:
 
-* With the `scheduling-tools` script: `uv run ../scheduling-tools/scripts/schedule_compare.py UPD06.xer
-  UPD07.xer`. It reports activities, relationships and constraints by type, project finish, and every activity
-  whose start, finish or total float moved by more than a day. Use it for update to update.
-* Against the baseline: P6 layout with *BL Project Start/Finish*, *Variance - BL Project
-  Finish Date* and *Total Float* columns, baseline bars on (`primavera-p6`); MS Project
-  *Tracking Gantt* with the *Variance* table and *Start/Finish Variance* columns (`ms-project`).
+  ```
+  uv run scripts/update_trend.py UPD01.xer UPD02.xer UPD03.xer UPD04.xer
+  uv run scripts/update_trend.py UPD*.xer --milestone M900 --baseline BL.xer --format csv > trend.csv
+  ```
 
-Report:
-
-* Start and finish variance per activity and per milestone.
-* Total float change since the last update; activities that became critical or near critical.
-* Critical path: list and compare with the last update; explain why it moved.
-* Forecast completion vs contract completion and vs last update.
-* Logic, duration and constraint changes made this period (a change log).
+  `scripts/update_trend.py` gives one row per update: forecast finish, slip since the last
+  and the first update, lowest float of open work, critical and near-critical counts,
+  activities and links added or removed, critical-path churn and (with `--baseline`) BEI.
+  **A steady fall in lowest float, or a rising near-critical count, is the earliest
+  warning of a finish slip**, often months before the finish moves. Run it every update.
+* **Against the baseline:** P6 *BL Project Finish* and *Variance - BL Project Finish
+  Date* columns, baseline bars on (`primavera-p6`); MS Project Tracking Gantt and the
+  Variance table (`ms-project`). Never against P6 Planned dates.
 
 ## Look-ahead (3-6 weeks)
 
@@ -61,47 +70,44 @@ a spreadsheet works (`spreadsheet-builder`).
 
 ## Progress S-curve
 
-* Planned curve from the baseline (cumulative cost, labour hours or weighted %).
-* Actual / earned curve from progress at each data date; forecast curve from the update.
-* Use the same weights for planned and earned. Explain the gap in the narrative.
-* Model-based quantities for earned progress: `progress-tracking`.
-* Keep one row per data date, cumulative values, so the chart and the narrative use the
-  same numbers:
-
-  ```csv
-  period_end,planned_pct,earned_pct,actual_cost,forecast_pct
-  2027-01-31,8.0,7.2,410000,
-  2027-02-28,15.5,13.9,795000,
-  2027-03-31,24.0,,,22.5
-  ```
-
-  `planned_pct` comes from the baseline, `earned_pct` from progress at the data date,
-  `actual_cost` (optional) from cost reports, `forecast_pct` from the update for future
-  periods. Build the line chart with `spreadsheet-builder`.
+* Planned curves from the baseline: **early-start and late-start** cumulative curves
+  (the "banana"). Earned progress below the late curve is a schedule problem whatever the
+  cost indices say.
+* Earned curve from progress at each data date, forecast curve from the update. Same
+  weights (cost, labour hours or weighted %) for planned and earned.
+* Keep one row per data date with cumulative values; copy
+  [assets/s-curve.csv](assets/s-curve.csv) and chart it with `spreadsheet-builder`.
+* Cost-based SPI (EV ÷ PV) drifts back to 1.0 at the end of any late project, because PV
+  stops growing at the planned finish. For time use earned schedule: ES = the time at
+  which the planned curve reached today's earned value; SPI(t) = ES ÷ actual time and
+  SV(t) = ES − actual time, in periods. Both need the same weights as the S-curve.
 
 ## Monthly narrative
 
-Data date and update number; forecast completion and key milestones vs baseline and last
-update; critical path description; float trend; progress this period and S-curve;
-delays and causes with dates (records feed `delay-analysis`); changes to logic and
-durations; risks and mitigations; look-ahead summary. Write it with `document-writer`.
+Start from [assets/monthly-narrative.md](assets/monthly-narrative.md): milestone table
+(contract, baseline, last update, this update, float), critical path, float trend from
+`update_trend.py`, largest float changes, progress and S-curve, delays and causes (records
+feed `delay-analysis`), change log, risks and look-ahead. Tables, not only prose: the
+reader compares numbers between months. Write it with `document-writer`.
 
 ## Revision control and re-baselining
 
-* Keep every issued update unchanged.
-* The baseline stays fixed. Re-baseline only with written approval (from the client or
-  contract administrator), for example after a granted extension of time or a major
-  scope change. Keep the original baseline for comparison and record the reason.
+* Keep every issued update unchanged: the update history is the evidence for any later
+  delay analysis.
+* Re-baseline only with written approval (client or contract administrator), for
+  example after a granted extension of time or a major scope change. The new baseline
+  passes `schedule-quality-check` before acceptance; keep the old baseline under its own
+  name and record the reason. Re-baselining to absorb delay erases the variance the
+  client and any claim rely on.
 
-## Pitfalls
+## Limits
 
-* Overwriting the last update instead of working on a copy: the update history is the
-  evidence for any later delay analysis.
-* Typing % complete on duration-type activities: the tool recalculates remaining duration
-  from the original estimate; enter remaining duration from the person doing the work.
-* Switching between retained logic and progress override from one update to the next
-  moves the critical path with no real change; keep one setting and record it.
-* Logic or duration changes without a change log: the compare report shows the float
-  moved but not why.
-* Re-baselining to absorb delay: it erases the variance the client and any claim rely
-  on.
+* An update is only as reliable as the remaining durations from site; no tool detects
+  optimistic ones. Flag activities in progress for more than two periods whose remaining
+  duration has not fallen, and ask why.
+* `update_trend.py` reads stored dates and float; it does not reschedule. Activities are
+  matched by Activity ID (MSPDI: Unique ID), so renumbered work shows as added and removed.
+  Without P6 driving-path flags, "critical" means the open activities with the lowest
+  float.
+* Float trends need the same scheduling options in every update; a changed option moves
+  float with no change on site.

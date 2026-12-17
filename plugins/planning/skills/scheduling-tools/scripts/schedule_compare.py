@@ -5,23 +5,37 @@
 conversion or between two updates.
 
 Reports, for source and target: activity, milestone and relationship counts, relationships
-by type, constraints by type, project start and finish, data date; then activities missing
-on either side and matched activities whose start, finish or total float differ by more
-than --tolerance-days.
+by type, constraints by type, calendars, project start and finish, data date; then
+activities missing on either side, relationships added or removed (pair, type and lag),
+activities that joined or left the critical set (incomplete, total float <= 0), and matched
+activities whose start, finish or total float differ by more than --tolerance-days.
 
 Activities are matched by --match:
   code  P6 Activity ID (task_code) / Microsoft Project ID; use when IDs survived the move
   name  activity name; use when IDs were renumbered. Names used more than once on a side
         are not paired: they are warned about and listed as unmatched
 
+--mode decides what counts as a difference (and so the exit code):
+  conversion  everything listed above, including dates, float and the data date
+  update      two updates of one schedule: dates, float and data date are expected to move
+              and are reported only; the exit code reflects scope and logic changes
+              (activities, relationships, constraints, calendars) that need a change log
+
 Constraints use one vocabulary for both formats (the Microsoft Project names): P6 Start
 On and Mandatory Start both count as must-start-on, as a conversion maps them (likewise
 Finish On / Mandatory Finish). The P6 secondary constraint (cstr_type2) is counted too.
+Level-of-effort activities are kept (a conversion must carry them); WBS summaries and MS
+Project summary tasks are left out.
+
+Limits: compares stored values; it does not reschedule. Calendars are compared by name (and
+hours per day for XER), not by working days or holidays. MSPDI lags in elapsed or percent
+formats are compared in raw working-time units.
 
 Examples::
 
-    uv run scripts/schedule_compare.py source.xer converted.xml
-    uv run scripts/schedule_compare.py upd06.xer upd07.xer --match code --format json
+    uv run scripts/schedule_compare.py source.xer converted.xml --match name
+    uv run scripts/schedule_compare.py upd06.xer upd07.xer --mode update
+    uv run scripts/schedule_compare.py upd06.xer upd07.xer --mode update --format json
 
 Exit codes: 0 no differences, 1 differences found, 2 usage or read error. Standard library only.
 """
@@ -31,6 +45,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import unicodedata
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -58,6 +73,8 @@ MSP_CONSTRAINT = {
     "7": "finish-no-later-than",
 }
 MSP_LINK = {"0": "FF", "1": "FS", "2": "SF", "3": "SS"}
+STRUCTURE = ("activities", "milestones", "relationships", "relationship_types", "constraints", "calendars")
+DATES = ("start", "finish", "data_date")
 
 
 def num(value: str | None) -> float | None:
@@ -78,19 +95,33 @@ def date(value: str | None) -> datetime | None:
     return None
 
 
+def read_text(path: Path) -> str:
+    """UTF-8 (with or without BOM), UTF-16 with BOM, else cp1252; NFC-normalised."""
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = raw.decode("utf-16")
+    elif raw.startswith(b"\xef\xbb\xbf"):
+        text = raw[3:].decode("utf-8")
+    else:
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            text = raw.decode("cp1252")
+    return unicodedata.normalize("NFC", text)
+
+
 def read_xer(path: Path, project: str | None) -> dict:
     tables: dict[str, list[dict]] = {}
     current, fields = None, []
-    with path.open(encoding="cp1252", errors="replace") as fh:
-        for line in fh:
-            parts = line.rstrip("\r\n").split("\t")
-            if parts[0] == "%T":
-                current = parts[1]
-                tables[current] = []
-            elif parts[0] == "%F":
-                fields = parts[1:]
-            elif parts[0] == "%R" and current:
-                tables[current].append(dict(zip(fields, parts[1:], strict=False)))
+    for line in read_text(path).splitlines():
+        parts = line.split("\t")
+        if parts[0] == "%T" and len(parts) > 1:
+            current = parts[1]
+            tables[current] = []
+        elif parts[0] == "%F":
+            fields = parts[1:]
+        elif parts[0] == "%R" and current:
+            tables[current].append(dict(zip(fields, parts[1:], strict=False)))
     if "TASK" not in tables:
         raise ValueError("no TASK table: not a P6 XER export")
     projects = tables.get("PROJECT") or [{}]
@@ -103,7 +134,8 @@ def read_xer(path: Path, project: str | None) -> dict:
         raise ValueError(f"the XER holds several projects ({names}); choose one with --project")
     proj = projects[0]
     pid = proj.get("proj_id")
-    cal_hours = {c.get("clndr_id"): num(c.get("day_hr_cnt")) for c in tables.get("CALENDAR", [])}
+    cals = tables.get("CALENDAR", [])
+    cal_hours = {c.get("clndr_id"): num(c.get("day_hr_cnt")) for c in cals}
     acts = []
     for t in tables["TASK"]:
         if (pid and t.get("proj_id") and t.get("proj_id") != pid) or t.get("task_type") == "TT_WBS":
@@ -116,6 +148,8 @@ def read_xer(path: Path, project: str | None) -> dict:
                 "code": t.get("task_code"),
                 "name": t.get("task_name"),
                 "milestone": t.get("task_type") in ("TT_Mile", "TT_FinMile"),
+                "complete": t.get("status_code") == "TK_Complete",
+                "hpd": hpd,
                 "start": date(
                     t.get("act_start_date") or t.get("early_start_date") or t.get("target_start_date")
                 ),
@@ -126,14 +160,31 @@ def read_xer(path: Path, project: str | None) -> dict:
                 ],
             }
         )
-    ids = {a["id"] for a in acts}
+    by_id = {a["id"]: a for a in acts}
     rels = [
-        (r.get("pred_task_id"), r.get("task_id"), (r.get("pred_type") or "")[3:])
+        (
+            r.get("pred_task_id"),
+            r.get("task_id"),
+            (r.get("pred_type") or "")[3:],
+            round((num(r.get("lag_hr_cnt")) or 0.0) / by_id[r.get("pred_task_id")]["hpd"], 1),
+        )
         for r in tables.get("TASKPRED", [])
-        if r.get("task_id") in ids and r.get("pred_task_id") in ids
+        if r.get("task_id") in by_id and r.get("pred_task_id") in by_id
     ]
+    used = {t.get("clndr_id") for t in tables["TASK"] if not pid or t.get("proj_id") == pid}
+    calendars = sorted(
+        f"{c.get('clndr_name')} ({num(c.get('day_hr_cnt')) or 0:g} h/d)"
+        for c in cals
+        if c.get("clndr_id") in used
+    )
     dd = date(proj.get("last_recalc_date") or proj.get("next_data_date"))
-    return {"format": "XER", "data_date": dd, "activities": acts, "relationships": rels}
+    return {
+        "format": "XER",
+        "data_date": dd,
+        "activities": acts,
+        "relationships": rels,
+        "calendars": calendars,
+    }
 
 
 def read_msp(path: Path) -> dict:
@@ -147,7 +198,9 @@ def read_msp(path: Path) -> dict:
 
     def text(node, tag):
         el = node.find(q(tag))
-        return el.text if el is not None else None
+        if el is None or el.text is None:
+            return None
+        return unicodedata.normalize("NFC", el.text)
 
     mpd = num(text(root, "MinutesPerDay")) or 480.0
     acts, rels = [], []
@@ -162,6 +215,7 @@ def read_msp(path: Path) -> dict:
                 "code": text(t, "ID"),
                 "name": text(t, "Name"),
                 "milestone": text(t, "Milestone") == "1",
+                "complete": (num(text(t, "PercentComplete")) or 0) >= 100,
                 "start": date(text(t, "ActualStart") or text(t, "Start")),
                 "finish": date(text(t, "ActualFinish") or text(t, "Finish")),
                 "float_days": slack / 10 / mpd if slack is not None else None,
@@ -169,14 +223,23 @@ def read_msp(path: Path) -> dict:
             }
         )
         for link in t.findall(q("PredecessorLink")):
-            rels.append((text(link, "PredecessorUID"), uid, MSP_LINK.get(text(link, "Type") or "1", "FS")))
+            lag_days = round((num(text(link, "LinkLag")) or 0.0) / 10 / mpd, 1)
+            rels.append(
+                (text(link, "PredecessorUID"), uid, MSP_LINK.get(text(link, "Type") or "1", "FS"), lag_days)
+            )
     ids = {a["id"] for a in acts}
     rels = [r for r in rels if r[0] in ids]
+    calendars = sorted(
+        f"{text(c, 'Name')}"
+        for c in root.iter(q("Calendar"))
+        if text(c, "IsBaseCalendar") in ("1", None) and text(c, "Name")
+    )
     return {
         "format": "MSPDI",
         "data_date": date(text(root, "StatusDate")),
         "activities": acts,
         "relationships": rels,
+        "calendars": calendars,
     }
 
 
@@ -196,13 +259,22 @@ def summary(s: dict) -> dict:
         "relationships": len(s["relationships"]),
         "relationship_types": dict(sorted(Counter(r[2] for r in s["relationships"]).items())),
         "constraints": dict(sorted(Counter(c for a in acts for c in a["constraints"]).items())),
+        "calendars": s.get("calendars", []),
         "start": iso(min(starts) if starts else None),
         "finish": iso(max(finishes) if finishes else None),
         "data_date": iso(s["data_date"]),
     }
 
 
-def compare(a: dict, b: dict, key: str, tol: float) -> dict:
+def critical(s: dict) -> set:
+    return {
+        a["id"]
+        for a in s["activities"]
+        if not a["complete"] and a["float_days"] is not None and a["float_days"] <= 0.001
+    }
+
+
+def compare(a: dict, b: dict, key: str, tol: float, mode: str = "conversion") -> dict:
     def index(s: dict) -> tuple[dict, list[str]]:
         counts = Counter(act[key] for act in s["activities"])
         dupes = sorted(str(k) for k, n in counts.items() if n > 1)
@@ -233,45 +305,75 @@ def compare(a: dict, b: dict, key: str, tol: float) -> dict:
                 row["float_days"] = round(delta, 2)
         if len(row) > 2:
             diffs.append(row)
+
+    def rel_set(s: dict, idx: dict) -> set:
+        keys = {act["id"]: k for k, act in idx.items()}
+        return {
+            (str(keys[p]), str(keys[q]), t, lag)
+            for p, q, t, lag in s["relationships"]
+            if p in keys and q in keys
+        }
+
+    ra, rb = rel_set(a, ia), rel_set(b, ib)
+    fmt = lambda r: f"{r[0]} -> {r[1]} {r[2]} {r[3]:+g}d"  # noqa: E731
+    key_of = lambda s, idx: {act["id"]: k for k, act in idx.items()}  # noqa: E731
+    ka, kb = key_of(a, ia), key_of(b, ib)
+    ca = {str(ka[i]) for i in critical(a) if i in ka}
+    cb = {str(kb[i]) for i in critical(b) if i in kb}
     sa, sb = summary(a), summary(b)
-    totals = [
-        f
-        for f in (
-            "activities",
-            "milestones",
-            "relationships",
-            "relationship_types",
-            "constraints",
-            "start",
-            "finish",
-            "data_date",
-        )
-        if sa[f] != sb[f]
-    ]
+    fields = STRUCTURE + (() if mode == "update" else DATES)
+    totals = [f for f in fields if sa[f] != sb[f]]
     return {
+        "mode": mode,
         "source": sa,
         "target": sb,
         "totals_differ": totals,
         "only_in_source": sorted(str(k) for k in ia.keys() - ib.keys() if str(k) not in dupes_b),
         "only_in_target": sorted(str(k) for k in ib.keys() - ia.keys() if str(k) not in dupes_a),
         "unmatched_duplicates": sorted(set(dupes_a) | set(dupes_b)),
+        "relationships_removed": sorted(fmt(r) for r in ra - rb),
+        "relationships_added": sorted(fmt(r) for r in rb - ra),
+        "critical_left": sorted(ca - cb),
+        "critical_joined": sorted(cb - ca),
+        "finish_movement_days": (
+            round((date(sb["finish"]) - date(sa["finish"])).total_seconds() / 86400, 2)
+            if sa["finish"] and sb["finish"]
+            else None
+        ),
         "differences": sorted(diffs, key=lambda r: str(r["key"])),
     }
 
 
+def show(value) -> str:
+    if isinstance(value, dict):
+        return ", ".join(f"{k} {v}" for k, v in value.items()) or "-"
+    if isinstance(value, list):
+        return f"{len(value)}: " + "; ".join(value) if value else "-"
+    return str(value)
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("source", type=Path, help="source schedule (.xer or MSPDI .xml)")
-    parser.add_argument("target", type=Path, help="target schedule (.xer or MSPDI .xml)")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    parser = argparse.ArgumentParser(
+        description=" ".join(__doc__.split("\n\n")[0].split()),
+        epilog="Exit codes: 0 no differences, 1 differences found, 2 usage or read error.",
+    )
+    parser.add_argument("source", type=Path, help="source (or earlier update) schedule (.xer or MSPDI .xml)")
+    parser.add_argument("target", type=Path, help="target (or later update) schedule (.xer or MSPDI .xml)")
     parser.add_argument("--match", choices=["code", "name"], default="code", help="how to pair activities")
+    parser.add_argument(
+        "--mode",
+        choices=["conversion", "update"],
+        default="conversion",
+        help="update: dates and float are expected to move; exit 1 only on scope or logic changes",
+    )
     parser.add_argument(
         "--tolerance-days", type=float, default=1.0, help="report differences above this (days)"
     )
     parser.add_argument("--project", help="XER project short name when an XER holds several")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     schedules = []
     for path in (args.source, args.target):
         if not path.is_file():
@@ -284,16 +386,33 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         if not schedules[-1]["activities"]:
             print(f"warning: no activities in {path}", file=sys.stderr)
-    result = compare(*schedules, args.match, args.tolerance_days)
+    if args.mode == "update" and schedules[0]["data_date"] and schedules[1]["data_date"]:
+        if schedules[1]["data_date"] < schedules[0]["data_date"]:
+            print(
+                "warning: the target's data date is earlier than the source's; arguments swapped?",
+                file=sys.stderr,
+            )
+    result = compare(*schedules, args.match, args.tolerance_days, args.mode)
     if args.format == "json":
         print(json.dumps(result, indent=2, default=str))
     else:
         sa, sb = result["source"], result["target"]
-        print(f"{'':<20} {'source':<28} target")
+        print(f"mode: {args.mode}")
+        print(f"{'':<20} {'source':<34} target")
         for field in sa:
             mark = "  *" if field in result["totals_differ"] else ""
-            print(f"{field:<20} {sa[field]!s:<28} {sb[field]!s}{mark}")
-        for side in ("only_in_source", "only_in_target", "unmatched_duplicates"):
+            print(f"{field:<20} {show(sa[field]):<34} {show(sb[field])}{mark}")
+        if result["finish_movement_days"] is not None:
+            print(f"project finish moved {result['finish_movement_days']:+g} day(s)")
+        for side in (
+            "only_in_source",
+            "only_in_target",
+            "unmatched_duplicates",
+            "relationships_removed",
+            "relationships_added",
+            "critical_left",
+            "critical_joined",
+        ):
             if result[side]:
                 print(f"{side.replace('_', ' ')}: {len(result[side])}: {', '.join(result[side][:20])}")
         print(f"activities differing by more than {args.tolerance_days} day(s): {len(result['differences'])}")
@@ -305,8 +424,11 @@ def main(argv: list[str] | None = None) -> int:
         or result["only_in_source"]
         or result["only_in_target"]
         or result["unmatched_duplicates"]
-        or result["differences"]
+        or result["relationships_removed"]
+        or result["relationships_added"]
     )
+    if args.mode == "conversion":
+        found = found or result["differences"] or result["critical_left"] or result["critical_joined"]
     return 1 if found else 0
 
 
