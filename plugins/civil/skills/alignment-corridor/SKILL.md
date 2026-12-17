@@ -19,9 +19,8 @@ client's requirements) before laying out:
 | Vertical curve K-values | Stopping sight distance (crest), comfort and headlight distance (sag) |
 | Lane and shoulder widths, crossfall | Road class |
 
-Never take values from memory or this skill; cite the standard clause for each.
-Vietnam: TCVN 4054:2005 (roads), TCVN 5729:2012 (expressways), TCVN 13592:2022 (urban
-roads); check the current edition and any replacement before citing.
+Never take values from memory or this skill; cite the clause of the national road or rail
+standard in force (edition checked) for each.
 
 ## 2. Geometry rules
 
@@ -50,7 +49,14 @@ cannot be checked; the script counts them (`unchecked_joints`) and warns on stde
 Vertical (`Profile/ProfAlign`): grades between PVIs in %, and for each ParaCurve,
 UnsymParaCurve or CircCurve the K-value K = L / |g2 - g1| (length per 1 % of grade
 change; m/% in metric files). Flags grades over `--max-grade`, crest and sag curves
-below `--min-k-crest` / `--min-k-sag` and overlapping curves. Exit code 1 on findings.
+below `--min-k-crest` / `--min-k-sag` and overlapping curves (lengthOut of one curve plus
+lengthIn of the next against the PVI spacing). Profile stations go through the same
+station equations. Exit code 1 on findings.
+
+Transitions and superelevation: `--min-spiral-length` flags short spirals,
+`--max-superelevation` (percent) checks the `FullSuperelev` of each `Superelevation`
+block, and `--min-runoff` the run-off from `BeginRunoffSta` to `FullSuperSta`. Crossfall
+of the typical sections is not checked: review it in the corridor (section 4).
 
 For a whole-file summary (surfaces, profiles, pipes) use `landxml_summary.py` from
 `civil3d`.
