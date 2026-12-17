@@ -26,7 +26,7 @@ Run the summary ([query.md](query.md)) on the exported file and look for:
 2. **Property Sets tab**: enable *Export IFC common property sets* and *Export base
    quantities*. Turn *Export Revit property sets* off for deliverables unless the EIR
    wants them. Map parameters to property sets:
-   * **Revit 2027**: use the *Property Mapping* drop-down in *Modify Setup*; the "..."
+   * **Revit 2027+**: use the *Property Mapping* drop-down in *Modify Setup*; the "..."
      button creates, edits, imports and exports mapping configurations (built-in sets or
      your own user-defined sets) without editing a text file. Export the configuration with
      the setup so the team shares it.
