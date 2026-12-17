@@ -4,8 +4,18 @@
 """Convert station and offset to easting and northing on a LandXML alignment.
 
 Reads one horizontal alignment (Line, Curve and clothoid Spiral elements) from a LandXML
-file and a CSV with columns ``id,station,offset`` (optional ``elevation`` and ``desc`` are
-passed through). Offset is positive to the right of the alignment in the direction of
+file and a CSV with columns ``id,station,offset``. Optional columns:
+
+  skew_deg       angle of the bearing (or pier) line from the normal to the alignment,
+                 positive clockwise seen from above (0 = square to the alignment)
+  width          length of that line, centred on the point; gives its two end points
+                 (``left_*`` and ``right_*``, left and right of the alignment direction)
+  crossfall_pct  deck crossfall from the profile grade line towards the point, percent,
+                 positive rising (e.g. -2.5 for a deck falling outward); gives ``deck_z``
+
+``--width`` and ``--crossfall`` set defaults for rows without those columns. Other columns
+(``elevation``, ``desc``...) are passed through. Offset is positive to the right of the
+alignment in the direction of
 increasing station. Writes ``id,station,offset,easting,northing,bearing_deg,...`` to
 stdout or ``--output``, ready to compare with the design table or to place piers,
 bearings and girder ends. When the alignment has a vertical profile (ProfAlign with PVI,
@@ -17,15 +27,19 @@ Spirals: the curvature changes linearly from 1/radiusStart to 1/radiusEnd (``INF
 tangent end) along ``length``; the start direction comes from Start->PI, else from the
 previous element. Each spiral's computed end is compared with its End point; a spiral
 that does not close (wrong rot, radii or a non-clothoid spiType) makes its stations error
-rows. Stations outside the alignment are errors too. Station equations are not applied:
-give internal stations (staStart + distance along). The coordinates are in the LandXML
-units and grid; georeferencing rules are owned by the ``gis-bim`` skill. Standard library
-only.
+rows. Stations outside the alignment are errors too. Stations are internal stations
+(staStart + distance along) unless ``--station-equations`` is given: then they are read as
+displayed stations (as on drawings) and converted with the alignment's StaEquation elements;
+a station that falls in a gap or an overlap of the stationing is an error row. The
+coordinates are in the LandXML units and grid (not ground); georeferencing and grid-to-ground
+rules are owned by the ``gis-bim`` skill. Standard library only.
 
 Examples::
 
     uv run scripts/place_by_station.py road.xml piers.csv
     uv run scripts/place_by_station.py road.xml piers.csv --alignment ML --output piers_xy.csv
+    uv run scripts/place_by_station.py road.xml bearings.csv --width 12.5 --crossfall -2.5 \
+        --station-equations
 
 Exit codes: 0 all rows placed, 1 some rows could not be placed, 2 usage or read error.
 """
@@ -83,6 +97,36 @@ def curvature(value: str | None) -> float:
         return 0.0
     radius = float(value)
     return 0.0 if math.isinf(radius) else 1.0 / radius
+
+
+def station_equations(path: Path, name: str | None) -> list[tuple[float, float]]:
+    """(staInternal, staAhead) of the alignment's StaEquation elements, sorted."""
+    root = ET.parse(path).getroot()
+    al = next(
+        a for a in root.iter() if local(a.tag) == "Alignment" and (name is None or a.get("name") == name)
+    )
+    eqs = []
+    for eq in (c for c in al if local(c.tag) == "StaEquation"):
+        if eq.get("staInternal") is None or eq.get("staAhead") is None:
+            raise ValueError("a StaEquation without staInternal or staAhead cannot be applied")
+        eqs.append((float(eq.get("staInternal")), float(eq.get("staAhead"))))
+    return sorted(eqs)
+
+
+def to_internal(display: float, eqs: list[tuple[float, float]], start: float) -> float:
+    """Internal station of a displayed station; error when it is in a gap or an overlap."""
+    bounds = [start] + [at for at, _ in eqs] + [math.inf]
+    offsets = [0.0] + [ahead - at for at, ahead in eqs]  # display = internal + offset per region
+    found = [
+        display - off
+        for off, lo, hi in zip(offsets, bounds, bounds[1:], strict=False)
+        if lo - 1e-9 <= display - off < hi
+    ]
+    if not found:
+        raise ValueError(f"display station {display} is in a gap of the station equations")
+    if len(found) > 1:
+        raise ValueError(f"display station {display} is ambiguous (overlapping stationing): {found}")
+    return found[0]
 
 
 def elements(path: Path, name: str | None) -> tuple[str, float, list[dict]]:
@@ -239,6 +283,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--alignment", help="alignment name (default: the first one)")
     parser.add_argument("--profile", help="ProfAlign name for design_z (default: the first one)")
     parser.add_argument("--output", type=Path, help="CSV file to write (default: stdout)")
+    parser.add_argument("--width", type=float, help="bearing line length for rows without a width column")
+    parser.add_argument("--crossfall", type=float, help="crossfall percent for rows without crossfall_pct")
+    parser.add_argument(
+        "--station-equations",
+        action="store_true",
+        help="stations in the CSV are displayed stations: convert them with the StaEquation elements",
+    )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -249,6 +300,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         name, end_station, segs = elements(args.landxml, args.alignment)
         pvis = profile(args.landxml, args.alignment, args.profile)
+        eqs = station_equations(args.landxml, args.alignment) if args.station_equations else []
         with args.points.open(newline="", encoding="utf-8-sig") as fh:
             rows = list(csv.DictReader(fh))
     except (ET.ParseError, ValueError, OSError) as exc:
@@ -257,17 +309,41 @@ def main(argv: list[str] | None = None) -> int:
     if not rows or not {"id", "station", "offset"} <= set(rows[0]):
         print("error: the CSV needs columns id,station,offset", file=sys.stderr)
         return 2
-    extra = [c for c in rows[0] if c not in ("id", "station", "offset")]
+    special = ("id", "station", "offset", "skew_deg", "width", "crossfall_pct")
+    extra = [c for c in rows[0] if c not in special]
+    lines = "width" in rows[0] or "skew_deg" in rows[0] or args.width is not None
+    deck = "crossfall_pct" in rows[0] or args.crossfall is not None
     out = []
     errors = no_z = 0
     for row in rows:
         rec = {"id": row["id"], "station": row["station"], "offset": row["offset"], "design_z": ""}
         try:
-            x, y, b = locate(segs, float(row["station"]), float(row["offset"] or 0))
+            station = float(row["station"])
+            internal = to_internal(station, eqs, segs[0]["station"]) if eqs else station
+            offset = float(row["offset"] or 0)
+            x, y, b = locate(segs, internal, offset)
             rec.update(easting=f"{x:.4f}", northing=f"{y:.4f}", bearing_deg=f"{b:.6f}", error="")
-            z = design_z(pvis, float(row["station"]))
+            if eqs:
+                rec["internal_station"] = f"{internal:.4f}"
+            if lines:
+                skew = float(row.get("skew_deg") or 0)
+                width = float(row.get("width") or args.width or 0)
+                # normal to the right is bearing + 90 (clockwise from north); skew turns it clockwise
+                az = math.radians(b + 90 + skew)
+                dx, dy = width / 2 * math.sin(az), width / 2 * math.cos(az)
+                rec.update(
+                    skew_deg=f"{skew:g}",
+                    right_easting=f"{x + dx:.4f}",
+                    right_northing=f"{y + dy:.4f}",
+                    left_easting=f"{x - dx:.4f}",
+                    left_northing=f"{y - dy:.4f}",
+                )
+            z = design_z(pvis, internal)
             if z is not None:
                 rec["design_z"] = f"{z:.4f}"
+                crossfall = row.get("crossfall_pct") or args.crossfall
+                if deck and crossfall not in (None, ""):
+                    rec["deck_z"] = f"{z + abs(offset) * float(crossfall) / 100:.4f}"
             elif pvis:
                 no_z += 1
         except ValueError as exc:
@@ -275,8 +351,11 @@ def main(argv: list[str] | None = None) -> int:
             rec.update(easting="", northing="", bearing_deg="", error=str(exc))
         rec.update({c: row.get(c, "") for c in extra})
         out.append(rec)
-    fields = ["id", "station", "offset", "easting", "northing", "bearing_deg"]
-    fields += (["design_z"] if pvis else []) + [*extra, "error"]
+    fields = ["id", "station", "offset"] + (["internal_station"] if eqs else [])
+    fields += ["easting", "northing", "bearing_deg"]
+    if lines:
+        fields += ["skew_deg", "left_easting", "left_northing", "right_easting", "right_northing"]
+    fields += (["design_z"] if pvis else []) + (["deck_z"] if pvis and deck else []) + [*extra, "error"]
     if no_z:
         print(f"warning: {no_z} station(s) outside the profile have no design_z", file=sys.stderr)
     fh = args.output.open("w", newline="", encoding="utf-8") if args.output else sys.stdout
