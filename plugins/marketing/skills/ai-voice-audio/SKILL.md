@@ -46,9 +46,9 @@ ports work for short files. Check each repo for current install steps and Python
 
 ```
 pip install -U openai-whisper          # also needs ffmpeg on PATH
-whisper talk.mp4 --model medium --language vi --output_format srt
+whisper talk.mp4 --model medium --language de --output_format srt
 whisper talk.mp4 --model medium --task translate      # to English text
-whisper talk.mp4 --model turbo --language vi --condition_on_previous_text False   # large-v3-turbo: faster
+whisper talk.mp4 --model turbo --language de --condition_on_previous_text False   # large-v3-turbo: faster
 ```
 
 * Larger models are more accurate and slower; set `--language` instead of auto-detect.
