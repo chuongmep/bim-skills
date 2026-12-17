@@ -8,12 +8,16 @@ For each selected element the script finds the plan radius from the crane centre
 element's centre (bounding-box centre of its body geometry), the mass of the lift, and the
 chart capacity at that radius:
 
-* mass: Qto NetWeight or GrossWeight (MASSUNIT converted to kg), else volume (Qto
-  NetVolume or GrossVolume, else the geometry's volume) x ``--density`` kg/m3;
+* mass: Qto NetWeight or GrossWeight (the quantity's own unit, else MASSUNIT, converted to
+  kg), else volume (Qto NetVolume or GrossVolume, else the geometry's volume) x
+  ``--density`` kg/m3; Qto_* sets are read before other sets such as BaseQuantities;
 * load = (mass + ``--rigging`` tonnes of hook block, slings and spreader) x ``--factor``;
-* capacity: the chart value at the smallest chart radius that is not below the element
+* capacity: the chart value at the smallest chart radius that is not below the governing
   radius (no interpolation, which is on the safe side); beyond the largest radius the
-  element is out of reach.
+  element is out of reach. Without ``--pick`` the governing radius is the set-down radius
+  (crane to element). With ``--pick X,Y`` (the truck bay or laydown area where the load is
+  picked up) it is the larger of the pick radius and the set-down radius, since the load
+  travels through both.
 
 The load chart CSV has the columns ``radius_m,capacity_t`` for the crane model, jib length
 and configuration you will use (the manufacturer's chart, never an estimate). Crane
@@ -30,6 +34,7 @@ Examples::
     uv run scripts/crane_reach.py model.ifc --crane 25,40 --chart chart.csv --class IfcBeam \\
         --density 7850 --rigging 0.5 --factor 1.1
     uv run scripts/crane_reach.py model.ifc --crane 25,40 --chart chart.csv --hook-height 62 --format csv
+    uv run scripts/crane_reach.py model.ifc --crane 25,40 --pick 5,12 --chart chart.csv --class IfcBeam
 
 Exit codes: 0 every lift is within the chart, 1 findings, 2 usage or read error.
 """
@@ -48,6 +53,8 @@ FIELDS = [
     "class",
     "name",
     "radius_m",
+    "pick_radius_m",
+    "governing_radius_m",
     "top_z_m",
     "mass_t",
     "mass_source",
@@ -102,26 +109,33 @@ def project_scale(model, unit_type: str) -> float:
     return 1.0
 
 
-def first_quantity(qtos: dict, names: tuple[str, ...]):
-    for set_name in sorted(qtos, key=lambda n: (not n.startswith("Qto_"), n)):
-        for name in names:
-            value = qtos[set_name].get(name)
-            if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
-                return value
+def first_quantity(model, qtos: dict, names: tuple[str, ...], default_scale: float) -> float | None:
+    """First positive quantity among ``names`` in SI: Qto_* sets first, the quantity's own Unit
+    before the project unit."""
+    for name in names:
+        for set_name in sorted(qtos, key=lambda n: (not n.startswith("Qto_"), n)):
+            for q in getattr(model.by_id(qtos[set_name]["id"]), "Quantities", None) or []:
+                if q.Name != name or not q.is_a("IfcPhysicalSimpleQuantity"):
+                    continue
+                value = q[3]
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+                    unit = getattr(q, "Unit", None)
+                    return value * (unit_to_si(unit) if unit is not None else default_scale)
     return None
 
 
 def mass_kg(element, geometry_volume, density: float | None, mass_scale: float, volume_scale: float):
     import ifcopenshell.util.element as ue
 
+    model = element.wrapped_data.file
     qtos = ue.get_psets(element, qtos_only=True)
-    weight = first_quantity(qtos, ("NetWeight", "GrossWeight"))
+    weight = first_quantity(model, qtos, ("NetWeight", "GrossWeight"), mass_scale)
     if weight is not None:
-        return weight * mass_scale, "qto-weight"
-    volume = first_quantity(qtos, ("NetVolume", "GrossVolume"))
+        return weight, "qto-weight"
+    volume = first_quantity(model, qtos, ("NetVolume", "GrossVolume"), volume_scale)
     source = "qto-volume"
     if volume is not None:
-        volume *= volume_scale
+        pass
     elif geometry_volume:
         volume, source = geometry_volume, "geometry-volume"
     if not volume or density is None:
@@ -164,6 +178,7 @@ def check(args) -> dict:
                 if not iterator.next():
                     break
     cx, cy = args.crane
+    pick_radius = math.hypot(args.pick[0] - cx, args.pick[1] - cy) if args.pick else None
     rows, findings = [], []
     for element in elements:
         shape = shapes.get(element.id())
@@ -177,9 +192,15 @@ def check(args) -> dict:
         centre = (lo + hi) / 2
         radius = math.hypot(centre[0] - cx, centre[1] - cy)
         mass, source = mass_kg(element, geometry_volume, args.density, mass_scale, volume_scale)
-        capacity = capacity_at(chart, radius)
+        governing = max(radius, pick_radius) if pick_radius is not None else radius
+        capacity = capacity_at(chart, governing)
         row.update(
-            radius_m=round(radius, 3), top_z_m=round(float(hi[2]), 3), mass_source=source, capacity_t=capacity
+            radius_m=round(radius, 3),
+            pick_radius_m=round(pick_radius, 3) if pick_radius is not None else "",
+            governing_radius_m=round(governing, 3),
+            top_z_m=round(float(hi[2]), 3),
+            mass_source=source,
+            capacity_t=capacity,
         )
         status = []
         if capacity is None:
@@ -200,13 +221,16 @@ def check(args) -> dict:
             findings.append(
                 {
                     "rule": rule,
-                    "detail": f"{element.is_a()} {element.Name} ({element.GlobalId}) at {radius:.2f} m",
+                    "detail": f"{element.is_a()} {element.Name} ({element.GlobalId}) at {governing:.2f} m",
                 }
             )
         rows.append(row)
     return {
         "file": str(args.ifc),
         "crane": {"x": cx, "y": cy, "hook_height": args.hook_height, "max_radius_m": chart[-1][0]},
+        "pick": {"x": args.pick[0], "y": args.pick[1], "radius_m": round(pick_radius, 3)}
+        if args.pick
+        else None,
         "rigging_t": args.rigging,
         "factor": args.factor,
         "elements": len(rows),
@@ -230,6 +254,9 @@ def main(argv: list[str] | None = None) -> int:
         "--crane", type=point, required=True, help="crane centre X,Y in model coordinates (m)"
     )
     parser.add_argument("--chart", type=Path, required=True, help="load chart CSV: radius_m,capacity_t")
+    parser.add_argument(
+        "--pick", type=point, help="pick-up point X,Y (truck bay, laydown) in model coordinates (m)"
+    )
     parser.add_argument("--class", dest="classes", action="append", default=[], help="IFC class (repeatable)")
     parser.add_argument("--density", type=float, help="kg/m3 used when an element has no weight quantity")
     parser.add_argument(
@@ -260,6 +287,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if not result["elements"]:
         print("warning: no elements matched the selected classes", file=sys.stderr)
+        result["findings"].append(
+            {"rule": "no-elements", "detail": ", ".join(args.classes or ["IfcElement"])}
+        )
     if args.format == "json":
         print(json.dumps(result, indent=2))
     elif args.format == "csv":
