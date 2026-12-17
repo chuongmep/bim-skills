@@ -12,9 +12,18 @@ set in the shell, otherwise locate it from the path of the loaded `clash-detecti
 Steps:
 
 1. Check that every model path exists. If no `--config` was given, use the starter matrix
-   `<plugin>/skills/clash-matrix/assets/clash-matrix.json`. When the models
-   are split by discipline, say which file names you assume belong to which discipline.
-2. Run the clash detection script, writing issues JSON next to the first model, for example:
+   `<plugin>/skills/clash-matrix/assets/clash-matrix.json`. It has no `models` globs, so
+   every test runs on every file: when the models are split by discipline, copy it next
+   to the models, add globs such as `"models": ["*STR*"]` to each set, and say which file
+   names you assume belong to which discipline.
+2. With two or more models, check that they line up; stop and report if they do not (exit 1):
+
+   ```bash
+   uv run "<plugin>/skills/clash-detection/scripts/federation_check.py" <models>
+   ```
+
+3. Run duplicates on each model on its own (`ifc_clash.py <model> --mode duplicates`), then
+   the clash detection script, writing issues JSON next to the first model, for example:
 
    ```bash
    uv run "<plugin>/skills/clash-detection/scripts/ifc_clash.py" <models> \
@@ -22,15 +31,16 @@ Steps:
    ```
 
    Exit code 1 means clashes were found; that is not an error.
-3. Triage the result:
+4. Triage the result:
 
    ```bash
    uv run "<plugin>/skills/clash-triage/scripts/triage_clashes.py" <dir>/clashes.json \
-     --output <dir>/clashes-triaged.json
+     --locate <models> --output <dir>/clashes-triaged.json
    ```
 
-4. Report back in a short summary:
+5. Report back in a short summary:
    * clashes per test, and groups per responsible discipline and severity,
+   * elements that were selected but not tested (the `tested M of N` lines),
    * the five most severe groups with location and a suggested fix,
    * likely false positives (structural connections, insulation, duplicates of linked
      models) and how to exclude them in the matrix,

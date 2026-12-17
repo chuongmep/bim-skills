@@ -13,7 +13,11 @@ and a tracker that carries actions to the next meeting.
 
 ## Before the meeting (pack)
 
-1. Run the clash matrix on the latest shared models (`clash-detection`, or Navisworks).
+0. **Freeze a data drop.** Every discipline shares its model in the CDE by a fixed day;
+   the clash run uses only those versions, and the agenda lists their revisions. No model
+   in the drop, no decision on its issues.
+1. Run the clash matrix on the drop (`clash-detection`, or Navisworks), with the same
+   matrix and tolerances as last time (record the matrix version on the agenda).
 2. Triage (`clash-triage`) and keep only groups that need a decision. Internal clashes
    go straight to the owning team; they do not need meeting time.
 3. Update the tracker (copy `assets/clash-tracker.csv` once):
@@ -26,9 +30,15 @@ and a tracker that carries actions to the next meeting.
    renumbered), adds new issues, marks rows whose key disappeared as `resolved` with the
    run date in `closed`, reopens `resolved` rows that come back, keeps a status people
    typed (`in-progress`) and never reopens accepted clashes (`approved`, or `closed` with
-   a `decision`). It keeps `decision`, `due`, `assigned_to` and `notes`, prints opened /
-   closed / reopened / open / overdue / average open age, and appends that line to
-   `clash-tracker-history.csv` (`--no-history` to skip).
+   a `decision`). It keeps `decision`, `due`, `assigned_to` and `notes`, fills `area` from
+   `clash-triage --locate`, prints opened / closed / reopened / open / overdue / average
+   open age, and appends that line with the number of models and tests to
+   `<tracker name>-history.csv` next to the tracker (`clash-tracker-history.csv` for
+   `clash-tracker.csv`; `--no-history` to skip).
+   A row is only closed when its test ran: the run's `coverage` block (written by
+   `clash-detection`, kept by `clash-triage`) or `--tests "01 STR x HVAC (hard)" ...` says
+   which tests ran. Navisworks or older runs have neither: then every missing key is
+   closed and the script names the tests without issues, so check that they really ran.
 4. Fill `assets/agenda.md`: one line per decision needed, owner, time box.
 5. Send the agenda, the tracker and the viewpoints/BCF at least one working day before.
 
@@ -37,6 +47,8 @@ and a tracker that carries actions to the next meeting.
 * Review by area (grid/level) or by package, not clash by clash.
 * For each item record: decision, owner, due date, the model or document that changes.
 * Anything without a decision becomes an action ("ARC to confirm ceiling height by ...").
+* A decision needs the person with authority for it (lead designer, discipline lead), not
+  the coordinator. Write that person's name next to each decision in the minutes.
 * Approve false positives explicitly: set the row to `approved` with the reason in
   `decision` (it stays approved in later runs), list it under "Approved (accepted)
   clashes" in the minutes, and change the clash matrix so it stops appearing.
@@ -67,18 +79,26 @@ and a tracker that carries actions to the next meeting.
 | `bcf_guid` | BCF topic GUID if published |
 | `notes` | anything else |
 
-## Progress metrics worth showing
+## Progress metrics
 
-`update_tracker.py` prints the counts for the run and keeps one line per run in
-`clash-tracker-history.csv`; chart it with `bim-data-analysis` or `powerbi-bim`.
-
-* Open critical/major issues per discipline (bar chart).
-* Opened vs closed per week (line chart).
-* Overdue actions list (due date passed, status not closed).
-* Average age of open issues.
+`update_tracker.py` prints the counts for the run and keeps one line per run in the
+history CSV; chart it with `bim-data-analysis` or `powerbi-bim` (open critical/major per
+discipline, opened vs closed per week, overdue list, average age). Trends are only valid
+with the same matrix and tolerances and the same models and tests; the script warns when
+a run has fewer models or tests than the last one.
 
 Keep the meeting under an hour. If the pack has more than about 25 decisions, split it by
 area or discipline.
+
+## Limits
+
+* The tracker cannot tell a fixed clash from a clash that was not looked for: a missing
+  key means "not found this run". The test guard helps only when the run says which tests
+  ran; a model left out of the federation still closes its clashes.
+* Keys come from the clash tool. A re-export that changes GlobalIds (or Navisworks element
+  IDs) makes every clash new and closes the old rows.
+* It keeps one CSV; it does not sync with BCF servers, ACC or the CDE. Publish the BCF
+  separately (`bcf-workflow`).
 
 ## Pitfalls
 
@@ -89,5 +109,3 @@ area or discipline.
   one row per clash.
 * A false positive left as `resolved` reopens when it comes back. Set it to `approved`
   with the reason in `decision`, and fix the clash matrix.
-* The copied `assets/clash-tracker.csv` holds an example row; delete it before the first
-  update, or the first run marks it resolved and counts it as closed.

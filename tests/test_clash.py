@@ -144,7 +144,7 @@ def test_bad_inputs(clash, tmp_path):
 
 def test_matrix_template_is_valid_config(clash):
     tests = clash.load_config(MATRIX)
-    assert len(tests) == 10
+    assert len(tests) == 11
     assert {t.mode for t in tests} == {"intersection", "clearance", "duplicates"}
 
 
@@ -410,6 +410,10 @@ def test_triage_critical_classes_rule(triage, tmp_path):
     rules = tmp_path / "rules.json"
     rules.write_text(json.dumps({"critical_classes": ["IfcColumn"]}), encoding="utf-8")
     _, doc = _run_json(triage, [str(src), "--group-by", "none"], tmp_path / "d.json")
+    assert doc["issues"][0]["severity"] == "major"  # 5 mm, but a column: structural review
+    off = tmp_path / "off.json"
+    off.write_text(json.dumps({"structural_review_classes": []}), encoding="utf-8")
+    _, doc = _run_json(triage, [str(src), "--group-by", "none", "--rules", str(off)], tmp_path / "o.json")
     assert doc["issues"][0]["severity"] == "minor"
     _, doc = _run_json(triage, [str(src), "--group-by", "none", "--rules", str(rules)], tmp_path / "r.json")
     assert doc["issues"][0]["severity"] == "critical"

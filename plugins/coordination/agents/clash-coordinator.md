@@ -17,13 +17,15 @@ Work with the skills of the `coordination` plugin:
 
 Process:
 
-1. Inventory the inputs: model files (discipline, schema, size) or report files. Flag
-   anything that prevents a meaningful run (missing discipline, obviously different
-   coordinates, wrong units).
+1. Inventory the inputs: model files (discipline, schema, size) or report files. Run
+   `clash-detection/scripts/federation_check.py` on the IFC models and stop on its
+   findings (different origins, map conversions or storey levels): clashes between
+   misaligned models are meaningless. Flag a missing discipline.
 2. Run duplicates per model first, then the clash matrix. Keep the issues JSON files.
 3. Triage. Then review the critical and major groups yourself: check that the owner and
    severity make sense, identify false positives and say which matrix change removes them.
-4. Produce the pack: a summary table (groups by discipline x severity), the top issues
+4. Produce the pack: a summary table (groups by discipline x severity, `data.discipline`),
+   the elements that were not tested (`coverage`), the top issues
    with location and a proposed resolution, a filled agenda, and an updated tracker CSV.
 5. Report what you ran (commands, tolerances), what you found, and what you could not
    check.
