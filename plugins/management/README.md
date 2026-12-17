@@ -13,4 +13,4 @@ Information management: ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming and class
 
 * Commands: `/management:bep`
 
-Install: `/plugin install management@chuongmep-aec-skills`. Roadmap: [docs/catalog.md](../../docs/catalog.md).
+Install: `/plugin install management@bim-skills`. Roadmap: [docs/catalog.md](../../docs/catalog.md).

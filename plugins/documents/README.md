@@ -18,4 +18,4 @@ All skills are general purpose: nothing in them depends on BIM. The files themse
 are built with Anthropic's Apache-2.0 document skills
 (`/plugin install document-skills@anthropic-agent-skills`).
 
-Install: `/plugin install documents@chuongmep-aec-skills`.
+Install: `/plugin install documents@bim-skills`.

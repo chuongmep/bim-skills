@@ -78,26 +78,26 @@ Plugins are the native route: they add commands (`/coordination:qaqc-check`) and
 
 ```text
 /plugin marketplace add chuongmep/bim-skills
-/plugin install modeling@chuongmep-aec-skills
-/plugin install design@chuongmep-aec-skills
-/plugin install planning@chuongmep-aec-skills
-/plugin install management@chuongmep-aec-skills
-/plugin install coordination@chuongmep-aec-skills
-/plugin install data@chuongmep-aec-skills
-/plugin install programming@chuongmep-aec-skills
-/plugin install analysis@chuongmep-aec-skills
-/plugin install construction@chuongmep-aec-skills
-/plugin install operations@chuongmep-aec-skills
-/plugin install civil@chuongmep-aec-skills
-/plugin install infrastructure@chuongmep-aec-skills
-/plugin install digital@chuongmep-aec-skills
-/plugin install documents@chuongmep-aec-skills
-/plugin install hr@chuongmep-aec-skills
-/plugin install marketing@chuongmep-aec-skills
+/plugin install modeling@bim-skills
+/plugin install design@bim-skills
+/plugin install planning@bim-skills
+/plugin install management@bim-skills
+/plugin install coordination@bim-skills
+/plugin install data@bim-skills
+/plugin install programming@bim-skills
+/plugin install analysis@bim-skills
+/plugin install construction@bim-skills
+/plugin install operations@bim-skills
+/plugin install civil@bim-skills
+/plugin install infrastructure@bim-skills
+/plugin install digital@bim-skills
+/plugin install documents@bim-skills
+/plugin install hr@bim-skills
+/plugin install marketing@bim-skills
 ```
 
-Update later with `/plugin marketplace update chuongmep-aec-skills`, which refreshes the catalog,
-then `/plugin update data@chuongmep-aec-skills` for each installed plugin, and restart Claude Code.
+Update later with `/plugin marketplace update bim-skills`, which refreshes the catalog,
+then `/plugin update data@bim-skills` for each installed plugin, and restart Claude Code.
 From a local clone:
 `/plugin marketplace add ./path/to/bim-skills`. Commands are namespaced by plugin, e.g.
 `/data:ifc-summary model.ifc`, `/coordination:clash-run arch.ifc mep.ifc`, `/management:bep`.

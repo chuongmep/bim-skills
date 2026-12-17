@@ -13,6 +13,7 @@ in plugin.json. Re-run after adding a plugin:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -55,11 +56,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         for manifest in sorted(ROOT.glob("plugins/*/.claude-plugin/plugin.json")):
-            name = manifest.parent.parent.name  # the folder name
+            name = json.loads(manifest.read_text(encoding="utf-8"))["name"]
             target = manifest.parent / "icon.png"
             draw(name, args.font).save(target, optimize=True)
             print(target.relative_to(ROOT).as_posix())
-    except OSError as exc:
+    except (OSError, KeyError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     return 0

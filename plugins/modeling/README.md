@@ -29,4 +29,4 @@ Model authoring across tools: Revit (modelling, families, documentation, model h
 | [lod-loin-guide](skills/lod-loin-guide/SKILL.md) | LOD 100-500 and ISO 7817-1 Level of Information Need matrices | – |
 | [template-setup](skills/template-setup/SKILL.md) | Revit project template content, standards and upgrades | – |
 
-Install: `/plugin install modeling@chuongmep-aec-skills`.
+Install: `/plugin install modeling@bim-skills`.
