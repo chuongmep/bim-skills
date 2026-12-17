@@ -107,7 +107,7 @@ References inherited from the element's type are reported too.
 * Mixing table levels: an EF code on a product type or a Pr code on a space; use EF
   early, Ss on system types, Pr on products, SL on spaces.
 * Codes without an edition: Uniclass tables are revised quarterly and codes get retired,
-  so add `--edition` and record the release in the BEP.
+  so pass `--edition` and record the release in the BEP.
 * Retyping the COBie Category: take code and title from the same reference, or the two
   drift apart.
 

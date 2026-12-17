@@ -11,4 +11,4 @@ Human resources for any organisation: recruitment and interviews, onboarding and
 
 All skills are general purpose and not legal advice: check local labour law.
 
-Install: `/plugin install hr@chuongmep-aec-skills`.
+Install: `/plugin install hr@bim-skills`.

@@ -21,7 +21,7 @@ databricks auth profiles                       # check which profiles are valid
 databricks current-user me --profile bim-dev
 ```
 
-* Add `--profile` on every command, or set `DATABRICKS_CONFIG_PROFILE` in the same shell
+* Pass `--profile` on every command, or set `DATABRICKS_CONFIG_PROFILE` in the same shell
   line. Keep one profile per workspace (dev, prod); never guess which one to use.
 * Unity Catalog commands take **positional** arguments:
 

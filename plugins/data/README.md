@@ -16,4 +16,4 @@ BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS author
 
 * Commands: `/ifc-summary`
 
-Install: `/plugin install data@chuongmep-aec-skills`. Roadmap: [docs/catalog.md](../../docs/catalog.md).
+Install: `/plugin install data@bim-skills`. Roadmap: [docs/catalog.md](../../docs/catalog.md).

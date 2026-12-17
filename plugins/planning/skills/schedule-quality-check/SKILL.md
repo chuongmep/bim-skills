@@ -65,7 +65,7 @@ finish. The script warns and skips them when no planned finish falls before the 
 * An XER export does not carry the baseline project, so Missed tasks and BEI use the
   Planned Finish; if it was re-planned, export the baseline as its own project first.
 * Wrong hours per day in a calendar shifts every day threshold (44 days, lags); check
-  the calendars or add `--hours-per-day`.
+  the calendars or pass `--hours-per-day`.
 * Linking every open end to the finish milestone passes Missing logic but invents float;
   check High float and the critical path afterwards.
 * Reporting against DCMA defaults when the scheduling specification sets other

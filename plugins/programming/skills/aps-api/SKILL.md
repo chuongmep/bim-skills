@@ -27,7 +27,7 @@ for the task:
 Create a Server-to-Server app at aps.autodesk.com (*My Apps*), then:
 
 ```bash
-export APS_CLIENT_ID=YOUR_CLIENT_ID APS_CLIENT_SECRET=YOUR_CLIENT_SECRET   # in your shell, not a file
+export APS_CLIENT_ID=... APS_CLIENT_SECRET=...      # PowerShell: $env:APS_CLIENT_ID="..."
 uv run scripts/aps.py hubs                            # hubs the app is provisioned in
 uv run scripts/aps.py projects b.<account-id>
 uv run scripts/aps.py contents b.<project-id>         # top folders, then: contents b.<project-id> <folder-urn>
@@ -35,10 +35,10 @@ uv run scripts/aps.py upload model.rvt --bucket my-app-models   # prints the obj
 uv run scripts/aps.py translate <urn> --wait          # SVF2, 2D and 3D views
 uv run scripts/aps.py properties <urn> --format csv --output props.csv
 uv run scripts/aps.py issues <project-id>             # Forma/ACC issues (no "b." prefix)
-uv run scripts/aps.py graphql query.graphql --token YOUR_APS_TOKEN   # AEC Data Model, 3-legged
+uv run scripts/aps.py graphql query.graphql --token "$APS_TOKEN"   # AEC Data Model, 3-legged
 ```
 
-`--token` passes a token you already have, for example a 3-legged one from
+`--token` (or `APS_TOKEN`) uses a token you already have, for example a 3-legged one from
 your web app; otherwise the script gets a 2-legged token with the scopes the command
 needs. Add `--region EMEA` (or `AUS`, `CAN`, `DEU`, `IND`, `JPN`, `GBR`) for data stored
 outside the US: `upload` creates the bucket there and every Model Derivative call sends the

@@ -41,7 +41,7 @@ uv run scripts/mep_sizing.py batch sections.csv --format json
 The script uses Darcy-Weisbach with the Swamee-Jain friction factor, and picks the
 smallest size from the list that meets both limits. For ducts it also gives the
 equivalent rectangular size for `--aspect`. Defaults are for air and water at 20 °C,
-galvanised duct and schedule 40 steel pipe. For other cases add `--material`
+galvanised duct and schedule 40 steel pipe. For other cases pass `--material`
 (copper, ppr, pvc, galvanised... roughness presets) or `--roughness-mm`, `--density` and
 `--viscosity` (kinematic, m²/s; for glycol or hot water), and `--sizes` with the internal
 diameters of the pipe series used:
