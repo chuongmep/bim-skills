@@ -1,0 +1,53 @@
+{
+  "skill": "area-calculation",
+  "should_trigger": [
+    "Set up Revit area plans for gross floor area and rentable area",
+    "Calculate the GFA per level from my model and check it against the brief",
+    "What's the difference between GIA, NIA and saleable area?",
+    "Total the IfcSpace NetFloorArea per storey in model.ifc",
+    "My room schedule total doesn't match the area plan total, why?",
+    "Prepare an area report for the authority with the measurement basis stated",
+    "Should balconies and shafts count in the gross area under IPMS?",
+    "Rooms show 'Not Enclosed' and some areas overlap, how do I clean up the area schedule?",
+    "Which Area and Volume Computations setting gives room areas at the wall finish?",
+    "check the saleable areas in this IFC add up to 18250 m2"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Which building codes apply to this mixed-use project?",
+      "better": "building-codes"
+    },
+    {
+      "query": "Set up sheets and title blocks for the area plans",
+      "better": "revit-documentation"
+    },
+    {
+      "query": "Take off wall and slab volumes from the IFC for the cost plan",
+      "better": "quantity-takeoff"
+    },
+    {
+      "query": "Track room occupancy and space allocation for facilities management",
+      "better": "space-management"
+    },
+    {
+      "query": "Calculate egress widths and travel distances for the second floor",
+      "better": "building-codes"
+    },
+    {
+      "query": "Check that every room has the Department parameter filled",
+      "better": "parameter-completeness"
+    },
+    {
+      "query": "Export the room schedule to Excel and import the edits back into Revit",
+      "better": "schedule-excel-roundtrip"
+    },
+    {
+      "query": "How do I convert square feet to square metres?",
+      "better": null
+    },
+    {
+      "query": "Estimate the embodied carbon per square metre of floor area",
+      "better": "embodied-carbon"
+    }
+  ]
+}

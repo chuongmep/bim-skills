@@ -1,6 +1,8 @@
 ---
 name: revit-families
-description: Builds and reviews Revit loadable families that flex, schedule and stay light - choosing the template and category, reference planes and constraints, type vs instance and shared parameters, formulas, nested and shared families, visibility and detail levels, subcategories and materials, IFC class per family, naming, type catalogues with a check script, and a flex-test checklist before publishing to the library. Use when the user creates, fixes or audits a Revit family, a type catalogue (.txt) or a family library. Not for system families and project modelling (revit-modeling), IFC export setups and mapping files (ifc) or family code via the API (revit-api).
+description: "Builds and reviews Revit loadable families that flex, schedule and stay light - choosing the template and category, reference planes and constraints, type vs instance and shared parameters, formulas, nested and shared families, visibility and detail levels, subcategories and materials, IFC class per family, naming, type catalogues with a check script, and a flex-test checklist before publishing to the library. Use when the user creates, fixes or audits a Revit family, a type catalogue (.txt) or a family library. Not for system families and project modelling (revit-modeling), IFC export setups and mapping files (ifc) or family code via the API (revit-api)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Family steps need Autodesk Revit; the script reads exported type catalogs without it."
 ---
 
 # Revit families
@@ -53,6 +55,10 @@ description: Builds and reviews Revit loadable families that flex, schedule and 
   libraries use the shared parameters `IfcExportAs` / `IfcExportType`; check which ones
   your exporter version reads (unverified per version). Mapping rules and syntax:
   `ifc`, references/export-mapping.md. Add the parameters the project's IDS needs.
+* **Property sets:** the family only carries the parameters. Revit 2027+ maps them to
+  property sets in *Export IFC > Modify Setup* (a saved property mapping setup that can
+  be imported and exported); older versions use the user-defined property set text file
+  (last verified: 2026-12).
 
 ## 4. Graphics and weight
 
@@ -83,6 +89,21 @@ description: Builds and reviews Revit loadable families that flex, schedule and 
 * [ ] The family is purged, the file is a reasonable size, and it was saved in the
       library's Revit version (families cannot be opened in older versions)
 * [ ] Tested in a project: load, place, tag, schedule, then export to IFC
+
+## Pitfalls
+
+* **Wrong category:** the category drives schedules, tags, IFC and clash rules and is hard
+  to change later; start from the template of the real category.
+* **Geometry locked to geometry:** flexing then breaks or moves the wrong face; lock solids
+  to named reference planes.
+* **Formulas at their limits** fail at zero or at the extremes (division, negative
+  lengths); flex each parameter to its minimum, maximum and zero.
+* **Project parameters for data that tags:** only shared parameters can be tagged and
+  scheduled across families.
+* **Catalogue encoding:** a type catalogue saved as UTF-8 garbles non-ASCII names; save it
+  as ANSI or UTF-16 and run `catalog_check.py`.
+* **Saved in a newer Revit:** families cannot be opened in older versions; save in the
+  library's version.
 
 ## Resources
 

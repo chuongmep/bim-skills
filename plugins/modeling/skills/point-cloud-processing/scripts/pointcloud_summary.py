@@ -8,12 +8,15 @@ the point count per classification code.
 Flags:
   no-crs              no GeoTIFF keys or WKT record: the cloud cannot be georeferenced
   non-metre-units     the CRS linear unit is not the metre (feet or US survey feet)
+  unit-unknown        an EPSG code but no unit key or WKT unit: check the unit of the code
   large-coordinates   coordinates more than 10 000 units from the origin: link with a
                       stated offset or by shared coordinates, never at the origin
   no-points           the header says the file has no points
 
-Standard library only: it reads the header and variable length records, which LAZ keeps
-uncompressed. For E57 use `pdal info` or CloudCompare.
+Standard library only: it reads the header, the variable length records and (LAS 1.4) the
+extended VLRs at the end of the file, which LAZ keeps uncompressed. In a compound WKT the
+unit of the horizontal (projected) part is used, not the vertical one. For E57 use
+`pdal info` or CloudCompare.
 
 Examples::
 
@@ -34,6 +37,7 @@ from pathlib import Path
 
 FAR = 10_000.0
 LINEAR_UNITS = {9001: "metre", 9002: "foot", 9003: "US survey foot"}
+# ASPRS standard classes, LAS 1.4 R15 (8 and 12 are reserved since LAS 1.4)
 CLASS_NAMES = {
     0: "never classified",
     1: "unclassified",
@@ -43,10 +47,30 @@ CLASS_NAMES = {
     5: "high vegetation",
     6: "building",
     7: "low point (noise)",
+    8: "reserved (model key-point before LAS 1.4)",
     9: "water",
+    10: "rail",
+    11: "road surface",
+    12: "reserved (overlap before LAS 1.4)",
+    13: "wire - guard (shield)",
+    14: "wire - conductor (phase)",
+    15: "transmission tower",
+    16: "wire-structure connector (insulator)",
     17: "bridge deck",
     18: "high noise",
+    19: "overhead structure",
+    20: "ignored ground",
+    21: "snow",
+    22: "temporal exclusion",
 }
+# Projected CRSs in metres that writers often give without a unit key (3076).
+METRE_EPSG = (
+    range(32601, 32661),  # WGS 84 / UTM north
+    range(32701, 32761),  # WGS 84 / UTM south
+    range(25828, 25839),  # ETRS89 / UTM
+    range(26901, 26924),  # NAD83 / UTM
+)
+UNIT_WORDS = ("UNIT[", "LENGTHUNIT[")
 
 
 def _geokeys(data: bytes) -> dict[int, int]:
@@ -60,6 +84,61 @@ def _geokeys(data: bytes) -> dict[int, int]:
         if len(entry) == 4 and entry[1] == 0:
             keys[entry[0]] = entry[3]
     return keys
+
+
+def _block(text: str, start: int) -> str:
+    """The WKT node that starts at `start`, up to its matching closing bracket."""
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] in "[(":
+            depth += 1
+        elif text[i] in ")]":
+            depth -= 1
+            if depth == 0:
+                return text[start : i + 1]
+    return text[start:]
+
+
+def wkt_linear_unit(wkt: str) -> str | None:
+    """The horizontal linear unit of a WKT1/WKT2 CRS: the last unit inside the first
+    PROJCS/PROJCRS node, so the vertical unit of a compound CRS is ignored."""
+    upper = wkt.upper()
+    starts = [i for i in (upper.find("PROJCS["), upper.find("PROJCRS[")) if i >= 0]
+    if starts:
+        part = _block(upper, min(starts))
+    else:  # no projected part: ignore any vertical CRS
+        ends = [i for i in (upper.find("VERT_CS["), upper.find("VERTCRS[")) if i >= 0]
+        part = upper[: min(ends)] if ends else upper
+    at = max(part.rfind(word) for word in UNIT_WORDS)
+    if at < 0:
+        return None
+    tail = _block(part, at)
+    if "US SURVEY FOOT" in tail or "FOOT_US" in tail or "SURVEY FOOT" in tail:
+        return "US survey foot"
+    if "FOOT" in tail or "FEET" in tail:
+        return "foot"
+    if "METRE" in tail or "METER" in tail:
+        return "metre"
+    return None
+
+
+def _projection_record(crs: dict, record: int, data: bytes) -> None:
+    if record == 34735:
+        keys = _geokeys(data)
+        code = keys.get(3072, keys.get(2048))
+        if code and code != 32767:  # 32767 = user-defined, no EPSG code
+            crs["epsg"] = code
+        else:
+            crs["user_defined"] = True
+        if 3076 in keys:
+            crs["linear_unit"] = LINEAR_UNITS.get(keys[3076], f"EPSG unit {keys[3076]}")
+    elif record == 2112:
+        wkt = data.split(b"\0", 1)[0].decode("utf-8", "replace")
+        crs["wkt"] = wkt
+        crs["name"] = wkt.split('"', 2)[1] if wkt.count('"') >= 2 else ""
+        unit = wkt_linear_unit(wkt)
+        if unit:
+            crs.setdefault("linear_unit", unit)
 
 
 def read_header(path: Path) -> dict:
@@ -87,30 +166,22 @@ def read_header(path: Path) -> dict:
             user = vh[2:18].split(b"\0", 1)[0].decode("ascii", "replace")
             record, length = struct.unpack_from("<HH", vh, 18)
             data = fh.read(length)
-            if user != "LASF_Projection":
-                continue
-            if record == 34735:
-                keys = _geokeys(data)
-                code = keys.get(3072, keys.get(2048))
-                if code and code != 32767:  # 32767 = user-defined, no EPSG code
-                    crs["epsg"] = code
-                else:
-                    crs["user_defined"] = True
-                if 3076 in keys:
-                    crs["linear_unit"] = LINEAR_UNITS.get(keys[3076], f"EPSG unit {keys[3076]}")
-            elif record == 2112:
-                wkt = data.split(b"\0", 1)[0].decode("utf-8", "replace")
-                crs["wkt"] = wkt
-                name = wkt.split('"', 2)[1] if wkt.count('"') >= 2 else ""
-                crs["name"] = name
-                upper = wkt.upper()
-                tail = upper[upper.rfind("UNIT[") :] if "UNIT[" in upper else ""
-                if "US SURVEY FOOT" in tail or "FOOT_US" in tail:
-                    crs.setdefault("linear_unit", "US survey foot")
-                elif "FOOT" in tail:
-                    crs.setdefault("linear_unit", "foot")
-                elif "METRE" in tail or "METER" in tail:
-                    crs.setdefault("linear_unit", "metre")
+            if user == "LASF_Projection":
+                _projection_record(crs, record, data)
+        if (major, minor) >= (1, 4) and len(head) >= 247:
+            evlr_start, n_evlr = struct.unpack_from("<QI", head, 235)
+            if evlr_start and n_evlr:
+                fh.seek(evlr_start)
+                for _ in range(n_evlr):
+                    vh = fh.read(60)
+                    if len(vh) < 60:
+                        break
+                    user = vh[2:18].split(b"\0", 1)[0].decode("ascii", "replace")
+                    record, length = struct.unpack_from("<HQ", vh, 18)
+                    if user != "LASF_Projection" or record not in (34735, 2112) or length > 1 << 20:
+                        fh.seek(length, 1)
+                        continue
+                    _projection_record(crs, record, fh.read(length))
     return {
         "version": f"{major}.{minor}",
         "point_format": fmt_raw & 0x3F,
@@ -154,6 +225,18 @@ def summarise(path: Path, classes: bool) -> dict:
         findings.append({"rule": "no-crs", "detail": "no CRS record; ask the surveyor for the EPSG code"})
     elif info["crs"].get("linear_unit") not in (None, "metre"):
         findings.append({"rule": "non-metre-units", "detail": f"coordinates in {info['crs']['linear_unit']}"})
+    elif info["crs"].get("linear_unit") is None and "epsg" in info["crs"]:
+        code = info["crs"]["epsg"]
+        if any(code in r for r in METRE_EPSG):
+            info["crs"]["linear_unit"] = "metre"
+        else:
+            findings.append(
+                {
+                    "rule": "unit-unknown",
+                    "detail": f"no unit key or WKT unit: check the unit of EPSG:{code} "
+                    "(State Plane and other national grids are often in feet)",
+                }
+            )
     if not info["points"]:
         findings.append({"rule": "no-points", "detail": "the header point count is 0"})
     else:

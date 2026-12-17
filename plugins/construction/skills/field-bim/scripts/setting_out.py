@@ -15,7 +15,15 @@ Coordinates are converted to map coordinates with the model's IfcMapConversion (
 later, or ePSet_MapConversion in IFC2X3) and the map unit, so they match the surveyor's
 grid. Without a map conversion the script writes local engineering coordinates and warns;
 ``--local`` forces local coordinates. Check two or three points against the control
-network before setting out.
+network before setting out: the script prints the first point in local and map
+coordinates on stderr for that check.
+
+Unit check: IfcMapConversion.Scale must convert the project length unit to the map unit
+(a mm model on a metre grid needs 0.001). When Scale x map unit / project unit is not 1
+within 1 %, every point lands far from its place (a mm model with Scale 1.0 puts a point
+8 m from the origin 8 km out), so the script stops with an error; ``--trust-scale``
+exports anyway. The georeferencing rules are owned by the ``gis-bim`` skill
+(``georef_check.py``).
 
 Examples::
 
@@ -113,7 +121,25 @@ def collect(model, classes: list[str], grids: bool) -> list[tuple[str, tuple[flo
     return points
 
 
-def export(path: Path, classes: list[str], grids: bool, local: bool) -> tuple[list[dict], bool]:
+def map_conversion_scale(model) -> float:
+    """IfcMapConversion.Scale (IFC4+) or ePSet_MapConversion.Scale (IFC2X3); 1.0 when not set."""
+    import ifcopenshell.util.element as ue
+
+    if model.schema != "IFC2X3":
+        conversions = model.by_type("IfcMapConversion")
+        if conversions and conversions[0].Scale is not None:
+            return float(conversions[0].Scale)
+        return 1.0
+    for owner in model.by_type("IfcProject") + model.by_type("IfcSite"):
+        mc = ue.get_psets(owner).get("ePSet_MapConversion")
+        if mc and mc.get("Scale"):
+            return float(mc["Scale"])
+    return 1.0
+
+
+def export(
+    path: Path, classes: list[str], grids: bool, local: bool, trust_scale: bool = False
+) -> tuple[list[dict], bool]:
     import ifcopenshell
     import ifcopenshell.util.geolocation as geo
     import ifcopenshell.util.unit as uu
@@ -127,6 +153,17 @@ def export(path: Path, classes: list[str], grids: bool, local: bool) -> tuple[li
         unit = getattr(crs[0], "MapUnit", None) if crs else None
         if unit is not None:
             map_scale = unit_to_si(unit)
+        scale = map_conversion_scale(model)
+        effective = scale * map_scale / length
+        if abs(effective - 1.0) > 0.01:
+            message = (
+                f"map conversion Scale {scale:g} does not convert the project unit ({length:g} m) to the "
+                f"map unit ({map_scale:g} m): points would land at {effective:g} x their distance from the "
+                f"map origin; expected Scale {length / map_scale:g} (see the gis-bim skill)"
+            )
+            if not trust_scale:
+                raise ValueError(message + "; fix the model or pass --trust-scale")
+            print(f"warning: {message}", file=sys.stderr)
     rows = []
     for ident, (x, y, z), desc in collect(model, classes, grids):
         if params is not None:
@@ -134,6 +171,12 @@ def export(path: Path, classes: list[str], grids: bool, local: bool) -> tuple[li
             e, n, h = e * map_scale, n * map_scale, h * map_scale
         else:
             e, n, h = x * length, y * length, z * length
+        if not rows:
+            print(
+                f"check: first point {ident} local ({x * length:.4f}, {y * length:.4f}, {z * length:.4f}) m"
+                f" -> E {e:.4f} N {n:.4f} Z {h:.4f}",
+                file=sys.stderr,
+            )
         rows.append({"id": ident, "E": round(e, 4), "N": round(n, 4), "Z": round(h, 4), "desc": desc})
     return rows, params is not None
 
@@ -146,6 +189,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--no-grids", action="store_true", help="do not export grid intersections")
     parser.add_argument("--local", action="store_true", help="write local engineering coordinates")
+    parser.add_argument(
+        "--trust-scale", action="store_true", help="export even when the map Scale does not match the units"
+    )
     parser.add_argument("--out", type=Path, help="CSV file (default stdout)")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -154,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {args.ifc} not found", file=sys.stderr)
         return 2
     try:
-        rows, georeferenced = export(args.ifc, args.classes, not args.no_grids, args.local)
+        rows, georeferenced = export(args.ifc, args.classes, not args.no_grids, args.local, args.trust_scale)
     except Exception as exc:  # unreadable IFC, unknown class, unsupported axis curve
         print(f"error: {exc}", file=sys.stderr)
         return 2

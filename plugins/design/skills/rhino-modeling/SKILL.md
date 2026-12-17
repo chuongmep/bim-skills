@@ -1,6 +1,8 @@
 ---
 name: rhino-modeling
-description: Models architecture in Rhino as a design tool (not code) - units and absolute tolerance, layer structure and naming, choosing NURBS, mesh or SubD, clean closed polysurfaces, blocks and worksessions, Make2D for plans, sections and axonometrics, and exporting to Illustrator (AI, DWG, PDF), to render engines and to BIM. Use when the user starts or cleans up a Rhino model, gets open or bad objects, needs drawings from a 3D model, or hands a Rhino model to Illustrator, a renderer or Revit. Not for scripting RhinoCommon (rhino-api), Grasshopper definitions (grasshopper) or live Revit links (rhino-inside-revit).
+description: "Models architecture in Rhino as a design tool (not code) - units and absolute tolerance, layer structure and naming, choosing NURBS, mesh or SubD, clean closed polysurfaces, blocks and worksessions, Make2D for plans, sections and axonometrics, and exporting to Illustrator (AI, DWG, PDF), to render engines and to BIM. Use when the user starts or cleans up a Rhino model, gets open or bad objects, needs drawings from a 3D model, or hands a Rhino model to Illustrator, a renderer or Revit. Not for scripting RhinoCommon (rhino-api), Grasshopper definitions (grasshopper) or live Revit links (rhino-inside-revit)."
+license: MIT
+compatibility: "Needs Rhino (version 8 recommended)."
 ---
 
 # Rhino modelling for architecture
@@ -61,7 +63,7 @@ description: Models architecture in Rhino as a design tool (not code) - units an
   *Maintain source layers* on so lines land on predictable layers.
 * Use clipping planes and *Show hidden lines* on their own layer for beyond/overhead lines.
 * Output to a dedicated `M2D::<view>` layer; never edit the 3D source to fix a 2D line.
-* Rhino 8 also offers live section and hatch styles for clipping planes; check your version.
+* Rhino 8 also offers live section and hatch styles for clipping planes.
 
 ## 7. Exports
 
@@ -77,7 +79,7 @@ description: Models architecture in Rhino as a design tool (not code) - units an
 
 * Set units and absolute tolerance before modelling; changing units later rescales or
   reinterprets geometry, so choose deliberately.
-* General unit checks: `cad-interop`.
+* General unit rules (SI output, unit scales): `ifc`.
 
 ## Checklist
 
@@ -87,6 +89,19 @@ description: Models architecture in Rhino as a design tool (not code) - units an
 * [ ] Repeated elements are blocks; file purged
 * [ ] Make2D output on its own layers, scale stated
 * [ ] Export settings (units, scale, layers) checked in the receiving app
+
+## Pitfalls
+
+* Changing the tolerance later does not repair existing geometry, and imported files made
+  at another tolerance fail joins and booleans: re-check them with `What` and `ShowEdges`.
+* Modelling at large world coordinates loses precision in Rhino and in every export:
+  model near the origin and place the project on export (§1).
+* Fixing a Make2D line by editing the 3D source changes the model for every other view:
+  fix the 2D output on its `M2D::<view>` layer (§6).
+* Rhino 8 has no built-in IFC import or export: plan the plug-in (VisualARQ, BEAM IFC or
+  GeometryGym) before promising an IFC deliverable (§7).
+* Render materials assigned per object instead of by layer are lost or remapped by
+  live-link renderers (§2).
 
 ## Resources
 

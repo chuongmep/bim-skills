@@ -83,6 +83,25 @@ def test_block_definition_geometry_is_not_a_model_object(
     assert info["bounding_box"][3] == 5000
 
 
+def test_block_instance_far_from_origin_is_a_finding(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = build_model(tmp_path / "site.3dm", tagged=True)
+    model = rhino3dm.File3dm.Read(str(path))
+    # a small block defined at the origin, placed 20 km away (model in mm)
+    geometry = [rhino3dm.Point(rhino3dm.Point3d(0, 0, 0)), rhino3dm.Point(rhino3dm.Point3d(1000, 1000, 0))]
+    index = model.InstanceDefinitions.Add("Tree", "", "", "", rhino3dm.Point3d(0, 0, 0), geometry, [])
+    attrs = rhino3dm.ObjectAttributes()
+    attrs.LayerIndex = 1
+    attrs.Name = "T1"
+    model.Objects.AddInstanceObject(index, rhino3dm.Transform.Translation(20_000_000, 0, 0), attrs)
+    assert model.Write(str(path), 8)
+    assert tool.main([str(path), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert "large-coordinates" in {f["rule"] for f in info["findings"]}
+    assert info["bounding_box"][3] == pytest.approx(20_001_000)
+
+
 def test_rejects_bad_input(tmp_path: Path) -> None:
     assert tool.main([str(tmp_path / "missing.3dm")]) == 2
     broken = tmp_path / "broken.3dm"
@@ -146,10 +165,18 @@ def build_space_model(
     m2 = model.createIfcSIUnit(None, "AREAUNIT", None, "SQUARE_METRE")
     project = model.createIfcProject(new(), Name="P", UnitsInContext=model.createIfcUnitAssignment([mm, m2]))
     storeys: dict[str, object] = {}
+    by_name: dict[str, object] = {}
     for spec in spaces:
         storey_name = spec.get("storey")
         space = model.createIfcSpace(new(), Name=spec["name"], ObjectType=spec.get("type"))
-        if storey_name:
+        if spec.get("predefined"):
+            space.PredefinedType = spec["predefined"]
+        by_name[spec["name"]] = space
+        if spec.get("parent"):
+            model.createIfcRelAggregates(
+                new(), RelatingObject=by_name[spec["parent"]], RelatedObjects=[space]
+            )
+        elif storey_name:
             if storey_name not in storeys:
                 storeys[storey_name] = model.createIfcBuildingStorey(new(), Name=storey_name)
                 model.createIfcRelAggregates(
@@ -226,3 +253,42 @@ def test_area_ifc2x3_base_quantities(tmp_path: Path, capsys: pytest.CaptureFixtu
     )
     assert area.main([str(path), "--format", "csv"]) == 0
     assert "L1,1,7.0" in capsys.readouterr().out
+
+
+def test_area_nested_sub_space_is_counted_once(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = build_space_model(
+        tmp_path / "nested.ifc",
+        [
+            {"name": "101", "storey": "L1", "net": 20.0},
+            {"name": "102", "storey": "L1", "net": 20.0},
+            {"name": "103", "storey": "L1", "net": 20.0},
+            {"name": "103a", "parent": "103", "net": 5.0},  # sub-space inside 103
+        ],
+    )
+    assert area.main([str(path), "--format", "json"]) == 0
+    captured = capsys.readouterr()
+    info = json.loads(captured.out)
+    assert info["total_m2"] == pytest.approx(60.0)
+    assert info["nested"] == ["103a"]
+    assert {r["storey"]: r["area_m2"] for r in info["groups"]} == {"L1": 60.0}
+    assert "nested sub-space" in captured.err
+
+
+def test_area_gfa_and_room_spaces_are_not_mixed(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = build_space_model(
+        tmp_path / "mixed.ifc",
+        [
+            {"name": "GFA-L1", "storey": "L1", "predefined": "GFA", "gross": 70.0},
+            {"name": "101", "storey": "L1", "predefined": "SPACE", "net": 30.0, "gross": 32.0},
+            {"name": "102", "storey": "L1", "predefined": "INTERNAL", "net": 25.0, "gross": 27.0},
+        ],
+    )
+    assert area.main([str(path), "--quantity", "GrossFloorArea", "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert info["total_m2"] == pytest.approx(59.0)
+    assert {f["rule"] for f in info["findings"]} == {"mixed-space-types"}
+    args = [str(path), "--quantity", "GrossFloorArea", "--predefined-type", "GFA", "--format", "json"]
+    assert area.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["total_m2"] == pytest.approx(70.0)
+    assert area.main([*args[:3], "--predefined-type", "PARKING", "--format", "json"]) == 1
+    assert "no-matching-spaces" in {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}

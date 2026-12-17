@@ -1,0 +1,52 @@
+{
+  "skill": "tekla-structures",
+  "should_trigger": [
+    "Set up numbering series for beams and columns in Tekla",
+    "Tekla IFC export for coordination: property sets and location by",
+    "Generate assembly and single-part drawings in Tekla",
+    "DSTV NC files for the fabricator from Tekla",
+    "Cast units and precast detailing in Tekla Structures",
+    "Tekla Model Sharing and Trimble Connect setup",
+    "Add missing profiles to the Tekla catalogue in the firm folder",
+    "Steel connections with system components in Tekla",
+    "Reference the architect's IFC in Tekla"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Send the structural model to the analysis software",
+      "better": "structural-analysis-exchange"
+    },
+    {
+      "query": "Model reinforcement and bending schedules in Allplan",
+      "better": "allplan"
+    },
+    {
+      "query": "IFC export mapping rules for any authoring tool",
+      "better": "ifc"
+    },
+    {
+      "query": "Model structural framing in Revit",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Create BCF topics from clash results",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Steel quantity takeoff from the IFC",
+      "better": "quantity-takeoff"
+    },
+    {
+      "query": "4D erection sequence linked to the schedule",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Set up Trimble Connect project permissions as CDE",
+      "better": "cde-administration"
+    },
+    {
+      "query": "What steel grade is strongest?",
+      "better": null
+    }
+  ]
+}

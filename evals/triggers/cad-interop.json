@@ -1,0 +1,54 @@
+{
+  "skill": "cad-interop",
+  "should_trigger": [
+    "Export Revit sheets to DWG with our layer mapping and shared coordinates",
+    "The DWG I linked into Revit is 1000 times too big, how do I fix it?",
+    "Model from Rhino comes into Revit offset by kilometres and at the wrong scale",
+    "Which DWG version should I save down to for a consultant on AutoCAD 2013?",
+    "Exchange surfaces and alignments between Civil 3D and OpenRoads with LandXML",
+    "OBJ from SketchUp has no units, what scale do I import it at?",
+    "Revit to Navisworks NWC export, what settings keep coordinates right?",
+    "Agree an exchange protocol with the structural engineer: formats, units, coordinates",
+    "What should I check after every model exchange between CAD and BIM tools?",
+    "US survey foot vs international foot difference on State Plane coordinates",
+    "Read the DXF version from $ACADVER in the header"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set up an AutoCAD template with layers and plot styles",
+      "better": "autocad"
+    },
+    {
+      "query": "Batch export the drawing set to PDF with revision in the file names",
+      "better": "revit-documentation"
+    },
+    {
+      "query": "Write the project coordinate strategy with EPSG code and survey point",
+      "better": "shared-coordinates"
+    },
+    {
+      "query": "Write a script that reports IFC quantities in SI units",
+      "better": "ifc"
+    },
+    {
+      "query": "Clean up a received SketchUp model: tags, loose geometry, purge",
+      "better": "sketchup"
+    },
+    {
+      "query": "Transform coordinates from WGS84 to a national grid for GIS",
+      "better": "gis-bim"
+    },
+    {
+      "query": "Prepare a 3ds Max scene for V-Ray after linking Revit",
+      "better": "3dsmax"
+    },
+    {
+      "query": "Export Navisworks clash results to an HTML report",
+      "better": "navisworks-clash"
+    },
+    {
+      "query": "How do I convert a PDF to Word?",
+      "better": null
+    }
+  ]
+}

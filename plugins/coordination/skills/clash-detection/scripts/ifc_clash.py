@@ -6,8 +6,13 @@
 
 Modes
 -----
-intersection  hard clashes: solids that overlap by more than ``--tolerance`` (m)
-clearance     soft clashes: solids closer than ``--clearance`` (m) to each other
+intersection  hard clashes: solids that overlap by more than ``--tolerance`` (m). Overlaps
+              whose solids share coplanar faces (a wall standing in a slab edge) are
+              missed by the intersection engine, so a collision pass adds them
+              (``clash_type`` collision, depth estimated from the bounding-box
+              overlap); ``--no-collision`` skips that pass
+clearance     soft clashes: solids closer than ``--clearance`` (m) to each other; pairs
+              whose solids overlap are reported as collision with distance 0
 duplicates    elements of the same IFC class whose bounding boxes match within
               ``--dup-tolerance`` (m): copy/paste errors, double-loaded links
 
@@ -18,7 +23,7 @@ Selections
 model files whose name matches a glob (``"*MEP*"``). Without ``--b`` the A set is
 checked against itself.
 
-``--config tests.json`` runs several named tests (see templates/clash-matrix.json in the
+``--config tests.json`` runs several named tests (see assets/clash-matrix.json in the
 clash-matrix skill and SKILL.md for the format).
 
 Examples::
@@ -28,7 +33,10 @@ Examples::
     uv run scripts/ifc_clash.py model.ifc --mode duplicates --format issues --output dup.json
     uv run scripts/ifc_clash.py *.ifc --config clash-matrix.json --format issues --output clashes.json
 
-Exit codes: 0 no clashes, 1 clashes found, 2 usage or input error.
+A class name that no loaded model's schema declares (typo) is an input error. When every
+test is skipped because its sets are empty, the run warns and exits 1: nothing was checked.
+
+Exit codes: 0 no clashes, 1 clashes found (or nothing could be checked), 2 usage or input error.
 """
 
 from __future__ import annotations
@@ -38,6 +46,7 @@ import datetime as dt
 import fnmatch
 import hashlib
 import json
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -71,6 +80,7 @@ class ClashTest:
     dup_tolerance: float = 0.001
     severity: str | None = None
     labels: list[str] = field(default_factory=list)
+    collision: bool = True  # intersection: add overlaps the intersection engine misses
 
 
 @dataclass
@@ -88,9 +98,35 @@ def _log(msg: str) -> None:
 
 
 # --------------------------------------------------------------------------- selection
+CLASS_TOKEN = re.compile(r"^!?\s*(Ifc[A-Za-z0-9_]+)$")
+
+
+def check_classes(query: str | None, models: list[LoadedModel]) -> None:
+    """Reject class names no loaded schema declares, so a typo is not a silent 'skipped'."""
+    import ifcopenshell.ifcopenshell_wrapper as wrapper
+
+    if not query:
+        return
+    schemas = {m.ifc.schema for m in models}
+    for part in re.split(r"[,+]", query):
+        match = CLASS_TOKEN.match(part.strip())
+        if not match:
+            continue
+        known = False
+        for schema in schemas:
+            try:
+                wrapper.schema_by_name(schema).declaration_by_name(match.group(1))
+                known = True
+            except Exception:  # RuntimeError / IndexError for unknown names, depending on version
+                continue
+        if not known:
+            raise UsageError(f"unknown IFC class {match.group(1)!r} in {query!r} (typo?)")
+
+
 def select(models: list[LoadedModel], sel: Selection) -> list[tuple[LoadedModel, Any]]:
     import ifcopenshell.util.selector
 
+    check_classes(sel.query, models)
     out: list[tuple[LoadedModel, Any]] = []
     for m in models:
         if sel.models and not any(fnmatch.fnmatch(m.name.lower(), p.lower()) for p in sel.models):
@@ -168,7 +204,16 @@ def _clash_key(test: str, refs: list[dict[str, Any]]) -> str:
     return hashlib.sha1("|".join([test, *ids]).encode()).hexdigest()[:12]
 
 
-def run_test(test: ClashTest, models: list[LoadedModel], geo: GeometryIndex) -> list[dict[str, Any]]:
+def _bbox_overlap(geo: GeometryIndex, ma: LoadedModel, ea: Any, mb: LoadedModel, eb: Any) -> float:
+    """Smallest overlap of two world bounding boxes over x, y, z (m); <= 0 when they do not overlap."""
+    ba, bb = geo.bbox.get((id(ma.ifc), ea.id())), geo.bbox.get((id(mb.ifc), eb.id()))
+    if not ba or not bb:
+        return 0.0
+    return min(min(ba[1][i], bb[1][i]) - max(ba[0][i], bb[0][i]) for i in range(3))
+
+
+def run_test(test: ClashTest, models: list[LoadedModel], geo: GeometryIndex) -> list[dict[str, Any]] | None:
+    """Results of one test, or None when it was skipped (empty set)."""
     set_a = select(models, test.a)
     set_b = select(models, test.b) if test.b else set_a
     self_check = test.b is None
@@ -178,7 +223,7 @@ def run_test(test: ClashTest, models: list[LoadedModel], geo: GeometryIndex) -> 
         globs = [s for s, sel in (("A", test.a), ("B", test.b)) if sel and sel.models]
         reason = "model globs match no loaded file" if globs else "selection matches no element"
         _log(f"[{test.name}] skipped: set {'/'.join(empty)} is empty ({reason})")
-        return []
+        return None
 
     for m in models:
         geo.add(m, [e for mm, e in set_a + set_b if mm is m])
@@ -190,23 +235,39 @@ def run_test(test: ClashTest, models: list[LoadedModel], geo: GeometryIndex) -> 
     by_pointer = {m.ifc.wrapped_data.file_pointer(): m for m in models}
     raw_a = [e for _, e in set_a]
     raw_b = [e for _, e in set_b]
+    collisions: tuple = ()
     if test.mode == "intersection":
         clashes = geo.tree.clash_intersection_many(raw_a, raw_b, tolerance=test.tolerance, check_all=True)
+        if test.collision:
+            # Overlapping solids that share coplanar faces are not returned by the intersection
+            # engine (a wall standing in a slab edge); the collision test finds them.
+            collisions = geo.tree.clash_collision_many(raw_a, raw_b, allow_touching=False)
     elif test.mode == "clearance":
         clashes = geo.tree.clash_clearance_many(raw_a, raw_b, clearance=test.clearance, check_all=False)
+        collisions = geo.tree.clash_collision_many(raw_a, raw_b, allow_touching=False)
     else:
         raise UsageError(f"unknown mode {test.mode!r}; choose from {', '.join(MODES)}")
 
     results: list[dict[str, Any]] = []
     seen: set[frozenset] = set()
-    for c in clashes:
+    overlapping: dict[frozenset, tuple[Any, float]] = {}
+    for c in collisions:
         ma, mb = by_pointer.get(c.a.file_pointer()), by_pointer.get(c.b.file_pointer())
         if ma is None or mb is None:
             continue
         ea, eb = ma.ifc.by_id(c.a.id()), mb.ifc.by_id(c.b.id())
         pair = frozenset({(ma.name, ea.id()), (mb.name, eb.id())})
+        if len(pair) == 2:
+            overlapping.setdefault(pair, (c, _bbox_overlap(geo, ma, ea, mb, eb)))
+
+    def emit(c: Any, clash_type: str, distance: float, extra: dict[str, Any] | None = None) -> None:
+        ma, mb = by_pointer.get(c.a.file_pointer()), by_pointer.get(c.b.file_pointer())
+        if ma is None or mb is None:
+            return
+        ea, eb = ma.ifc.by_id(c.a.id()), mb.ifc.by_id(c.b.id())
+        pair = frozenset({(ma.name, ea.id()), (mb.name, eb.id())})
         if len(pair) < 2 or pair in seen:
-            continue  # same element, or the B-vs-A repeat of a pair (self-check or overlapping sets)
+            return  # same element, or the B-vs-A repeat of a pair (self-check or overlapping sets)
         seen.add(pair)
         p1, p2 = [float(x) for x in c.p1], [float(x) for x in c.p2]
         refs = [_element_ref(ma, ea), _element_ref(mb, eb)]
@@ -214,8 +275,8 @@ def run_test(test: ClashTest, models: list[LoadedModel], geo: GeometryIndex) -> 
             {
                 "test": test.name,
                 "mode": test.mode,
-                "clash_type": CLASH_TYPES.get(int(c.clash_type), str(c.clash_type)),
-                "distance": round(float(c.distance), 6),
+                "clash_type": clash_type,
+                "distance": round(float(distance), 6),
                 "p1": p1,
                 "p2": p2,
                 "location": [round((a + b) / 2, 4) for a, b in zip(p1, p2, strict=False)],
@@ -224,8 +285,20 @@ def run_test(test: ClashTest, models: list[LoadedModel], geo: GeometryIndex) -> 
                 "key": _clash_key(test.name, refs),
                 "severity": test.severity or DEFAULT_SEVERITY[test.mode],
                 "labels": list(test.labels),
+                **(extra or {}),
             }
         )
+
+    if test.mode == "clearance":
+        # A clearance run measures overlapping solids as a positive gap; report them as overlaps.
+        for c, _depth in overlapping.values():
+            emit(c, "collision", 0.0)
+    for c in clashes:
+        emit(c, CLASH_TYPES.get(int(c.clash_type), str(c.clash_type)), float(c.distance))
+    if test.mode == "intersection":
+        for c, depth in overlapping.values():
+            if depth > test.tolerance:
+                emit(c, "collision", depth, {"distance_estimate": "bbox-overlap"})
     return results
 
 
@@ -295,8 +368,15 @@ def to_issues(results: list[dict[str, Any]], models: list[LoadedModel]) -> dict[
             # Same category as model-health-check H05, so qaqc-report counts duplicates in one cell.
             category = "geometry"
             description = f"Duplicate {a['ifc_class']}: identical bounding box (test '{r['test']}')"
+        elif r["mode"] == "clearance" and r["clash_type"] == "collision":
+            description = f"Solids overlap (found by clearance test '{r['test']}')"
         elif r["mode"] == "clearance":
             description = f"Clearance clash, distance {r['distance']:.3f} m (test '{r['test']}')"
+        elif r.get("distance_estimate"):
+            description = (
+                f"Hard clash (collision, shared faces), overlap about {r['distance']:.3f} m"
+                f" from bounding boxes (test '{r['test']}')"
+            )
         else:
             description = (
                 f"Hard clash ({r['clash_type']}), penetration {r['distance']:.3f} m (test '{r['test']}')"
@@ -338,7 +418,7 @@ def to_issues(results: list[dict[str, Any]], models: list[LoadedModel]) -> dict[
 
 def to_table(results: list[dict[str, Any]]) -> str:
     if not results:
-        return "No clashes found."
+        return "No clashes found (see stderr for skipped tests)."
     head = ["#", "test", "type", "dist (m)", "A", "B", "location (m)"]
     rows = []
     for n, r in enumerate(results, 1):
@@ -406,6 +486,7 @@ def load_config(path: Path) -> list[ClashTest]:
                 dup_tolerance=float(merged.get("dup_tolerance", 0.001)),
                 severity=merged.get("severity"),
                 labels=list(merged.get("labels", [])),
+                collision=bool(merged.get("collision", True)),
             )
         )
     return tests
@@ -430,6 +511,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--clearance", type=float, default=0.05, help="clearance: required gap in m")
     p.add_argument("--dup-tolerance", type=float, default=0.001, help="duplicates: bbox tolerance in m")
+    p.add_argument(
+        "--no-collision",
+        action="store_true",
+        help="intersection: skip the collision pass that finds overlaps sharing faces (faster)",
+    )
     p.add_argument("--name", default=None, help="test name used in reports")
     p.add_argument(
         "--keep-overlaps",
@@ -472,18 +558,25 @@ def main(argv: list[str] | None = None) -> int:
                     tolerance=args.tolerance,
                     clearance=args.clearance,
                     dup_tolerance=args.dup_tolerance,
+                    collision=not args.no_collision,
                 )
             ]
 
         geo = GeometryIndex()
         results: list[dict[str, Any]] = []
+        ran = 0
         for test in tests:
-            results.extend(run_test(test, models, geo))
+            found = run_test(test, models, geo)
+            if found is not None:
+                ran += 1
+                results.extend(found)
         if not args.keep_overlaps:
             results = drop_clearance_repeats(results)
     except UsageError as exc:
         _log(f"error: {exc}")
         return 2
+    if not ran:
+        _log(f"warning: all {len(tests)} test(s) skipped (empty sets): nothing was checked")
 
     if args.format == "table":
         text = to_table(results)
@@ -498,7 +591,7 @@ def main(argv: list[str] | None = None) -> int:
         _log(f"wrote {len(results)} result(s) to {args.output}")
     else:
         print(text)
-    return 1 if results else 0
+    return 1 if results or not ran else 0
 
 
 if __name__ == "__main__":

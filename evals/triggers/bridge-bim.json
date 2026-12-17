@@ -1,0 +1,48 @@
+{
+  "skill": "bridge-bim",
+  "should_trigger": [
+    "Model a precast girder bridge along a Civil 3D alignment with Dynamo",
+    "Convert pier stations and offsets to coordinates from road.xml",
+    "Which IFC 4.3 classes should we use for pier caps, bearings and the deck?",
+    "Set up a bridge BIM workflow for a cable-stayed bridge",
+    "How do I keep camber data in the bridge model?",
+    "Export the bridge as IfcBridge with parts for the client's asset system",
+    "Allplan Bridge or OpenBridge for a segmental box girder?",
+    "Our pier schedule doesn't match the design table, how to verify placement?",
+    "bridge breakdown for asset management: substructure, superstructure, bearings"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Design the horizontal alignment and vertical profile of the approach road",
+      "better": "alignment-corridor"
+    },
+    {
+      "query": "Send the structural model to SAP2000 and bring results back",
+      "better": "structural-analysis-exchange"
+    },
+    {
+      "query": "Detail the rebar and precast segments for fabrication in Tekla",
+      "better": "tekla-structures"
+    },
+    {
+      "query": "Validate an IFC 4.3 road model alignment",
+      "better": "ifc-infrastructure"
+    },
+    {
+      "query": "Plan the crane positions to lift the girders",
+      "better": "site-logistics"
+    },
+    {
+      "query": "Create a COBie handover for the bridge assets",
+      "better": "cobie-handover"
+    },
+    {
+      "query": "Check the bridge deck against AASHTO LRFD load combinations",
+      "better": null
+    },
+    {
+      "query": "Compute the cut and fill for the abutment approaches",
+      "better": "earthworks"
+    }
+  ]
+}

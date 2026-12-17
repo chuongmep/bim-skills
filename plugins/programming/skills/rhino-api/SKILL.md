@@ -1,6 +1,8 @@
 ---
 name: rhino-api
-description: Rhino programming and automation - RhinoCommon scripts and plug-ins (Python 3 or C# in the Rhino 8 ScriptEditor, rhinoscriptsyntax, C# plug-ins), reading .3dm files without Rhino through rhino3dm, units and tolerances, layers, attributes and user text, geometry types, transforms and undo, a .3dm inspection script for BIM handover, and driving Rhino and Grasshopper from Claude through an MCP server (rhinomcp, McNeel RhinoAI). Use when the user writes or debugs Rhino scripts, processes .3dm files in Python, prepares a Rhino model for Revit, IFC or Speckle, or wants Claude to model in Rhino directly. Not for manual Rhino modelling practice, commands and tolerances by project type (rhino-modeling), Grasshopper definitions (grasshopper) or Rhino.Inside.Revit (rhino-inside-revit).
+description: "Rhino programming and automation - RhinoCommon scripts and plug-ins (Python 3 or C# in the Rhino 8 ScriptEditor, rhinoscriptsyntax, C# plug-ins), reading .3dm files without Rhino through rhino3dm, units and tolerances, layers, attributes and user text, geometry types, transforms and undo, a .3dm inspection script for BIM handover, and driving Rhino and Grasshopper from Claude through an MCP server (rhinomcp, McNeel RhinoAI). Use when the user writes or debugs Rhino scripts, processes .3dm files in Python, prepares a Rhino model for Revit, IFC or Speckle, or wants Claude to model in Rhino directly. Not for manual Rhino modelling practice, commands and tolerances by project type (rhino-modeling), Grasshopper definitions (grasshopper) or Rhino.Inside.Revit (rhino-inside-revit)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Plug-ins and in-app scripts need Rhino 8; the script reads .3dm files without Rhino."
 ---
 
 # Rhino API
@@ -61,8 +63,8 @@ keys and the extents. It flags:
 
 * model units that are missing (`None`, `Unset`) or custom; any real unit
   (Millimeters, Decimeters, Microns, Feet, Yards, Miles, ...) is accepted;
-* objects more than 10 km from the origin in X, Y or Z, where precision is lost in Revit
-  and IFC;
+* objects (block instances included, through their definition) more than 10 km from the
+  origin in X, Y or Z, where precision is lost in Revit and IFC;
 * objects on the default layer;
 * empty leaf layers;
 * objects missing a required user-text key.
@@ -85,6 +87,19 @@ This is the one home for the Rhino → BIM handover checklist; `rhino-modeling` 
 
 Sources: developer.rhino3d.com (scripting guides), rhino3dm on PyPI (9.2.0, MIT; checked
 on pypi.org), read December 2026. Check the RhinoCommon API reference for your Rhino version.
+
+## Pitfalls
+
+* rhino3dm reads and writes geometry and attributes only: meshing, booleans and Rhino
+  commands need Rhino or Rhino.Compute.
+* RhinoCommon returns `None` or an empty array on failure (`Brep.CreateBooleanUnion`,
+  `Curve.Offset`) instead of throwing: check every result and report the input id.
+* Layer names are not unique: find layers by full path (`FindByFullPath`), or objects land
+  on a same-named layer under another parent.
+* Block definition geometry is in block coordinates: apply `InstanceXform` before
+  measuring or exporting it.
+* `Transform` changes the geometry in place: transform a duplicate when the original must
+  stay.
 
 ## Resources
 

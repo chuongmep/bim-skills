@@ -14,13 +14,17 @@ plugins/<group>/                    # one plugin per work area: modeling, design
 │   ├── SKILL.md                    # required
 │   ├── references/*.md             # optional, loaded on demand
 │   ├── scripts/*.py                # optional, runnable helpers
-│   └── templates/*                 # optional, files the agent copies and fills in
+│   └── assets/*                    # optional, templates and data files the agent copies or reads
 ├── commands/<command>.md           # optional slash commands
 └── agents/<agent>.md               # optional subagents
 ```
 
 Keep the tree flat: `plugins/<group>/skills/<skill>/`, with no further nesting. Skill
 names are unique across the whole repository.
+
+The three optional folders are the ones the [Agent Skills specification](https://agentskills.io/specification)
+names: `scripts/` (code the agent runs), `references/` (documents it reads on demand) and
+`assets/` (templates, examples and data files it copies or reads).
 
 A skill folder must be **self-contained**: users copy single skill folders into
 `~/.claude/skills/`, upload them as zips to Claude.ai, or use them in other agents.
@@ -32,21 +36,30 @@ reader to another skill by name ("for BCF export, see the `bcf-workflow` skill")
 ```markdown
 ---
 name: ifc
-description: Query IFC models with IfcOpenShell ... Use when the user asks to ...
+description: "Query IFC models with IfcOpenShell ... Use when the user asks to ..."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 ```
 
 | Field | Rule |
 |---|---|
 | `name` | kebab-case, equal to the folder name, at most 64 characters |
-| `description` | at most 1024 characters, third person, says **what** the skill does **and when** to use it, names the trigger words people actually type (file extensions, product names, acronyms) |
+| `description` | at most 1024 characters, third person, says **what** the skill does **and when** to use it, names the trigger words people actually type (file extensions, product names, acronyms). One double-quoted line (escape `\"` and `\\`): plain values are misread by some parsers |
+| `license` | required, `MIT` |
+| `compatibility` | only when the skill needs more than a plain agent: `scripts/` (uv and Python 3.10+) or a host application or service (Revit, Navisworks, Rhino, Databricks, APS account). One double-quoted line, under 200 characters (the spec allows 500), no angle brackets |
+| `metadata`, `allowed-tools` | allowed by the spec; not used in this repository |
 
 Body rules:
 
 * Lead with the task, not with background. The agent already knows what BIM is.
 * Keep `SKILL.md` under about 200 lines (the validator warns above that). Move long tables,
-  schema dumps and standards excerpts to `references/` and link them with a relative path
-  (one level deep).
+  schema dumps and standards excerpts to `references/` and link them with a relative path.
+* References are one level deep: `SKILL.md` links every file in `references/`, `assets/`
+  and `scripts/` itself, with a phrase that says when to read or use it ("Read
+  `references/porting.md` when moving to a newer Revit"). A
+  reference may link a sibling file, but never as the only way to reach it. The validator
+  fails on a file `SKILL.md` does not name.
 * Give exact commands. Scripts are run as `uv run scripts/<name>.py ...` from the skill
   folder (paths in SKILL.md are relative to the skill folder).
 * State the decision rules (when to use which approach), the pitfalls, and how to verify
@@ -101,6 +114,10 @@ scales) live once, in `ifc`.
   buildingSMART reserves.
 * Bad input (missing file, unreadable model, invalid rules) prints `error: ...` and returns 2,
   never a traceback. A check whose rules match nothing warns on stderr instead of passing.
+* Text input: accept UTF-8 with or without BOM and UTF-16 with BOM, fall back to cp1252,
+  and exit 2 on undecodable input. Normalise to Unicode NFC before matching text.
+* Every issue in issues@1 output carries a stable `data.key` (sha1 of the check name and
+  element GUIDs or other stable ids), so BCF rounds update topics instead of duplicating them.
 * Expose a `main(argv: list[str] | None = None) -> int` function so tests can call it.
 
 ## 4. Issues JSON (shared exchange format)
@@ -172,3 +189,9 @@ The `name` and `version` must match the entry in `.claude-plugin/marketplace.jso
 English, plain and direct. Use the vocabulary of ISO 19650 and buildingSMART
 (appointing party, lead appointed party, information container, LOIN). Spell out an
 acronym the first time it appears in a file.
+
+Stay country-neutral: no national laws, decrees, circulars or national codes (they go
+stale fast and are noise for most users). Tell the reader to check the local rules of
+the project's jurisdiction instead. A national system may appear as one example in a
+list of several (national grids such as OSGB36 or RD New). `validate_repo.py`
+fails on national law and code references (`COUNTRY_SPECIFIC`).

@@ -1,6 +1,7 @@
 ---
 name: innovation-proposal
-description: Writes a proposal or business case for a new technology or pilot in an AEC firm - problem statement, options including doing nothing, pilot scope and success criteria, costs and benefits with stated assumptions, risks, timeline, and the decision asked for - plus a pilot report template for the go, adjust or stop decision. Use when the user needs to justify a new tool, workflow or AI pilot, asks for a business case or pilot plan, or reports pilot results to management. Not for firm-wide strategy (digital-strategy), picking AI use cases (ai-in-aec) or investment or financial advice.
+description: "Writes a proposal or business case for a new technology or pilot in an AEC firm - problem statement, options including doing nothing, pilot scope and success criteria, costs and benefits with stated assumptions, risks, timeline, and the decision asked for - plus a pilot report template for the go, adjust or stop decision. Use when the user needs to justify a new tool, workflow or AI pilot, asks for a business case or pilot plan, or reports pilot results to management. Not for firm-wide strategy (digital-strategy), picking AI use cases (ai-in-aec) or investment or financial advice."
+license: MIT
 ---
 
 # Innovation proposal and pilot report
@@ -82,3 +83,16 @@ A stopped pilot with clear learning is a valid result; report it the same way.
 
 Write the document with `document-writer`, the deck with `presentation-deck`, and update
 the `tech-radar-aec` entry with the outcome and date.
+
+## Pitfalls
+
+* **Thresholds set after the results.** Fix success criteria, baseline and target in the
+  proposal, before the pilot starts.
+* **One benefit number.** Show low, expected and high; in the worked example the case
+  turns on the share of jobs where the tool applies, so the pilot must measure it.
+* **Missing cost lines.** Review time, data preparation, support and exit cost are the
+  lines most often left out.
+* **No "do nothing" option.** Without it the board cannot see what the pilot is compared
+  with.
+* **Pilot on demo data.** Results from vendor samples do not transfer; use real (cleaned)
+  project data with a fixed end date.

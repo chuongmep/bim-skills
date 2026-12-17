@@ -6,6 +6,7 @@
     "name": "bim-skills contributors"
   },
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
   "keywords": [
     "it",
     "devops",

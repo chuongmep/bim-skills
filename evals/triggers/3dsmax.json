@@ -1,0 +1,53 @@
+{
+  "skill": "3dsmax",
+  "should_trigger": [
+    "I linked our Revit model into 3ds Max with File Link Manager and the viewport is crawling, how do I optimise it?",
+    "set up system units in 3ds Max before importing a Revit FBX in millimetres",
+    "Prepare this 3ds Max scene for a Corona render: materials are still default grey from the FBX",
+    "How should I combine objects when linking an .rvt into Max so the object count stays low?",
+    "best way to handle 200 trees and cars in a Max scene without killing memory, proxies or xrefs?",
+    "Convert all the Revit materials in my 3ds Max file to V-Ray materials",
+    "Render-ready checklist for an archviz scene in 3ds Max",
+    "Imported a SketchUp model into 3ds Max and half the faces render black",
+    "colour management in 3ds Max 2025, OCIO or gamma 2.2 for an Arnold interior?",
+    "Camera setup in 3ds Max for exterior stills: eye height, vertical tilt correction, batch render"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Which V-Ray sampling and denoiser settings give a clean interior render fastest?",
+      "better": "render-engines"
+    },
+    {
+      "query": "Make a photoreal render of this building from a screenshot using AI",
+      "better": "ai-render"
+    },
+    {
+      "query": "Set up a walkthrough animation in Blender with Cycles from a glTF export",
+      "better": "blender"
+    },
+    {
+      "query": "How do I model curtain walls correctly in Revit so they schedule?",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Export Revit sheets to DWG with our layer mapping table",
+      "better": "cad-interop"
+    },
+    {
+      "query": "Retouch the sky and add people to my rendered JPG in Photoshop",
+      "better": "photoshop"
+    },
+    {
+      "query": "Prepare a SketchUp model for LayOut drawings with scenes and styles",
+      "better": "sketchup"
+    },
+    {
+      "query": "What GPU should our office buy for rendering workstations?",
+      "better": "workstation-standards"
+    },
+    {
+      "query": "explain what physically based rendering means in general terms",
+      "better": null
+    }
+  ]
+}

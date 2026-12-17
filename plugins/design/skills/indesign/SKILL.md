@@ -1,6 +1,8 @@
 ---
 name: indesign
-description: Lays out presentation boards, portfolios, design reports and competition panels in Adobe InDesign - document setup with bleed and slug, parent (master) pages, column and baseline grids, paragraph, character and object styles, linked images rather than embedded, live preflight, package, and PDF export presets (PDF/X-4, PDF/X-1a, screen PDF). Use when the user builds a board or portfolio template, places renders and drawings for print, checks a layout before sending to print or a competition upload, or exports a print-ready PDF. Not for editing images (photoshop), drawing graphics (illustrator) or slide decks (presentation-deck).
+description: "Lays out presentation boards, portfolios, design reports and competition panels in Adobe InDesign - document setup with bleed and slug, parent (master) pages, column and baseline grids, paragraph, character and object styles, linked images rather than embedded, live preflight, package, and PDF export presets (PDF/X-4, PDF/X-1a, screen PDF). Use when the user builds a board or portfolio template, places renders and drawings for print, checks a layout before sending to print or a competition upload, or exports a print-ready PDF. Not for editing images (photoshop), drawing graphics (illustrator) or slide decks (presentation-deck)."
+license: MIT
+compatibility: "Needs Adobe InDesign."
 ---
 
 # InDesign for boards and portfolios
@@ -46,6 +48,10 @@ final PDF). InDesign owns typography and layout only; fix images and graphics at
 
 * A `+` after a style name means local overrides: clear them before release.
 * Load styles from the office template (*Load All Text Styles*) so every project matches.
+* Repeated text from a table (panel numbers and titles, sheet registers, room data
+  sheets): use *Window > Utilities > Data Merge* with a CSV or TXT source instead of
+  typing it per page; for whole board sets built again and again, script InDesign
+  (ExtendScript or UXP) or generate IDML.
 
 ## 5. Links
 
@@ -80,3 +86,16 @@ final PDF). InDesign owns typography and layout only; fix images and graphics at
 * [ ] All images linked, up to date, effective ppi sufficient
 * [ ] Preflight shows no errors; package created for handover
 * [ ] PDF exported with the right preset and checked
+
+## Pitfalls
+
+* A name or logo in the slug, the file name or the PDF document properties (Title, Author)
+  breaks anonymity in a competition entry: clear them before export.
+* An image scaled up in its frame drops below the effective ppi it showed at 100 %: check
+  *Effective ppi* after the last resize and fix it at the render (§5).
+* A `+` after a style name means local overrides that are lost when styles are reloaded:
+  clear them (§4).
+* PDF/X-1a flattens transparency and converts to CMYK: use it only when the printer asks
+  for it (§6).
+* Bleed and crop marks in a competition upload change the page size: export trim size
+  without marks unless the brief asks for them.

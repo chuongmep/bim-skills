@@ -1,6 +1,8 @@
 ---
 name: sketchup
-description: Models cleanly in SketchUp for design, presentation and handover - template and units, groups and components, tags (formerly layers) and folders, scenes and styles, LayOut documents, keeping files light, classification and IFC export for BIM workflows, and common extensions. Use when the user models in SketchUp, prepares a SketchUp model for LayOut, rendering or BIM exchange, or receives a messy SketchUp file. Not for Revit or Archicad modelling (revit-modeling, archicad).
+description: "Models cleanly in SketchUp for design, presentation and handover - template and units, groups and components, tags (formerly layers) and folders, scenes and styles, LayOut documents, keeping files light, classification and IFC export for BIM workflows, and common extensions. Use when the user models in SketchUp, prepares a SketchUp model for LayOut, rendering or BIM exchange, or receives a messy SketchUp file. Not for Revit or Archicad modelling (revit-modeling, archicad)."
+license: MIT
+compatibility: "Needs SketchUp (LayOut comes with SketchUp Pro)."
 ---
 
 # SketchUp
@@ -39,7 +41,7 @@ description: Models cleanly in SketchUp for design, presentation and handover - 
   loaded), so they export as IfcWall, IfcSlab and so on, not as proxies. Fill in the IFC
   property sets the project needs.
 * **Export IFC** (SketchUp Pro; the IFC version depends on the SketchUp version), and
-  check the result with the data and coordination plugins.
+  check the result with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
 * For other tools, use DWG/DXF (2D or 3D), FBX/OBJ for visualisation, and
   `.skp` import in Revit, Archicad, Rhino and 3ds Max.
 
@@ -61,6 +63,15 @@ Do these steps in order:
   and some exporters see inches, so set the export unit explicitly in DWG, FBX and IFC
   exports.
 * General unit checks: `cad-interop`.
+
+## Pitfalls
+
+* **Tagged raw geometry:** edges and faces on a tag hide unpredictably; keep them on Untagged.
+* **Loose geometry** sticks to everything it touches; group or make a component first.
+* **Unclassified objects** export as `IfcBuildingElementProxy`; classify before IFC export.
+* **Far from the origin:** imported CAD or survey data at real coordinates makes the camera
+  clip and edges jitter; keep the model near the origin and record the offset.
+* **Exploded components** lose instancing and grow the file; edit the definition instead.
 
 ## Resources
 

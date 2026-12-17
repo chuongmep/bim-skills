@@ -14,7 +14,7 @@ bim-etl/
     bim_etl.pipeline.yml
     bim_nightly.job.yml
   src/
-    parse_ifc.py              # the parse code from SKILL.md, section 3, with argv for project and revision
+    parse_ifc.py              # references/parse-task.md: --project/--revision, processed-files table
     transformations/
       bronze.sql              # CREATE OR REFRESH STREAMING TABLE ... read_files(...)
       silver.sql              # materialized views with sqlite-bim columns
@@ -81,7 +81,7 @@ resources:
           environment_key: ifc
           spark_python_task:
             python_file: ../src/parse_ifc.py
-            parameters: ["--project", "P001"]
+            parameters: ["--project", "P001", "--revision", "C03"]
         - task_key: refresh_pipeline
           depends_on:
             - task_key: parse_ifc
@@ -109,8 +109,9 @@ databricks bundle deploy -t prod --profile bim-prod      # after review
 
 ## Checks before prod
 
-* The parse task only reads folders it has not processed yet (keep a processed list in a
-  table, or move finished folders), or bronze gets duplicates.
+* The parse task skips files listed in `bim.raw.processed_files` (see
+  `references/parse-task.md`); if you change the sketch, keep that list or move finished
+  folders, or bronze gets duplicates.
 * The pipeline expectations show zero dropped rows on a known-good export.
 * One gold number matches the same model exported with `sqlite-bim`.
 * Grants: the job's run-as identity writes `bronze` and `silver`; readers get `gold` only.

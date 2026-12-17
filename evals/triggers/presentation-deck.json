@@ -1,0 +1,48 @@
+{
+  "skill": "presentation-deck",
+  "should_trigger": [
+    "Make a PowerPoint for the board on project status",
+    "Build a pitch deck for the tender interview using our template",
+    "Turn this report into 10 slides",
+    "Create a deck recommending which CDE to choose",
+    "Check deck.pptx against our .potx template",
+    "Training slides on ISO 19650 for new staff",
+    "My slides look cluttered, can you fix them?",
+    "presentation for the client workshop next week",
+    "Make a status deck with charts on cost and progress"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write the report in Word on our template",
+      "better": "document-writer"
+    },
+    {
+      "query": "Make a flowchart of the approval process",
+      "better": "diagrams"
+    },
+    {
+      "query": "Design the web landing page for our product",
+      "better": "web-ui-components"
+    },
+    {
+      "query": "Create a promo video for the project",
+      "better": "video-production"
+    },
+    {
+      "query": "Translate this deck into Spanish",
+      "better": "translation-glossary"
+    },
+    {
+      "query": "Build a Power BI dashboard for management",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Plan a training programme for BIM skills",
+      "better": "training-program"
+    },
+    {
+      "query": "Lay out the brochure in InDesign",
+      "better": "indesign"
+    }
+  ]
+}

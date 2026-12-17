@@ -1,0 +1,48 @@
+{
+  "skill": "programmatic-video",
+  "should_trigger": [
+    "Generate one video per project from a CSV with Remotion",
+    "Make an animated bar chart video with Manim",
+    "Convert this MP4 to a small GIF with ffmpeg",
+    "Encode a web-safe H.264 MP4 that plays everywhere",
+    "Render 200 personalised product-update clips from JSON data",
+    "Remotion vs Motion Canvas vs Manim for technical explainer animations",
+    "encode GIF frames in the browser with gifenc",
+    "Trim the first 5 seconds of a video without re-encoding",
+    "Do we need a Remotion company licence?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Plan, shoot and edit a testimonial video with a client",
+      "better": "video-production"
+    },
+    {
+      "query": "Add a hover animation to the website buttons",
+      "better": "web-ui-components"
+    },
+    {
+      "query": "Make an architectural flythrough of the model in Enscape",
+      "better": "render-engines"
+    },
+    {
+      "query": "Generate a voice-over for the video with Kokoro",
+      "better": "ai-voice-audio"
+    },
+    {
+      "query": "Make a 4D construction sequence video from the schedule",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Draw an animated diagram of the data flow in Mermaid",
+      "better": "diagrams"
+    },
+    {
+      "query": "Create a static bar chart in matplotlib",
+      "better": null
+    },
+    {
+      "query": "Write the social post that goes with the video",
+      "better": "content-marketing"
+    }
+  ]
+}

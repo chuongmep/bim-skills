@@ -89,6 +89,36 @@ def test_clean_document_passes(tmp_path: Path) -> None:
     assert tool.main(["check", str(clean)]) == 0
 
 
+def test_latent_builtin_styles_belong_to_the_template(tmp_path: Path, capsys) -> None:
+    template = Document()
+    styles = template.styles
+    styles.element.remove(styles["Heading 4"].element)  # only latent now, as Word keeps it
+    assert any(ls.name.lower() == "heading 4" for ls in styles.latent_styles)
+    template_path = tmp_path / "tpl.docx"
+    template.save(template_path)
+
+    doc = Document()
+    doc.core_properties.title = "Report"
+    for level in (1, 2, 3, 4):
+        doc.add_heading(f"Level {level}", level)
+    report = tmp_path / "report.docx"
+    doc.save(report)
+    tool.main(["check", str(report), "--template", str(template_path), "--format", "json"])
+    rules = [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]]
+    assert "style-not-in-template" not in rules
+
+
+def test_first_heading_below_level_one_is_flagged(tmp_path: Path, capsys) -> None:
+    doc = Document()
+    doc.core_properties.title = "Report"
+    doc.add_heading("Details", 2)
+    path = tmp_path / "starts-at-2.docx"
+    doc.save(path)
+    assert tool.main(["check", str(path), "--format", "json"]) == 1
+    (finding,) = json.loads(capsys.readouterr().out)["findings"]
+    assert finding["rule"] == "skipped-heading-level" and finding["detail"].startswith("start -> Heading 2")
+
+
 def add_content_control(doc, *, text: str, props: str) -> None:
     from docx.oxml import parse_xml
 
@@ -146,7 +176,7 @@ def test_citations_in_brackets_are_not_placeholders(tmp_path: Path, capsys) -> N
 # --- test-documentation: traceability ------------------------------------------------
 
 trace = load_script("plugins/documents/skills/test-documentation/scripts/traceability_check.py")
-TEMPLATES = Path(__file__).resolve().parents[1] / "plugins/documents/skills/test-documentation/templates"
+TEMPLATES = Path(__file__).resolve().parents[1] / "plugins/documents/skills/test-documentation/assets"
 
 
 def test_traceability_templates_are_consistent() -> None:

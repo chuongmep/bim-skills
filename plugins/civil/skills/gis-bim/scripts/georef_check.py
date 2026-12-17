@@ -6,19 +6,30 @@
 
 Reports, per file: IfcMapConversion (eastings, northings, orthogonal height, rotation of the
 x axis, scale; IFC 4.3 IfcMapConversionScaled also FactorX/Y/Z) and the target
-IfcProjectedCRS (name, e.g. EPSG:3405, geodetic and vertical datum, map projection and
+IfcProjectedCRS (name, e.g. EPSG:27700, geodetic and vertical datum, map projection and
 zone, map unit); for IFC2X3 the ePSet_MapConversion and ePSet_ProjectedCRS property sets;
-and the IfcSite reference latitude, longitude, elevation and placement origin. Flags:
+the IfcSite reference latitude, longitude, elevation and placement origin; and the TrueNorth
+of the model context. Flags:
 
   no-georef      no map conversion (the model cannot be placed on a map)
-  no-crs-code    a CRS without an EPSG-style name, unless the name is given with
+  no-crs-code    a CRS without an EPSG-style name (EPSG:n, urn:ogc:def:crs:EPSG::n,
+                 http://www.opengis.net/def/crs/EPSG/0/n), unless the name is given with
                  --allow-crs-name, is itself WKT, or an IFC 4.3 IfcWellKnownText defines it
-                 (custom VN-2000 TM-3 provincial zones often have no EPSG code)
+                 (custom national grid zones often have no EPSG code)
+  unit-scale     Scale does not convert the project length unit to the map unit. In IFC4
+                 and 4.3, Scale is that conversion: a mm model on a metre CRS needs 0.001.
+                 The effective scale, Scale x map unit / project unit, must be 1 within
+                 --unit-scale-tolerance (default 0.01, which leaves room for a grid scale
+                 factor written into Scale); otherwise the model lands far from its place
+  north-mismatch the context TrueNorth and the map conversion rotation disagree by more
+                 than --north-tolerance degrees (default 5; grid and true north differ by
+                 the meridian convergence, so small differences are normal)
   crs-mismatch   files with different CRS names
   offset-mismatch / rotation-mismatch / scale-mismatch
                  files whose map conversions differ by more than the tolerances
                  (offsets converted to metres with each file's map unit; the project
-                 length unit when no map unit is given; scale = Scale x FactorX/Y/Z)
+                 length unit when no map unit is given; scales compared as effective
+                 scales, Scale x FactorX/Y/Z x map unit / project unit)
   site-mismatch  IfcSite placement origins (in metres) differ between files, so models
                  with the same map conversion still land apart
 
@@ -26,7 +37,7 @@ Examples::
 
     uv run scripts/georef_check.py arch.ifc str.ifc civil.ifc
     uv run scripts/georef_check.py site.ifc --offset-tolerance 0.005 --format json
-    uv run scripts/georef_check.py a.ifc b.ifc --allow-crs-name "VN-2000 / TM-3 105-45"
+    uv run scripts/georef_check.py a.ifc b.ifc --allow-crs-name "Site grid TM 3-01"
 
 Exit codes: 0 consistent, 1 findings, 2 usage or read error.
 """
@@ -92,11 +103,32 @@ def has_crs_code(crs: dict | None, allowed: set[str]) -> bool:
         return False
     name = str(crs.get("name") or "")
     return bool(
-        re.search(r"EPSG:\d+", name)
+        re.search(r"EPSG(?::[\d.]*)?:\d+|EPSG/[\d.]+/\d+", name, re.IGNORECASE)
         or name in allowed
         or crs.get("wkt")
         or re.match(r"\s*(PROJCS|PROJCRS|COMPD_CS|COMPOUNDCRS)\[", name, re.IGNORECASE)
     )
+
+
+def true_north_deg(model, mc) -> float | None:
+    """Angle (degrees, counter-clockwise) of the map rotation implied by the context TrueNorth.
+
+    TrueNorth is the direction of north in the model's x/y; a model whose x axis is turned by
+    r counter-clockwise from the map easting has north at (sin r, cos r), so r = atan2(x, y).
+    """
+    context = getattr(mc, "SourceCRS", None) if mc is not None else None
+    if context is None or not context.is_a("IfcGeometricRepresentationContext"):
+        contexts = [
+            c
+            for c in model.by_type("IfcGeometricRepresentationContext")
+            if not c.is_a("IfcGeometricRepresentationSubContext")
+        ]
+        context = contexts[0] if contexts else None
+    north = getattr(context, "TrueNorth", None) if context is not None else None
+    if north is None or not north.DirectionRatios:
+        return None
+    x, y = (list(north.DirectionRatios) + [0.0])[:2]
+    return round(math.degrees(math.atan2(x, y)), 8)
 
 
 def read(path: Path) -> dict:
@@ -113,10 +145,12 @@ def read(path: Path) -> dict:
         "crs": None,
         "site": None,
         "project_unit_in_metres": project_scale,
+        "true_north_deg": None,
     }
     if model.schema_identifier != "IFC2X3":
         wkts = model.by_type("IfcWellKnownText") if model.schema_identifier.startswith("IFC4X3") else []
         conversions = model.by_type("IfcMapConversion")
+        info["true_north_deg"] = true_north_deg(model, conversions[0] if conversions else None)
         if conversions:
             mc = conversions[0]
             scale = mc.Scale if mc.Scale is not None else 1.0
@@ -185,6 +219,13 @@ def read(path: Path) -> dict:
             "elevation": s.RefElevation,
             "origin_m": site_origin(s, project_scale),
         }
+    mc, unit = info["map_conversion"], map_unit_scale(info)
+    if mc is not None and unit:
+        # Scale x map unit / project unit: 1.0 when Scale converts project units to map units.
+        ratio = unit / project_scale
+        mc["effective_scale"] = round(float(mc["scale"] or 1.0) * ratio, 9)
+        mc["effective_scale_xyz"] = [round(float(s) * ratio, 9) for s in mc["scale_xyz"]]
+        mc["expected_scale"] = round(project_scale / unit, 9)
     return info
 
 
@@ -193,14 +234,41 @@ def map_unit_scale(info: dict) -> float | None:
 
 
 def compare(
-    infos: list[dict], offset_tol: float, angle_tol: float, scale_tol: float = 1e-6, allowed=()
+    infos: list[dict],
+    offset_tol: float,
+    angle_tol: float,
+    scale_tol: float = 1e-6,
+    allowed=(),
+    unit_scale_tol: float = 0.01,
+    north_tol: float = 5.0,
 ) -> list[dict]:
     findings = []
     for i in infos:
-        if not i["map_conversion"]:
+        mc = i["map_conversion"]
+        if not mc:
             findings.append({"rule": "no-georef", "detail": i["file"]})
-        elif not has_crs_code(i["crs"], set(allowed)):
+            continue
+        if not has_crs_code(i["crs"], set(allowed)):
             findings.append({"rule": "no-crs-code", "detail": f"{i['file']}: {i['crs']}"})
+        effective = mc.get("effective_scale")
+        if effective is not None and abs(effective - 1.0) > unit_scale_tol:
+            findings.append(
+                {
+                    "rule": "unit-scale",
+                    "detail": f"{i['file']}: Scale {mc['scale']} with project unit "
+                    f"{i['project_unit_in_metres']} m and map unit {map_unit_scale(i)} m puts the model "
+                    f"at {effective:g} x its size; expected Scale {mc['expected_scale']:g}",
+                }
+            )
+        north = i.get("true_north_deg")
+        if north is not None and abs((north - mc["rotation_deg"] + 180) % 360 - 180) > north_tol:
+            findings.append(
+                {
+                    "rule": "north-mismatch",
+                    "detail": f"{i['file']}: TrueNorth implies {north} deg, map conversion rotation "
+                    f"{mc['rotation_deg']} deg",
+                }
+            )
     ref = next((i for i in infos if i["map_conversion"]), None)
     if ref is None:
         return findings
@@ -237,7 +305,8 @@ def compare(
                     "detail": f"{i['file']}: {b['rotation_deg']} vs {a['rotation_deg']} deg",
                 }
             )
-        sa_xyz, sb_xyz = a.get("scale_xyz") or [1.0] * 3, b.get("scale_xyz") or [1.0] * 3
+        sa_xyz = a.get("effective_scale_xyz") or a.get("scale_xyz") or [1.0] * 3
+        sb_xyz = b.get("effective_scale_xyz") or b.get("scale_xyz") or [1.0] * 3
         if max(abs(x - y) for x, y in zip(sa_xyz, sb_xyz, strict=True)) > scale_tol:
             findings.append({"rule": "scale-mismatch", "detail": f"{i['file']}: {sb_xyz} vs {sa_xyz}"})
     sites = [i for i in infos if (i["site"] or {}).get("origin_m") is not None]
@@ -261,11 +330,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--angle-tolerance", type=float, default=0.0001, help="degrees (default 0.0001)")
     parser.add_argument("--scale-tolerance", type=float, default=1e-6, help="map scale (default 1e-6)")
     parser.add_argument(
+        "--unit-scale-tolerance",
+        type=float,
+        default=0.01,
+        help="allowed deviation of Scale x map unit / project unit from 1 (default 0.01)",
+    )
+    parser.add_argument(
+        "--north-tolerance", type=float, default=5.0, help="TrueNorth vs rotation, degrees (default 5)"
+    )
+    parser.add_argument(
         "--allow-crs-name",
         action="append",
         default=[],
         metavar="NAME",
-        help="CRS name accepted without an EPSG code (repeatable), e.g. a VN-2000 provincial zone",
+        help="CRS name accepted without an EPSG code (repeatable), e.g. a local national grid zone",
     )
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
@@ -281,7 +359,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     findings = compare(
-        infos, args.offset_tolerance, args.angle_tolerance, args.scale_tolerance, args.allow_crs_name
+        infos,
+        args.offset_tolerance,
+        args.angle_tolerance,
+        args.scale_tolerance,
+        args.allow_crs_name,
+        args.unit_scale_tolerance,
+        args.north_tolerance,
     )
     if args.format == "json":
         print(json.dumps({"files": infos, "findings": findings}, indent=2))
@@ -291,6 +375,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  map conversion: {i['map_conversion']}")
             print(f"  CRS:            {i['crs']}")
             print(f"  site:           {i['site']}")
+            if i["true_north_deg"] is not None:
+                print(f"  true north:     {i['true_north_deg']} deg (rotation implied by TrueNorth)")
         for f in findings:
             print(f"[{f['rule']}] {f['detail']}")
         print(f"{len(findings)} finding(s)")

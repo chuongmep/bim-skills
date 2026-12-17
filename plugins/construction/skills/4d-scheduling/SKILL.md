@@ -1,6 +1,8 @@
 ---
 name: 4d-scheduling
-description: Builds 4D construction simulations by linking schedule tasks to model elements - preparing the schedule (WBS that matches model zones, task granularity), preparing the model (zones, pour breaks, temporary works), linking by rules or by a task-id parameter, a script that links and checks task-element links from a CSV schedule and IFC, writing IfcWorkSchedule/IfcTask links into the IFC, running the simulation in Navisworks TimeLiner, Synchro or Bonsai, and reviewing sequence, workspace and logistics clashes. Use when the user creates or checks a 4D model, links MS Project or Primavera tasks to BIM elements, or reviews a construction sequence. Not for writing the schedule logic itself, cost (see cost-estimation) or actual progress (see progress-tracking).
+description: "Builds 4D construction simulations by linking schedule tasks to model elements - preparing the schedule (WBS that matches model zones, task granularity), preparing the model (zones, pour breaks, temporary works), linking by rules or by a task-id parameter, a script that links and checks task-element links from a CSV schedule and IFC, writing IfcWorkSchedule/IfcTask links into the IFC, running the simulation in Navisworks TimeLiner, Synchro or Bonsai, and reviewing sequence, workspace and logistics clashes. Use when the user creates or checks a 4D model, links MS Project or Primavera tasks to BIM elements, or reviews a construction sequence. Not for writing the schedule logic itself, cost (see cost-estimation) or actual progress (see progress-tracking)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # 4D scheduling
@@ -39,7 +41,9 @@ uv run scripts/link_schedule.py model.ifc p6.csv --date-format %d-%b-%y --write-
 Export the tasks from MS Project or P6 as CSV with `id,name,start,finish[,selector]`.
 Dates are ISO (`2027-01-04`) by default; for other exports give a `strptime` pattern:
 P6 `01-Jan-27` is `--date-format %d-%b-%y`, MS Project `1/4/27` is `%m/%d/%y` (strip the
-weekday, such as `Mon `, first). Selectors compare booleans case-insensitively and numbers by
+weekday, such as `Mon `, first). A time after the date (P6 `01-Jan-27 08:00`) is dropped,
+so the same pattern works; use `%d-%b-%y %H:%M` only if you need the time. `--write-ifc`
+writes ScheduleStart, ScheduleFinish and ScheduleDuration. Selectors compare booleans case-insensitively and numbers by
 value (`Width=200` matches 200.0).
 
 The script links leaf elements only: a curtain wall, stair or assembly is represented by
@@ -79,3 +83,15 @@ furniture is out of scope).
 
 A video or a set of dated snapshots per milestone, the link report from the script, and
 the list of accepted exceptions. Rerun the script on every schedule or model update.
+
+## Pitfalls
+
+* `ScheduleDuration` written by `--write-ifc` is elapsed calendar days; compared with P6 or
+  MS Project working-day durations it shows false differences.
+* The `sequence` finding only compares tasks of the same element class across storeys:
+  columns built after the slab they carry are not flagged, so review support logic in the
+  simulation.
+* Navisworks selection sets attached by element break when the model is re-exported;
+  attach with search sets on properties (the same selectors) or a task-id parameter.
+* Unlinked elements accepted without a recorded reason hide scope missing from the
+  schedule: list every exception in the delivery.

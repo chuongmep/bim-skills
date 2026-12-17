@@ -139,3 +139,33 @@ def test_unit_change_is_not_a_quantity_change(tmp_path: Path, capsys: pytest.Cap
 def test_unresolvable_placement_does_not_stop_the_run(tmp_path: Path) -> None:
     a = _wall_model(tmp_path / "a.ifc", None, 5.0, 2.4, grid=True)
     assert diff.main([str(a), str(a)]) == 0
+
+
+def test_typo_class_is_an_input_error(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert diff.main([str(sample_ifc), str(sample_ifc), "--class", "IfcWal"]) == 2
+    assert "unknown IFC class 'IfcWal'" in capsys.readouterr().err
+
+
+def test_geometry_change_in_place_and_keys(sample_ifc: Path, sample_ifc_copy: Path, tmp_path: Path) -> None:
+    m = ifcopenshell.open(str(sample_ifc_copy))
+    wall = next(w for w in m.by_type("IfcWall") if w.Name == "WAL-EXT-200-01")
+    solid = next(
+        i for r in wall.Representation.Representations for i in r.Items if i.is_a("IfcExtrudedAreaSolid")
+    )
+    solid.Depth = solid.Depth + 0.5 / ifcopenshell.util.unit.calculate_unit_scale(m)  # taller, same placement
+    m.write(str(sample_ifc_copy))
+    plain = tmp_path / "plain.json"
+    assert diff.main([str(sample_ifc), str(sample_ifc_copy), "--class", "IfcWall", "-o", str(plain)]) == 0
+    out = tmp_path / "geo.json"
+    argv = [str(sample_ifc), str(sample_ifc_copy), "--class", "IfcWall", "--geometry", "--format", "issues"]
+    assert diff.main([*argv, "-o", str(out)]) == 1
+    issues = json.loads(out.read_text(encoding="utf-8"))["issues"]
+    assert [i["elements"][0]["name"] for i in issues] == ["WAL-EXT-200-01"]
+    change = next(c for c in issues[0]["data"]["changes"] if c["field"] == "bbox_size")
+    assert max(b - a for a, b in zip(change["old"], change["new"], strict=True)) == pytest.approx(
+        0.5, abs=1e-3
+    )
+    again = tmp_path / "geo2.json"
+    diff.main([*argv, "-o", str(again)])
+    key = issues[0]["data"]["key"]
+    assert len(key) == 12 and json.loads(again.read_text(encoding="utf-8"))["issues"][0]["data"]["key"] == key

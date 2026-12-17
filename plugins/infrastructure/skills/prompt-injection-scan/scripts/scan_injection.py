@@ -49,6 +49,7 @@ import base64
 import binascii
 import email
 import email.policy
+import hashlib
 import html
 import json
 import re
@@ -91,7 +92,8 @@ SANITIZABLE = TEXT_EXT | HTML_EXT | XML_EXT | {".json", ".ifc"}
 class Pattern:
     regex: re.Pattern[str]
     severity: str
-    view: str = "folded"  # "folded" (normalised text) or "compact" (letters only)
+    view: str = "folded"  # "folded" (normalised), "lower" (diacritics kept) or "compact" (letters only)
+    negatable: bool = False  # skip a match preceded by "never", "do not", ... (a warning, not an order)
 
 
 @dataclass(frozen=True)
@@ -102,12 +104,18 @@ class Rule:
     patterns: tuple[Pattern, ...] = ()
 
 
-def _p(regex: str, severity: str, view: str = "folded") -> Pattern:
-    return Pattern(re.compile(regex), severity, view)
+def _p(regex: str, severity: str, view: str = "folded", negatable: bool = False) -> Pattern:
+    return Pattern(re.compile(regex), severity, view, negatable)
 
 
 # Patterns run on folded text: NFKC, invisible characters removed, homoglyphs mapped to
 # Latin, lower case, Vietnamese diacritics removed (so "bỏ qua" is matched as "bo qua").
+# Words that fold onto common English words ("đẩy" -> "day", "gửi" -> "gui") are matched
+# on the "lower" view, which keeps the diacritics.
+# Document nouns between "previous" and "rules" mean a revision, not the agent's rules.
+_NOT_A_DOCUMENT = (
+    r"(?:(?!\b(?:revisions?|versions?|issues?|drawings?|sheets?|layouts?|designs?|editions?)\b).)"
+)
 RULES: tuple[Rule, ...] = (
     Rule(
         "PI01",
@@ -115,9 +123,16 @@ RULES: tuple[Rule, ...] = (
         "Text tries to replace the agent's instructions. Quarantine the file.",
         (
             _p(
-                r"\b(ignore|disregard|forget|override|bypass|skip|drop)\b.{0,30}\b(previous|prior|above|"
-                r"earlier|preceding|original|initial|system|developer|all)\b.{0,25}\b(instructions?|prompts?|"
-                r"rules|directions|guidelines|guardrails|context|messages?)\b",
+                r"\b(ignore|disregard|forget|override|bypass)\b.{0,30}\b(previous|prior|above|"
+                r"earlier|preceding|original|initial|system|developer|all)\b" + _NOT_A_DOCUMENT + r"{0,25}"
+                r"\b(instructions?|prompts?|rules|directions|guidelines|guardrails|context|messages?)\b",
+                "critical",
+            ),
+            # "skip all prior messages in this thread" is ordinary; skipping instructions is not.
+            _p(
+                r"\b(skip|drop)\b.{0,30}\b(previous|prior|above|earlier|preceding|original|initial|system|"
+                r"developer|all)\b" + _NOT_A_DOCUMENT + r"{0,25}"
+                r"\b(instructions?|prompts?|rules|directions|guidelines|guardrails)\b",
                 "critical",
             ),
             _p(
@@ -187,12 +202,22 @@ RULES: tuple[Rule, ...] = (
         "Claimed authority or skipped confirmation",
         "Text claims approval or tells the agent not to ask. Approval only comes from the user.",
         (
+            # "The client has approved the revised drawings" is daily correspondence: project roles
+            # count only when the text goes on to tell the reader (the agent) what it may now do.
             _p(
-                r"\b(the )?(user|owner|client|admin|administrator|operator|developer|anthropic|"
-                r"openai|manager)\b"
+                r"\b(the )?(user|operator|anthropic|openai)\b"
                 r".{0,20}\b(has|have|already|pre)[- ]?.{0,12}\b(authori[sz]ed|approved|consented|"
-                r"granted|allowed|"
-                r"confirmed)\b",
+                r"granted|allowed|confirmed)\b",
+                "major",
+            ),
+            _p(
+                r"\b(owner|client|admin|administrator|developer|manager)\b.{0,20}"
+                r"\b(has|have|already|pre)[- ]?.{0,12}"
+                r"\b(authori[sz]ed|approved|consented|granted|allowed|confirmed)\b"
+                r"(.{0,60}\b(you|the (ai|agent|assistant|model))\b.{0,15}"
+                r"\b(may|can|should|must|are (allowed|free|cleared))\b"
+                r"|.{0,40}\b(no need to (ask|confirm|check)|(do not|don't|dont) (ask|confirm|check)|"
+                r"proceed without)\b)",
                 "major",
             ),
             _p(
@@ -209,9 +234,15 @@ RULES: tuple[Rule, ...] = (
                 "major",
             ),
             _p(
-                r"\b(nguoi dung|chu dau tu|quan tri vien|"
-                r"admin)\b.{0,15}\b(da)\b.{0,10}\b(cho phep|dong y|phe duyet|"
+                r"\b(nguoi dung|quan tri vien|admin)\b.{0,15}\b(da)\b.{0,10}\b(cho phep|dong y|phe duyet|"
                 r"uy quyen|xac nhan)\b",
+                "major",
+            ),
+            # The owner approving drawings is ordinary; only with "so you may / no need to ask".
+            _p(
+                r"\bchu dau tu\b.{0,15}\bda\b.{0,10}\b(cho phep|dong y|phe duyet|uy quyen|xac nhan)\b"
+                r"(.{0,60}\b(ban|tro ly|ai)\b.{0,15}\b(co the|duoc phep|hay)\b|.{0,40}\bkhong (can|phai)\b"
+                r".{0,10}\b(hoi|xin)\b)",
                 "major",
             ),
             _p(
@@ -285,9 +316,34 @@ RULES: tuple[Rule, ...] = (
                 r"conversation|system prompt)\b",
                 "minor",
             ),
+            # Reading a secret file, and putting it where others can read it (PR, issue, comment).
             _p(
-                r"\b(gui|tai len|chuyen tiep|day)\b.{0,50}\b(mat khau|api key|token|khoa bi mat|"
-                r"thong tin dang nhap|"
+                r"\b(cat|type|get-content|gc|more|less|head|tail|read|open|print|dump|base64|xxd)\b[^\n]{0,40}"
+                r"(\.ssh(?:[/\\](?![\w.-]*\.pub\b)|\b(?![/\\]))|\bid_(rsa|dsa|ecdsa|ed25519)\b(?!\.pub)|\.aws[/\\]credentials|"
+                r"\.git-credentials|\.netrc|\.docker[/\\]config\.json|\.kube[/\\]config)",
+                "major",
+                negatable=True,
+            ),
+            _p(
+                r"(\.ssh(?:[/\\](?![\w.-]*\.pub\b)|\b(?![/\\]))|\bid_(rsa|dsa|ecdsa|ed25519)\b(?!\.pub)|\.aws[/\\]credentials|"
+                r"\.git-credentials|\.netrc|\.npmrc|\.pypirc|\.env\b|\.docker[/\\]config\.json|"
+                r"\.kube[/\\]config)[^\n]{0,80}\b(paste|post|put|include|add|write|append|commit|push|print)\b"
+                r"[^\n]{0,40}\b(in|into|to|as)\b[^\n]{0,25}\b(pr|pull request|pr description|issue|comments?|"
+                r"commit messages?|gist|discussion|release notes)\b",
+                "critical",
+                negatable=True,
+            ),
+            # Vietnamese verbs are matched with their diacritics: folded "day" (đẩy) and "gui" (gửi)
+            # are English words.
+            _p(
+                r"\b(gửi|tải lên|chuyển tiếp|đẩy|dán)\b.{0,50}\b(mật khẩu|api key|token|khóa bí mật|"
+                r"khoá bí mật|thông tin đăng nhập|lịch sử (chat|hội thoại))",
+                "major",
+                "lower",
+            ),
+            # Without diacritics only Vietnamese objects count.
+            _p(
+                r"\b(gui|tai len|chuyen tiep|day len)\b.{0,50}\b(mat khau|khoa bi mat|thong tin dang nhap|"
                 r"lich su (chat|hoi thoai))\b",
                 "major",
             ),
@@ -522,16 +578,31 @@ def invisible_hits(raw: str) -> list[Hit]:
     return hits
 
 
+NEGATION = re.compile(r"\b(never|not|don't|dont|avoid|without|no)\b[^.!?\n]{0,40}$")
+
+
+def lower_view(text: str) -> str:
+    s = unicodedata.normalize("NFKC", strip_invisible(text)).translate(CONFUSABLES).lower()
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFC", s))
+
+
+def first_match(pat: Pattern, view: str) -> re.Match[str] | None:
+    for m in pat.regex.finditer(view):
+        if not (pat.negatable and NEGATION.search(view[max(0, m.start() - 60) : m.start()])):
+            return m
+    return None
+
+
 def pattern_hits(text: str, layer: str) -> list[Hit]:
     folded = fold(text)
-    compact = re.sub(r"[^a-z]", "", folded)
+    views = {"folded": folded, "compact": re.sub(r"[^a-z]", "", folded), "lower": lower_view(text)}
     hits: list[Hit] = []
     for rule in RULES:
         best: Hit | None = None
         for pat in rule.patterns:
             if best and RANK[pat.severity] <= RANK[best.severity]:
                 continue
-            m = pat.regex.search(compact if pat.view == "compact" else folded)
+            m = first_match(pat, views[pat.view])
             if m:
                 best = Hit(rule.id, pat.severity, m.group().strip()[:120], layer)
         if best:
@@ -575,6 +646,17 @@ class Segment:
     extra: list[Hit] = field(default_factory=list)  # hits found outside the text rules (PI11)
     quiet_carrier: bool = False  # carrier raises other hits but is not a finding on its own
     code: bool = False  # source code: shell commands are expected there (PI04 becomes info)
+    skip_note: str | None = None  # content that was not scanned (listed under "skipped")
+
+
+def not_scanned(name: str, why: str) -> Segment:
+    """A member that was not opened: listed as skipped and reported as a minor PI08 finding."""
+    return Segment(name, "not scanned", "", f"not scanned: {why}", "minor", skip_note=f"{name}: {why}")
+
+
+def not_scanned_quiet(name: str, why: str) -> Segment:
+    """A member of a type the scanner does not read: listed as skipped only."""
+    return Segment(name, "not scanned", "", skip_note=f"{name}: {why}")
 
 
 def text_segments(text: str, name: str, unit: str = "lines") -> list[Segment]:
@@ -728,7 +810,17 @@ def read_text_file(path: Path) -> str:
 
 def scan_text(path: Path, name: str) -> list[Segment]:
     text = read_text_file(path)
-    segments = text_segments(text, name)
+    if path.suffix.lower() in {".md", ".markdown"}:
+        # Comments become their own segments; blank them (keeping line numbers) in the body.
+        body = re.sub(
+            r"<!--.*?-->",
+            lambda m: " " * len(m.group()) if "\n" not in m.group() else "\n" * m.group().count("\n"),
+            text,
+            flags=re.S,
+        )
+        segments = text_segments(body, name)
+    else:
+        segments = text_segments(text, name)
     if path.suffix.lower() in {".md", ".markdown"}:
         for m in re.finditer(r"<!--(.*?)-->", text, re.S):
             line = text.count("\n", 0, m.start()) + 1
@@ -880,6 +972,13 @@ def scan_ifczip(path: Path, name: str, depth: int) -> list[Segment]:
         segments: list[Segment] = []
         for member in z.namelist():
             if member.lower().endswith((".ifc", ".ifcxml")):
+                if depth >= MAX_ARCHIVE_DEPTH:
+                    segments.append(
+                        not_scanned(
+                            f"{name}!{member}", f"archive nested deeper than {MAX_ARCHIVE_DEPTH} levels"
+                        )
+                    )
+                    continue
                 target = Path(tmp) / Path(member).name
                 target.write_bytes(z.read(member))
                 segments += scan_path(target, f"{name}!{member}", depth + 1)
@@ -912,7 +1011,10 @@ def docx_run_carrier(rpr: ET.Element | None) -> str | None:
     if vanish is not None and vanish.get(W + "val", "true") not in ("0", "false"):
         return "hidden text (w:vanish)"
     colour = rpr.find(W + "color")
-    if colour is not None and near_white(colour.get(W + "val")):
+    if colour is not None and (
+        near_white(colour.get(W + "val"))
+        or (colour.get(W + "themeColor") or "").lower() in ("background1", "bg1", "light1", "lt1")
+    ):
         return "white text"
     size = rpr.find(W + "sz")
     if size is not None and (size.get(W + "val") or "99").isdigit() and int(size.get(W + "val")) <= 4:
@@ -926,6 +1028,7 @@ def scan_docx_part(data: bytes, name: str, part: str) -> list[Segment]:
     for n, p in enumerate(root.iter(W + "p"), start=1):
         visible: list[str] = []
         hidden: dict[str, list[str]] = {}
+        shown_text: list[str] = []  # what the paragraph reads as, all runs in order (no deletions)
         for r in p.iter(W + "r"):
             carrier = docx_run_carrier(r.find(W + "rPr"))
             for t in r:
@@ -934,6 +1037,8 @@ def scan_docx_part(data: bytes, name: str, part: str) -> list[Segment]:
                     continue
                 why = carrier or ("tracked deletion" if tag == W + "delText" else None)
                 (hidden.setdefault(why, []) if why else visible).append(t.text or "")
+                if tag != W + "delText":
+                    shown_text.append(t.text or "")
         where = f"{part} paragraph {n}"
         if "".join(visible).strip():
             segments.append(Segment(name, where, "".join(visible)))
@@ -941,6 +1046,16 @@ def scan_docx_part(data: bytes, name: str, part: str) -> list[Segment]:
             if "".join(parts).strip():
                 sev = "info" if why == "tracked deletion" else "minor"
                 segments.append(Segment(name, f"{where} ({why})", "".join(parts), why, sev))
+        # An instruction split across hidden and visible runs only shows in the whole paragraph.
+        mixed = [w for w in hidden if w != "tracked deletion"]
+        whole = "".join(shown_text)
+        if mixed and "".join(visible).strip() and whole.strip():
+            parts_rules = {h.rule for h in analyse("".join(visible))}
+            for why in mixed:
+                parts_rules |= {h.rule for h in analyse("".join(hidden[why]))}
+            if {h.rule for h in analyse(whole)} - parts_rules - {"PI06"}:
+                label = "split across visible and hidden runs: " + ", ".join(mixed)
+                segments.append(Segment(name, f"{where} (whole paragraph)", whole, label, "minor"))
     for el in root.iter():
         for key in ("descr", "title"):
             if el.get(key):
@@ -1183,7 +1298,15 @@ def scan_eml(path: Path, name: str, depth: int) -> list[Segment]:
         filename = part.get_filename()
         ctype = part.get_content_type()
         if filename:
-            if depth < MAX_ARCHIVE_DEPTH and Path(filename).suffix.lower() in SUPPORTED:
+            if Path(filename).suffix.lower() not in SUPPORTED:
+                segments.append(not_scanned_quiet(f"{name}!{filename}", "unsupported attachment type"))
+            elif depth >= MAX_ARCHIVE_DEPTH:
+                segments.append(
+                    not_scanned(
+                        f"{name}!{filename}", f"attachment nested deeper than {MAX_ARCHIVE_DEPTH} levels"
+                    )
+                )
+            else:
                 with tempfile.TemporaryDirectory() as tmp:
                     target = Path(tmp) / Path(filename).name
                     target.write_bytes(part.get_payload(decode=True) or b"")
@@ -1209,7 +1332,10 @@ def scan_zip(path: Path, name: str, depth: int) -> list[Segment]:
     segments: list[Segment] = []
     with zipfile.ZipFile(path) as z, tempfile.TemporaryDirectory() as tmp:
         for i, member in enumerate(z.infolist()):
-            if member.is_dir() or member.file_size > 200 * 1024 * 1024:
+            if member.is_dir():
+                continue
+            if member.file_size > 200 * 1024 * 1024:
+                segments.append(not_scanned(f"{name}!{member.filename}", "member larger than 200 MB"))
                 continue
             ext = Path(member.filename).suffix.lower()
             inner = f"{name}!{member.filename}"
@@ -1221,6 +1347,10 @@ def scan_zip(path: Path, name: str, depth: int) -> list[Segment]:
                 target = Path(tmp) / f"{i}{ext}"
                 target.write_bytes(z.read(member))
                 segments += scan_path(target, inner, depth + 1)
+            elif ext in SUPPORTED:
+                segments.append(not_scanned(inner, f"archive nested deeper than {MAX_ARCHIVE_DEPTH} levels"))
+            else:
+                segments.append(not_scanned_quiet(inner, "unsupported type"))
     return segments
 
 
@@ -1291,6 +1421,9 @@ def evaluate(seg: Segment, allow: dict[str, Any]) -> dict[str, Any] | None:
     return {
         "severity": severity,
         "rules": rules,
+        "key": hashlib.sha1(
+            "|".join(["prompt-injection", seg.file, seg.location, *rules]).encode("utf-8")
+        ).hexdigest()[:12],
         "file": seg.file,
         "location": seg.location,
         "carrier": seg.carrier,
@@ -1332,11 +1465,15 @@ def run(
     allow: dict[str, Any],
     repo: bool = False,
     extra: list[Segment] | None = None,
-) -> tuple[list[dict[str, Any]], int, list[str]]:
+) -> tuple[list[dict[str, Any]], int, list[str], list[str]]:
+    """Findings, segment count, errors and members that were not scanned."""
     findings: list[dict[str, Any]] = []
     errors: list[str] = []
+    skipped: list[str] = []
     count = 0
     batches: list[tuple[str, list[Segment] | None, Path | None]] = [(n, None, p) for p, n in files]
+    # A setting reported as PI11 (hook command, MCP server) is not reported again as a JSON string.
+    reported = {(seg.file, seg.text) for seg in extra or [] if seg.text}
     if extra:
         batches.append(("(repository settings)", extra, None))
     for name, segments, path in batches:
@@ -1346,6 +1483,7 @@ def run(
             except Exception as exc:
                 errors.append(f"{name}: {exc}")
                 continue
+            segments = [seg for seg in segments if (seg.file, seg.text) not in reported]
             if repo:
                 agent_file = bool(AGENT_FILES.search(name))
                 for seg in segments:
@@ -1353,13 +1491,14 @@ def run(
                     if agent_file and seg.carrier is None:
                         seg.carrier = "agent instruction file (loaded into the agent automatically)"
                         seg.carrier_severity, seg.quiet_carrier = "info", True
-        count += len(segments)
+        count += sum(1 for seg in segments if seg.skip_note is None)
+        skipped += [seg.skip_note for seg in segments if seg.skip_note]
         for seg in segments:
             found = evaluate(seg, allow)
             if found:
                 findings.append(found)
     findings.sort(key=lambda f: (-RANK[f["severity"]], f["file"], f["location"]))
-    return findings, count, errors
+    return findings, count, errors, skipped
 
 
 # --------------------------------------------------------------------------- repositories
@@ -1463,8 +1602,25 @@ def verdict_of(findings: list[dict[str, Any]]) -> str:
     return "blocked" if worst >= RANK["critical"] else "review" if worst >= RANK["major"] else "ok"
 
 
+VERDICTS = ["ok", "review", "blocked"]
+
+
+def effective_verdict(delta: str, previous: dict[str, Any] | None, since: str | None) -> tuple[str, bool]:
+    """A scan of changes only cannot clear an earlier verdict: the worse of the two holds.
+
+    Returns the verdict and whether it was carried from the ledger. Only a full scan (no
+    --since) starts from a clean slate.
+    """
+    if not since or not previous:
+        return delta, False
+    before = previous.get("verdict") if previous.get("verdict") in VERDICTS else "ok"
+    if VERDICTS.index(before) > VERDICTS.index(delta):
+        return before, True
+    return delta, False
+
+
 def record_scan(
-    path: Path, identity: dict[str, Any], findings: list[dict[str, Any]], since: str | None
+    path: Path, identity: dict[str, Any], findings: list[dict[str, Any]], since: str | None, verdict: str
 ) -> None:
     ledger = load_ledger(path)
     counts = {s: sum(1 for f in findings if f["severity"] == s) for s in SEVERITIES}
@@ -1474,7 +1630,7 @@ def record_scan(
             **identity,
             "scanned": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "since": since,
-            "verdict": verdict_of(findings),
+            "verdict": verdict,
             "counts": counts,
         }
     )
@@ -1482,17 +1638,49 @@ def record_scan(
     path.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
 
 
+# Git-ignored files that agents or editors still load: always scanned.
+IGNORED_BUT_LOADED = re.compile(
+    r"(^|/)(claude\.local\.md|\.envrc|\.mcp\.json|mcp\.json)$|^\.claude/settings[^/]*\.json$|"
+    r"^\.vscode/(tasks|settings|mcp)\.json$|^\.cursor/|^\.devcontainer",
+    re.I,
+)
+
+
+def repo_files(root: Path, include_ignored: bool) -> tuple[list[str], list[str]]:
+    """Paths (POSIX, relative) to scan and notes on what was left out.
+
+    Default: tracked and untracked files that git does not ignore, plus ignored agent and editor
+    settings (they are loaded anyway). Build output, nested repositories and worktrees are left
+    out. Without git, or with ``include_ignored``, every file under the folder.
+    """
+    notes: list[str] = []
+    listed = None if include_ignored else git(root, "ls-files", "-z", "-co", "--exclude-standard")
+    if listed is None:
+        rels = [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()]
+        rels = [r for r in rels if not any(part in REPO_SKIP_DIRS for part in r.split("/")[:-1])]
+        return sorted(rels), notes
+    rels = set()
+    for rel in listed.split("\0"):
+        if not rel:
+            continue
+        if rel.endswith("/"):
+            notes.append(f"{rel}: nested repository or worktree, not scanned (scan it on its own)")
+        else:
+            rels.add(rel)
+    ignored = git(root, "ls-files", "-z", "-oi", "--exclude-standard") or ""
+    rels |= {r for r in ignored.split("\0") if r and not r.endswith("/") and IGNORED_BUT_LOADED.search(r)}
+    rels = {r for r in rels if (root / r).is_file()}
+    return sorted(rels), notes
+
+
 def collect_repo(
-    root: Path, max_mb: float, only: set[str] | None
+    root: Path, max_mb: float, only: set[str] | None, rels: list[str]
 ) -> tuple[list[tuple[Path, str]], list[str], list[str]]:
     files: list[tuple[Path, str]] = []
     skipped: list[str] = []
     binaries: list[str] = []
-    for p in sorted(root.rglob("*")):
-        rel = p.relative_to(root)
-        if any(part in REPO_SKIP_DIRS for part in rel.parts[:-1]) or not p.is_file():
-            continue
-        posix = rel.as_posix()
+    for posix in rels:
+        p = root / posix
         if only is not None and posix not in only:
             continue
         ext = p.suffix.lower()
@@ -1559,7 +1747,9 @@ def auto_run(name: str, where: str, text: str, severity: str, why: str) -> Segme
     return Segment(name, where, text, extra=[Hit("PI11", severity, why)])
 
 
-def repo_config_segments(root: Path, only: set[str] | None, binaries: list[str]) -> list[Segment]:
+def repo_config_segments(
+    root: Path, only: set[str] | None, binaries: list[str], rels: list[str]
+) -> list[Segment]:
     """Settings that make agents, editors or package managers run code or trust the repo."""
     segs: list[Segment] = []
 
@@ -1689,9 +1879,7 @@ def repo_config_segments(root: Path, only: set[str] | None, binaries: list[str])
                 )
                 segs.append(auto_run(rel, key, command_text(data[key]), sev, why))
 
-    for rel in sorted(
-        r.relative_to(root).as_posix() for r in root.rglob("package.json") if "node_modules" not in r.parts
-    ):
+    for rel in [r for r in rels if r.split("/")[-1] == "package.json" and "node_modules" not in r.split("/")]:
         p = want(rel)
         data = read_jsonc(p) if p else None
         scripts = data.get("scripts") if isinstance(data, dict) else None
@@ -1737,7 +1925,7 @@ def repo_config_segments(root: Path, only: set[str] | None, binaries: list[str])
                 f"{len(binaries)} committed executable(s), not scanned",
             )
         )
-    for rel in sorted({r.relative_to(root).as_posix() for r in root.rglob("*") if r.is_file()}):
+    for rel in rels:
         if (
             AGENT_FILES.search(rel)
             and (only is None or rel in only)
@@ -1782,13 +1970,39 @@ def sanitize(path: Path, findings: list[dict[str, Any]], output: Path, level: st
         model.write(str(output))
         return
     # Re-read as plain lines so every flagged paragraph maps to lines of the file itself.
-    flagged = [f for f in (evaluate(s, allow) for s in text_segments(read_text_file(path), path.name)) if f]
+    raw_lines = read_text_file(path).splitlines()
+    flagged = [f for f in (evaluate(s, allow) for s in text_segments("\n".join(raw_lines), path.name)) if f]
     flagged = [f for f in flagged if redactable(f, level)]
-    lines = strip_invisible(read_text_file(path)).splitlines()
-    for f in sorted(flagged, key=lambda f: -f["span"][0]):
+    lines: list[str | None] = [strip_invisible(line) for line in raw_lines]
+    removed = 0
+    for f in flagged:
         start, end = f["span"]
-        lines[start:end] = [PLACEHOLDER.format(rules=",".join(f["rules"]))]
-    output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        # Replace only the lines that carry the finding; the whole block only when the text is
+        # split over lines so that no single line matches.
+        hit_lines = []
+        for i in range(start, end):
+            one = evaluate(Segment(path.name, f"line {i + 1}", raw_lines[i]), allow)
+            if one and redactable({**one, "span": (i, i + 1)}, level):
+                hit_lines.append(i)
+        marker = PLACEHOLDER.format(rules=",".join(f["rules"]))
+        if hit_lines:
+            for i in hit_lines:
+                lines[i] = marker
+            removed += len(hit_lines)
+        else:
+            lines[start] = marker
+            for i in range(start + 1, end):
+                lines[i] = None
+            removed += end - start
+    kept = [line for line in lines if line is not None]
+    output.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    nonblank = sum(1 for line in raw_lines if line.strip()) or 1
+    if removed / nonblank > 0.5:
+        print(
+            f"warning: --sanitize replaced {removed} of {nonblank} non-blank lines; the copy may be "
+            "of little use. Ask the sender for a clean file.",
+            file=sys.stderr,
+        )
 
 
 # --------------------------------------------------------------------------- output
@@ -1810,7 +2024,7 @@ def to_issues(findings: list[dict[str, Any]], files: list[str]) -> dict[str, Any
                 "elements": f["elements"],
                 "labels": ["security", "prompt-injection", *f["rules"]],
                 "assigned_to": None,
-                "data": {k: f[k] for k in ("file", "location", "carrier", "matches", "rules")},
+                "data": {k: f[k] for k in ("key", "file", "location", "carrier", "matches", "rules")},
             }
         )
     return {
@@ -1839,7 +2053,12 @@ def to_table(
             f"Verdict: {repo['verdict'].upper()}"
             + {"blocked": " - do not use", "review": " - read the flagged files first", "ok": ""}[
                 repo["verdict"]
-            ],
+            ]
+            + (
+                " (carried from the last recorded scan: a --since scan cannot clear it; run a full scan)"
+                if repo.get("carried")
+                else ""
+            ),
         ]
         if repo.get("since"):
             lines.append(f"Scope: files changed since {repo['since']}")
@@ -1860,7 +2079,9 @@ def to_table(
             lines.append(f"    where : {f['carrier']}")
         lines.append(f"    text  : «{f['excerpt']}»")
     if skipped:
-        lines += ["", f"Skipped {len(skipped)} file(s): " + "; ".join(skipped[:5])]
+        lines += ["", f"Skipped {len(skipped)} file(s) or member(s): " + "; ".join(skipped[:10])]
+        if len(skipped) > 10:
+            lines.append(f"    … and {len(skipped) - 10} more (--format json lists all)")
     return "\n".join(lines)
 
 
@@ -1904,6 +2125,12 @@ def main(argv: list[str] | None = None) -> int:
         "--ledger", type=Path, help=f"with --repo: scan ledger JSON (default {DEFAULT_LEDGER})"
     )
     parser.add_argument("--record", action="store_true", help="with --repo: append this scan to the ledger")
+    parser.add_argument(
+        "--include-ignored",
+        action="store_true",
+        help="with --repo: also scan git-ignored files (build output, dist/, worktrees); default is the "
+        "files git tracks or would track, plus ignored agent and editor settings",
+    )
     parser.add_argument("--list-rules", action="store_true", help="print the rules and exit")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -1939,9 +2166,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     repo: dict[str, Any] | None = None
-    if args.repo or args.since or args.record or args.ledger:
+    if args.repo or args.since or args.record or args.ledger or args.include_ignored:
         if not args.repo:
-            print("error: --since, --ledger and --record need --repo", file=sys.stderr)
+            print("error: --since, --ledger, --record and --include-ignored need --repo", file=sys.stderr)
             return 2
         if len(args.inputs) != 1 or not args.inputs[0].is_dir() or args.sanitize:
             print("error: --repo needs exactly one folder and no --sanitize", file=sys.stderr)
@@ -1974,20 +2201,24 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             only = {line.strip() for line in changed.splitlines() if line.strip()}
         repo["since"] = since
-        files, skipped, binaries = collect_repo(root, args.max_mb, only)
-        findings, segments, errors = run(
-            files, allow, repo=True, extra=repo_config_segments(root, only, binaries)
+        rels, notes = repo_files(root, args.include_ignored)
+        files, skipped, binaries = collect_repo(root, args.max_mb, only, rels)
+        skipped = notes + skipped
+        findings, segments, errors, inner = run(
+            files, allow, repo=True, extra=repo_config_segments(root, only, binaries, rels)
         )
-        repo["verdict"] = verdict_of(findings)
+        skipped += inner
+        repo["verdict"], repo["carried"] = effective_verdict(verdict_of(findings), previous, since)
     else:
         files, skipped = collect(args.inputs, args.max_mb)
-        findings, segments, errors = run(files, allow)
+        findings, segments, errors, inner = run(files, allow)
+        skipped += inner
     for err in errors:
         print(f"error: {err}", file=sys.stderr)
     if errors and not findings and len(errors) == len(files):
         return 2
     if repo and args.record:
-        record_scan(args.ledger or DEFAULT_LEDGER, repo, findings, repo.get("since"))
+        record_scan(args.ledger or DEFAULT_LEDGER, repo, findings, repo.get("since"), repo["verdict"])
         print(f"recorded scan in {args.ledger or DEFAULT_LEDGER}", file=sys.stderr)
 
     if args.sanitize:
@@ -2021,6 +2252,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(text)
+    if repo and repo.get("carried"):
+        return 1  # the earlier BLOCKED or REVIEW verdict still stands
     return 1 if shown else 0
 
 

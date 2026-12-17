@@ -19,6 +19,17 @@ jobs:
           python-version: "3.12"
       - name: Validate marketplace, plugins and skills
         run: uv run scripts/validate_repo.py
+      - name: Agent Skills reference validator (skills-ref)
+        env:
+          # agentskills/agentskills main on 2026-12-17; bump on purpose, the tool is a demo.
+          SKILLS_REF: git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref
+        run: |
+          uv tool install --python 3.12 "$SKILLS_REF"
+          status=0
+          for skill in plugins/*/skills/*/; do
+            skills-ref validate "$skill" || status=1
+          done
+          exit $status
       - name: Ruff lint
         run: uv run --group dev ruff check .
       - name: Ruff format
@@ -67,7 +78,7 @@ jobs:
           # Exit 1 means the check ran and found issues; anything else (2, 139 segfault) fails.
           set +e
           uv run --no-project plugins/coordination/skills/ids-validation/scripts/ids_validate.py \
-            plugins/coordination/skills/ids-validation/templates/sample-requirements.ids \
+            plugins/coordination/skills/ids-validation/assets/sample-requirements.ids \
             examples/sample-model.ifc --html "$RUNNER_TEMP/ids.html" --bcf "$RUNNER_TEMP/ids.bcf"
           code=$?
           set -e

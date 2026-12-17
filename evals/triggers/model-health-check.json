@@ -1,0 +1,48 @@
+{
+  "skill": "model-health-check",
+  "should_trigger": [
+    "Audit this IFC file before we send it to the contractor",
+    "Health-check model.ifc: duplicates, orphans, missing geometry",
+    "Sanity-check the structural IFC export, it behaves oddly in Solibri",
+    "QA the IFC: units, georeferencing, duplicate GlobalIds",
+    "Is this IFC model fit for federation?",
+    "Why are some elements not on any storey in the IFC viewer?",
+    "Check the incoming IFC for proxies and untyped elements",
+    "Run model_health.py on the 400 MB model without the slow geometry checks",
+    "The model is placed kilometres from the origin, can you check the IFC?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Check the Revit .rvt for warnings, in-place families and file size",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "Find clashes between MEP and structure IFCs",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Check the model against the client's .ids requirements",
+      "better": "ids-validation"
+    },
+    {
+      "query": "How complete are the FireRating values on walls?",
+      "better": "parameter-completeness"
+    },
+    {
+      "query": "Merge health, IDS and naming results into one scored report",
+      "better": "qaqc-report"
+    },
+    {
+      "query": "Set up shared coordinates between the Revit models",
+      "better": "shared-coordinates"
+    },
+    {
+      "query": "Check naming of types and storeys against the BEP",
+      "better": "naming-convention-check"
+    },
+    {
+      "query": "How does IFC represent spatial containment?",
+      "better": "ifc"
+    }
+  ]
+}

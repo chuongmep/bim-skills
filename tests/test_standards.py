@@ -126,6 +126,47 @@ def test_register_missing_column_is_input_error(tmp_path: Path) -> None:
     assert naming.main(["validate", "--register", str(register)]) == 2
 
 
+@pytest.mark.parametrize("encoding", ["cp1252", "utf-16", "utf-8-sig"])
+def test_name_list_in_windows_encodings(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], encoding: str
+) -> None:
+    names = tmp_path / "names.txt"
+    # cp1252-only character (é) in a comment line, then a valid and an invalid name
+    names.write_text("# exportée\nPRJ1-ABC-ZZ-01-DR-A-0001\nbad name\n", encoding=encoding)
+    assert naming.main(["validate", "--file", str(names)]) == 1
+    assert "1/2 names valid" in capsys.readouterr().out
+    assert (
+        naming.main(
+            [
+                "next",
+                "--existing",
+                str(names),
+                "--project",
+                "PRJ1",
+                "--originator",
+                "ABC",
+                "--volume",
+                "ZZ",
+                "--level",
+                "01",
+                "--type",
+                "DR",
+                "--role",
+                "A",
+            ]
+        )
+        == 0
+    )
+    assert capsys.readouterr().out.strip() == "PRJ1-ABC-ZZ-01-DR-A-0002"
+
+
+def test_undecodable_name_list_is_input_error(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    names = tmp_path / "names.txt"
+    names.write_bytes(b"PRJ1-ABC-ZZ-01-DR-A-0001\n\x81\x8d\x90\n")  # undefined in cp1252
+    assert naming.main(["validate", "--file", str(names)]) == 2
+    assert capsys.readouterr().err.startswith("error: cannot decode")
+
+
 # --- midp-tidp ----------------------------------------------------------------------
 
 
@@ -136,7 +177,7 @@ def write_tidp(path: Path, rows: list[str]) -> Path:
 
 
 def test_template_is_clean(capsys: pytest.CaptureFixture[str]) -> None:
-    template = ROOT / SKILLS / "midp-tidp/templates/tidp-template.csv"
+    template = ROOT / SKILLS / "midp-tidp/assets/tidp-template.csv"
     assert midp.main([str(template), "--as-of", "2027-01-01", "--format", "csv"]) == 0
     out = capsys.readouterr().out
     assert out.startswith("container_name,title,task_team,planned_date")
@@ -240,10 +281,60 @@ def test_midp_output_in_input_folder_is_skipped(tmp_path: Path, capsys: pytest.C
     assert "skipping midp.csv" in captured.err
 
 
+def test_midp_unwritable_output_is_input_error(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    tidp = write_tidp(tmp_path / "a.csv", ["PRJ1-ARC-ZZ-01-DR-A-0001,Plan,ARC,Ann,2027-05-01,,"])
+    out = tmp_path / "missing-folder" / "midp.csv"
+    assert midp.main([str(tidp), "--as-of", "2027-04-01", "--output", str(out)]) == 2
+    assert capsys.readouterr().err.startswith("error: cannot write")
+
+
+def test_midp_issue_keys_are_stable(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    tidp = write_tidp(
+        tmp_path / "a.csv",
+        ["PRJ1-ARC-ZZ-01-DR-A-0001,Plan,ARC,Ann,2027-01-10,,", "bad name,Elevation,ARC,Ann,2027-03-01,,"],
+    )
+    keys = []
+    for as_of in ("2027-02-01", "2027-02-15"):  # day counts in the description change
+        assert midp.main([str(tidp), "--as-of", as_of, "--format", "json"]) == 1
+        keys.append([i["data"]["key"] for i in json.loads(capsys.readouterr().out)["issues"]])
+    assert keys[0] == keys[1]
+    assert len(set(keys[0])) == len(keys[0]) and all(len(k) == 12 for k in keys[0])
+
+
+def test_midp_milestones(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    tidp = tmp_path / "tidp.csv"
+    tidp.write_text(
+        "container_name,title,task_team,stage,information_type,planned_date\n"
+        "PRJ1-ARC-ZZ-01-M3-A-0001,Model,ARC | Lead,3,M3,2027-03-01\n"
+        "PRJ1-ARC-ZZ-01-DR-A-0001,Plan,ARC,3,DR,2027-04-15\n"  # after milestone 3
+        "PRJ1-ARC-ZZ-01-DR-A-0002,Plan,ARC,9,DR,2027-04-15\n",  # unknown stage
+        encoding="utf-8",
+    )
+    milestones = tmp_path / "milestones.csv"
+    milestones.write_text(
+        "stage,date,information_types\n3,2027-03-31,M3;DR;SP\n4,2027-09-30,M3\n", encoding="utf-8"
+    )
+    args = [str(tidp), "--milestones", str(milestones), "--as-of", "2027-01-01", "--format", "json"]
+    assert midp.main(args) == 1
+    titles = [i["title"] for i in json.loads(capsys.readouterr().out)["issues"]]
+    assert "Planned after milestone 3: PRJ1-ARC-ZZ-01-DR-A-0001" in titles
+    assert "Milestone 3 lacks SP" in titles
+    assert "Empty milestone: 4" in titles
+    assert "Unknown milestone 9: PRJ1-ARC-ZZ-01-DR-A-0002" in titles
+
+    report = tmp_path / "midp.md"
+    midp.main([str(tidp), "--as-of", "2027-01-01", "--format", "md", "--output", str(report)])
+    assert "| ARC \\| Lead | 1 |" in report.read_text(encoding="utf-8")
+
+    bad = tmp_path / "bad.csv"
+    bad.write_text("stage,date\n3,31/03/2027\n", encoding="utf-8")
+    assert midp.main([str(tidp), "--milestones", str(bad)]) == 2
+
+
 # --- uniclass-omniclass -------------------------------------------------------------
 
 
-MAPPING = ROOT / SKILLS / "uniclass-omniclass/templates/example-mapping.csv"
+MAPPING = ROOT / SKILLS / "uniclass-omniclass/assets/example-mapping.csv"
 
 
 def test_list_reports_unclassified(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -455,9 +546,9 @@ def test_legal_references_carry_a_recent_last_verified_date() -> None:
     from datetime import date
 
     required = [
-        "vietnam-bim/references/legal-framework.md",
-        "vietnam-bim/SKILL.md",
         "iso-19650/references/process-and-cde.md",
+        "iso-19650/references/parts-overview.md",
+        "uniclass-omniclass/references/tables.md",
     ]
     today = date.today()
     for relative in required:

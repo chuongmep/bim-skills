@@ -1,0 +1,48 @@
+{
+  "skill": "onboarding-offboarding",
+  "should_trigger": [
+    "New BIM coordinator starts Monday - make me a pre-boarding and first week checklist",
+    "Write a 30-60-90 day plan for a new project architect",
+    "One of my engineers resigned. What do I need to do before her last day?",
+    "Probation review for a new hire ending next month - what should it cover?",
+    "Exit interview questions for a leaver",
+    "how do we pick and brief a buddy for new joiners",
+    "Offboarding checklist: handover, equipment return, final pay items",
+    "Welcome plan for a remote new starter in another city",
+    "Dismissed employee leaves today - what has to happen with access and handover?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Create the accounts, licences and CDE access for the new starter",
+      "better": "help-desk"
+    },
+    {
+      "query": "Write the BIM onboarding training module on our standards",
+      "better": "training-program"
+    },
+    {
+      "query": "Write the job description and interview questions for the role",
+      "better": "recruitment"
+    },
+    {
+      "query": "Write the leave and remote work policy for the handbook",
+      "better": "hr-policy"
+    },
+    {
+      "query": "Set annual goals and plan mid-year reviews for my team",
+      "better": "performance-review"
+    },
+    {
+      "query": "Remove a partner company's users from our ACC project",
+      "better": "cde-administration"
+    },
+    {
+      "query": "Write the welcome email to the new client after contract signature",
+      "better": "email-writer"
+    },
+    {
+      "query": "How do I onboard a new customer to our SaaS product?",
+      "better": null
+    }
+  ]
+}

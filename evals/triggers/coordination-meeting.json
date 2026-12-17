@@ -1,0 +1,48 @@
+{
+  "skill": "coordination-meeting",
+  "should_trigger": [
+    "Prepare the agenda and review pack for next week's BIM coordination meeting",
+    "Write minutes for today's clash review with decisions and actions",
+    "Update clash-tracker.csv with the new triaged results",
+    "How many clashes were opened and closed since the last coordination meeting?",
+    "Track clash status across meetings so resolved ones get closed automatically",
+    "Report coordination progress: open critical clashes per discipline",
+    "We agreed some clashes are acceptable, how do I record that so they stop coming back?",
+    "Run update_tracker.py on our tracker and triaged.json",
+    "Set up a decision log for design coordination meetings"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Take minutes for the weekly project team meeting (not BIM)",
+      "better": "meeting-notes"
+    },
+    {
+      "query": "Group these clashes by element and assign owners",
+      "better": "clash-triage"
+    },
+    {
+      "query": "Draft an RFI to the structural engineer about beam B12",
+      "better": "rfi-writer"
+    },
+    {
+      "query": "Run the clash matrix on the latest IFC models",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Export the open issues to BCF for BIMcollab",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Build a Power BI dashboard of clash trends from the tracker",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Make a slide deck for the client steering meeting",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "Write the cover email for this week's issue of drawings",
+      "better": "email-writer"
+    }
+  ]
+}

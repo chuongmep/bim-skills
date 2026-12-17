@@ -43,7 +43,6 @@ depending on one.
 | [Igualguana/AUTOCAD-ELECTRICAL-MCP](https://github.com/Igualguana/AUTOCAD-ELECTRICAL-MCP) | MCP server for AutoCAD Electrical automation | 2026-04 |
 | [ed-fos/autocad-mcp](https://github.com/ed-fos/autocad-mcp) | AutoCAD 2027 in-process add-in exposing 150+ MCP tools | 2026-09 |
 | [luomufanye-cloud/draftseal](https://github.com/luomufanye-cloud/draftseal) | AI CAD skill and MCP for AutoCAD DWG and DXF revisions; no clear license | 2026-11 |
-| [andyluu98/vn-autocad-claude](https://github.com/andyluu98/vn-autocad-claude) | Vietnamese-friendly AutoCAD MCP server for Claude | 2026-06 |
 | [id0o0bi/autocad-mcp](https://github.com/id0o0bi/autocad-mcp) | CAD MCP using ezdxf with optional accoreconsole backend | 2026-10 |
 | [2ez4gcx/autocad-mcp](https://github.com/2ez4gcx/autocad-mcp) | AutoCAD MCP drafting construction drawing sets | 2026-11 |
 | [codesknight/AutoCAD-MCP](https://github.com/codesknight/AutoCAD-MCP) | MCP bridge for natural-language AutoCAD control | 2026-07 |

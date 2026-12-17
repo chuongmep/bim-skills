@@ -1,6 +1,8 @@
 ---
 name: speckle
-description: Speckle open-source data platform for AEC - projects, models and versions (formerly streams, branches and commits), connectors for Revit, Rhino, Grasshopper, AutoCAD, Civil 3D, Archicad, Tekla, Blender, Power BI and Excel, sending and receiving, the object model (Base objects, displayValue, properties), hosted vs self-hosted servers, SpecklePy with a token from an environment variable, automations, permissions and data privacy, units and coordinates on exchange, and Speckle vs IFC. Use when the user sets up or debugs a Speckle exchange, reads Speckle data in Python or Power BI, or chooses between Speckle and file-based exchange. Not for IFC files (ifc) or general CAD format exchange (cad-interop).
+description: "Speckle open-source data platform for AEC - projects, models and versions (formerly streams, branches and commits), connectors for Revit, Rhino, Grasshopper, AutoCAD, Civil 3D, Archicad, Tekla, Blender, Power BI and Excel, sending and receiving, the object model (Base objects, displayValue, properties), hosted vs self-hosted servers, SpecklePy with a token from an environment variable, automations, permissions and data privacy, units and coordinates on exchange, and Speckle vs IFC. Use when the user sets up or debugs a Speckle exchange, reads Speckle data in Python or Power BI, or chooses between Speckle and file-based exchange. Not for IFC files (ifc) or general CAD format exchange (cad-interop)."
+license: MIT
+compatibility: "Needs a Speckle server account (hosted or self-hosted) and a token; Python examples need specklepy."
 ---
 
 # Speckle
@@ -20,7 +22,9 @@ Older docs, scripts and SpecklePy versions use the old terms.
 
 Revit, Rhino, Grasshopper, AutoCAD, Civil 3D, Archicad, Tekla, Blender, Power BI, Excel
 and more; check the current list. Connector generations (v2 and v3 "next gen") differ in
-object model: **use the same generation on both sides**.
+object model (see Pitfalls). Speckle has moved development to
+the v3 connectors; treat v2 connectors as legacy and check their support status for your
+server before a new project relies on them (unverified, last checked: 2026-12).
 
 * **Send** a selection, view or filter to a model; each send is a new version.
 * **Receive** a model version; what cannot convert to native arrives as meshes (or
@@ -33,10 +37,16 @@ object model: **use the same generation on both sides**.
 * `displayValue`: the mesh used for viewing and as the fallback on receive.
 * Properties: authoring data (parameters, user text, IFC properties) attached under a
   `properties` member in newer connectors; older connectors used `parameters` and other
-  names. Inspect a real object in the web viewer before writing code against it.
-* A model is a tree of collections; walk it, do not assume depth.
+  names.
+* A model is a tree of collections.
 
 ## SpecklePy
+
+The code below uses the specklepy names of the project/model/version era
+(`client.version`, `ServerTransport(stream_id=...)`). The latest release on PyPI at
+2026-12 is 2026.9.3; the snippet was not run against it (unverified). Pin the version
+you test with (`specklepy==<version>`) so a release cannot change the API under a
+running automation.
 
 ```python
 # pip install specklepy  (or: uv add specklepy). API names changed between versions;
@@ -98,6 +108,19 @@ for obj, d in walk(root):
 | Data to dashboards and code | Validation against IDS, regulators, other parties without Speckle |
 
 Many teams do both: Speckle for iterations, IFC at milestones.
+
+## Pitfalls
+
+* Sending with a v2 connector and receiving with v3 (or the reverse) loses or garbles
+  objects: the object models differ. Use the same connector generation on both sides.
+* Parameters sit under `properties` in newer connectors and under `parameters` or other
+  names in older ones. Inspect a real object in the web viewer before writing code.
+* A model is a tree of collections with detached children: walk it recursively, never
+  assume a fixed depth.
+* SpecklePy names changed between releases (stream/branch/commit to
+  project/model/version, `client.version.get` argument order). Pin the version you tested.
+* A public or link-shared project exposes all geometry and parameter values; check the
+  sharing setting before sending client data.
 
 ## Units
 

@@ -1,6 +1,7 @@
 ---
 name: web-ui-components
-description: Builds web interfaces from component libraries and adds motion and graphics without the generic look - shadcn/ui as a base, animated component collections (Magic UI, Animate UI, React Bits, Cult UI, 21st.dev), chart libraries (Recharts, Apache ECharts, visx), animation libraries (Motion, anime.js, Lottie, Shifty, Ola), 2D and 3D canvas graphics (Two.js, Konva, Lume), and choosing, combining and checking them for licence, accessibility, performance and maintenance. Use when the user builds or restyles a React or web UI, picks a component or animation library, adds motion, charts or canvas graphics, or wants a vibe-coded app to look less like every other one. Not for UX research and visual design decisions (ui-ux-design), chart choice for BIM data (bim-data-analysis) or rendering videos from code (programmatic-video).
+description: "Builds web interfaces from component libraries and adds motion and graphics without the generic look - shadcn/ui as a base, animated component collections (Magic UI, Animate UI, React Bits, Cult UI, 21st.dev), chart libraries (Recharts, Apache ECharts, visx), animation libraries (Motion, anime.js, Lottie, Shifty, Ola), 2D and 3D canvas graphics (Two.js, Konva, Lume), and choosing, combining and checking them for licence, accessibility, performance and maintenance. Use when the user builds or restyles a React or web UI, picks a component or animation library, adds motion, charts or canvas graphics, or wants a vibe-coded app to look less like every other one. Not for UX research and visual design decisions (ui-ux-design), chart choice for BIM data (bim-data-analysis) or rendering videos from code (programmatic-video)."
+license: MIT
 ---
 
 # Web UI components and motion
@@ -82,6 +83,19 @@ engine built for that format, not a general canvas library.
 * Agents can open and check the running app through Playwright MCP (navigate, snapshot,
   click, screenshot) instead of guessing how it looks.
 * Copied component code reviewed, typed and owned like your own code.
+
+## Pitfalls
+
+* "MIT + Commons Clause" (Animate UI, React Bits) forbids selling the components
+  themselves: a UI kit or template product cannot include them (§2).
+* shadcn/ui with its default tokens looks like every other shadcn app: set colours,
+  radius and fonts before adding components (§1).
+* anime.js v4 has no default export: v3 code with `anime({...})` breaks after an upgrade;
+  use `import { animate } from 'animejs'` (§4).
+* Animating layout properties (width, height, top) causes jank: animate transform and
+  opacity, and respect `prefers-reduced-motion` (§4).
+* Screenshot baselines rendered on another OS than CI fail on font rendering: generate
+  them on the CI OS (§6).
 
 ## Resources
 

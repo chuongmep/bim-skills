@@ -1,6 +1,8 @@
 ---
 name: naming-convention-check
-description: Checks names in IFC models against project naming rules - element, type, storey and space names by IFC class with regular expressions, uniqueness, and the ISO 19650 information-container file name - and reports violations as a table, JSON or bim-skills issues JSON. Use when the user asks to check naming conventions, BEP naming compliance, file naming, type naming, or room/level names in an .ifc model. Not for defining or generating ISO 19650 container names and field codes (naming-convention).
+description: "Checks names in IFC models against project naming rules - element, type, storey and space names by IFC class with regular expressions, uniqueness, and the ISO 19650 information-container file name - and reports violations as a table, JSON or bim-skills issues JSON. Use when the user asks to check naming conventions, BEP naming compliance, file naming, type naming, or room/level names in an .ifc model. Not for defining or generating ISO 19650 container names and field codes (naming-convention)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Naming convention check
@@ -13,16 +15,19 @@ rules file and checks a model against it.
 From this skill folder:
 
 ```bash
-uv run scripts/check_names.py model.ifc --rules templates/naming-rules.json
+uv run scripts/check_names.py model.ifc --rules assets/naming-rules.json
 uv run scripts/check_names.py model.ifc --rules rules.json --report-unmatched
 uv run scripts/check_names.py model.ifc --rules rules.json --format issues -o naming-issues.json
 ```
 
-Exit `0` = compliant, `1` = violations, `2` = bad input or invalid rules file.
+Exit `0` = compliant, `1` = violations or nothing checked, `2` = bad input or invalid
+rules file (also an `ifc_class` that is not an IFC class, such as `IfcWal`). A rule that
+matches no entity is warned about on stderr. Issues carry a stable `data.key` (check
+kind, rule class and GlobalId; for duplicates the shared name).
 
 ## Rules file
 
-Start from [templates/naming-rules.json](templates/naming-rules.json).
+Start from [assets/naming-rules.json](assets/naming-rules.json).
 
 ```json
 {
@@ -45,8 +50,7 @@ Start from [templates/naming-rules.json](templates/naming-rules.json).
 | `unique` | flag names used by more than one entity of this rule |
 | `file_name` | optional rule for the model file name (without extension) |
 
-The **first** matching rule wins: list `IfcWallType` before `IfcWall`, and
-`IfcWallStandardCase` (IFC2X3) before `IfcWall`. Entities without a rule are not
+The **first** matching rule wins (see Pitfalls). Entities without a rule are not
 checked; `--report-unmatched` lists their classes so gaps in the rules are visible.
 
 ## Writing rules from a BEP
@@ -59,16 +63,18 @@ checked; `--report-unmatched` lists their classes so gaps in the rules are visib
    `Project-Originator-Volume-Level-Type-Role-Number`. Use the `naming-convention`
    skill in `management` for the field codes.
 
-## Interpreting results
+## Pitfalls
 
-- Many violations from one class usually mean one wrong exporter mapping (for example
-  Revit exports `Family:Type:ID` as Name). Report the pattern, not 500 rows.
-- Revit's default IFC Name is `Family Name:Type Name:Element ID`; if the BEP expects
-  a different name, the exporter needs a parameter mapping or `IfcName` parameter.
-- Spaces: Revit exports the Room Number to `IfcSpace.Name` and the Room Name to
-  `LongName`, so a rule like `^\d{3}$` on `IfcSpace` checks room numbers. This script checks `Name` only; check room names
-  (`LongName`) with an IDS attribute facet (`ids-validation`) if the BEP needs it.
-- The template's file-name pattern uses the UK NA field lengths (originator 3-6
-  characters) owned by the `naming-convention` skill; change both together.
-- Duplicate names of instances are often acceptable (e.g. many identical doors). Use
-  `unique` only where the BEP demands it (rooms, columns with grid marks, equipment tags).
+- Revit's default IFC Name is `Family Name:Type Name:Element ID`, so one class fails
+  hundreds of times. Report it as one exporter mapping fix (parameter mapping or an
+  `IfcName` parameter), not as 500 rows.
+- Rule order matters: the first matching rule wins and subclasses match, so an `IfcWall`
+  rule listed before an `IfcWallStandardCase` (IFC2X3) rule swallows those walls. List
+  specific classes first.
+- Revit exports the Room Number to `IfcSpace.Name` and the Room Name to `LongName`. This
+  script checks `Name` only; check room names with an IDS attribute facet
+  (`ids-validation`).
+- The template's file-name pattern uses the UK National Annex field lengths (originator
+  3-6 characters) owned by `naming-convention`; change both together.
+- Identical instance names are often fine (many identical doors). Set `unique` only where
+  the BEP demands it (rooms, columns with grid marks, equipment tags).

@@ -1,6 +1,8 @@
 ---
 name: photoshop
-description: Post-produces architectural renders in Adobe Photoshop - render elements and passes (masks, object ID, AO, reflections, Z-depth), non-destructive adjustment layers and masks, entourage (people, trees, sky) with consistent light, perspective and scale, collage style, colour management (sRGB, Adobe RGB, CMYK proofing), resolution for print versus screen, and export. Use when the user edits a render or AI image for a board, adds people or sky, matches a set of images, or prepares images for print or screen. Not for render engine settings (render-engines), vector diagrams (illustrator) or board layout (indesign).
+description: "Post-produces architectural renders in Adobe Photoshop - render elements and passes (masks, object ID, AO, reflections, Z-depth), non-destructive adjustment layers and masks, entourage (people, trees, sky) with consistent light, perspective and scale, collage style, colour management (sRGB, Adobe RGB, CMYK proofing), resolution for print versus screen, and export. Use when the user edits a render or AI image for a board, adds people or sky, matches a set of images, or prepares images for print or screen. Not for render engine settings (render-engines), vector diagrams (illustrator) or board layout (indesign)."
+license: MIT
+compatibility: "Needs Adobe Photoshop."
 ---
 
 # Photoshop render post-production
@@ -48,7 +50,7 @@ Render at final size with the passes you will need (set them up in `render-engin
   Record the source.
 * **Generative Fill / Generative Expand** (Adobe Firefly) may add sky, planting,
   entourage or extend a canvas, never change the architecture itself. Label the image as
-  AI-assisted and keep the confidentiality rules (`ai-render` §1 and §6); check that the
+  AI-assisted and keep the confidentiality rules (`ai-render` §1 and §7); check that the
   team's Adobe plan and Firefly terms cover commercial use of generated content.
 
 ## 4. Collage style
@@ -78,3 +80,15 @@ Render at final size with the passes you will need (set them up in `render-engin
 * [ ] Entourage and sky licences recorded
 * [ ] Style and grade consistent across the set (shared grade group or preset)
 * [ ] Colour space and pixel size match the output; profile embedded
+
+## Pitfalls
+
+* In an eye-level view, standing people of different heights still have their heads on the
+  horizon line: figures placed by eye at varying head heights break the perspective (§3).
+* A sky whose sun direction or time of day differs from the render's shadows looks pasted
+  on; glass reflections must show the same sky (§3).
+* Converting the master to CMYK in Photoshop loses colours for every later use: keep the
+  RGB master and convert at the printer's profile (§5).
+* Upscaling a render that is too small for the print blurs it: compute pixels = inches ×
+  ppi and render at that size (§5).
+* Grading in 8-bit bands smooth skies and gradients: stay in 16-bit until export (§1).

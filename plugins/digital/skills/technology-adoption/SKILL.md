@@ -1,6 +1,7 @@
 ---
 name: technology-adoption
-description: Rolls out a chosen tool, platform or standard across a firm so people actually use it - readiness check, pilot to rollout stages, champions network, communication plan, training and support at go-live, integrating with templates and IT deployment, retiring the old way, adoption metrics and feedback, and handling resistance. Use when the user plans the rollout of new software (a CDE, a renderer, an AI tool, a new Revit template), wants better adoption of a tool the firm already bought, or plans a switch from one tool to another. Not for deciding whether to adopt (innovation-proposal, tech-radar-aec) or the training curriculum itself (training-program).
+description: "Rolls out a chosen tool, platform or standard across a firm so people actually use it - readiness check, pilot to rollout stages, champions network, communication plan, training and support at go-live, integrating with templates and IT deployment, retiring the old way, adoption metrics and feedback, and handling resistance. Use when the user plans the rollout of new software (a CDE, a renderer, an AI tool, a new Revit template), wants better adoption of a tool the firm already bought, or plans a switch from one tool to another. Not for deciding whether to adopt (innovation-proposal, tech-radar-aec) or the training curriculum itself (training-program)."
+license: MIT
 ---
 
 # Technology adoption
@@ -51,7 +52,26 @@ One per team or office, trained first, with time allowed in their week (for exam
 ## 5. Measure adoption
 
 * Leading: licences activated, weekly active users, projects set up on the new
-  standard, help-desk tickets by topic (`help-desk`).
+  standard, help-desk tickets by topic (`help-desk`). Where the numbers come from:
+  * Vendor desktop and cloud tools: the vendor's usage report in its admin portal
+    (Autodesk, Bentley and others; see `license-management` §2).
+  * Microsoft 365 and Teams apps: Microsoft 365 admin center usage reports.
+  * Network-licensed tools: licence server logs (`license-management`).
+  * In-house add-ins and scripts: a usage log written by the tool itself (with staff
+    informed).
 * Outcome: the metric that justified the tool (`innovation-proposal`).
 * Slow waves need support, not reminders; ask why (missing training, a real workflow
   gap, too much at once, no visible benefit) and fix the cause.
+
+## Pitfalls
+
+* **The old way never retired.** Without a read-only date (D+90) and licence removal at
+  renewal, both tools run for years and the new one stays optional.
+* **Switching live projects.** Projects mid-stage finish on the old tool unless the
+  benefit is clear and agreed.
+* **Gates set after go-live.** Agree the weekly-active and ticket thresholds with the
+  sponsor before the first wave.
+* **Activations as adoption.** An activated licence is not use; track weekly active
+  users and the outcome metric from the pilot.
+* **Reminders for slow waves.** Ask why (training, workflow gap, too much at once) and
+  fix the cause instead.

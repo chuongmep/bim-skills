@@ -1,6 +1,7 @@
 ---
 name: ai-in-aec
-description: Maps and assesses AI use cases across the AEC lifecycle - design generation, code and rule checking, document and specification drafting, takeoff from drawings, clash triage, site progress from images, facility management - with the firm's scoring method for AI use cases (value, data readiness, risk, accuracy needed, human review), example products per use case, client confidentiality rules, the regulations that govern sending project data to AI services (EU AI Act, Vietnam's AI and personal data laws), how to measure results against a baseline, and how to separate real capability from hype. Use when the user asks where AI fits in design or construction, shortlists or ranks AI use cases, reviews an AI vendor claim, or sets rules for using AI on project data. Not for building LLM agents on model data (llm-bim-agents), the data classification table and AI tool security (ai-security), writing the pilot business case (innovation-proposal) or AI image rendering (ai-render).
+description: "Maps and assesses AI use cases across the AEC lifecycle - design generation, code and rule checking, document and specification drafting, takeoff from drawings, clash triage, site progress from images, facility management - with the firm's scoring method for AI use cases (value, data readiness, risk, accuracy needed, human review), example products per use case, client confidentiality rules, the regulations that govern sending project data to AI services (EU AI Act, national AI and personal data laws), how to measure results against a baseline, and how to separate real capability from hype. Use when the user asks where AI fits in design or construction, shortlists or ranks AI use cases, reviews an AI vendor claim, or sets rules for using AI on project data. Not for building LLM agents on model data (llm-bim-agents), the data classification table and AI tool security (ai-security), writing the pilot business case (innovation-proposal) or AI image rendering (ai-render)."
+license: MIT
 ---
 
 # AI in AEC
@@ -57,12 +58,16 @@ no practical check (structural sizing, code compliance sign-off).
 * EU AI Act (Regulation (EU) 2024/1689): AI literacy duty for staff using AI (Art. 4)
   since 2025-02-02; transparency duties (Art. 50: tell people they deal with an AI,
   label deepfakes and AI-generated text published to inform the public) since
-  2026-08-02. Law-firm summaries of the 2026 Digital Omnibus report that only the
-  machine-readable marking duty of Art. 50(2) moved to 2026-12-02 (unverified).
-* Vietnam: Law on Artificial Intelligence No. 134/2025/QH15 (effective 2026-03-01,
-  risk-based duties for providers and deployers); Law on Personal Data Protection
-  91/2025/QH15 and Decree 356/2025/ND-CP (effective 2026-01-01) govern personal data in
-  prompts and uploads, including transfers abroad. Pointers in `it-governance`.
+  2026-08-02. The 2026 Digital Omnibus moved only the machine-readable marking duty of
+  Art. 50(2): 2026-12-02 for generative systems placed on the market before
+  2026-08-02; systems placed on the market later must mark from 2026-08-02 (adopted:
+  EP vote 2026-06-16, Council 2026-06-29; Last verified: 2026-12,
+  https://www.europarl.europa.eu/news/en/press-room/20260611IPR45207/).
+* National AI and personal-data laws (risk-based duties, personal data in prompts and
+  uploads, transfers abroad) apply where the firm, its staff or the data subjects are:
+  check them per jurisdiction.
+* Governance frameworks clients ask about (OWASP LLM and Agentic Top 10, ISO/IEC 42001,
+  NIST AI RMF): mapped in `ai-security` and `it-governance`.
 * These laws decide whether project or personal data may go to an AI service and what
   must be disclosed; record the check in the AI tool register (`ai-security`).
 
@@ -85,6 +90,21 @@ no practical check (structural sizing, code compliance sign-off).
 
 Record promising tools in the firm radar (`tech-radar-aec`) and take a shortlisted use
 case to a pilot with `innovation-proposal`.
+
+## Pitfalls
+
+* **Time saved without review time.** A tool that is fast but whose output must be
+  re-checked in full saves nothing; measure on the same sample with review included
+  (section 4).
+* **Vendor sample data.** A demo on the vendor's data says nothing about your drawings
+  and models; insist on your own data and ask what the tool does when it is unsure.
+* **"Enterprise tool" is not "allowed".** The client contract, NDA or appointment can
+  forbid third-party processing or fix a hosting region, and security-sensitive assets
+  stay Restricted in any tool (section 3).
+* **Liability without a check.** Structural sizing or code compliance sign-off with no
+  practical review is a poor candidate whatever the accuracy claim.
+* **AI Act dates from memory.** The Digital Omnibus moved only the Art. 50(2) marking
+  date; the other Art. 50 duties still apply from 2026-08-02. Quote the current text.
 
 ## Resources
 

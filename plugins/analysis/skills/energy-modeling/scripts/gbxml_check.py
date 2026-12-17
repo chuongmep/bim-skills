@@ -7,14 +7,20 @@ Reports the units declared on the root, then these findings:
 
 * ``no-units``: the root has no ``lengthUnit`` / ``areaUnit`` (tools then guess);
 * ``space-no-surface``: a Space that no Surface names in ``AdjacentSpaceId``;
+* ``dangling-space-ref``: an ``AdjacentSpaceId`` that names a Space the file does not have;
 * ``missing-adjacency``: an interior surface (InteriorWall, InteriorFloor, Ceiling, Air)
   with fewer than 2 adjacent spaces, or an exterior or ground surface with none;
-* ``orphan-opening``: an opening on a Shade or Air surface.
+* ``orphan-opening``: an opening on a Shade or Air surface;
+* ``shade-with-space``: a Shade surface that names a space (tools may treat it as envelope);
+* ``zero-area``: a surface or opening whose geometry has no area.
 
-The window-to-wall ratio (WWR) is the opening area over the gross exterior wall area,
-per orientation (N, E, S, W from the surface azimuth) and in total, using the
-RectangularGeometry width and height of each surface and opening. Areas are reported in
-m2 when the file is in metres or feet.
+The window-to-wall ratio (WWR) is the glazed opening area over the gross exterior wall
+area, per orientation (N, E, S, W from the surface azimuth) and in total. Glazed openings
+are FixedWindow, OperableWindow, FixedSkylight, OperableSkylight and SlidingDoor (and
+openings without an ``openingType``); NonSlidingDoor, Air and other opaque openings are
+reported as ``door_m2`` and not counted. Areas come from RectangularGeometry width and
+height, else from the PlanarGeometry polygon, and are reported in m2 when the file's
+lengthUnit is known.
 
 Examples::
 
@@ -45,6 +51,7 @@ EXTERIOR = {
     "ExposedFloor",
 }
 NO_SPACE = {"Shade", "FreestandingColumn", "EmbeddedColumn"}
+GLAZED = {"FixedWindow", "OperableWindow", "FixedSkylight", "OperableSkylight", "SlidingDoor"}
 LENGTH_TO_M = {"Meters": 1.0, "Millimeters": 0.001, "Centimeters": 0.01, "Feet": 0.3048, "Inches": 0.0254}
 
 
@@ -64,10 +71,35 @@ def number(elem: ET.Element | None, name: str) -> float | None:
         return None
 
 
+def polygon_area(elem: ET.Element) -> float | None:
+    """Area of the first PlanarGeometry PolyLoop (Newell's method), or None without one."""
+    planar = child(elem, "PlanarGeometry")
+    loop = child(planar, "PolyLoop") if planar is not None else None
+    if loop is None:
+        return None
+    pts = []
+    for cp in loop:
+        coords = [float(c.text) for c in cp if local(c.tag) == "Coordinate" and c.text]
+        if len(coords) == 3:
+            pts.append(coords)
+    if len(pts) < 3:
+        return 0.0
+    nx = ny = nz = 0.0
+    for i, (x1, y1, z1) in enumerate(pts):
+        x2, y2, z2 = pts[(i + 1) % len(pts)]
+        nx += (y1 - y2) * (z1 + z2)
+        ny += (z1 - z2) * (x1 + x2)
+        nz += (x1 - x2) * (y1 + y2)
+    return 0.5 * (nx * nx + ny * ny + nz * nz) ** 0.5
+
+
 def rect_area(elem: ET.Element) -> float | None:
+    """Area from RectangularGeometry, else PlanarGeometry; None when neither is given."""
     rect = child(elem, "RectangularGeometry")
     width, height = number(rect, "Width"), number(rect, "Height")
-    return width * height if width and height else None
+    if width is not None and height is not None:
+        return width * height
+    return polygon_area(elem)
 
 
 def orientation(azimuth: float | None) -> str:
@@ -90,23 +122,38 @@ def check(path: Path) -> dict:
     used: set[str] = set()
     wall = defaultdict(float)
     glass = defaultdict(float)
+    doors = defaultdict(float)
     surfaces = [e for e in root.iter() if local(e.tag) == "Surface"]
     for s in surfaces:
         sid, stype = s.get("id", "?"), s.get("surfaceType", "")
         adjacent = [c.get("spaceIdRef") for c in s if local(c.tag) == "AdjacentSpaceId"]
         used.update(a for a in adjacent if a)
+        for ref in adjacent:
+            if ref and ref not in spaces:
+                findings["dangling-space-ref"].append(f"{sid} -> {ref}")
         if stype in INTERIOR and len(adjacent) < 2:
             findings["missing-adjacency"].append(f"{sid} ({stype}, {len(adjacent)} space)")
         elif stype in EXTERIOR and not adjacent:
             findings["missing-adjacency"].append(f"{sid} ({stype}, 0 spaces)")
+        elif stype == "Shade" and adjacent:
+            findings["shade-with-space"].append(sid)
         openings = [c for c in s if local(c.tag) == "Opening"]
         if openings and stype in NO_SPACE | {"Air"}:
             findings["orphan-opening"].append(sid)
+        area = rect_area(s)
+        if area is not None and area <= 1e-9:
+            findings["zero-area"].append(sid)
+        for o in openings:
+            o_area = rect_area(o)
+            if o_area is not None and o_area <= 1e-9:
+                findings["zero-area"].append(f"{sid}/{o.get('id', '?')}")
         if stype == "ExteriorWall" and scale:
             side = orientation(number(child(s, "RectangularGeometry"), "Azimuth"))
-            wall[side] += (rect_area(s) or 0.0) * scale**2
+            wall[side] += (area or 0.0) * scale**2
             for o in openings:
-                glass[side] += (rect_area(o) or 0.0) * scale**2
+                kind = o.get("openingType")
+                target = glass if kind is None or kind in GLAZED else doors
+                target[side] += (rect_area(o) or 0.0) * scale**2
     for space_id in sorted(set(spaces) - used):
         findings["space-no-surface"].append(space_id)
 
@@ -114,6 +161,7 @@ def check(path: Path) -> dict:
         side: {
             "wall_m2": round(wall[side], 2),
             "opening_m2": round(glass[side], 2),
+            "door_m2": round(doors[side], 2),
             "wwr": round(glass[side] / wall[side], 3) if wall[side] else None,
         }
         for side in sorted(wall)
@@ -126,6 +174,7 @@ def check(path: Path) -> dict:
         "surfaces": len(surfaces),
         "wwr": wwr,
         "wwr_total": round(total_glass / total_wall, 3) if total_wall else None,
+        "door_m2_total": round(sum(doors.values()), 2),
         "wwr_note": None if scale else f"WWR skipped: unknown lengthUnit {units['lengthUnit']!r}",
         "findings": [{"rule": r, "detail": v} for r, v in sorted(findings.items())],
     }
@@ -150,7 +199,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{result['file']}: {result['spaces']} spaces, {result['surfaces']} surfaces")
         print(f"  units: length {u['lengthUnit']}, area {u['areaUnit']}, volume {u['volumeUnit']}")
         for side, row in result["wwr"].items():
-            print(f"  WWR {side}: {row['wwr']} ({row['opening_m2']} / {row['wall_m2']} m2)")
+            door = f", doors {row['door_m2']} m2 not counted" if row["door_m2"] else ""
+            print(f"  WWR {side}: {row['wwr']} ({row['opening_m2']} / {row['wall_m2']} m2{door})")
         print(f"  WWR total: {result['wwr_total']}")
         if result["wwr_note"]:
             print(f"  {result['wwr_note']}")

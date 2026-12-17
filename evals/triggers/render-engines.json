@@ -1,0 +1,53 @@
+{
+  "skill": "render-engines",
+  "should_trigger": [
+    "Enscape, Twinmotion, Lumion or D5 for design reviews from Revit?",
+    "My V-Ray interior renders are noisy, what should the noise threshold be?",
+    "Set up PBR materials at real-world scale so the brick is the right size",
+    "HDRI and the sun give two sets of shadows in my render",
+    "Which camera height and focal length for street-level exterior views?",
+    "Draft versus final settings in Corona for a set of interior stills",
+    "We need a 360 panorama and VR walkthrough for the client review",
+    "Render passes for post-production: which ones and in what format?",
+    "the denoiser is smearing the wood texture in D5",
+    "plan an animation path and frame rate for a Twinmotion flythrough"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Add entourage and colour grade the final renders",
+      "better": "photoshop"
+    },
+    {
+      "query": "Turn a massing screenshot into an AI image with ControlNet",
+      "better": "ai-render"
+    },
+    {
+      "query": "Prepare and clean the 3ds Max scene before rendering",
+      "better": "3dsmax"
+    },
+    {
+      "query": "Run a daylight autonomy simulation with Radiance",
+      "better": "daylight-solar"
+    },
+    {
+      "query": "Render a product video from React code",
+      "better": "programmatic-video"
+    },
+    {
+      "query": "Make the Blender scene for a product visualisation",
+      "better": "blender"
+    },
+    {
+      "query": "Lay out the render images on the board",
+      "better": "indesign"
+    },
+    {
+      "query": "What GPU should I buy for gaming?",
+      "better": null
+    },
+    {
+      "query": "Show the IFC model in a web viewer",
+      "better": "aps-api"
+    }
+  ]
+}

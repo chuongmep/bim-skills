@@ -1,6 +1,7 @@
 ---
 name: knowledge-management
-description: Organises a firm's digital and BIM knowledge so people find and trust it - one home for standards, templates, families and content libraries, how-to guides and FAQs, a wiki or intranet structure, ownership and review dates, lessons learned from projects, communities of practice, search and tagging, and retiring outdated content. Use when the user sets up or cleans up a BIM wiki, standards library or content library, captures lessons learned, or wants staff to stop using outdated templates and guides. Not for training curricula (training-program) or document control of project files (cde-administration in infrastructure).
+description: "Organises a firm's digital and BIM knowledge so people find and trust it - one home for standards, templates, families and content libraries, how-to guides and FAQs, a wiki or intranet structure, ownership and review dates, lessons learned from projects, communities of practice, search and tagging, and retiring outdated content. Use when the user sets up or cleans up a BIM wiki, standards library or content library, captures lessons learned, or wants staff to stop using outdated templates and guides. Not for training curricula (training-program) or document control of project files (cde-administration in infrastructure)."
+license: MIT
 ---
 
 # Knowledge management
@@ -40,7 +41,9 @@ A copy is a fork: link to the home instead of pasting content into another page 
   cause, what to do next time, owner of the follow-up.
 * Turn repeated lessons into changes to the standard, template or training; a lesson
   that changes nothing is only a story.
-* Review the register quarterly with the digital team.
+* Review the register quarterly with the digital team. Copy
+  [assets/lessons-register.csv](assets/lessons-register.csv) (id, project, stage,
+  what happened, impact, cause, action, owner, standard changed, status).
 
 ## 5. Communities of practice
 
@@ -62,6 +65,19 @@ notes and decisions on the wiki.
     candidates to retire.
 * Retire or redirect outdated pages; staff stop trusting a wiki that holds old answers.
 * Write pages in plain language; long guides can be drafted with `document-writer`.
+
+## Pitfalls
+
+* **Copies instead of links.** A pasted copy of a standard or template is a fork that
+  goes stale unseen; link to the one home (section 1).
+* **Project files in the wiki.** Project information belongs in the CDE
+  (`cde-administration`); the wiki holds firm knowledge only.
+* **No review dates.** Without `owner` and `review_by` metadata nothing flags stale
+  pages, and staff stop trusting the whole wiki.
+* **Work in progress in the library.** Unapproved content mixed with approved content
+  gets used on projects; keep a separate WIP area.
+* **Deleting old versions.** Projects may still be pinned to them; archive and mark
+  them instead.
 
 ## Resources
 

@@ -70,6 +70,10 @@ def _spatial_tree(model: ifcopenshell.file) -> list[dict]:
         if element.is_a("IfcBuildingStorey") and element.Elevation is not None:
             item["elevation"] = element.Elevation
         if children:
+            # storeys in height order, not file order (exporters often write Level 2 first)
+            children.sort(
+                key=lambda c: (getattr(c, "Elevation", None) is None, getattr(c, "Elevation", 0) or 0)
+            )
             item["children"] = [node(child) for child in children]
         return item
 
@@ -93,6 +97,11 @@ def summarise(path: Path) -> dict:
         for rel in model.by_type("IfcRelDefinesByProperties")
         if rel.RelatingPropertyDefinition.is_a("IfcPropertySet")
     )
+    # sets on types (Revit puts Pset_WallCommon there) are not in IfcRelDefinesByProperties
+    for type_obj in model.by_type("IfcTypeObject"):
+        for pset in type_obj.HasPropertySets or ():
+            if pset.is_a("IfcPropertySet"):
+                pset_names[f"{pset.Name} (type)"] += 1
     project = (model.by_type("IfcProject") or [None])[0]
     return {
         "file": str(path),

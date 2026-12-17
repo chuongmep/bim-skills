@@ -1,6 +1,8 @@
 ---
 name: translation-glossary
-description: Translates documents, slides and spreadsheets between languages (Vietnamese and English first) with a terminology glossary - building the glossary before translating, keeping the original layout and styles, locale rules for numbers, dates and addresses, what never to translate, and a check that approved terms were used and rejected ones were not. Use when the user asks to translate a document, deck or workbook, produce a bilingual version, or keep terminology consistent across translations. Not for writing new content (document-writer, presentation-deck).
+description: "Translates documents, slides and spreadsheets between any pair of languages with a terminology glossary - building the glossary before translating, keeping the original layout and styles, locale rules for numbers, dates and addresses, what never to translate, and a check that approved terms were used and rejected ones were not. Use when the user asks to translate a document, deck or workbook, produce a bilingual version, or keep terminology consistent across translations. Not for writing new content (document-writer, presentation-deck)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Translation with a glossary
@@ -11,10 +13,13 @@ Before translating, build or reuse `glossary.csv` and confirm it with the user:
 
 ```csv
 term,translation,avoid
-hợp đồng,contract,
-báo cáo tài chính,financial statements,financial report
-phòng nhân sự,HR department,personnel room
+Vertrag,contract,
+Jahresabschluss,financial statements,financial report
+maîtrise d'œuvre,design team,project management
 ```
+
+One glossary per language pair and direction (the sample mixes German and French sources
+only to show the format).
 
 * Collect the terms from the source: job titles, contract terms, product or system
   names, and recurring technical terms.
@@ -35,22 +40,27 @@ phòng nhân sự,HR department,personnel room
 * **Do not translate** names of people and companies, codes and document numbers, file
   names, URLs, units, formulas, product names, or quoted legal titles (add a translation
   in brackets if it helps).
-* Check text length. Vietnamese and English differ in length, so check slide text boxes
-  and table cells for overflow.
+* Check text length. Languages differ in length (German often runs about 30 % longer
+  than English; Chinese or Japanese much shorter), so check slide text boxes and table
+  cells for overflow.
 * Mark anything ambiguous as `[TBC: …]` and list it for the user. Do not guess.
 
 ## Locale rules
 
-| Item | Vietnamese (vi-VN) | English (en-GB / en-US) |
-|---|---|---|
-| Numbers | `1.234.567,89` | `1,234,567.89` |
-| Dates | `16/12/2026` | `16 December 2026` / `December 16, 2026` (or ISO `2026-12-16` in technical documents) |
-| Currency | `1.500.000 đồng` or `1.500.000 VNĐ` | `VND 1,500,000` |
-| Address | Number, street, ward or commune (phường/xã), province or city (tỉnh/thành phố). No district level since 1 Jul 2025; old addresses may still show quận/huyện: keep them as in the source | The same order works, with commas |
-| Forms of address | Kính gửi Ông/Bà, Anh/Chị | Dear Mr/Ms … |
+Look up each item for the target locale; the columns below are examples.
 
-Convert number and date formats when the target audience is in the other locale. Keep
-amounts unchanged; never convert currencies unless asked.
+| Item | en-GB | en-US | de-DE | fr-FR |
+|---|---|---|---|---|
+| Decimal and thousands separators | `1,234,567.89` | `1,234,567.89` | `1.234.567,89` | `1 234 567,89` (narrow space) |
+| Date order | `16/12/2026`, `16 December 2026` | `12/16/2026`, `December 16, 2026` | `16.12.2026` | `16/12/2026` |
+| Currency placement | `£1,500` | `$1,500` | `1.500 €` | `1 500 €` |
+| Address order | house number before street | house number before street | street before house number, postcode before town | house number before street, postcode before town |
+| Forms of address | Dear Ms Smith | Dear Ms. Smith | Sehr geehrte Frau Schmidt | Madame, |
+
+* ISO `2026-12-16` is safe in technical documents in any locale.
+* Convert number and date formats when the target audience is in the other locale.
+* Keep addresses as written in the source (official names and administrative units),
+  and translate only the labels around them.
 
 ## Step 3: check
 
@@ -61,6 +71,9 @@ uv run scripts/glossary_check.py target.docx --glossary glossary.csv --source so
 * `avoided-term`: a rejected translation is in the target.
 * `missing-translation`: a glossary term appears in the source, but its approved
   translation is not in the target.
+* Text is compared after Unicode NFC normalisation, so decomposed accents still match.
+  Translations may carry the target's plural endings: `--plural-suffixes "s,es"` is the
+  default (English); set it for other targets (German: `"e,en,n,s"`) or `""` for none.
 
 The script reads `.docx` (body, all headers and footers, text boxes, footnotes), `.pptx`
 (including grouped shapes and notes), `.xlsx` (text cells and sheet names, not formulas),
@@ -72,6 +85,18 @@ the numbers, names and dates with the source.
 
 Hand over the translated file, the updated glossary (with new terms added), the open
 `[TBC]` items and the check result.
+
+## Pitfalls
+
+* A sentence is often split across several runs (formatting, spell-check marks);
+  translating run by run breaks the grammar. Translate the paragraph, then reapply the
+  formatting to the matching words.
+* Text inside formulas (`="Total "&A1`) is neither translated by cell edits nor read by
+  the check; review formulas by hand.
+* Translated sheet names over 31 characters are rejected by Excel; shorten them.
+* Converting amounts or currencies: keep amounts unchanged unless the user asks.
+* `missing-translation` on inflected target languages: set `--plural-suffixes` for the
+  target, then review the remaining findings by hand.
 
 ## Resources
 

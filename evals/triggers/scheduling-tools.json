@@ -1,0 +1,48 @@
+{
+  "skill": "scheduling-tools",
+  "should_trigger": [
+    "Convert our MS Project schedule to P6 and check nothing was lost",
+    "P6 or Asta Powerproject for a mid-size contractor?",
+    "Compare source.xer with converted.xml and list date differences",
+    "What breaks when importing MSPDI XML into Primavera?",
+    "Which tool for linear scheduling on a pipeline?",
+    "Is a Smartsheet Gantt enough for our project or do we need CPM?",
+    "Run schedule_compare.py on two exports matched by name",
+    "lags changed after converting the schedule, why?",
+    "Choose a scheduling tool for 4D work with Synchro"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set the schedule options in P6",
+      "better": "primavera-p6"
+    },
+    {
+      "query": "Fix effort-driven tasks in MS Project",
+      "better": "ms-project"
+    },
+    {
+      "query": "DCMA check on the converted schedule only",
+      "better": "schedule-quality-check"
+    },
+    {
+      "query": "Explain what a lag is and when to use one",
+      "better": "scheduling-fundamentals"
+    },
+    {
+      "query": "Convert this IFC2X3 model to IFC4",
+      "better": "ifc"
+    },
+    {
+      "query": "Convert DWG files to PDF in batch",
+      "better": "autocad"
+    },
+    {
+      "query": "Compare two Revit models and list changed elements",
+      "better": "model-diff"
+    },
+    {
+      "query": "Which project management app is best for my personal tasks?",
+      "better": null
+    }
+  ]
+}

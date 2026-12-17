@@ -1,6 +1,8 @@
 ---
 name: 3dsmax
-description: Prepares architectural visualisation scenes in Autodesk 3ds Max - system units and gamma, bringing in Revit, Rhino, SketchUp and CAD models (File Link Manager, FBX, OBJ), cleaning and optimising geometry, converting materials, proxies and xref scenes for heavy assets, cameras and composition, and a render-ready checklist. Use when the user imports a BIM or CAD model into 3ds Max, optimises a heavy scene, or prepares a scene for V-Ray, Corona or Arnold. Not for render engine settings (design plugin, render-engines) or BIM authoring (revit-modeling).
+description: "Prepares architectural visualisation scenes in Autodesk 3ds Max - system units and gamma, bringing in Revit, Rhino, SketchUp and CAD models (File Link Manager, FBX, OBJ), cleaning and optimising geometry, converting materials, proxies and xref scenes for heavy assets, cameras and composition, and a render-ready checklist. Use when the user imports a BIM or CAD model into 3ds Max, optimises a heavy scene, or prepares a scene for V-Ray, Corona or Arnold. Not for render engine settings (design plugin, render-engines) or BIM authoring (revit-modeling)."
+license: MIT
+compatibility: "Needs Autodesk 3ds Max (Windows)."
 ---
 
 # 3ds Max for visualisation
@@ -10,8 +12,10 @@ description: Prepares architectural visualisation scenes in Autodesk 3ds Max - s
 * **System units** (*Customize > Units Setup > System Unit Setup*): set them to match the
   source (mm or m) **before** you import, and keep the display units the same. Wrong
   units break lighting, depth of field and physical cameras.
-* **Gamma and colour management:** use the defaults of the render engine and the
-  version (linear workflow). Do not change the gamma per file.
+* **Colour management:** 3ds Max 2024+ uses OCIO (*Rendering > Color Management*); keep
+  the OCIO mode with the render engine's view transform. Use legacy gamma 2.2 only for
+  old scenes, and never change the gamma per file (unverified per release: check the
+  default of your version).
 * **Project folder:** use *Set Project Folder*, with relative paths for maps and proxies,
   so the scene moves between machines. Archive with *File > Archive*.
 
@@ -33,8 +37,7 @@ description: Prepares architectural visualisation scenes in Autodesk 3ds Max - s
   (V-Ray proxy, Corona proxy) or xref scenes.
 * Reduce the polygons of distant or hidden objects (ProOptimizer), and delete what the
   cameras never see.
-* Check scale and normals. Fix overlapping faces (z-fighting) at the glass and floor
-  finishes.
+* Check scale and normals.
 
 ## Materials
 
@@ -65,6 +68,19 @@ description: Prepares architectural visualisation scenes in Autodesk 3ds Max - s
 * [ ] Materials are converted and named, with no default grey left
 * [ ] Cameras are approved, with tilt corrected and output size set
 * [ ] A test render at low quality was reviewed before the final render
+
+## Pitfalls
+
+* **Far from the origin:** a Revit link placed by shared coordinates sits kilometres from
+  the scene origin, and the viewport and renders jitter. Link by internal origin.
+* **Units set after the import:** changing *System Unit Setup* later does not rescale the
+  geometry, so physical cameras, depth of field and light falloff stay wrong. Re-import.
+* **Data maps as colour:** normal, bump and roughness maps loaded with sRGB gamma shade
+  wrongly; load them as raw/linear (OCIO raw, or override gamma 1.0) and only colour maps as sRGB.
+* **Coplanar faces:** finishes modelled on slabs and glass inside frames z-fight in
+  renders; offset or delete one of the faces.
+* **Absolute paths:** maps and proxies with absolute paths render locally and go missing
+  on a render farm; check *Asset Tracking* before submitting.
 
 ## Resources
 

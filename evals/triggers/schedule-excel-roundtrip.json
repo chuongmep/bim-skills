@@ -1,0 +1,48 @@
+{
+  "skill": "schedule-excel-roundtrip",
+  "should_trigger": [
+    "Export Revit door schedule to Excel, edit, and bring the values back",
+    "Edit Revit parameters in Excel and import them safely",
+    "Compare the exported and edited workbooks before writing to Revit",
+    "Which key column should the Excel export use, ElementId or UniqueId?",
+    "Run excel_diff.py on exported.xlsx and edited.xlsx with Area read-only",
+    "Build a pyRevit tool that round-trips parameters through Excel",
+    "Yes/No parameters and empty cells keep breaking our Excel import into Revit",
+    "Bulk-update room names in Revit from a spreadsheet",
+    "Dynamo graph for Excel to Revit parameter import with a dry run"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Design a well-structured Excel workbook with data validation",
+      "better": "spreadsheet-builder"
+    },
+    {
+      "query": "Format a door schedule layout on a Revit sheet",
+      "better": "revit-documentation"
+    },
+    {
+      "query": "Write a Revit add-in in C# that sets parameters",
+      "better": "revit-api"
+    },
+    {
+      "query": "Export IFC data to SQLite for analysis",
+      "better": "sqlite-bim"
+    },
+    {
+      "query": "Check parameter completeness in the IFC export",
+      "better": "parameter-completeness"
+    },
+    {
+      "query": "Create a Dynamo graph to place families on grid intersections",
+      "better": "dynamo"
+    },
+    {
+      "query": "Export the MS Project schedule to Excel",
+      "better": "ms-project"
+    },
+    {
+      "query": "Build a Power BI report on Revit schedule data",
+      "better": "powerbi-bim"
+    }
+  ]
+}

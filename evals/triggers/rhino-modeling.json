@@ -1,0 +1,52 @@
+{
+  "skill": "rhino-modeling",
+  "should_trigger": [
+    "Which units and absolute tolerance should I use for a building model in Rhino?",
+    "My Rhino polysurface won't close, ShowEdges shows naked edges",
+    "Booleans fail on the imported model, what's wrong?",
+    "Set up a Rhino layer structure for a facade project",
+    "Make plans and sections from the Rhino model with Make2D",
+    "Export the Rhino drawings to Illustrator with layers",
+    "Should I model the organic roof in SubD or NURBS?",
+    "Can Rhino 8 export IFC for the BIM team?",
+    "split this huge 3dm into worksessions and use blocks for the windows"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write a Python script with RhinoCommon to rename layers",
+      "better": "rhino-api"
+    },
+    {
+      "query": "Fix a Grasshopper definition that runs very slowly",
+      "better": "grasshopper"
+    },
+    {
+      "query": "Push Rhino geometry into Revit with element tracking",
+      "better": "rhino-inside-revit"
+    },
+    {
+      "query": "Model a family in Revit with nested components",
+      "better": "revit-families"
+    },
+    {
+      "query": "Clean up the plan linework in Illustrator after export",
+      "better": "illustrator"
+    },
+    {
+      "query": "Model the building in SketchUp with groups and tags",
+      "better": "sketchup"
+    },
+    {
+      "query": "Convert between DWG, DGN and IFC formats",
+      "better": "cad-interop"
+    },
+    {
+      "query": "What is a NURBS curve mathematically?",
+      "better": null
+    },
+    {
+      "query": "Model the site from a point cloud scan",
+      "better": "scan-to-bim"
+    }
+  ]
+}

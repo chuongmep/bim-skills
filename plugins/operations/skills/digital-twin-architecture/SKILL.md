@@ -1,6 +1,7 @@
 ---
 name: digital-twin-architecture
-description: Designs digital twins of buildings and infrastructure that serve real use cases - starting from use cases and value, maturity levels, the reference architecture (data sources, integration, semantic model, storage, analytics, visualisation, actions), choosing platforms with a weighted evaluation matrix and a proof-of-concept checklist (Autodesk Tandem, Bentley iTwin, Azure Digital Twins with DTDL, AWS IoT TwinMaker, open-source stacks), ISO/IEC 30173 terms and ISO 19650-3 for the operational phase, BIM as the spatial backbone, data ownership, security and governance, and a phased roadmap. Use when the user plans, scopes or reviews a digital twin, compares twin platforms, or writes a twin architecture or roadmap. Not for sensor connectivity details (iot-integration) or the semantic model itself (brick-haystack).
+description: "Designs digital twins of buildings and infrastructure that serve real use cases - starting from use cases and value, maturity levels, the reference architecture (data sources, integration, semantic model, storage, analytics, visualisation, actions), choosing platforms with a weighted evaluation matrix and a proof-of-concept checklist (Autodesk Tandem, Bentley iTwin, Azure Digital Twins with DTDL, AWS IoT TwinMaker, open-source stacks), ISO/IEC 30173 terms and ISO 19650-3 for the operational phase, BIM as the spatial backbone, data ownership, security and governance, and a phased roadmap. Use when the user plans, scopes or reviews a digital twin, compares twin platforms, or writes a twin architecture or roadmap. Not for sensor connectivity details (iot-integration) or the semantic model itself (brick-haystack)."
+license: MIT
 ---
 
 # Digital twin architecture
@@ -43,7 +44,9 @@ asset tag) are the keys that join all other data.
 ## 4. Choosing a platform
 
 Score each platform against the use cases with weights agreed with the owner before
-the demos (scores 1-5, weighted sum; a "must" that fails rules the platform out):
+the demos (scores 1-5, weighted sum; a "must" that fails rules the platform out). The
+matrix below is in [assets/platform-scoring.csv](assets/platform-scoring.csv), with
+a score column per platform:
 
 | Criterion | Weight (example) | What to check |
 |---|---|---|
@@ -55,9 +58,11 @@ the demos (scores 1-5, weighted sum; a "must" that fails rules the platform out)
 | Security and hosting | 10 % | Certifications (ISO 27001, SOC 2), hosting region, SSO, OT access model |
 | Cost | 15 % | Licence model (per m², per point, per user), integration effort, 5-year total |
 
-Check each vendor's product status: platforms change fast. For example, check the AWS
-product lifecycle page before choosing AWS IoT TwinMaker, which a reseller reported as
-closed to new customers (unverified).
+Check each vendor's product status: platforms change fast. AWS ended IoT Analytics
+(December 2025) and IoT Events (May 2026); the status of AWS IoT TwinMaker, which a
+reseller reported as closed to new customers, is unverified, so check the
+[AWS product lifecycle page](https://aws.amazon.com/products/lifecycle) before choosing it
+(Last verified: 2026-12).
 
 **Proof of concept** (one building, before a portfolio decision):
 
@@ -84,6 +89,17 @@ closed to new customers (unverified).
 Phase 1: one building, one or two use cases, data foundation (asset register, semantic
 model, data pipeline). Phase 2: more use cases and analytics. Phase 3: portfolio and
 automation. Each phase has success measures from the use cases, reviewed before the next.
+
+## Pitfalls
+
+* Choosing the platform before the use cases: a vendor demo on sample data proves
+  nothing; score platforms on the owner's data and use cases.
+* GlobalIds change when elements are re-created in the authoring tool: join live data on
+  the asset tag and keep the GlobalId as an attribute.
+* A twin whose AIM is not updated after changes drifts from the building, and users stop
+  trusting it: name who updates it at each trigger event.
+* Write-back to the BMS without limits, audit logs and the BMS contractor's agreement can
+  upset plant control: start read-only.
 
 ## Resources
 

@@ -19,13 +19,17 @@ uv run --group dev pytest              # tests
 2. Copy [templates/skill-template](templates/skill-template/) to
    `plugins/<plugin>/skills/<skill-name>/` and fill it in. Follow
    [docs/conventions.md](docs/conventions.md).
+   Optional folders are `scripts/`, `references/` and `assets/`; name every file in them
+   from `SKILL.md`. Frontmatter needs `license: MIT`, a double-quoted `description`, and
+   `compatibility` when the skill needs scripts or a host application.
 3. Scripts: PEP 723 header, `main(argv)`, read-only by default, SI units, exit codes 0/1/2.
    Keep the skill folder self-contained (no imports from other skills).
 4. Tests: add `tests/test_<plugin>.py` cases using the `sample_ifc` fixture. If your
    check needs a defect the sample model does not have, extend
    `examples/build_sample_model.py` and update the other tests if counts change.
-5. Run validator, ruff and pytest. Bump the plugin version in **both** `plugin.json` and
-   the marketplace entry, and add a line to `CHANGELOG.md`.
+5. Run the validator, ruff and pytest (CI also runs the Agent Skills reference validator,
+   `skills-ref validate`, on every skill folder). Bump the plugin version in **both**
+   `plugin.json` and the marketplace entry, and add a line to `CHANGELOG.md`.
 
 ## Writing good skills
 

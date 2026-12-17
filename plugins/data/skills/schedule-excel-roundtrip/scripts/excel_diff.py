@@ -8,11 +8,15 @@ Rows are matched by the key column (default ``UniqueId``) on every sheet the two
 workbooks share. Reports, per sheet:
 
 * changes: key, parameter, old value, new value (what an import would write);
-* edits to read-only columns (``--read-only NAME`` or a header ending in ``[RO]``);
+* edits to read-only columns (``--read-only NAME``, which also matches ``NAME [unit]``, or a
+  header ending in ``[RO]``);
 * duplicate or empty keys in the edited workbook;
 * rows added in the edited workbook (keys that were not exported) and rows deleted.
 
-Nothing is written to Revit; feed the change list to the import tool after review.
+Sheets without the key column (a parameter-identity sheet, notes) are skipped with a note on
+stderr. Nothing is written to Revit; feed the change list to the import tool after review.
+``--format csv`` is that change list, so it is refused (exit 1, nothing on stdout) while any
+problem is open: a clean-looking CSV must never hide a read-only edit or a deleted row.
 
 Examples::
 
@@ -36,6 +40,22 @@ from typing import Any
 
 class InputError(Exception):
     """Reported on stderr with exit code 2."""
+
+
+class NoKeyColumn(InputError):
+    """The sheet has no key column (skipped unless no sheet has one)."""
+
+
+def base_name(column: str) -> str:
+    """Parameter name without unit and flags: ``Area [m2] [RO]`` -> ``Area``."""
+    return column.split(" [", 1)[0].split("[", 1)[0].strip()
+
+
+def is_read_only(column: str, read_only: set[str]) -> bool:
+    if column.upper().replace(" ", "").endswith("[RO]"):
+        return True
+    names = {r.strip().casefold() for r in read_only}
+    return column.casefold() in names or base_name(column).casefold() in names
 
 
 def load(path: Path) -> dict[str, list[list[Any]]]:
@@ -74,7 +94,7 @@ def table(rows: list[list[Any]], key: str, header_row: int, sheet: str) -> tuple
         return [], {}, []
     header = [str(h).strip() if h is not None else "" for h in rows[header_row - 1]]
     if key not in header:
-        raise InputError(f"sheet {sheet!r} has no key column {key!r} in row {header_row}")
+        raise NoKeyColumn(f"sheet {sheet!r} has no key column {key!r} in row {header_row}")
     k = header.index(key)
     records: dict[str, dict[str, Any]] = {}
     problems: list[dict] = []
@@ -107,9 +127,15 @@ def compare(
     shared = [s for s in old if s in new]
     if not shared:
         raise InputError("the two workbooks share no sheet name")
+    compared = 0
     for sheet in shared:
-        header_a, a, probs_a = table(old[sheet], key, header_row, sheet)
+        try:
+            header_a, a, probs_a = table(old[sheet], key, header_row, sheet)
+        except NoKeyColumn as exc:
+            print(f"note: {exc}; sheet skipped", file=sys.stderr)
+            continue
         header_b, b, probs_b = table(new[sheet], key, header_row, sheet)
+        compared += 1
         problems += [p | {"problem": "exported: " + p["problem"]} for p in probs_a] + probs_b
         for col in sorted(set(header_a) - set(header_b) - {""}):
             problems.append({"sheet": sheet, "key": "", "parameter": col, "problem": "column removed"})
@@ -127,7 +153,7 @@ def compare(
                 before, after = a[ident].get(col), b[ident].get(col)
                 if same(before, after):
                     continue
-                if col in read_only or col.upper().endswith("[RO]"):
+                if is_read_only(col, read_only):
                     problems.append(
                         {
                             "sheet": sheet,
@@ -140,6 +166,8 @@ def compare(
                 changes.append(
                     {"sheet": sheet, "key": ident, "parameter": col, "old": norm(before), "new": norm(after)}
                 )
+    if not compared:
+        raise InputError(f"no shared sheet has the key column {key!r} in row {header_row}")
     return changes, problems
 
 
@@ -192,6 +220,13 @@ def main(argv: list[str] | None = None) -> int:
     except InputError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if args.format == "csv" and problems:
+        print(
+            f"error: {len(problems)} problem(s) (read-only edits, duplicate keys, added or deleted rows);"
+            " no CSV written. Review them with --format table, fix the workbook, then re-run.",
+            file=sys.stderr,
+        )
+        return 1
     print(render(changes, problems, args.format))
     return 1 if changes or problems else 0
 

@@ -1,6 +1,7 @@
 ---
 name: rfi-writer
-description: Writes and manages Requests for Information - deciding when an RFI is the right tool versus a BCF issue, design query or change request, one question per RFI, structure with references (drawing, model, spec clause, gridlines), proposed solution, cost and time impact, required-by date and attachments, clear question wording, RFI log fields and statuses, response time tracking, closing and linking answers back into model and drawings, and contract notice implications. Use when the user drafts an RFI, reviews a weak one, sets up or audits an RFI log, chases overdue responses or closes RFIs out. Not for model coordination issues (bcf-workflow), clash results (clash-triage) or general emails (email-writer).
+description: "Writes and manages Requests for Information - deciding when an RFI is the right tool versus a BCF issue, design query or change request, one question per RFI, structure with references (drawing, model, spec clause, gridlines), proposed solution, cost and time impact, required-by date and attachments, clear question wording, RFI log fields and statuses, response time tracking, closing and linking answers back into model and drawings, and contract notice implications. Use when the user drafts an RFI, reviews a weak one, sets up or audits an RFI log, chases overdue responses or closes RFIs out. Not for model coordination issues (bcf-workflow), clash results (clash-triage) or general emails (email-writer)."
+license: MIT
 ---
 
 # RFI writer
@@ -22,8 +23,8 @@ An answer that changes scope, cost or time is a change, whatever the RFI says.
 
 ## 2. Structure
 
-Start from [templates/rfi.md](templates/rfi.md); log it in
-[templates/rfi-log.csv](templates/rfi-log.csv).
+Start from [assets/rfi.md](assets/rfi.md); log it in
+[assets/rfi-log.csv](assets/rfi-log.csv).
 
 | Field | Content |
 |---|---|
@@ -86,16 +87,19 @@ contract** and send a separate formal notice when it requires one. Examples:
 * FIDIC 2017 (Red and Yellow Books): Sub-Clause 1.9 *Delayed Drawings or Instructions*
   needs a separate Notice when late drawings or instructions will cause delay or cost;
   an RFI alone is not that Notice.
-* Vietnam: construction contracts follow Decree 37/2015/NĐ-CP as amended by Decree
-  50/2021/NĐ-CP; response periods for information come from the contract's own terms
-  (unverified: check the article your contract cites). Late answers that
-delay work feed `delay-analysis` (planning); keep dates exact.
+* NEC4 ECC: notify an early warning (clause 15) as soon as a late answer threatens time
+  or cost; information the Client does not provide by the date in the Accepted Programme
+  is a compensation event (clause 60.1(3)), notified within eight weeks (clause 61.3).
 
-## 7. Common bad RFIs
+Late answers that delay work feed `delay-analysis` (planning); keep dates exact.
 
-* Several questions in one, or "please review attached" with no question.
-* No reference to drawing revision, so the answer applies to an old issue.
-* Vague location ("in the plant room") with no gridlines or view.
-* Asking for information already in the documents, or for design the sender owns.
-* Unrealistic required-by dates, or none.
-* Used to argue or to record a claim; write a letter (`email-writer` for the cover email).
+## Pitfalls
+
+* Several questions in one, or "please review attached" with no question: one gets
+  answered, the rest are lost. Split them into separate RFIs.
+* No drawing revision cited, so the answer applies to a superseded issue.
+* Vague location ("in the plant room"): give level, gridlines and a marked-up view.
+* Asking what the documents already answer, or for design the sender owns.
+* No required-by date, or one that ignores the response period in the contract.
+* An RFI used to argue or to record a claim, or treated as the contract notice. Write a
+  letter or a separate notice (section 6; `email-writer` for the cover email).

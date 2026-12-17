@@ -9,8 +9,8 @@ import pytest
 from conftest import PLUGINS, load_script
 
 SKILLS = "plugins/coordination/skills"
-MATRIX = PLUGINS / "coordination/skills/clash-matrix/templates/clash-matrix.json"
-NW_SAMPLE = PLUGINS / "coordination/skills/navisworks-clash/templates/sample-clash-report.xml"
+MATRIX = PLUGINS / "coordination/skills/clash-matrix/assets/clash-matrix.json"
+NW_SAMPLE = PLUGINS / "coordination/skills/navisworks-clash/assets/sample-clash-report.xml"
 
 
 @pytest.fixture(scope="module")
@@ -330,8 +330,49 @@ def test_duplicates_are_geometry_issues(clash, sample_ifc, tmp_path):
 
 def test_unmatched_model_glob_is_logged_as_skipped(clash, sample_ifc, tmp_path, capsys):
     code = clash.main([str(sample_ifc), "--a", "IfcBeam", "--a-models", "*STR*", "--format", "json"])
-    assert code == 0
-    assert "skipped" in capsys.readouterr().err
+    assert code == 1  # every test skipped: nothing was checked, so it must not pass
+    err = capsys.readouterr().err
+    assert "skipped" in err and "nothing was checked" in err
+
+
+def test_typo_class_is_an_input_error(clash, sample_ifc, capsys):
+    assert clash.main([str(sample_ifc), "--a", "IfcWal", "--b", "IfcSlab"]) == 2
+    assert "unknown IFC class 'IfcWal'" in capsys.readouterr().err
+
+
+def test_overlap_sharing_faces_is_a_collision(clash, sample_ifc_mm, tmp_path):
+    # wall 0..10 x 0..0.2 x 0..3 m stands in slab 0..10 x 0..6 x 0..0.2 m: 0.2 m overlap, coplanar faces
+    code, doc = _run_json(
+        clash,
+        [str(sample_ifc_mm), "--a", "IfcWall", "--b", "IfcSlab", "--format", "issues"],
+        tmp_path / "ws.json",
+    )
+    assert code == 1
+    assert len(doc["issues"]) == 1
+    data = doc["issues"][0]["data"]
+    assert data["clash_type"] == "collision" and data["key"]
+    assert data["distance"] == pytest.approx(0.2, abs=0.01)
+    # --no-collision restores the plain intersection engine, which misses it
+    code, results = _run_json(
+        clash,
+        [str(sample_ifc_mm), "--a", "IfcWall", "--b", "IfcSlab", "--no-collision", "--format", "json"],
+        tmp_path / "nc.json",
+    )
+    assert code == 0 and results == []
+
+
+def test_clearance_reports_overlap_as_collision(clash, sample_ifc_mm, tmp_path):
+    code, results = _run_json(
+        clash,
+        [
+            str(sample_ifc_mm),
+            *("--mode", "clearance", "--clearance", "0.5", "--a", "IfcWall", "--b", "IfcSlab"),
+            *("--format", "json"),
+        ],
+        tmp_path / "cl.json",
+    )
+    assert code == 1
+    assert [(r["clash_type"], r["distance"]) for r in results] == [("collision", 0.0)]
 
 
 # --------------------------------------------------------------------------- triage keywords and keys
@@ -575,3 +616,108 @@ def test_tracker_bad_input(tracker_tool, tmp_path):
     foreign.write_text('{"issues": []}', encoding="utf-8")
     assert tracker_tool.main([str(tmp_path / "t.csv"), str(foreign), "--in-place"]) == 2
     assert tracker_tool.main([str(tmp_path / "t.csv"), str(foreign)]) == 2  # no output
+
+
+def test_tracker_keeps_human_status_and_accepted_clashes(tracker_tool, tmp_path):
+    import csv
+
+    def run(name: str, keys: list[str]) -> Path:
+        issues = [
+            {**_clash(f"CG-{n:04d}", []), "title": f"clash {k}", "data": {"key": k, "test": "01"}}
+            for n, k in enumerate(keys, 1)
+        ]
+        return _write_issues(tmp_path / f"{name}.json", issues)
+
+    def rows(path: Path) -> dict[str, dict[str, str]]:
+        with open(path, encoding="utf-8") as fh:
+            return {r["key"]: r for r in csv.DictReader(fh)}
+
+    tracker = tmp_path / "tracker.csv"
+    assert (
+        tracker_tool.main(
+            [str(tracker), str(run("r1", ["a", "b", "c"])), "--date", "2026-12-01", "--in-place"]
+        )
+        == 0
+    )
+    edited = rows(tracker)
+    edited["a"]["status"] = "approved"
+    edited["a"]["decision"] = "insulation overlap, false positive"
+    edited["b"]["status"] = "closed"
+    edited["b"]["decision"] = "accepted as built"
+    edited["c"]["status"] = "in-progress"
+    with open(tracker, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(edited["a"]))
+        writer.writeheader()
+        writer.writerows(edited.values())
+    for date in ("2026-12-08", "2026-12-15"):
+        assert (
+            tracker_tool.main([str(tracker), str(run("r", ["a", "b", "c"])), "--date", date, "--in-place"])
+            == 0
+        )
+    after = rows(tracker)
+    assert after["a"]["status"] == "approved" and "reopened" not in after["a"]["notes"]
+    assert after["b"]["status"] == "closed" and "reopened" not in after["b"]["notes"]
+    assert after["c"]["status"] == "in-progress"
+    # history: one line per run date, re-runs replace the line
+    assert (
+        tracker_tool.main([str(tracker), str(run("r", ["a", "b"])), "--date", "2026-12-15", "--in-place"])
+        == 0
+    )
+    with open(tmp_path / "tracker-history.csv", encoding="utf-8") as fh:
+        history = list(csv.DictReader(fh))
+    assert [h["date"] for h in history] == ["2026-12-01", "2026-12-08", "2026-12-15"]
+    assert history[-1]["reopened"] == "0" and history[-1]["open"] == "0"
+    assert history[0]["avg_open_age_days"] == "0.0"
+    assert rows(tracker)["c"]["status"] == "resolved"
+
+
+def test_matrix_arc_mep_test_skips_insulation(clash, sample_ifc_copy):
+    import ifcopenshell
+    import ifcopenshell.api
+
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    for kind in ("CEILING", "INSULATION"):
+        ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcCovering", predefined_type=kind)
+    raw = json.loads(MATRIX.read_text(encoding="utf-8"))
+    test05 = next(t for t in raw["tests"] if t["name"].startswith("05"))
+    loaded = [clash.LoadedModel(sample_ifc_copy, model)]
+    import ifcopenshell.util.selector as sel
+
+    picked = sel.filter_elements(model, test05["a"]["query"])
+    kinds = {e.PredefinedType for e in picked if e.is_a("IfcCovering")}
+    assert kinds == {"CEILING"}
+    clash.check_classes(test05["a"]["query"], loaded)  # every class in it exists
+    names = [t.name for t in clash.load_config(MATRIX)]
+    assert not any(n.startswith(("11", "12", "13", "14")) for n in names)  # shipped disabled
+    assert {t["name"][:2] for t in raw["tests"]} >= {"11", "12", "13", "14"}
+
+
+def test_triage_ifc2x3_generic_mep_classes(triage):
+    rules = triage.load_rules(None)
+    seg = lambda name, model="m.ifc": {"ifc_class": "IfcFlowSegment", "name": name, "model": model}  # noqa: E731
+    assert triage.discipline(seg("Duct 400x300"), rules) == "HVAC"
+    assert triage.discipline(seg("Pipe DN50"), rules) == "PLU"
+    assert triage.discipline(seg("Cable tray 300"), rules) == "ELE"
+    assert triage.discipline(seg("Segment 1", "PRJ-HVAC-01.ifc"), rules) == "HVAC"
+    assert triage.discipline(seg("Segment 1"), rules) == "MEP"
+    assert triage.discipline({"ifc_class": "IfcEnergyConversionDevice", "name": "AHU-01"}, rules) == "HVAC"
+    assert triage.responsible(["STR", "MEP"], rules) == "MEP"
+
+
+def test_triage_list_json_is_an_input_error(triage, tmp_path, capsys):
+    src = tmp_path / "list.json"
+    src.write_text("[]", encoding="utf-8")
+    assert triage.main([str(src)]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+def test_triage_max_distance_ignores_clearance_gaps(triage, tmp_path):
+    beam = {"guid": "B1", "ifc_class": "IfcBeam", "name": "B1", "model": "s.ifc"}
+    duct = {"guid": "D1", "ifc_class": "IfcDuctSegment", "name": "D1", "model": "m.ifc"}
+    hard = _clash("CL-1", [beam, duct], distance=0.03)
+    gap = _clash("CL-2", [beam, {**duct, "guid": "D2"}], distance=0.04)
+    gap["data"]["mode"] = "clearance"
+    src = _write_issues(tmp_path / "in.json", [hard, gap])
+    _, doc = _run_json(triage, [str(src)], tmp_path / "out.json")
+    group = next(i for i in doc["issues"] if len(i["data"]["members"]) == 2)
+    assert group["data"]["max_distance"] == pytest.approx(0.03)

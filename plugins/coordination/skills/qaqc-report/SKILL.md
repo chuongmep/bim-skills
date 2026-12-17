@@ -1,6 +1,8 @@
 ---
 name: qaqc-report
-description: Merges BIM QA/QC results (bim-skills issues JSON from model health, IDS validation, naming, completeness and clash checks) into one scored report in Markdown and self-contained HTML, with a severity-by-category matrix, issue table and filter. Use when the user asks for a QA/QC report, model audit report, check summary, model quality score, or wants several check outputs combined for a submission review or client. Not for running the checks themselves (model-health-check, ids-validation, naming-convention-check, parameter-completeness) or clash triage (clash-triage).
+description: "Merges BIM QA/QC results (bim-skills issues JSON from model health, IDS validation, naming, completeness and clash checks) into one scored report in Markdown and self-contained HTML, with a severity-by-category matrix, issue table and filter. Use when the user asks for a QA/QC report, model audit report, check summary, model quality score, or wants several check outputs combined for a submission review or client. Not for running the checks themselves (model-health-check, ids-validation, naming-convention-check, parameter-completeness) or clash triage (clash-triage)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # QA/QC report
@@ -41,25 +43,13 @@ uv run scripts/build_report.py out/*.json --title "..." --md report/qa-report.md
     --merged report/qa-issues.json
 ```
 
-Write `--merged` outside the input folder. An input whose `source` is
-`coordination/qaqc-report` is skipped with a warning anyway, so it is never counted twice.
-
-The check scripts exit `1` when they find issues; that is expected, keep going.
-
 ## Score
 
 `score = max(0, 100 - sum(weight[severity] for each open issue))`, default weights
 critical 10, major 5, minor 2, info 0. Grades: A >= 90, B >= 75, C >= 60, D >= 40, F.
 
-The score is deliberately simple: use it to show the *trend* between submissions of
-the same model with the same checks, never to compare different projects.
-
-Overlapping checks: one home per check. IDS (`ids-validation`) and `parameter-completeness`
-often flag the same missing property; model health H05 and `clash-detection --mode
-duplicates` flag the same duplicate. Issues with the same category on the same elements
-from different checks are scored once (by the heaviest), and the report says how many.
-A duplicate element can still appear as a naming issue too (duplicate name): that is a
-second category, counted separately. Prefer passing only one of IDS or completeness.
+Issues with the same category on the same elements from different checks are scored
+once (by the heaviest), and the report says how many.
 
 ## Writing the summary for people
 
@@ -76,3 +66,15 @@ After generating the files, write a short cover note (Markdown or email):
 
 To send issues back into authoring tools, convert `--merged` output to BCF with the
 `bcf-workflow` skill (`data` plugin).
+
+## Pitfalls
+
+* The check scripts exit `1` when they find issues. Do not chain them with `&&` or
+  `set -e`, or the report is never built.
+* Write `--merged` outside the input folder. An `out/*.json` glob would read it back on
+  the next run (it is then skipped with a warning, by its source `coordination/qaqc-report`).
+* IDS (`ids-validation`) and `parameter-completeness` often flag the same missing
+  property, and H05 and `clash-detection --mode duplicates` the same copy. Pass only one
+  of each pair; a duplicate can still appear again as a naming issue (another category).
+* The score only shows a trend for the same model with the same checks and weights.
+  Never compare scores across projects or after adding a check.

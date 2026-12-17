@@ -9,9 +9,9 @@ import pytest
 from conftest import ROOT, load_script
 
 SKILLS = "plugins/coordination/skills"
-IDS_TEMPLATE = ROOT / SKILLS / "ids-validation/templates/sample-requirements.ids"
-NAMING_RULES = ROOT / SKILLS / "naming-convention-check/templates/naming-rules.json"
-REQUIREMENTS = ROOT / SKILLS / "parameter-completeness/templates/requirements.json"
+IDS_TEMPLATE = ROOT / SKILLS / "ids-validation/assets/sample-requirements.ids"
+NAMING_RULES = ROOT / SKILLS / "naming-convention-check/assets/naming-rules.json"
+REQUIREMENTS = ROOT / SKILLS / "parameter-completeness/assets/requirements.json"
 
 
 @pytest.fixture(scope="module")
@@ -555,3 +555,139 @@ def test_ids_writes_bcf(ids_validate, sample_ifc, tmp_path):
     assert ids_validate.main([str(IDS_TEMPLATE), str(sample_ifc), "--bcf", str(bcf)]) == 1
     assert zipfile.is_zipfile(bcf)
     assert any(n.endswith("markup.bcf") for n in zipfile.ZipFile(bcf).namelist())
+
+
+# --- model-health-check: H11-H13, IFC2X3 georeference, keys ------------------------
+
+
+def test_health_schema_validation_and_far_geometry(health, sample_ifc_copy):
+    import ifcopenshell
+
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    model.by_type("IfcWall")[0].GlobalId = "bad"
+    model.write(str(sample_ifc_copy))
+    checks = {c["id"]: c for c in health.run_checks(sample_ifc_copy, max_distance=5.0)["checks"]}
+    assert checks["H11"]["status"] == "fail"
+    assert (
+        "GlobalId" in checks["H11"]["findings"][0]["title"] or "Guid" in checks["H11"]["findings"][0]["title"]
+    )
+    assert checks["H12"]["status"] == "fail" and checks["H12"]["findings"][0]["elements"]
+    skipped = {c["id"]: c for c in health.run_checks(sample_ifc_copy, validate=False)["checks"]}
+    assert skipped["H11"]["status"] == "skipped" and skipped["H12"]["status"] == "pass"
+
+
+def test_health_representation_without_shape(health, sample_ifc_copy):
+    import ifcopenshell
+    import ifcopenshell.api
+
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    context = model.by_type("IfcGeometricRepresentationContext")[0]
+    rep = model.createIfcShapeRepresentation(
+        context, "Body", "PointCloud", [model.createIfcCartesianPoint((0.0, 0.0, 0.0))]
+    )
+    wall = ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcWall", name="EMPTY")
+    wall.Representation = model.createIfcProductDefinitionShape(None, None, [rep])
+    model.write(str(sample_ifc_copy))
+    h13 = next(c for c in health.run_checks(sample_ifc_copy, validate=False)["checks"] if c["id"] == "H13")
+    assert [f["elements"][0]["name"] for f in h13["findings"]] == ["EMPTY"]
+
+
+def test_health_ifc2x3_revit_georeference_psets(health, ifc2x3_model):
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    model = ifcopenshell.open(str(ifc2x3_model))
+    project = model.by_type("IfcProject")[0]
+    prop = model.createIfcPropertySingleValue("Eastings", None, model.createIfcLengthMeasure(500000.0), None)
+    pset = model.createIfcPropertySet(
+        ifcopenshell.guid.new(), Name="ePset_MapConversion", HasProperties=[prop]
+    )
+    model.createIfcRelDefinesByProperties(
+        ifcopenshell.guid.new(), RelatedObjects=[project], RelatingPropertyDefinition=pset
+    )
+    model.write(str(ifc2x3_model))
+    h02 = next(c for c in health.run_checks(ifc2x3_model, use_geometry=False)["checks"] if c["id"] == "H02")
+    assert h02["status"] == "pass"
+
+
+def test_health_issue_keys_are_stable(health, sample_ifc, tmp_path):
+    keys = []
+    for n in (1, 2):
+        out = tmp_path / f"h{n}.json"
+        health.main([str(sample_ifc), "--format", "issues", "-o", str(out)])
+        issues = read_issues(out)["issues"]
+        assert all(len(i["data"]["key"]) == 12 for i in issues)
+        keys.append([i["data"]["key"] for i in issues])
+    assert keys[0] == keys[1] and len(set(keys[0])) == len(keys[0])
+
+
+def test_naming_typo_class_and_empty_runs(names, sample_ifc, tmp_path, capsys):
+    typo = tmp_path / "typo.json"
+    typo.write_text(json.dumps({"rules": [{"ifc_class": "IfcWal", "pattern": ".*"}]}), encoding="utf-8")
+    assert names.main([str(sample_ifc), "--rules", str(typo)]) == 2
+    assert "not an IFC class" in capsys.readouterr().err
+    other = tmp_path / "other.json"
+    other.write_text(
+        json.dumps({"rules": [{"ifc_class": "IfcAlignment", "pattern": ".*"}]}), encoding="utf-8"
+    )
+    assert names.main([str(sample_ifc), "--rules", str(other)]) == 1  # nothing checked must not pass
+    err = capsys.readouterr().err
+    assert "matched no entity" in err and "no name" in err
+
+
+def test_naming_issue_keys(names, sample_ifc, tmp_path):
+    out = tmp_path / "naming.json"
+    names.main([str(sample_ifc), "--rules", str(NAMING_RULES), "--format", "issues", "-o", str(out)])
+    keys = [i["data"]["key"] for i in read_issues(out)["issues"]]
+    assert keys and all(len(k) == 12 for k in keys) and len(set(keys)) == len(keys)
+
+
+def test_every_qaqc_producer_writes_stable_keys(
+    health, ids_validate, names, completeness, sample_ifc, tmp_path, capsys
+):
+    bcf_tool = load_script("plugins/data/skills/bcf-workflow/scripts/bcf_tool.py")
+    runs = {
+        "health": lambda o: health.main([str(sample_ifc), "--format", "issues", "-o", str(o)]),
+        "ids": lambda o: ids_validate.main([str(IDS_TEMPLATE), str(sample_ifc), "--issues", str(o)]),
+        "names": lambda o: names.main(
+            [str(sample_ifc), "--rules", str(NAMING_RULES), "--format", "issues", "-o", str(o)]
+        ),
+        "completeness": lambda o: completeness.main(
+            [str(sample_ifc), "--requirements", str(REQUIREMENTS), "--format", "issues", "-o", str(o)]
+        ),
+    }
+    for name, run in runs.items():
+        keys = []
+        for n in (1, 2):
+            out = tmp_path / f"{name}{n}.json"
+            run(out)
+            issues = read_issues(out)["issues"]
+            assert issues, name
+            keys.append([i["data"]["key"] for i in issues])
+        assert keys[0] == keys[1], name
+        assert len(set(keys[0])) == len(keys[0]), name
+        capsys.readouterr()
+        assert bcf_tool.main(["from-issues", str(out), "-o", str(tmp_path / f"{name}.bcf")]) == 0
+        assert "no data.key" not in capsys.readouterr().err, name
+
+
+def test_issue_set_empty_files_copies_and_status(tmp_path, capsys):
+    tool = load_script(f"{SKILLS}/transmittal/scripts/check_issue_set.py")
+    register = tmp_path / "register.csv"
+    register.write_text(
+        "document_number,revision,status_code\nPRJ-A-0001,P01,S2\nPRJ-A-0002,P01,S0\nPRJ-A-0003,P01,S5\n",
+        encoding="utf-8",
+    )
+    folder = tmp_path / "issue"
+    folder.mkdir()
+    (folder / "PRJ-A-0001.pdf").write_text("x", encoding="utf-8")
+    (folder / "PRJ-A-0001 (1).pdf").write_text("x", encoding="utf-8")
+    (folder / "PRJ-A-0002.pdf").write_bytes(b"")
+    (folder / "PRJ-A-0003.pdf").write_text("x", encoding="utf-8")
+    assert tool.main([str(folder), str(register), "--format", "json", "--allowed-status", "S1", "S2"]) == 1
+    problems = {(p["problem"], p["document"] or p["file"]) for p in json.loads(capsys.readouterr().out)}
+    assert ("empty file (0 bytes)", "PRJ-A-0002.pdf") in problems
+    assert ("duplicate copy (' (1)' suffix)", "PRJ-A-0001 (1).pdf") in problems
+    assert ("status S0 is work in progress, not for issue", "PRJ-A-0002") in problems
+    assert ("status S5 not in the allowed list", "PRJ-A-0003") in problems
+    assert not any("revision 1" in p for p, _ in problems)

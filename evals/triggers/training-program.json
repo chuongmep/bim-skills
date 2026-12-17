@@ -1,0 +1,48 @@
+{
+  "skill": "training-program",
+  "should_trigger": [
+    "Build a BIM training programme for our modellers and coordinators",
+    "Create a competency matrix by role and level for Revit, ISO 19650 and coordination",
+    "Skills gap analysis for the BIM team - how do we assess people?",
+    "Write a BIM onboarding module for new staff in their first two weeks",
+    "Design a hands-on exercise on exporting IFC with the project mapping",
+    "learning paths for site engineers who need to use the federated model",
+    "How do we measure whether our BIM training changed anything on projects?",
+    "Training records and certification for our digital skills programme",
+    "Lunch-and-learn vs workshop vs coaching - which format for which skill?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Prepare day one and the first week for a new architect joining Monday",
+      "better": "onboarding-offboarding"
+    },
+    {
+      "query": "Plan the rollout and champions for the new CDE",
+      "better": "technology-adoption"
+    },
+    {
+      "query": "Write our firm-wide digital strategy",
+      "better": "digital-strategy"
+    },
+    {
+      "query": "Set annual objectives and write review comments for my team",
+      "better": "performance-review"
+    },
+    {
+      "query": "Organise our BIM wiki and standards library",
+      "better": "knowledge-management"
+    },
+    {
+      "query": "Make slides for my Revit worksharing lunch talk",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "Train a machine learning model to classify IFC elements",
+      "better": null
+    },
+    {
+      "query": "Write a job description for a BIM coordinator",
+      "better": "recruitment"
+    }
+  ]
+}

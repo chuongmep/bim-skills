@@ -1,6 +1,8 @@
 ---
 name: area-calculation
-description: Calculates and reports building areas - measurement standards (IPMS, RICS Code of Measuring Practice, BOMA, national and local rules for gross floor area and construction density), gross versus net versus usable versus saleable area, rules for walls, columns, voids, balconies and shafts, Revit area schemes, area boundary lines, rooms versus areas, room bounding and computation height, area plans and colour schemes, schedules with totals and units, checks (sum of parts equals total, overlaps, unbounded and redundant rooms), and area reports with drawings, plus area_check.py to total and check IfcSpace areas per storey and type in an IFC file. Use when the user sets up area plans or room schedules, calculates GFA, NIA or saleable area, checks area figures, or prepares an area report for a client or authority. Not for code compliance as a whole (building-codes) or general sheet setup (revit-documentation).
+description: "Calculates and reports building areas - measurement standards (IPMS, RICS Code of Measuring Practice, BOMA, national and local rules for gross floor area and construction density), gross versus net versus usable versus saleable area, rules for walls, columns, voids, balconies and shafts, Revit area schemes, area boundary lines, rooms versus areas, room bounding and computation height, area plans and colour schemes, schedules with totals and units, checks (sum of parts equals total, overlaps, unbounded and redundant rooms), and area reports with drawings, plus area_check.py to total and check IfcSpace areas per storey and type in an IFC file. Use when the user sets up area plans or room schedules, calculates GFA, NIA or saleable area, checks area figures, or prepares an area report for a client or authority. Not for code compliance as a whole (building-codes) or general sheet setup (revit-documentation)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Area calculation
@@ -12,9 +14,9 @@ standard it follows and be reproducible from the model.
 
 | Use | Typical basis |
 |---|---|
-| Permit, planning, density / plot ratio | National building law and local planning regulation (Vietnam: see below) |
+| Permit, planning, density / plot ratio | National building law and local planning regulation |
 | Valuation, leasing, portfolio | IPMS: All Buildings, RICS Code of Measuring Practice 6th edition, BOMA (market dependent) |
-| Sales (residential) | Sales contract / local housing regulation (e.g. carpet vs built-up area; Vietnam: see below) |
+| Sales (residential) | Sales contract / local housing regulation (e.g. carpet vs built-up area, or clear internal area) |
 | Design brief, space programme | Client's own definitions, written in the brief |
 
 Check the standard and local regulation that applies, and its current edition; record
@@ -24,11 +26,8 @@ it on every area schedule. Never mix bases in one total.
   edition and/or IPMS: All Buildings and to document the basis; RICS Property
   Measurement 2nd edition is archived, and a 7th edition of the Code was in consultation
   (closed October 2026). Check rics.org for the edition in force.
-* **Vietnam:** QCVN 01:2021/BXD (construction planning: building density, land-use
-  coefficient, and what counts in total floor area); the Law on Housing 2023
-  (27/2023/QH15) and its implementing decrees and circulars for apartment area sold on
-  the clear internal ("thông thủy") basis (unverified: confirm the implementing document
-  in force). Take definitions and numbers from the current text, never from memory.
+* **National and local rules:** take the definitions of gross floor area, density and
+  saleable area, and every threshold, from the current regulation text, never from memory.
 
 ## 2. Area types and measurement rules
 
@@ -73,12 +72,17 @@ uv run scripts/area_check.py model.ifc --expect-total 18250 --tolerance 0.5 --fo
 
 It converts with the file's AREAUNIT and flags spaces without the quantity, net above
 gross, spaces off any storey, no spaces at all, and a total that misses `--expect-total`.
-Exit 1 means findings.
+It sums one basis only: GFA spaces (`PredefinedType` GFA) are left out when room spaces
+are present too (finding `mixed-space-types`; choose with `--predefined-type GFA`, `SPACE`,
+`all`, ...), and sub-spaces aggregated into another space are left out of the totals and
+listed as `nested`. Exit 1 means findings.
 
 ## 4. Checks
 
 - [ ] Sum of parts = total per level and per building (schedule totals vs report)
 - [ ] No overlapping areas or rooms; no gaps where the standard expects full coverage
+  (manual: `area_check.py` does not test geometry; check area plans, or run an `ifc_clash`
+  duplicate test on IfcSpace)
 - [ ] No unplaced, unbounded ("not enclosed") or redundant rooms or areas
 - [ ] Boundaries follow the measured face after the latest wall changes
 - [ ] Voids, shafts and double-height spaces counted once, on the correct level
@@ -96,7 +100,17 @@ schedule from the same model version.
 
 * Model in m² or ft²; set project area units and decimals before scheduling, and never
   convert by hand in the report.
-* Round only at the reported total, not per room, unless the standard says otherwise;
-  state the rounding rule.
-* Revit stores internal values in ft²; exports and API reads need conversion.
-* General unit checks: `cad-interop`.
+* General unit rules (SI output, unit scales): `ifc`.
+
+## Pitfalls
+
+* The Area and Volume Computations boundary applies to rooms only; area plans follow
+  their boundary lines, so a room and an area of the same space differ (§3).
+* Room area is cut at the computation height: battered or sloped walls give a different
+  area there than at floor level. Set the height the standard asks for.
+* Room spaces and GFA spaces in one IFC counted together double the total;
+  `area_check.py` reports `mixed-space-types` and sums one basis (`--predefined-type`).
+* Rounding each room before summing makes the total drift from the schedule: round only
+  the reported total, unless the standard says otherwise, and state the rule.
+* Revit stores areas in ft² internally: API reads and some exports need conversion even
+  when the project displays m².

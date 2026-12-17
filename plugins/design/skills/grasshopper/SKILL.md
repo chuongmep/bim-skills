@@ -1,6 +1,8 @@
 ---
 name: grasshopper
-description: Designs, cleans up and reviews Grasshopper definitions - layout and naming conventions, data trees (graft, flatten, path mapping), clusters, script components (Python 3 and C# in Rhino 8), performance, plug-in dependencies, versioning .gh files, and running definitions as services with Hops, ghhops-server (Python) and Rhino.Compute. Use when the user builds or debugs a Grasshopper definition, has data tree problems, wants to share a definition with a team, or wants to call Python or a remote Grasshopper from Grasshopper. Not for Revit components (rhino-inside-revit) or design method choices (computational-design).
+description: "Designs, cleans up and reviews Grasshopper definitions - layout and naming conventions, data trees (graft, flatten, path mapping), clusters, script components (Python 3 and C# in Rhino 8), performance, plug-in dependencies, versioning .gh files, and running definitions as services with Hops, ghhops-server (Python) and Rhino.Compute. Use when the user builds or debugs a Grasshopper definition, has data tree problems, wants to share a definition with a team, or wants to call Python or a remote Grasshopper from Grasshopper. Not for Revit components (rhino-inside-revit) or design method choices (computational-design)."
+license: MIT
+compatibility: "Needs Rhino 8 with Grasshopper."
 ---
 
 # Grasshopper
@@ -57,6 +59,9 @@ each stage.
 
 * List plug-in dependencies with versions (Package Manager names) in the note. Unknown
   plug-ins load as missing components.
+* List script dependencies there too: the `# r: package==version` lines of Rhino 8
+  Python 3 script components (pip packages) and the packages and URL of every Hops
+  server (see Pitfalls).
 * Save `.gh` (binary) for use, and keep a `.ghx` (XML) copy if you want readable diffs
   in Git.
 * Internalise reference geometry only when it is small. Otherwise reference a `.3dm`
@@ -106,8 +111,8 @@ Install with `pip install ghhops-server flask` and run it with `python app.py`, 
 * Point a Hops component at a `.gh` file path or URL to run that definition on the server.
 
 **Rhino.Compute licensing:** on Windows Server, Rhino.Compute is billed per core-hour
-(US$0.10 per core per hour, based on uptime) through a service account. Check the
-current McNeel terms before you deploy a server.
+(based on uptime) through a service account; check the current McNeel price and terms
+before you deploy a server.
 
 Sources: developer.rhino3d.com (Compute development guide, Hops component guide,
 core-hour billing), ghhops-server README (PyPI 1.5.5), read December 2026.
@@ -121,7 +126,21 @@ core-hour billing), ghhops-server README (PyPI 1.5.5), read December 2026.
   `RhinoDoc.ActiveDoc.ModelAbsoluteTolerance`. State the expected units in the
   definition's input group name (for example `Inputs [m]`), and check them with a panel
   showing `ModelUnitSystem` at the top of shared definitions.
-* General unit checks: `cad-interop`.
+* General unit rules (SI output, unit scales): `ifc`.
+
+## Pitfalls
+
+* A colleague's copy fails silently when `# r:` pip packages of Python 3 script components
+  or Hops server URLs are missing: they are not saved with the plug-in list, so list them
+  in the note (Sharing and versioning).
+* Hard-coded numbers in script components break when the document is in mm instead of m:
+  scale with `RhinoMath.UnitScale` and read the tolerance from the document (Units).
+* Sorting keys and values separately pairs them wrongly after Sort or Cull: use Sort List
+  with the values input (Data trees).
+* Grafting one input and not the other combines results across branches: check each
+  stage with the Param Viewer before wiring on.
+* A Rhino.Compute server on Windows Server is billed per core-hour of uptime: stop servers
+  that are not in use.
 
 ## Resources
 

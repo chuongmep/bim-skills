@@ -1,6 +1,7 @@
 ---
 name: shared-coordinates
-description: Sets up and checks one coordinate system across all models and tools - the project coordinate strategy (CRS/EPSG, survey point, project base point, true north, height datum), how each tool stores it (Revit, AutoCAD/Civil 3D, Navisworks, Archicad, Tekla, SketchUp, Rhino, IFC IfcMapConversion), a coordination marker model, and checks that federated models line up. Use when the user starts a multi-discipline project, links or federates models that do not line up, georeferences a model, or writes the coordinate section of a BEP. Not for coordinate maths in Revit API code (revit-api) or GIS integration and CRS transforms (gis-bim).
+description: "Sets up and checks one coordinate system across all models and tools - the project coordinate strategy (CRS/EPSG, survey point, project base point, true north, height datum), how each tool stores it (Revit, AutoCAD/Civil 3D, Navisworks, Archicad, Tekla, SketchUp, Rhino, IFC IfcMapConversion), a coordination marker model, and checks that federated models line up. Use when the user starts a multi-discipline project, links or federates models that do not line up, georeferences a model, or writes the coordinate section of a BEP. Not for coordinate maths in Revit API code (revit-api) or GIS integration and CRS transforms (gis-bim)."
+license: MIT
 ---
 
 # Shared coordinates
@@ -9,8 +10,8 @@ description: Sets up and checks one coordinate system across all models and tool
 
 | Item | Example |
 |---|---|
-| Coordinate reference system | The projected CRS with its EPSG code, for example VN-2000 / UTM zone 48N (EPSG:3405) or a provincial VN-2000 / TM-3 zone (EPSG:5896-5899, 9205-9218; check the central meridian). If no EPSG entry matches the survey (central meridian, scale 0.9999, false easting 500 000 m, the 7 transformation parameters), write the full definition as WKT or a PROJ string. Vietnam: `vietnam-bim` |
-| Height datum | National datum (for example Hòn Dấu), with the site benchmark value |
+| Coordinate reference system | The projected CRS with its EPSG code, for example ETRS89 / UTM zone 32N (EPSG:25832), a NAD83 State Plane zone or OSGB36 / British National Grid (EPSG:27700). For a national grid, check the central meridian and scale of the local zone. If no EPSG entry matches the survey (central meridian, scale factor, false easting, the transformation parameters), write the full definition as WKT or a PROJ string |
+| Height datum | National datum (for example NAVD88 or EVRF2019), with the site benchmark value |
 | Survey point | Easting, northing, elevation of a named control point |
 | Project base point | The grid intersection A/1 at the ground floor level, with its survey coordinates |
 | Angle to true north | Degrees, measured from project north |
@@ -52,18 +53,23 @@ after every change of position.
 * Record the check result with the date. Re-check after any change of site, link or
   export settings.
 
-## Revit pitfalls
+## Pitfalls
 
-* Geometry more than about 20 miles (32 km) from the internal origin draws and joins
+* **Revit, far from the origin:** geometry more than about 20 miles (32 km) from the internal origin draws and joins
   badly. Keep the building near the internal origin and put the real coordinates in the
   survey point.
-* Revit 2020.2 removed the clipped/unclipped toggle on the project base point and survey
+* **Revit, moving the base points:** Revit 2020.2 removed the clipped/unclipped toggle on the project base point and survey
   point, so old instructions that say "unclip, then move" no longer apply. Moving either
   point changes the coordinates every element reports; prefer *Specify Coordinates at
   Point* or *Acquire Coordinates*, and pin both points afterwards.
-* *Publish Coordinates* writes to the linked file and *Acquire Coordinates* reads from it.
+* **Revit, publishing by accident:** *Publish Coordinates* writes to the linked file and *Acquire Coordinates* reads from it.
   When you close a project after publishing, Revit asks to save the new location in the
   link; answer on purpose, or the links drift apart.
+* **Fixing alignment by moving models:** moving geometry in Navisworks or the authoring
+  tool hides a wrong coordinate set-up until the next export; correct the shared
+  coordinates or *Units and Transform* instead.
+* **A different IFC base per export:** internal origin one week, shared coordinates (or
+  another Tekla *Location by*) the next, shifts the model; save it in the export setup.
 
 ## Units
 

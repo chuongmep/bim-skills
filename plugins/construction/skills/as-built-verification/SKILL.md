@@ -1,6 +1,8 @@
 ---
 name: as-built-verification
-description: Verifies what was built against the model and prepares as-built models - tolerances by element and standard, survey and laser-scan capture planning, registration and georeferencing of point clouds, scan-vs-BIM deviation analysis (CloudCompare cloud-to-mesh, heat maps, a script that sorts distances into tolerance classes), recording and resolving deviations, updating the model to as-built, and as-built model acceptance before handover. Use when the user checks construction against the model with scans or surveys, sets tolerances, analyses deviations, or produces and accepts as-built models. Not for converting scans into a new model of an existing building (see scan-to-bim), scan registration and cleaning (see point-cloud-processing) or progress status (see progress-tracking).
+description: "Verifies what was built against the model and prepares as-built models - tolerances by element and standard, survey and laser-scan capture planning, registration and georeferencing of point clouds, scan-vs-BIM deviation analysis (CloudCompare cloud-to-mesh, heat maps, a script that sorts distances into tolerance classes), recording and resolving deviations, updating the model to as-built, and as-built model acceptance before handover. Use when the user checks construction against the model with scans or surveys, sets tolerances, analyses deviations, or produces and accepts as-built models. Not for converting scans into a new model of an existing building (see scan-to-bim), scan registration and cleaning (see point-cloud-processing) or progress status (see progress-tracking)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # As-built verification
@@ -9,11 +11,13 @@ description: Verifies what was built against the model and prepares as-built mod
 
 * Use the tolerances of the contract and standards (for example ISO 1803/ISO 4463 for
   general setting out, DIN 18202 for flatness and verticality in German-speaking markets,
-  the specification per trade). In Vietnam, look up TCVN 9398 (survey work in
-  construction) and TCVN 4453 (cast-in-place concrete: execution and acceptance) and
-  check the current editions.
+  the national execution standards for concrete and survey work, the specification per
+  trade); check the current editions.
 * Set them per element type and check type: position, level, verticality, flatness
-  (for example floor flatness classes), opening sizes, MEP routes.
+  (for example floor flatness classes), opening sizes, MEP routes. Many are asymmetric
+  (a slab level of +5 / -10 mm): record both sides.
+* Agree the acceptance rule for scans too: every scan has noise and outliers, so state
+  the share of points that must be within the limits (for example 95 %).
 * Record them in one table that the surveyor, the contractor and the checker all use.
 
 ## 2. Capture
@@ -35,8 +39,7 @@ tolerance you check.
 ## 3. Register and align
 
 Register to the **project control network**, not to the model, and report the
-registration error: see `point-cloud-processing`. Aligning the cloud to the model by
-best fit hides real deviations; use it only for local checks and say so.
+registration error: see `point-cloud-processing`.
 
 ## 4. Analyse deviations
 
@@ -54,8 +57,9 @@ best fit hides real deviations; use it only for local checks and say so.
 
   (CloudCompare names the saved file after the cloud with a suffix and time stamp; rename it.)
   The script counts points per class (within, warning, out), with percentages, min, max,
-  mean and RMS, and exits 1 when points are out of tolerance. Run it per element group or
-  zone (crop the cloud first) so a good slab does not hide a bad wall.
+  mean and RMS. `--tolerance-minus` / `--tolerance-plus` (and `--warning-minus` /
+  `--warning-plus`) set asymmetric limits. It exits 1 when points are out, or, with
+  `--max-out-percent 5`, only when more than 5 % are out (the agreed acceptance rule).
 * Check each out-of-tolerance area: is it a construction error, a design change not in
   the model, or a scan artefact?
 * Record each real deviation as an issue (BCF) with the location, measured value,
@@ -77,3 +81,14 @@ Before handover check:
 * the as-built information requirements (AIR) of the client, checked with IDS
   (coordination plugin);
 * that the model, the point clouds and the reports are in the CDE with their metadata.
+
+## Pitfalls
+
+* Aligning the cloud to the model by best fit hides real deviations: register to the
+  control network, and use best fit only for local checks, saying so in the report.
+* One run over the whole cloud lets a good slab hide a bad wall: crop the cloud and run
+  `deviation_classes.py` per element group or zone.
+* A model zone exported in internal coordinates or in mm puts every point out of
+  tolerance: export the OBJ in the scan's coordinates and unit.
+* A scan taken after the next trade covers the work cannot verify it: schedule the capture
+  before ceilings close and before pours.

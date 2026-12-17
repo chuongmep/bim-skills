@@ -1,6 +1,8 @@
 ---
 name: schedule-excel-roundtrip
-description: Export Revit schedules and element data to Excel and import edits back safely - approaches (schedule export to TXT, Dynamo, pyRevit, commercial tools, Revit MCP tools), UniqueId or ElementId as the key column, type vs instance parameters, read-only and calculated fields, units and number formats, Yes/No and empty values, data validation lists, locked key columns, change log, dry run with diff before writing, transactions per batch and re-export to verify. Use when the user wants to edit Revit parameters in Excel and bring the values back, or builds such a tool. Not for workbook design in general (spreadsheet-builder) or schedule layout inside Revit (revit-documentation).
+description: "Export Revit schedules and element data to Excel and import edits back safely - approaches (schedule export to TXT, Dynamo, pyRevit, commercial tools, Revit MCP tools), UniqueId or ElementId as the key column, type vs instance parameters, read-only and calculated fields, units and number formats, Yes/No and empty values, data validation lists, locked key columns, change log, dry run with diff before writing, transactions per batch and re-export to verify. Use when the user wants to edit Revit parameters in Excel and bring the values back, or builds such a tool. Not for workbook design in general (spreadsheet-builder) or schedule layout inside Revit (revit-documentation)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Export and import steps need Autodesk Revit (with Dynamo, pyRevit or a Revit MCP server)."
 ---
 
 # Revit schedule to Excel and back
@@ -25,9 +27,10 @@ change: key, validate, diff, write, verify.
   column only, since it can change on worksharing operations and copies.
 * One sheet per category, or one for instances and one for types.
 * Header row with parameter name plus unit, e.g. `Width [mm]`; mark read-only columns
-  with `[RO]` (`Area [m2] [RO]`) so `excel_diff.py` flags edits to them; a hidden row
-  below the header or a separate sheet with the parameter identity (BuiltInParameter,
-  shared GUID); pass `--header-row` if the header is not row 1.
+  with `[RO]` (`Area [m2] [RO]`) so `excel_diff.py` flags edits to them. Keep the
+  parameter identity (BuiltInParameter, shared GUID) on a separate sheet without the key
+  column (the diff skips it), not in a hidden row under the header, which would be read
+  as data. Pass `--header-row` if the header is not row 1.
 * Lock the key and read-only columns (sheet protection), grey them out; data validation
   lists for parameters with fixed values (fire rating, Yes/No, phase).
 * Design rules for the workbook itself: `spreadsheet-builder`.
@@ -57,13 +60,15 @@ Instance vs type, StorageType and the return value of `Set`:
 
    ```bash
    uv run scripts/excel_diff.py exported.xlsx edited.xlsx --read-only Family --read-only Area
-   uv run scripts/excel_diff.py exported.xlsx edited.xlsx --format csv > changes.csv
+   uv run scripts/excel_diff.py exported.xlsx edited.xlsx --read-only Area --format csv > changes.csv
    ```
 
    It matches rows by `UniqueId` (`--key`) on every shared sheet and also reports edits to
-   read-only columns (`--read-only` or a header ending in `[RO]`), duplicate or empty
-   keys, rows added or deleted, and columns added or removed (exit 0 no differences,
-   1 differences, 2 bad input).
+   read-only columns (`--read-only Area` also matches `Area [m2]`; or a header ending in
+   `[RO]`), duplicate or empty keys, rows added or deleted, and columns added or removed
+   (exit 0 no differences, 1 differences, 2 bad input). `--format csv` is the import list:
+   it is refused (exit 1, error on stderr) while any problem remains, so only a clean
+   diff reaches the import.
 4. **Write** in a named transaction per batch (per category or per few thousand
    elements), on a synced, backed-up model; check the `Set` result per value.
 5. **Log** every change and every failure with the reason; keep the log with the workbook.
@@ -71,18 +76,23 @@ Instance vs type, StorageType and the return value of `Set`:
 
 ## Pitfalls
 
-* Excel turns `01`, `1-2` and long numbers into numbers or dates; format key and code
-  columns as Text before typing.
+* Excel turns `01`, `1-2` and long numbers into numbers or dates. Format key and code
+  columns as Text before anyone types.
+* ElementId as the key: it can change on worksharing operations and copies, so rows
+  land on the wrong element. Match on UniqueId.
 * Sorting one column alone breaks rows; protect the sheet or use an Excel table.
-* Two people editing exported copies: last import wins. Export with a timestamp and
+* Two people editing exported copies: the last import wins. Export with a timestamp and
   refuse imports older than the last write, or merge by diff.
-* Worksharing: elements borrowed by others fail to write; report them, do not retry blindly.
+* Elements borrowed by others in a workshared model fail to write; report them, do not
+  retry blindly.
+* Round-tripping `AsValueString()` text loses precision to display rounding; export plain
+  numbers in one stated unit (see Units).
 
 ## Units
 
 * Export numbers as plain values in one stated unit (no unit text in cells, no rounding
   from display formats); import by converting from that unit to internal feet with
-  `UnitUtils`. Never round-trip `AsValueString()` text.
+  `UnitUtils`.
 
 ## Resources
 

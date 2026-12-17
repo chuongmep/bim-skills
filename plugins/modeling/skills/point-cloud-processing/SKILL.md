@@ -1,6 +1,8 @@
 ---
 name: point-cloud-processing
-description: Registers and prepares laser scan and photogrammetry point clouds for design use - scanner types (terrestrial, mobile/SLAM, photogrammetry, drone LiDAR), registration with targets, cloud-to-cloud and control points, error reports and acceptance, georeferencing to survey control, cleaning, segmentation and classification, decimation, formats (E57, LAS/LAZ, RCP/RCS, PTS/XYZ), PDAL and CloudCompare commands, a LAS/LAZ header check script, tools, file sizes and indexing, accuracy versus precision, and a deliverable spec with USIBD LOA levels. Use when the user plans a scan survey, registers or cleans scans, checks a registration report, picks a point cloud format, or writes a scan deliverable spec. Not for modelling from the cloud (scan-to-bim).
+description: "Registers and prepares laser scan and photogrammetry point clouds for design use - scanner types (terrestrial, mobile/SLAM, photogrammetry, drone LiDAR), registration with targets, cloud-to-cloud and control points, error reports and acceptance, georeferencing to survey control, cleaning, segmentation and classification, decimation, formats (E57, LAS/LAZ, RCP/RCS, PTS/XYZ), PDAL and CloudCompare commands, a LAS/LAZ header check script, tools, file sizes and indexing, accuracy versus precision, and a deliverable spec with USIBD LOA levels. Use when the user plans a scan survey, registers or cleans scans, checks a registration report, picks a point cloud format, or writes a scan deliverable spec. Not for modelling from the cloud (scan-to-bim)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Point cloud processing
@@ -22,7 +24,7 @@ Combine methods (TLS for the building, drone for the site) and register them to 
 * **Cloud-to-cloud:** surface overlap (30 % or more is a common rule of thumb). Fast, but can creep on long, featureless runs.
 * **Control points:** surveyed targets (total station or GNSS) that fix the whole network to site coordinates and stop drift.
 * Read the **registration report**: per-link residual, overall mean and max error, overlap, and which links were weak or removed.
-* Acceptance: agree the max residual against the LOA required (section 6) before capture; re-scan or add control where links fail. Check on independent checkpoints not used in the registration.
+* Acceptance: agree the max residual against the LOA required (section 6) before capture; re-scan or add control where links fail.
 
 ## 3. Georeference
 
@@ -64,9 +66,11 @@ pdal translate scan.laz thin.laz filters.voxelcenternearestneighbor \
 CloudCompare -SILENT -O scan.e57 -SS SPATIAL 0.005 -C_EXPORT_FMT LAS -SAVE_CLOUDS   # 5 mm spacing
 ```
 
-`pointcloud_summary.py` flags a missing CRS, a non-metre CRS unit, coordinates more than
-10 000 units from the origin and an empty file. It reads LAS and LAZ headers with the
-standard library; per-class counts need uncompressed LAS. For E57 use `pdal info`.
+`pointcloud_summary.py` flags a missing CRS, a non-metre CRS unit (the horizontal unit
+of a compound WKT), an EPSG code with no unit key (`unit-unknown`: look the code up),
+coordinates more than 10 000 units from the origin and an empty file. It reads LAS and LAZ
+headers, VLRs and LAS 1.4 extended VLRs with the standard library; per-class counts need
+uncompressed LAS. For E57 use `pdal info`.
 
 * Size: a building can be tens to hundreds of GB raw. Index (RCP/RCS) on local SSD; do not open from a network share.
 * Deliver per-level or per-zone files plus one overview file.
@@ -92,6 +96,18 @@ Deliverable spec checklist:
 * Revit internal units are feet; check the insertion and scale on link.
 * Scanner software may export in the session's display units (mm, ft) for PTS/XYZ; the file does not say, so record it.
 * General unit checks: `cad-interop`.
+
+## Pitfalls
+
+* **Low residuals, wrong cloud:** registration residuals measure fit between scans, not
+  position; prove accuracy on independent checkpoints not used in the registration.
+* **Cloud-to-cloud creep:** long corridors and featureless runs drift even with good
+  overlap; add targets or control along them.
+* **Reflections:** glass, mirrors and polished floors create ghost points behind them;
+  clean them before anyone models from the cloud.
+* **Thinning the master:** decimate working copies only; a decimated master cannot be undone.
+* **Unknown units:** LAS in State Plane is often in US survey feet, and PTS/XYZ carry no
+  unit at all; read the header or record the unit (see Units).
 
 ## Resources
 

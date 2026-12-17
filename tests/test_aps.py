@@ -114,6 +114,9 @@ def test_upload_signed_s3_flow(server: FakeAps, tmp_path: Path, capsys: pytest.C
     model.write_bytes(b"revit bytes")
     s3 = "https://s3.example.com/part1?sig=abc"
     server.on("POST", "/oss/v2/buckets", (409, {"reason": "exists"}))
+    server.on(
+        "GET", "/oss/v2/buckets/my-bucket/details", (200, {"bucketKey": "my-bucket", "bucketOwner": "id"})
+    )
     key_path = "/oss/v2/buckets/my-bucket/objects/model.rvt/signeds3upload"
     server.on("GET", key_path, (200, {"uploadKey": "UK", "urls": [s3]}))
     server.on("PUT", s3.split("?")[0], (200, b""))
@@ -135,6 +138,7 @@ def test_upload_requests_signed_urls_in_batches(
     payload = bytes(range(60))
     (tmp_path / "big.rvt").write_bytes(payload)
     server.on("POST", "/oss/v2/buckets", (409, {"reason": "exists"}))
+    server.on("GET", "/oss/v2/buckets/b/details", (200, {"bucketKey": "b", "bucketOwner": "id"}))
     key_path = "/oss/v2/buckets/b/objects/big.rvt/signeds3upload"
     urls = [f"https://s3.example.com/p{n}" for n in range(1, 61)]
     server.on(
@@ -170,6 +174,7 @@ def test_upload_is_not_completed_without_all_urls(server: FakeAps, tmp_path: Pat
     monkeypatch.setattr(aps, "PART_SIZE", 1)
     (tmp_path / "big.rvt").write_bytes(b"abc")
     server.on("POST", "/oss/v2/buckets", (409, {"reason": "exists"}))
+    server.on("GET", "/oss/v2/buckets/b/details", (200, {"bucketKey": "b", "bucketOwner": "id"}))
     key_path = "/oss/v2/buckets/b/objects/big.rvt/signeds3upload"
     server.on(
         "GET",
@@ -180,6 +185,25 @@ def test_upload_is_not_completed_without_all_urls(server: FakeAps, tmp_path: Pat
     server.on("PUT", "https://s3.example.com/p1", (200, b""))
     assert aps.main(["upload", str(tmp_path / "big.rvt"), "--bucket", "b"], client=client()) == 2
     assert not server.sent("POST", key_path)
+
+
+@pytest.mark.parametrize(
+    ("details", "message"),
+    [
+        ((403, {"reason": "forbidden"}), "taken by another app"),
+        ((200, {"bucketKey": "b", "bucketOwner": "other-app"}), "belongs to app other-app"),
+        ((200, {"bucketKey": "b", "bucketOwner": "id", "region": "EMEA"}), "region EMEA"),
+    ],
+)
+def test_upload_stops_when_existing_bucket_is_not_ours(
+    server: FakeAps, tmp_path: Path, capsys: pytest.CaptureFixture[str], details, message: str
+) -> None:
+    (tmp_path / "a.ifc").write_text("x")
+    server.on("POST", "/oss/v2/buckets", (409, {"reason": "exists"}))
+    server.on("GET", "/oss/v2/buckets/b/details", details)
+    assert aps.main(["upload", str(tmp_path / "a.ifc"), "--bucket", "b"], client=client()) == 2
+    assert message in capsys.readouterr().err
+    assert not server.sent("GET", "signeds3upload")
 
 
 def test_upload_reports_other_bucket_errors(server: FakeAps, tmp_path: Path) -> None:
@@ -206,6 +230,31 @@ def test_translate_emea_region_header_and_wait(server: FakeAps, capsys: pytest.C
     assert job.headers["Region"] == "EMEA"
     assert all(r.headers["Region"] == "EMEA" for r in server.sent("GET", f"{md}/{urn}/manifest"))
     assert "success" in capsys.readouterr().out
+
+
+def test_forced_translate_does_not_return_on_the_old_manifest(server: FakeAps) -> None:
+    md = "/modelderivative/v2/designdata"
+    server.on("POST", f"{md}/job", (200, {"result": "created"}))
+    server.on(
+        "GET",
+        f"{md}/URN/manifest",
+        (200, {"status": "success", "progress": "complete", "derivatives": []}),  # old result
+        (200, {"status": "inprogress", "progress": "10%", "derivatives": []}),
+        (200, {"status": "failed", "progress": "complete", "derivatives": []}),
+    )
+    sleeps: list[float] = []
+    c = aps.Client(client_id="id", client_secret="secret", sleep=sleeps.append)
+    assert aps.main(["translate", "URN", "--wait", "--force"], client=c) == 1
+    assert len(server.sent("GET", "/manifest")) == 3
+    assert sleeps and sleeps[0] == 5.0  # one interval before the first read
+
+
+def test_forced_translate_accepts_success_after_a_few_polls(server: FakeAps) -> None:
+    md = "/modelderivative/v2/designdata"
+    server.on("POST", f"{md}/job", (200, {"result": "created"}))
+    server.on("GET", f"{md}/URN/manifest", (200, {"status": "success", "derivatives": []}))
+    assert aps.main(["translate", "URN", "--wait", "--force"], client=client()) == 0
+    assert len(server.sent("GET", "/manifest")) == aps.FRESH_POLLS
 
 
 def test_translate_aus_sends_region_header_everywhere(server: FakeAps) -> None:

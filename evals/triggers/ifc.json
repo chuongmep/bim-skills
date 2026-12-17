@@ -1,0 +1,53 @@
+{
+  "skill": "ifc",
+  "should_trigger": [
+    "How does IFC represent a wall with a door opening?",
+    "Summarise this .ifc file: schema, storeys, element counts",
+    "List all walls with their FireRating into a CSV",
+    "Bulk-edit Pset_WallCommon.IsExternal on a copy of the model",
+    "Create a small IFC4 model from a JSON spec",
+    "Our Revit IFC export lost the property sets, how do I fix it?",
+    "IFC2X3 or IFC4 for this delivery?",
+    "Why are quantities empty in the exported IFC?",
+    "Count doors per storey in model.ifc with IfcOpenShell",
+    "IfcOpenShell is too slow on a 2 GB model, any faster engine or MCP server?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write an IDS file for the fire rating requirement",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Turn the QA issues into a BCF for the architect",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Run a health check on this IFC before submission",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Model an alignment and bridge in IFC 4.3 for a rail project",
+      "better": "ifc-infrastructure"
+    },
+    {
+      "query": "Find clashes between these two IFC files",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Export all IFC data to SQLite for SQL queries",
+      "better": "sqlite-bim"
+    },
+    {
+      "query": "Use Bonsai in Blender to edit the IFC natively",
+      "better": "bonsai-blenderbim"
+    },
+    {
+      "query": "Check the model against requirements.ids",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Concrete volume takeoff by type for the cost plan",
+      "better": "quantity-takeoff"
+    }
+  ]
+}

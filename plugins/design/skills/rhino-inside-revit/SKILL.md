@@ -1,21 +1,22 @@
 ---
 name: rhino-inside-revit
-description: Uses Rhino.Inside.Revit to run Rhino and Grasshopper inside Revit - install and version requirements, the Revit components (Query, Analyze, Modify, Create), element tracking modes, units and tolerances, and the three ways to bring Rhino geometry into Revit (DirectShape, loadable families with subcategories, native walls, floors, columns), plus scripting with the RhinoInside.Revit API. Use when the user wants to push Rhino or Grasshopper geometry into Revit, drive Revit elements parametrically, read Revit data into Grasshopper, or fix duplicated elements and unit problems in Rhino.Inside.Revit. Not for Revit add-in code (revit-api) or general Grasshopper practice (grasshopper).
+description: "Uses Rhino.Inside.Revit to run Rhino and Grasshopper inside Revit - install and version requirements, the Revit components (Query, Analyze, Modify, Create), element tracking modes, units and tolerances, and the three ways to bring Rhino geometry into Revit (DirectShape, loadable families with subcategories, native walls, floors, columns), plus scripting with the RhinoInside.Revit API. Use when the user wants to push Rhino or Grasshopper geometry into Revit, drive Revit elements parametrically, read Revit data into Grasshopper, or fix duplicated elements and unit problems in Rhino.Inside.Revit. Not for Revit add-in code (revit-api) or general Grasshopper practice (grasshopper)."
+license: MIT
+compatibility: "Needs Autodesk Revit and Rhino 8 with Rhino.Inside.Revit on Windows."
 ---
 
 # Rhino.Inside.Revit
 
 ## Install
 
-* Requirements of **current** releases (release notes, read December 2026):
+* Minimums of **current** releases (read December 2026; the
+  [release notes](https://www.rhino3d.com/inside/revit/1.0/release-notes) have the latest):
 
   | Need | Minimum |
   |---|---|
-  | Rhino.Inside.Revit | 1.36 stable (24 Nov 2026, hotfix 8 Dec 2026); 1.37 is a release candidate |
-  | Rhino | A **licensed** Rhino 8.21 or newer (since RiR 1.32); Rhino 9 WIP is also offered by the installer |
-  | Rhino for Revit 2027 (.NET 10) | Rhino 8 SR32 or newer (since RiR 1.35/1.36 RC5) |
-  | Revit 2023 / 2024 | 2023.1 (since RiR 1.27) / 2024.3 (since RiR 1.25) |
-  | Revit 2025-2027 | Supported; 2027 since RiR 1.36 |
+  | Rhino | A **licensed** Rhino 8.21 or newer |
+  | Revit 2027 (.NET 10) | Rhino.Inside.Revit 1.36 and Rhino 8 SR32 or newer |
+  | Revit 2023 / 2024 | 2023.1 / 2024.3 |
 
 * The Getting Started page still says "Revit 2018-2027" and "Rhino 7, 8 or 9": that is the
   range across all versions. Rhino 7 and Revit 2018-2022 need an older RiR release; pick
@@ -84,11 +85,15 @@ In a Python or C# script component:
 import clr
 clr.AddReference("RhinoInside.Revit")
 clr.AddReference("RevitAPI")
+import RhinoInside.Revit.Convert.Geometry
+clr.ImportExtensions(RhinoInside.Revit.Convert.Geometry)   # adds the To... methods
 from RhinoInside.Revit import Revit
 from Autodesk.Revit import DB
 doc = Revit.ActiveDBDocument        # Autodesk.Revit.DB.Document
-# Convert geometry with the extension methods in RhinoInside.Revit.Convert.Geometry
-# (ToBrep / ToCurve and the Revit-side converters).
+
+# Revit -> Rhino (GeometryDecoder): xyz.ToPoint3d(), revit_curve.ToCurve(), solid.ToBrep()
+# Rhino -> Revit (GeometryEncoder): pt.ToXYZ(), rhino_curve.ToCurve(), brep.ToSolid()
+# Units are converted for you (Revit feet <-> Rhino model units).
 
 if Trigger:                         # Boolean input: change Revit only when asked
     with DB.Transaction(doc, "GH: set comments") as t:
@@ -101,7 +106,7 @@ if Trigger:                         # Boolean input: change Revit only when aske
   Revit each time an upstream slider moves, and each run is a new undo step.
 * Script components get no element tracking: elements they create are not replaced on the
   next run. Prefer the Modify and Add components; script only what they cannot do.
-* Pattern from the RiR "Python components" guide. The Revit API rules (transactions,
+* Pattern from the RiR "Python components" guide (rir-ghpython). The Revit API rules (transactions,
   units, parameters) are in the `revit-api` skill.
 
 ## Checklist
@@ -115,6 +120,18 @@ if Trigger:                         # Boolean input: change Revit only when aske
 
 Sources: rhino3d.com/inside/revit/1.0 (Getting Started, Grasshopper in Revit, Rhino to
 Revit, Python components guide, Release Notes), read December 2026.
+
+## Pitfalls
+
+* Tracking mode *Disabled* creates new Revit elements on every solve, so moving a slider
+  duplicates them: keep *Update* or *Replace*, and Release elements you want to keep.
+* Script components run on every solve and have no tracking: without a `Trigger` guard
+  each slider move writes to Revit and adds an undo step (Scripting).
+* Revit rejects curve segments under about 1 mm, and geometry that fails direct
+  conversion falls back to slow SAT: simplify or rebuild before sending it.
+* Geometry far from the Revit internal origin loses precision: model near the origin.
+* Rhino.Inside.Revit needs a licensed Rhino and a minimum RiR, Rhino and Revit update per
+  Revit release (Install): a mismatch shows as a failed start, not a clear error.
 
 ## Resources
 

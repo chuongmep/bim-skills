@@ -1,0 +1,52 @@
+{
+  "skill": "computational-design",
+  "should_trigger": [
+    "Set up a parametric study to find the massing with the most daylit floor area",
+    "Optimise the facade fins for solar gain and views with a multi-objective solver",
+    "How many unique panel types does this free-form roof have, and can we reduce them?",
+    "Galapagos or Wallacei for a two-objective massing optimisation?",
+    "Frame the design problem: parameters, constraints and metrics for the tower options",
+    "Check planarity of the quad glass panels and rationalise the surface for fabrication",
+    "Record all design options with their parameters so we can trace the chosen one",
+    "explore design options for a courtyard block within a 45 m height limit",
+    "Our optimisation ranked options differently after the detailed daylight run, what went wrong?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "My Grasshopper data tree has the wrong branches after Graft",
+      "better": "grasshopper"
+    },
+    {
+      "query": "Write a RhinoCommon script that offsets curves by the document tolerance",
+      "better": "rhino-api"
+    },
+    {
+      "query": "Push the Grasshopper facade panels into Revit as families",
+      "better": "rhino-inside-revit"
+    },
+    {
+      "query": "Run an EnergyPlus model for the final design",
+      "better": "energy-modeling"
+    },
+    {
+      "query": "Clean up bad objects and naked edges in my Rhino model",
+      "better": "rhino-modeling"
+    },
+    {
+      "query": "Build a Dynamo graph that renumbers doors by room",
+      "better": "dynamo"
+    },
+    {
+      "query": "Set up a Hops server to call numpy from Grasshopper",
+      "better": "grasshopper"
+    },
+    {
+      "query": "What is the difference between a genetic algorithm and gradient descent?",
+      "better": null
+    },
+    {
+      "query": "Write the study report for the client with the recommended option",
+      "better": "document-writer"
+    }
+  ]
+}

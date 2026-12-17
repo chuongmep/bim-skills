@@ -1,0 +1,49 @@
+{
+  "skill": "recruitment",
+  "should_trigger": [
+    "Write a job ad for a BIM manager with salary range",
+    "Structured interview questions and scoring rubric for a Revit modeller",
+    "Design a fair practical task for a computational designer candidate",
+    "Rejection email for candidates after the second interview",
+    "What must go in the offer letter for a site engineer?",
+    "Can we use an AI tool to screen CVs for this role?",
+    "hiring metrics: time to fill, source of hire - how to track them",
+    "Pay transparency rules in the EU for our job ads",
+    "Define the role before we post it: must-have vs nice-to-have for a project architect",
+    "Reference check questions for our final candidate"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Plan the new hire's first week and 30-60-90 days",
+      "better": "onboarding-offboarding"
+    },
+    {
+      "query": "Write our remote working policy",
+      "better": "hr-policy"
+    },
+    {
+      "query": "Write the annual review for my engineer",
+      "better": "performance-review"
+    },
+    {
+      "query": "Create the new hire's email account and Revit licence",
+      "better": "help-desk"
+    },
+    {
+      "query": "Write a LinkedIn post announcing the project we just won",
+      "better": "content-marketing"
+    },
+    {
+      "query": "Build a competency matrix for our BIM roles and levels",
+      "better": "training-program"
+    },
+    {
+      "query": "Recruit participants for a usability study of our app",
+      "better": null
+    },
+    {
+      "query": "How do I prepare for my own job interview next week?",
+      "better": null
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Classification tables
 
+Last verified: 2026-12 (NBS Uniclass download page, release of 1 Oct 2026).
+
 ## Uniclass 2015
 
 Code format: two-letter table prefix, then pairs of digits per level, separated by
@@ -19,12 +21,15 @@ External walls). Deeper levels refine the parent.
 | Ac | Activities | Activities carried out in spaces / by organizations | Briefing, operations |
 | FI | Form of information | Types of information containers (drawing, report) | Document management |
 | Zz | CAD | CAD layer naming | Layer standards |
-| RO | Roles | Project roles | Responsibility matrices |
+| Ro | Roles | Project roles | Responsibility matrices |
 | PC | Properties and characteristics | Properties used to describe objects | Data templates |
+| Ma | Materials | Materials products are made of (v1.1, Oct 2023) | Material data, sustainability |
+| RK | Risk | Risks (v1.0, Oct 2023) | Risk registers |
 
-NBS adds and retires tables over time (a Materials table, prefix `Ma`, has been reported;
-unverified). Check the current table list at https://uniclass.thenbs.com before naming a
-table in a BEP or EIR.
+NBS publishes these 15 tables and releases updates quarterly; it adds and retires tables
+over time. Check the current table list at https://uniclass.thenbs.com/download before
+naming a table in a BEP or EIR. Prefixes are case-sensitive in IDS and bSDD matching
+(`Ro_`, not `RO_`).
 
 Examples verified on uniclass.thenbs.com (December 2026); NBS revises tables regularly,
 so re-check before use:
@@ -73,6 +78,6 @@ the classification file settings.
 * UK, Commonwealth projects and many Asian projects following UK practice: Uniclass 2015.
 * North American projects or clients with MasterFormat/UniFormat cost systems: OmniClass
   (often UniFormat for elements and MasterFormat for specifications).
-* Vietnam: no mandatory national classification system for BIM; the client's EIR decides.
-  Uniclass is common on projects run under ISO 19650 / UK-style BEPs.
+* Elsewhere: often no single mandatory system; the client's EIR decides. Uniclass is
+  common on projects run under ISO 19650 / UK-style BEPs.
 * Whatever you choose, write the system **and its release version** into the BEP.

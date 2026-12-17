@@ -1,6 +1,7 @@
 ---
 name: recruitment
-description: Runs hiring end to end - role definition and job description (outcomes, must-have versus nice-to-have, inclusive language, salary range and pay transparency rules such as the EU Pay Transparency Directive), sourcing channels, screening criteria, structured interviews with competency questions, scoring rubrics and panels, fair practical tasks, reference checks, offer letter content, candidate communication and rejection messages, and hiring metrics. Use when the user opens a role, writes a job ad, plans or scores interviews, designs a work sample, prepares an offer or rejection, or reviews hiring performance. Not for the new hire's first weeks (onboarding-offboarding) or employment policies (hr-policy).
+description: "Runs hiring end to end - role definition and job description (outcomes, must-have versus nice-to-have, inclusive language, salary range and pay transparency rules such as the EU Pay Transparency Directive), sourcing channels, screening criteria, structured interviews with competency questions, scoring rubrics and panels, fair practical tasks, reference checks, offer letter content, candidate communication and rejection messages, and hiring metrics. Use when the user opens a role, writes a job ad, plans or scores interviews, designs a work sample, prepares an offer or rejection, or reviews hiring performance. Not for the new hire's first weeks (onboarding-offboarding) or employment policies (hr-policy)."
+license: MIT
 ---
 
 # Recruitment
@@ -50,13 +51,20 @@ Agree with the hiring manager before writing anything:
 Screen all applications against the same written must-haves, with a yes/no and reason
 per criterion; never screen on photos, names or unexplained gaps.
 
+AI tools: AI that screens, ranks or filters candidates is high-risk under the EU AI Act
+(Annex III point 4); a person makes every decision, candidates are told AI is used, and
+the tool is checked for bias. Applications written with AI are judged on evidence in the
+interview, not rejected for how they were written.
+
 ## 4. Structured interviews
 
 * Same questions, same order, same rubric for every candidate in the round.
 * Behavioural ("Tell me about a time you ...") and situational ("What would you do if ...")
   questions, each mapped to one competency. Probe for situation, action, result.
 * Panel of 2-3 with assigned competencies; include someone outside the team where possible.
-* Each interviewer scores alone before discussion, then the panel calibrates.
+* Each interviewer scores alone before discussion, then the panel calibrates. Record
+  scores in [assets/interview-scorecard.csv](assets/interview-scorecard.csv), one
+  row per competency and question, with the evidence heard.
 
 | Score | Meaning |
 |---|---|
@@ -82,11 +90,26 @@ questions on family, religion, health or other protected matters (check local la
 * Tell every candidate the timeline and keep it. Rejections: prompt, kind, short, with
   feedback for interviewees if policy allows (`email-writer`).
 * Keep candidate data only as long as policy allows (`hr-policy`). Keeping a CV for future
-  roles needs the candidate's consent (GDPR; Vietnam's Personal Data Protection Law
-  2025); ask at rejection and record the answer.
+  roles needs the candidate's consent under data protection law (for example GDPR); ask at
+  rejection and record the answer.
 
 ## 7. Metrics
 
 Track in a sheet (`spreadsheet-builder`): time to fill, time to hire, applicants and
 interviews per hire, source of hire, offer acceptance rate, candidate feedback, and
 new-hire retention at the end of probation. Review per role to fix the slowest stage.
+
+## Pitfalls
+
+* **Pay history.** Asking about salary history is banned in many places; state the pay
+  range where the law requires it (section 2).
+* **Nice-to-haves as filters.** Rejecting on a learnable skill shrinks the pool for
+  nothing; screen only against the written must-haves.
+* **Panel scores after discussion.** The loudest voice sets the score; each interviewer
+  scores alone, then the panel calibrates.
+* **AI screening without controls.** Tools that rank or filter candidates are high-risk
+  under the EU AI Act; a person decides, candidates are told, bias is checked.
+* **Long unpaid tasks.** Keep practical tasks about 2 hours or pay for them, and never
+  use real client work.
+* **CVs kept without consent.** Keeping a CV for future roles needs the candidate's
+  consent; ask at rejection.

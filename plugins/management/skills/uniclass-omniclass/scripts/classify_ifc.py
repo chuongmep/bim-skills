@@ -28,7 +28,7 @@ Examples::
 
     uv run scripts/classify_ifc.py list model.ifc --format csv > classification.csv
     uv run scripts/classify_ifc.py list model.ifc --unclassified
-    uv run scripts/classify_ifc.py apply model.ifc --mapping templates/example-mapping.csv \\
+    uv run scripts/classify_ifc.py apply model.ifc --mapping assets/example-mapping.csv \\
         --output model-classified.ifc
     uv run scripts/classify_ifc.py apply model.ifc --mapping m.csv --target occurrences \\
         --edition 2024-07 --output out.ifc

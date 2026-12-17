@@ -1,0 +1,48 @@
+{
+  "skill": "schedule-quality-check",
+  "should_trigger": [
+    "Run a DCMA 14-point check on project.xer",
+    "Is this contractor's schedule good enough to accept?",
+    "Check missing logic, leads, lags and hard constraints in our MS Project XML",
+    "What's the BEI and CPLI for this update?",
+    "Schedule health report before we submit the baseline",
+    "How many activities have high float or high duration?",
+    "The XER has several projects, check only DEMO",
+    "Find dangling and out-of-sequence activities",
+    "pass/fail report on schedule quality for the monthly update"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Build a new CPM schedule for a warehouse",
+      "better": "scheduling-fundamentals"
+    },
+    {
+      "query": "Run the monthly update and write the narrative",
+      "better": "schedule-updating"
+    },
+    {
+      "query": "Compare the converted schedule with the original XER",
+      "better": "scheduling-tools"
+    },
+    {
+      "query": "Run a model health check on the Revit file",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "Check the IFC model against the IDS",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Check our spreadsheet for broken formulas",
+      "better": "spreadsheet-builder"
+    },
+    {
+      "query": "Review the delay claim and the windows analysis",
+      "better": "delay-analysis"
+    },
+    {
+      "query": "Check the quality of our BIM model before issue",
+      "better": "model-health-check"
+    }
+  ]
+}

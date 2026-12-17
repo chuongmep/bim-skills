@@ -1,0 +1,100 @@
+# Build, test and release a Revit add-in for several Revit versions.
+# Copy to .github/workflows/build-addin.yml and adjust the names marked TODO.
+# Assumes a Nice3point.Revit.Sdk project where the configuration name sets the Revit
+# version (see the revit-api skill, scaffold reference).
+# Pin every action to a full commit SHA before use (major tags shown for reading; majors
+# checked 2026-12: checkout v7, setup-dotnet v6, upload-artifact v7, download-artifact v8,
+# azure/login v3, azure/artifact-signing-action v2).
+name: build-addin
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - revit: "2024"            # net48
+            configuration: Release.R24
+          # Autodesk is moving Revit 2025 and 2026 to .NET 10 in an update (preview 2026).
+          # .NET 8 add-ins are expected to keep working: test on the updated build.
+          - revit: "2025"            # net8.0-windows
+            configuration: Release.R25
+          - revit: "2026"            # net8.0-windows
+            configuration: Release.R26
+          - revit: "2027"            # net10.0-windows
+            configuration: Release.R27
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Restore
+        run: dotnet restore
+      # MSBuild rejects "v1.2.3": strip the leading v of the tag.
+      - name: Version
+        shell: pwsh
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          $v = if ($env:REF_TYPE -eq 'tag') { $env:REF_NAME -replace '^v', '' } else { '0.0.0' }
+          "VERSION=$v" >> $env:GITHUB_ENV
+      - name: Build
+        run: dotnet build --no-restore -c ${{ matrix.configuration }} -p:Version=${{ env.VERSION }}
+      - name: Unit tests (no Revit needed)
+        run: dotnet test --no-build -c ${{ matrix.configuration }} --filter "Category!=Revit"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: addin-revit-${{ matrix.revit }}
+          path: "**/bin/${{ matrix.configuration }}/**"   # TODO: your output or publish folder
+          retention-days: 14
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: windows-2025             # the signing action runs on Windows x64 only
+    environment: production           # named approver required in repo settings
+    permissions:
+      contents: write
+      id-token: write                 # OIDC to Azure, no stored client secret
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # Microsoft Artifact Signing (formerly Trusted Signing). The identity needs the
+      # "Artifact Signing Certificate Profile Signer" role on the certificate profile.
+      - name: Sign
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: https://weu.codesigning.azure.net/   # TODO: your region's endpoint
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files-folder: dist
+          files-folder-filter: dll,exe,msi
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Package
+        run: Compress-Archive -Path dist/* -DestinationPath addin-${{ github.ref_name }}.zip
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create ${{ github.ref_name }} addin-${{ github.ref_name }}.zip --repo ${{ github.repository }} --generate-notes

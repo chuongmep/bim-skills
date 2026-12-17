@@ -21,6 +21,8 @@ Metrics (common thresholds; agree yours in the contract or the schedule specific
                      whose finish drives nothing (no FS/FF successor)            <= 5 %
   out-of-sequence    started activities whose FS predecessor has not finished or
                      whose SS predecessor has not started                       0
+  cpli               only with --contract-finish: (critical path length + total float)
+                     / critical path length, in calendar days from the data date  >= 0.95
 
 Summary tasks, WBS summaries and level-of-effort activities are excluded; milestones are
 excluded from the duration, float and dangling metrics; a milestone may lack a predecessor
@@ -29,7 +31,10 @@ excluded from the duration, float and dangling metrics; a milestone may lack a p
 Float and duration thresholds use each activity's own calendar hours per day (XER
 CALENDAR.day_hr_cnt; MSPDI MinutesPerDay); --hours-per-day overrides them. Float, dates and
 durations are read from both formats (MSPDI TotalSlack and LinkLag are in tenths of a
-minute). Missed tasks and BEI use the XER Planned Finish (target_end_date) or the MSPDI
+minute; LinkLag follows LagFormat: elapsed lags are converted to working hours at the
+calendar's hours per day, percent lags to that share of the predecessor's duration).
+High duration uses the MSPDI Baseline 0 duration when present, else Duration (current
+planned). Missed tasks and BEI use the XER Planned Finish (target_end_date) or the MSPDI
 Baseline 0 finish; P6 does not export the baseline in the project's own XER, so the
 planned dates must reflect the baseline for that metric to mean anything.
 
@@ -38,6 +43,7 @@ Examples::
     uv run scripts/schedule_check.py project.xer
     uv run scripts/schedule_check.py multi.xer --project DEMO
     uv run scripts/schedule_check.py project.xml --format json
+    uv run scripts/schedule_check.py project.xer --contract-finish 2027-12-31
 
 Exit codes: 0 all metrics pass, 1 some fail, 2 usage or read error. Standard library only.
 """
@@ -56,6 +62,10 @@ from xml.etree import ElementTree as ET
 HARD_P6 = {"CS_MSO", "CS_MEO", "CS_MSOB", "CS_MEOB", "CS_MANDSTART", "CS_MANDFIN"}
 HARD_MSP = {"2", "3", "5", "7"}  # must start on, must finish on, start no later than, finish no later than
 MSP_LINK = {"0": "FF", "1": "FS", "2": "SF", "3": "SS"}
+# MSPDI LagFormat: elapsed units (em, eh, ed, ew, emo) and percent (%, e%); estimated
+# formats ("?") are the same codes + 32.
+MSP_ELAPSED = {4, 6, 8, 10, 12}
+MSP_PERCENT = {19, 20}
 LIMIT_DAYS = 44
 
 
@@ -183,10 +193,11 @@ def read_msp(path: Path, default_hpd: float | None = None) -> dict:
             continue
         uid = text(t, "UID")
         slack = num(text(t, "TotalSlack"))  # tenths of a minute
-        baseline_end = None
+        baseline_end = baseline_dur = None
         for b in t.findall(q("Baseline")):
             if text(b, "Number") in (None, "0"):
                 baseline_end = date(text(b, "Finish"))
+                baseline_dur = iso_hours(text(b, "Duration"))
         acts.append(
             {
                 "id": uid,
@@ -194,7 +205,8 @@ def read_msp(path: Path, default_hpd: float | None = None) -> dict:
                 "name": text(t, "Name"),
                 "milestone": text(t, "Milestone") == "1",
                 "complete": (num(text(t, "PercentComplete")) or 0) >= 100,
-                "duration_h": iso_hours(text(t, "Duration")),
+                "duration_h": baseline_dur if baseline_dur is not None else iso_hours(text(t, "Duration")),
+                "current_h": iso_hours(text(t, "Duration")),
                 "float_h": slack / 600 if slack is not None else None,
                 "hpd": hpd,
                 "hard": text(t, "ConstraintType") in HARD_MSP,
@@ -206,17 +218,29 @@ def read_msp(path: Path, default_hpd: float | None = None) -> dict:
             }
         )
         for link in t.findall(q("PredecessorLink")):
-            lag = num(text(link, "LinkLag")) or 0.0  # tenths of minutes
-            rels.append(
-                {
-                    "pred": text(link, "PredecessorUID"),
-                    "succ": uid,
-                    "type": MSP_LINK.get(text(link, "Type") or "1", "FS"),
-                    "lag_h": lag / 600,
-                }
-            )
+            lag = num(text(link, "LinkLag")) or 0.0  # tenths of minutes, or tenths of a percent
+            lag_format = int(num(text(link, "LagFormat")) or 7)
+            if lag_format >= 35:
+                lag_format -= 32  # estimated
+            rel = {
+                "pred": text(link, "PredecessorUID"),
+                "succ": uid,
+                "type": MSP_LINK.get(text(link, "Type") or "1", "FS"),
+                "lag_h": lag / 600,
+            }
+            if lag_format in MSP_PERCENT:
+                rel["lag_pct"] = lag / 10
+            elif lag_format in MSP_ELAPSED:
+                rel["lag_h"] = lag / 600 * hpd / 24  # elapsed hours -> working hours
+            rels.append(rel)
     ids = {a["id"] for a in acts}
     rels = [r for r in rels if r["pred"] in ids]
+    current = {a["id"]: a.pop("current_h") for a in acts}
+    for r in rels:
+        if "lag_pct" in r:  # share of the predecessor's (current) duration
+            pct = r.pop("lag_pct")
+            r["lag_h"] = pct / 100 * (current.get(r["pred"]) or 0.0)
+            r["lag_sign"] = (pct > 0) - (pct < 0)  # still a lag or lead on a zero-length predecessor
     return {
         "format": "MSPDI",
         "project": text(root, "Name") or text(root, "Title"),
@@ -243,7 +267,9 @@ def metric(name, count, base, limit, *, percent=True, at_least=False, examples=(
     }
 
 
-def evaluate(s: dict, hpd_override: float | None = None) -> list[dict]:
+def evaluate(
+    s: dict, hpd_override: float | None = None, contract_finish: datetime | None = None
+) -> list[dict]:
     acts = s["activities"]
     by_id = {a["id"]: a for a in acts}
     open_acts = [a for a in acts if not a["complete"]]
@@ -262,8 +288,9 @@ def evaluate(s: dict, hpd_override: float | None = None) -> list[dict]:
         or (not a["milestone"] and (a["id"] not in preds or a["id"] not in succs))
     ]
     out.append(metric("missing-logic", len(no_logic), len(open_acts), 5, examples=map(label, no_logic)))
-    out.append(metric("leads", sum(r["lag_h"] < 0 for r in rels), len(rels), 0, percent=False))
-    out.append(metric("lags", sum(r["lag_h"] > 0 for r in rels), len(rels), 5))
+    sign = lambda r: r.get("lag_sign", (r["lag_h"] > 0) - (r["lag_h"] < 0))  # noqa: E731
+    out.append(metric("leads", sum(sign(r) < 0 for r in rels), len(rels), 0, percent=False))
+    out.append(metric("lags", sum(sign(r) > 0 for r in rels), len(rels), 5))
     out.append(
         metric("relationship-types", sum(r["type"] == "FS" for r in rels), len(rels), 90, at_least=True)
     )
@@ -340,7 +367,29 @@ def evaluate(s: dict, hpd_override: float | None = None) -> list[dict]:
             examples=(f"{label(by_id[r['pred']])} -> {label(by_id[r['succ']])} ({r['type']})" for r in oos),
         )
     )
+    if contract_finish:
+        out.extend(cpli(s, contract_finish))
     return out
+
+
+def cpli(s: dict, contract_finish: datetime) -> list[dict]:
+    """Critical path length index in calendar days from the data date to the forecast finish."""
+    finishes = [a["early_end"] for a in s["activities"] if a["early_end"]]
+    dd = s["data_date"]
+    if not finishes or not dd:
+        print("warning: no data date or forecast finish dates; cpli skipped", file=sys.stderr)
+        return []
+    finish = max(finishes)
+    length = (finish.date() - dd.date()).days
+    if length <= 0:
+        print("warning: forecast finish is not after the data date; cpli skipped", file=sys.stderr)
+        return []
+    float_days = (contract_finish.date() - finish.date()).days
+    value = round((length + float_days) / length, 2)
+    result = metric("cpli", 0, 0, 0.95, at_least=True, value=value)
+    result.update(count=float_days, of=length, unit="ratio")
+    result["examples"] = [f"forecast finish {finish:%Y-%m-%d}, contract finish {contract_finish:%Y-%m-%d}"]
+    return [result]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -354,6 +403,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--project", help="XER project short name (required when the XER holds several)")
     parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument(
+        "--contract-finish", help="contract completion date YYYY-MM-DD: adds the CPLI metric (calendar days)"
+    )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -363,6 +415,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.hours_per_day is not None and args.hours_per_day <= 0:
         print("error: --hours-per-day must be positive", file=sys.stderr)
         return 2
+    contract_finish = None
+    if args.contract_finish:
+        try:
+            contract_finish = datetime.strptime(args.contract_finish, "%Y-%m-%d")
+        except ValueError:
+            print("error: --contract-finish must be YYYY-MM-DD", file=sys.stderr)
+            return 2
     try:
         if args.schedule.suffix.lower() == ".xer":
             s = read_xer(args.schedule, args.project, args.hours_per_day or 8.0)
@@ -377,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
         print("warning: no total float stored; high-float and negative-float skipped", file=sys.stderr)
     if not s["data_date"]:
         print("warning: no data date / status date; date metrics skipped", file=sys.stderr)
-    results = evaluate(s, args.hours_per_day)
+    results = evaluate(s, args.hours_per_day, contract_finish)
     if args.format == "json":
         print(
             json.dumps(

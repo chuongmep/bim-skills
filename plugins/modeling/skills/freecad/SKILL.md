@@ -1,6 +1,8 @@
 ---
 name: freecad
-description: Models buildings in FreeCAD with the BIM workbench (formerly Arch) - units and document set-up, site/building/level structure, parametric walls, structures, windows and doors, spaces, NativeIFC (editing an IFC file directly) versus the classic FreeCAD document, TechDraw drawings, IFC import/export settings, and automation with the Python console, macros and headless freecadcmd. Use when the user models or documents a building in FreeCAD, chooses between NativeIFC and the classic workflow, exports FreeCAD to IFC, or scripts FreeCAD. Not for Blender-based IFC authoring (bonsai-blenderbim) or IFC checks after export (data and coordination plugins).
+description: "Models buildings in FreeCAD with the BIM workbench (formerly Arch) - units and document set-up, site/building/level structure, parametric walls, structures, windows and doors, spaces, NativeIFC (editing an IFC file directly) versus the classic FreeCAD document, TechDraw drawings, IFC import/export settings, and automation with the Python console, macros and headless freecadcmd. Use when the user models or documents a building in FreeCAD, chooses between NativeIFC and the classic workflow, exports FreeCAD to IFC, or scripts FreeCAD. Not for Blender-based IFC authoring (bonsai-blenderbim) or IFC checks after export (model-health-check, ids-validation)."
+license: MIT
+compatibility: "Needs FreeCAD with the BIM workbench."
 ---
 
 # FreeCAD (BIM workbench)
@@ -34,7 +36,6 @@ between releases - **check your FreeCAD version** and its wiki page before relyi
 * Keep objects parametric: edit the base sketch or properties, not a converted mesh.
 * Set the **IFC type** and **IFC properties** on every object; the export uses them.
 * Use **materials and multi-materials** from the BIM material tools, not only colours.
-* Avoid Part booleans on BIM objects: use *Add/Remove* so the result stays a wall or slab.
 
 ## NativeIFC or classic document
 
@@ -44,9 +45,7 @@ between releases - **check your FreeCAD version** and its wiki page before relyi
 | Best for | editing an IFC received from others, round-tripping without loss | new design with full parametric history |
 | Watch | not every FreeCAD tool writes back to IFC; save often and diff | export mapping decides what IFC gets |
 
-Choose one per file and say which in the project notes. Do not import an IFC into a
-classic document, edit it, and re-export it as if it were the original: GUIDs and data
-can be lost.
+Choose one per file and say which in the project notes.
 
 ## Drawings (TechDraw)
 
@@ -62,7 +61,7 @@ can be lost.
    parametric model. Names and defaults vary - check your version.
 2. Export the **Site/Building** object, not loose objects, so the spatial structure
    comes through.
-3. Re-open the IFC in a viewer and check it with the data and coordination plugins.
+3. Re-open the IFC in a viewer and check it with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
 
 ## Automation
 
@@ -73,15 +72,28 @@ can be lost.
   for batch IFC export or conversion. GUI-only modules (TechDraw page export, view
   providers) may not work headless.
 * Pattern: open document, `doc.recompute()`, then call the IFC exporter on the Site
-  object. A ready script for FreeCAD 1.0 (`importers.exportIFC`) is in
-  [templates/export_ifc.py](templates/export_ifc.py): copy it and run
-  `FC_IN=house.FCStd FC_OUT=house.ifc freecadcmd export_ifc.py`. Older releases used the
+  object. A ready script written for FreeCAD 1.0 (`importers.exportIFC`; untested on 1.1,
+  released March 2026) is in [assets/export_ifc.py](assets/export_ifc.py): copy it
+  and run `FC_IN=house.FCStd FC_OUT=house.ifc freecadcmd export_ifc.py` (Windows forms
+  are in the file). Older releases used the
   module `exportIFC`.
 
 ## Units
 
 * FreeCAD stores lengths in mm internally whatever the unit schema shows; Python scripts
   get mm values (or `Quantity` objects), so convert explicitly. Unit checks: `cad-interop`.
+
+## Pitfalls
+
+* **Edit and re-export an imported IFC:** importing into a classic document and exporting
+  again loses GUIDs and data; open received files as NativeIFC.
+* **Part booleans:** a Part cut or fusion turns a wall into a plain shape that exports as
+  a proxy; use BIM *Add/Remove* so it stays a wall or slab.
+* **Loose objects:** objects outside a Level, or an export of loose objects, lose the
+  spatial structure; place everything in a Level and export the Site or Building.
+* **Windows without a host** do not cut the wall; set *Hosts*.
+* **Headless and version drift:** `freecadcmd` cannot run GUI-only modules, and the IFC
+  exporter module moved between releases; check both for your version.
 
 ## Resources
 

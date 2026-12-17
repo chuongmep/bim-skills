@@ -1,6 +1,7 @@
 ---
 name: video-production
-description: Plans and makes marketing and explainer videos - brief (goal, audience, platform, length, aspect ratio), script and storyboard, shot list, recording (screen capture for software demos, B-roll, interviews, audio first), editing (hook, value, call to action, pacing, captions burnt-in or SRT, licensed music, brand intro and outro), export settings per platform, thumbnails, accessibility, and AI tools with disclosure and rights checks. Use when the user plans, scripts, records, edits or exports a promo, demo, tutorial, testimonial or social video. Not for videos built from code or data (programmatic-video), AI voice and subtitles in depth (ai-voice-audio), or architectural flythroughs (render-engines).
+description: "Plans and makes marketing and explainer videos - brief (goal, audience, platform, length, aspect ratio), script and storyboard, shot list, recording (screen capture for software demos, B-roll, interviews, audio first), editing (hook, value, call to action, pacing, captions burnt-in or SRT, licensed music, brand intro and outro), export settings per platform, thumbnails, accessibility, and AI tools with disclosure and rights checks. Use when the user plans, scripts, records, edits or exports a promo, demo, tutorial, testimonial or social video. Not for videos built from code or data (programmatic-video), AI voice and subtitles in depth (ai-voice-audio), or architectural flythroughs (render-engines)."
+license: MIT
 ---
 
 # Video production
@@ -93,6 +94,17 @@ no rapid flashing; sufficient text contrast and on-screen time; transcript on th
 * Releases signed by everyone recognisable on camera; permission to film on site; client
   approval for their projects, logos and staff.
 * AEC/BIM: model flythroughs and walkthroughs come from `render-engines`; edit them here.
+
+## Pitfalls
+
+* **Bad sound.** Viewers forgive average picture, not bad audio; use a close mic and
+  record room tone.
+* **No captions.** Many watch muted; captions and on-screen text carry the message.
+* **Variable frame rate or upscaling.** Keep the recorded frame rate constant and export
+  at native resolution or lower.
+* **Unlicensed music and AI footage.** Check commercial-use terms and keep them on file.
+* **No releases.** Everyone recognisable on camera signs a release; filming on site and
+  client projects need permission.
 
 ## Resources
 

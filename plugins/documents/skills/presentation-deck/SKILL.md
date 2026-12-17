@@ -1,6 +1,8 @@
 ---
 name: presentation-deck
-description: Plans and builds PowerPoint presentations (.pptx) on an organisation's own template - status and progress reports, proposals and pitches, recommendations for a decision, training and reviews - starting from the company or client template and brand guide, with one message per slide, consistent layouts, charts and tables that read at a glance, and a visual check before handover. Use when the user asks for slides, a deck, a presentation or a PowerPoint, especially for a company, client, board or tender. Not for Word documents (document-writer).
+description: "Plans and builds PowerPoint presentations (.pptx) on an organisation's own template - status and progress reports, proposals and pitches, recommendations for a decision, training and reviews - starting from the company or client template and brand guide, with one message per slide, consistent layouts, charts and tables that read at a glance, and a visual check before handover. Use when the user asks for slides, a deck, a presentation or a PowerPoint, especially for a company, client, board or tender. Not for Word documents (document-writer)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Presentation deck
@@ -9,7 +11,7 @@ description: Plans and builds PowerPoint presentations (.pptx) on an organisatio
 
 If the deck is for an organisation, a client or a tender, it must look like that
 organisation's decks. **Ask in one message** (full list in
-[templates/brand-intake.md](templates/brand-intake.md)):
+[assets/brand-intake.md](assets/brand-intake.md)):
 
 1. The PowerPoint template (`.potx`/`.pptx`), or a recent approved deck.
 2. The brand guide, if the template does not cover it: colours, fonts, logo rules,
@@ -34,8 +36,7 @@ uv run scripts/template_inspect.py template.potx                 # size, theme f
 uv run scripts/template_inspect.py template.potx --convert base.pptx
 ```
 
-Map every planned slide to a layout name and placeholder indices. python-pptx cannot
-open a `.potx` file, which is why `--convert` exists.
+Map every planned slide to a layout name and placeholder indices.
 
 ## Step 2: storyline first
 
@@ -76,7 +77,8 @@ Content rules:
 ## Step 4: check and hand over
 
 1. Run the check (exit 1 = findings): layouts not in the template, empty placeholders,
-   fonts outside the theme, sample slides left over, and text that probably overflows
+   fonts outside the theme (with `--template`, the template's theme, and a deck theme
+   whose fonts differ from it), sample slides left over, and text that probably overflows
    (a rough estimate, so confirm it on the rendered slide).
 
    ```bash
@@ -94,6 +96,18 @@ Content rules:
    Check that the logo and footer come from the master.
 3. Check that the numbers match their sources, and that dates and names are right.
 4. Hand over the file path, the template used, and the open points to confirm.
+
+## Pitfalls
+
+* python-pptx cannot open a `.potx`; run `--convert` first and build on `base.pptx`.
+* Text boxes added on top of a layout instead of its placeholders escape the theme fonts
+  and the layout grid; fill placeholders by `placeholder_format.idx`.
+* LibreOffice substitutes fonts that are not installed, so overflow in the rendered
+  images may differ from PowerPoint; install the template fonts or confirm in PowerPoint.
+* Charts pasted as pictures cannot be updated or checked; use native charts with their
+  data.
+* A logo or footer placed on each slide instead of coming from the master drifts in
+  position and size.
 
 ## Resources
 

@@ -1,6 +1,6 @@
 ---
-description: Summarise an IFC model - schema, units, storeys, element counts, property sets and obvious export problems
-argument-hint: <path/to/model.ifc>
+description: "Summarise an IFC model - schema, units, storeys, element counts, property sets and obvious export problems"
+argument-hint: "<path/to/model.ifc>"
 ---
 
 Summarise the IFC model at `$ARGUMENTS` using the `ifc` skill.

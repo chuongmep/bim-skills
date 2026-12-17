@@ -1,6 +1,7 @@
 ---
 name: ai-security
-description: Secures the use of AI tools and AI agents in an organisation - inventory of approved tools and shadow AI, the firm's data classification table (public, internal, confidential, restricted) and what each class may go into, vendor and tenant settings review, identity and access for AI tools, prompt injection and untrusted content, permissions and sandboxing for agents, MCP servers and plugins, secrets and API keys, logging and monitoring, output review, and AI incident response. Use when the user approves an AI tool for staff, sets AI security rules, reviews an AI vendor, deploys MCP servers or agents with access to files, email or models, or investigates an AI-related incident. Not for scanning files or cloned repositories for injected instructions (prompt-injection-scan), choosing AI use cases (ai-in-aec), designing an agent's tools (llm-bim-agents) or general backup and ransomware controls (backup-security).
+description: "Secures the use of AI tools and AI agents in an organisation - inventory of approved tools and shadow AI, the firm's data classification table (public, internal, confidential, restricted) and what each class may go into, vendor and tenant settings review, identity and access for AI tools, prompt injection and untrusted content, permissions and sandboxing for agents, MCP servers and plugins, secrets and API keys, logging and monitoring, output review, and AI incident response. Use when the user approves an AI tool for staff, sets AI security rules, reviews an AI vendor, deploys MCP servers or agents with access to files, email or models, or investigates an AI-related incident. Not for scanning files or cloned repositories for injected instructions (prompt-injection-scan), choosing AI use cases (ai-in-aec), designing an agent's tools (llm-bim-agents) or general backup and ransomware controls (backup-security)."
+license: MIT
 ---
 
 # AI security
@@ -9,7 +10,7 @@ description: Secures the use of AI tools and AI agents in an organisation - inve
 
 * Inventory: tool, owner, users, data it can see, where data is stored, plan or tier,
   integrations (mail, drive, CDE, Revit, code repositories), review date. Copy
-  [templates/ai-tool-register.csv](templates/ai-tool-register.csv).
+  [assets/ai-tool-register.csv](assets/ai-tool-register.csv).
 * Find shadow AI: browser extensions, personal accounts, meeting bots, unapproved
   plugins. Offer an approved alternative before blocking.
 * Approval path: request → security and data review → pilot → approved list, with a
@@ -52,11 +53,17 @@ services entirely.
 | MCP server changes its tools after approval | Pin the package version or commit, record a hash of the tool list, re-review on update |
 | Remote MCP servers over OAuth | Smallest scopes, per-user tokens, no shared admin tokens; revoke on leaving |
 | Secrets exposure | Keys in a secret store, never in prompts, repos or config shared with the agent |
+| Goal hijack and memory poisoning (persistent agent memory, project knowledge or instruction files the agent writes and later reloads) | Review memory and knowledge files before reuse; scan them with `prompt-injection-scan`; keep them out of shared folders the agent can write to |
+| Agent-to-agent calls (subagents, other teams' agents, A2A or MCP agents) | Treat another agent's output as untrusted data, like a web page; the calling agent keeps its own confirmation rules |
 | Data leaving | Allow-list of hosts; no uploads of restricted data |
 
 Run new agents in a sandbox or on test data first; see `llm-bim-agents` for BIM tool
-design. Map these controls to the OWASP Top 10 for LLM Applications (2025 edition at the
-time of writing; check for a newer one), which clients and auditors ask about. To scan
+design. Map these controls to the OWASP Top 10 for LLM Applications 2026 and the OWASP Top
+10 for Agentic Applications 2026 (published 2025-12-09; ASI01 Agent Goal Hijack onwards),
+which clients and auditors ask about; the agentic list is the one that maps to this
+section (Last verified: 2026-12,
+https://genai.owasp.org/2025/12/09/owasp-top-10-for-agentic-applications-for-2026/).
+Management-system frameworks (ISO/IEC 42001, NIST AI RMF) are mapped in `it-governance`. To scan
 files for hidden instructions before an agent reads them, see `prompt-injection-scan`.
 
 ## 5. Logs and review
@@ -72,5 +79,20 @@ Examples: confidential data pasted into a public tool, an agent deleting or send
 data, a malicious plugin, leaked API key. Steps: contain (revoke key, disable account
 or connector), assess what data and who is affected, ask the vendor for deletion where
 possible, notify per policy, contract and law, fix the control, record the lesson. The
-general incident process and the legal notification deadlines (GDPR, Vietnam, NIS2) are
-in `backup-security`.
+general incident process and the legal notification deadlines (for example GDPR and NIS2)
+are in `backup-security`.
+
+## Pitfalls
+
+* **A second classification scheme.** Other policies point to section 2; two tables
+  diverge and staff follow the looser one.
+* **Approving an MCP server once.** Servers can change their tools after approval; pin
+  the version, record a hash of the tool list and re-review on update.
+* **Unread tool descriptions.** Hidden instructions sit in tool descriptions (tool
+  poisoning); read every one before approval.
+* **Trusted agent memory.** Memory and knowledge files the agent wrote itself can carry
+  injected goals; review and scan them (`prompt-injection-scan`) before reuse.
+* **Blocking shadow AI without an alternative.** Use moves to personal devices; offer an
+  approved tool first.
+* **Table over contract.** The client contract overrides the class table; some projects
+  forbid external AI services entirely.

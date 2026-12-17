@@ -1,0 +1,48 @@
+{
+  "skill": "sqlite-bim",
+  "should_trigger": [
+    "Turn these IFC models into a SQLite database",
+    "SQL query: how many walls per storey across arch, str and mep models?",
+    "Export the IFC to CSV tables for Power BI",
+    "Property completeness of FireRating by class, in SQL",
+    "Compare two model versions in SQL with ATTACH",
+    "Run ifc_to_sqlite.py on three models into project.sqlite",
+    "Build a dataset from our IFC files for pandas and Databricks",
+    "Distribution of FireRating values across the model, as a table",
+    "Sum NetVolume by type from the quantities table"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "How many doors are in this one IFC? Quick count",
+      "better": "ifc"
+    },
+    {
+      "query": "Chart element counts by storey as a PNG with seaborn",
+      "better": "bim-data-analysis"
+    },
+    {
+      "query": "Run IDS checks on the model",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Review property and placement changes in the revised model",
+      "better": "model-diff"
+    },
+    {
+      "query": "Nightly ETL of 200 models into Unity Catalog",
+      "better": "databricks-bim"
+    },
+    {
+      "query": "Design DAX measures for completeness in Power BI",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Check the model's names against the BEP rules",
+      "better": "naming-convention-check"
+    },
+    {
+      "query": "Write SQL for our Primavera P6 database",
+      "better": "primavera-p6"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 ---
 name: computational-design
-description: Plans computational design studies for AEC - framing the design problem as parameters, rules and metrics, parametric massing and facade panelisation, design-space exploration and optimisation (Galapagos and multi-objective solvers), rationalisation for fabrication (panel types, planarity, curvature), and recording options so the chosen design can be traced and handed to BIM. Use when the user wants to explore design options, optimise a massing or facade, rationalise a free-form surface, or set up a parametric study. Not for Grasshopper wiring and data trees (grasshopper), RhinoCommon code (rhino-api) or pushing results into Revit (rhino-inside-revit).
+description: "Plans computational design studies for AEC - framing the design problem as parameters, rules and metrics, parametric massing and facade panelisation, design-space exploration and optimisation (Galapagos and multi-objective solvers), rationalisation for fabrication (panel types, planarity, curvature), and recording options so the chosen design can be traced and handed to BIM. Use when the user wants to explore design options, optimise a massing or facade, rationalise a free-form surface, or set up a parametric study. Not for Grasshopper wiring and data trees (grasshopper), RhinoCommon code (rhino-api) or pushing results into Revit (rhino-inside-revit)."
+license: MIT
 ---
 
 # Computational design
@@ -25,10 +26,13 @@ values. Agree the weighting with the user. Do not invent it.
 
 * Use one Grasshopper definition laid out as inputs → geometry → analysis → metrics →
   output, following the `grasshopper` skill.
-* Check the constraints first, and mark failing options rather than dropping them in
-  silence.
 * Keep the analysis simple enough for hundreds of runs: a coarse mesh and grid for
   daylight, area takeoffs instead of full detail.
+* Daylight and energy: Ladybug Tools in Grasshopper (Honeybee-Radiance for daylight,
+  Honeybee-Energy with EnergyPlus/OpenStudio for energy). Run the sweep at low fidelity
+  (coarse grid, few ambient bounces, simplified zoning), then re-run the top 3 options at
+  full fidelity and report the difference; if the ranking changes, the coarse metric is
+  not good enough.
 
 ## 3. Explore and optimise
 
@@ -52,7 +56,6 @@ Check each plug-in's Rhino version and licence on its download page before a pro
   reference, in CSV or Excel, or in Speckle (one commit per option).
 * Present the trade-offs with a scatter or parallel-coordinates plot. The "best" option
   is the user's decision.
-* Use a fixed random seed so the results can be reproduced.
 
 ## 4. Rationalise for delivery
 
@@ -60,8 +63,9 @@ For facades and free-form surfaces:
 
 * **Panelisation:** count the unique panel types. Two panels are the same type when
   their sorted edge lengths and both diagonals match within the fabrication tolerance
-  (for example ±2 mm); compare in a fixed order so mirrored panels are counted as the
-  manufacturer counts them. Report the count with a histogram of the deviations.
+  (for example ±2 mm). Sorted lengths merge a panel and its mirror image into one type;
+  keep handed (mirrored) panels as separate types only if the fabricator counts them
+  separately. Report the count with a histogram of the deviations.
 * **Planarity:** for a quad, measure the distance between the two diagonals (shortest
   line between them), or the distance of the fourth corner from the plane through the
   other three; report both the value and the panel size. In Grasshopper: *Plane Fit* of
@@ -79,6 +83,19 @@ For facades and free-form surfaces:
 * Write a short study report with the `document-writer` skill, or a deck with
   `presentation-deck`. Include the question, the method, the options and metrics, and
   the recommendation.
+
+## Pitfalls
+
+* Options that fail a hard constraint, dropped in silence, hide where the feasible region
+  ends: check the constraints first and mark failing options instead.
+* A Galapagos penalty that is too small lets an infeasible option win: check the winner
+  against every hard constraint before presenting it.
+* A coarse-fidelity sweep can rank options wrongly: re-run the top 3 at full fidelity and
+  compare the ranking (§2).
+* Reducing a multi-objective run to one "best" option hides the trade-off: show the Pareto
+  front and let the user choose (§3).
+* A run without a fixed random seed cannot be reproduced: set it, and record it with the
+  parameters.
 
 ## Resources
 

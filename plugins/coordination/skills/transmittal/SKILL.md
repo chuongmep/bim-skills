@@ -1,6 +1,8 @@
 ---
 name: transmittal
-description: Issues project information with a transmittal - transmittal content (number, from and to, date, purpose of issue, ISO 19650 status and suitability codes, revisions), document register with revision and suitability, issue checks before sending (file names, revisions, sheet versus register match, PDF, DWG and IFC sets, file integrity, superseded files removed), distribution matrix, CDE-based issue versus email or file share, acknowledgement and record keeping, and revision cloud and revision schedule consistency. Use when the user prepares a drawing or model issue, writes a transmittal or document register, checks an issue set before sending, or sets up a distribution matrix. Not for defining status codes or naming rules (iso-19650, naming-convention) or CDE setup (cde-administration).
+description: "Issues project information with a transmittal - transmittal content (number, from and to, date, purpose of issue, ISO 19650 status and suitability codes, revisions), document register with revision and suitability, issue checks before sending (file names, revisions, sheet versus register match, PDF, DWG and IFC sets, file integrity, superseded files removed), distribution matrix, CDE-based issue versus email or file share, acknowledgement and record keeping, and revision cloud and revision schedule consistency. Use when the user prepares a drawing or model issue, writes a transmittal or document register, checks an issue set before sending, or sets up a distribution matrix. Not for defining status codes or naming rules (iso-19650, naming-convention) or CDE setup (cde-administration)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Transmittal
@@ -23,7 +25,7 @@ revision. It is the evidence when someone later says "we never received that".
 | Acknowledgement | Requested by date |
 
 Document numbers follow the project naming standard (`naming-convention`); do not
-invent fields on the transmittal. Start from [templates/transmittal.md](templates/transmittal.md).
+invent fields on the transmittal. Start from [assets/transmittal.md](assets/transmittal.md).
 
 ## 2. Document register
 
@@ -34,7 +36,7 @@ One register per project (or per package), updated with every issue:
 
 Columns per issue (date across, revision in the cell) show the history at a glance.
 Build it with `spreadsheet-builder` or export from the CDE. The minimal CSV form the
-check script reads is [templates/document-register.csv](templates/document-register.csv)
+check script reads is [assets/document-register.csv](assets/document-register.csv)
 (`document_number`, `revision`, optional `format` such as `pdf;dwg`).
 
 ## 3. Issue checks before sending
@@ -46,8 +48,11 @@ uv run scripts/check_issue_set.py issue-folder/ document-register.csv
 ```
 
 It reports register lines without a file, files not on the register, two revisions of
-one document, a file-name revision that differs from the register, and missing formats
-(exit 0 match, 1 problems, 2 bad input). The rest of the list is manual.
+one document, a file-name revision that differs from the register, missing formats,
+empty (0-byte) files, Windows copies (`name (1).pdf`), and register lines with
+suitability `S0` or, with `--allowed-status S1 S2 ...`, codes outside the project list
+(exit 0 match, 1 problems, 2 bad input). The rest of the list is manual (whether a
+non-empty PDF is blank or cropped still needs a look).
 
 - [ ] File names match the naming convention (`naming-convention-check`)
 - [ ] Revision and suitability in the file name / metadata = title block = register
@@ -88,8 +93,16 @@ link, not loose attachments.
 * Note issues returned with comments and link them to the next revision.
 * Write the cover note or issue report with `document-writer` when it is more than a line.
 
-## 7. Revision consistency
+## Pitfalls
 
-Revision letter/number scheme, cloud style and revision description wording come from
-the project standard. A cloud without a schedule entry, or a schedule entry without a
-visible change, is the most common issue error; check both before every issue.
+* A revision cloud without a schedule entry, or a schedule entry without a visible
+  change, is the most common issue error. Check both on every sheet; the scheme, cloud
+  style and description wording come from the project standard.
+* Two revisions of one document in the issue folder: the recipient builds from the wrong
+  one. Remove superseded files; `check_issue_set.py` flags them.
+* `S0` (work in progress) on a register line issued for construction: S0 is never
+  issued. Fix the code or the purpose of issue.
+* `check_issue_set.py` cannot see a blank or cropped PDF or an unbound DWG xref. Open a
+  sample of every format before sending.
+* Loose email attachments multiply copies and lose the audit trail. Send the
+  transmittal PDF with a CDE link instead.

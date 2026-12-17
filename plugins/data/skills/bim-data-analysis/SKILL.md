@@ -1,6 +1,8 @@
 ---
 name: bim-data-analysis
-description: Analyses BIM data in Python with Polars dataframes and charts it with Matplotlib and Seaborn - element counts by class and storey, property completeness heatmaps, quantity summaries, clash and issue trends, and version-to-version change by GlobalId - from the SQLite, CSV or Parquet tables that sqlite-bim exports, writing PNG, SVG or PDF charts for reports. Use when the user mentions Polars, pandas, dataframe, notebook, Jupyter, matplotlib, seaborn, plot, chart or graph of IFC, model, clash or issue data. Not for SQL-only answers (sqlite-bim), Power BI reports (powerbi-bim) or many projects on a cluster (databricks-bim).
+description: "Analyses BIM data in Python with Polars dataframes and charts it with Matplotlib and Seaborn - element counts by class and storey, property completeness heatmaps and added/removed elements by GlobalId as ready charts, plus Polars patterns for quantity summaries and clash and issue trends - from the SQLite, CSV or Parquet tables that sqlite-bim exports, writing PNG, SVG or PDF charts for reports. Use when the user mentions Polars, pandas, dataframe, notebook, Jupyter, matplotlib, seaborn, plot, chart or graph of IFC, model, clash or issue data. Not for SQL-only answers (sqlite-bim), reviewing what changed in a revised model (model-diff), Power BI reports (powerbi-bim) or many projects on a cluster (databricks-bim)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # BIM data analysis with Polars, Matplotlib and Seaborn
@@ -71,33 +73,31 @@ Every chart states the unit on the axis, the source files and the export date. U
 Seaborn for statistical charts from a dataframe and plain Matplotlib for full control of
 the layout (report pages, fixed sizes, many panels).
 
-## 4. Pitfalls
-
-* Seaborn 0.13 does not accept a Polars DataFrame (`TypeError: Data source must be a
-  DataFrame or Mapping`). Convert with `.to_pandas()`, which needs `pandas` and
-  `pyarrow` installed.
-* `properties.value` is text and mixes types. Use `num` for numbers and booleans, or cast
-  with `strict=False` and count the nulls the cast produced.
-* An empty string is not a value. Treat `null` and `""` (after `str.strip_chars()`) as
-  missing in completeness counts.
-* A table with no rows (models without `Qto_*` sets) loads with Null-typed columns, and
-  joins on it fail with `SchemaError`. Pass `schema_overrides` to `pl.read_database`.
-* Summing a null column in a pivot gives `0`, not null. Check `filled` counts before you
-  report 0 % as a fact.
-* `quantities.value` is already SI (see `sqlite-bim`); filter on `unit` before summing.
-  Never cube `models.length_unit_m` to convert volumes: Revit exports mm lengths with m3.
-* Polars `DataFrame.pivot` is marked unstable in the Polars docs. Pin the Polars
-  version in notebooks that other people rerun.
-* Scripts and servers have no display: call `matplotlib.use("Agg")` before `pyplot`, and save
-  with `bbox_inches="tight"` so long IFC class names are not cut off.
-* Report counts with their denominator ("3 of 4 walls, 75 %"), as in `sqlite-bim`.
-
-## 5. Verify
+## 4. Verify
 
 * Cross-check one number per chart with SQL in `sqlite-bim` (for example the wall count
   per storey).
 * Open the image and check that labels are readable and that no category is missing.
 * Keep the command or notebook, the model file names and their revisions with the chart.
+* Report counts with their denominator ("3 of 4 walls, 75 %"), as in `sqlite-bim`.
+
+## Pitfalls
+
+* Seaborn 0.13 does not accept a Polars DataFrame (`TypeError: Data source must be a
+  DataFrame or Mapping`). Convert the small result with `.to_pandas()`, which needs
+  `pandas` and `pyarrow`.
+* `properties.value` is text and mixes types. Use `num` for numbers and booleans, or cast
+  with `strict=False` and count the nulls the cast produced.
+* Missing is `null` *and* `""` (after `str.strip_chars()`), and summing a null column in a
+  pivot gives `0`, not null. Check `filled` counts before reporting 0 % as a fact.
+* A table with no rows (models without `Qto_*` sets) loads with Null-typed columns and
+  joins on it fail with `SchemaError`. Pass `schema_overrides` to `pl.read_database`.
+* `quantities.value` is already SI (see `sqlite-bim`); filter on `unit` before summing.
+  Never cube `models.length_unit_m`: Revit exports mm lengths with m3 volumes.
+* Polars `DataFrame.pivot` is marked unstable in the Polars docs: pin the Polars version
+  in notebooks other people rerun.
+* Scripts and servers have no display: call `matplotlib.use("Agg")` before `pyplot`, and
+  save with `bbox_inches="tight"` so long IFC class names are not cut off.
 
 ## Resources
 

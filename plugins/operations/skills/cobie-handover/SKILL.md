@@ -1,6 +1,8 @@
 ---
 name: cobie-handover
-description: Prepares COBie (Construction Operations Building information exchange) asset data for handover to facilities management - extracting COBie 2.4 Contact, Facility, Floor, Space, Zone, Type, Component and System worksheets from IFC into Excel or CSV, finding missing values, duplicate names and unreadable durations, and mapping IFC property sets to COBie fields. Use when the user mentions COBie, FM handover in COBie format, O&M data, or AIM (asset information model) population as COBie. Not for an asset register in the client's own format or the definition of which assets are maintainable (see fm-asset-data), nor for a space inventory with area checks (see space-management).
+description: "Prepares COBie (Construction Operations Building information exchange) asset data for handover to facilities management - extracting COBie 2.4 Contact, Facility, Floor, Space, Zone, Type, Component, System and Attribute worksheets from IFC into Excel or CSV, finding missing values, duplicate names and unreadable durations, and mapping IFC property sets to COBie fields. Use when the user mentions COBie, FM handover in COBie format, O&M data, or AIM (asset information model) population as COBie. Not for an asset register in the client's own format or the definition of which assets are maintainable (see fm-asset-data), nor for a space inventory with area checks (see space-management)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # COBie handover
@@ -19,9 +21,15 @@ uv run scripts/cobie_extract.py model.ifc -o cobie.xlsx --component-classes IfcF
 ```
 
 The workbook has the COBie 2.4 sheets Contact, Facility, Floor, Space, Zone, Type,
-Component and System (columns in NBIMS-US V3 order) plus a `Gaps` sheet: empty required
-values, duplicate names per sheet, guarantors that are not e-mails and durations that
-could not be read. Exit code 1 means there are gaps, 2 that the IFC could not be read.
+Component, System and Attribute (columns in NBIMS-US V3 order; Attribute lists the
+single-value properties of floors, spaces, types and components) plus a `Gaps` sheet:
+empty required values (including space areas and AssetType), duplicate names per sheet,
+guarantors that are not e-mails and durations that could not be read. **Not produced:**
+Document, Spare, Resource, Job, Impact, Assembly, Connection, Coordinate and Issue; most
+clients require at least Document, so add it in the FM platform or by hand. Areas and
+heights come from any quantity set (Qto_* first, then IFC2X3 `BaseQuantities`). AssetType
+is never defaulted: furniture types are Movable, other types without
+`COBie_Asset.AssetType` are listed as gaps. Exit code 1 means there are gaps, 2 that the IFC could not be read.
 It is a **review tool, not a certified export**: final COBie must pass the client's
 checker (for example the COBie QC reporter or the platform the client uses). Fill the
 Contact sheet (company, phone) and the Type columns from `Shape` onwards by hand or in the
@@ -68,17 +76,16 @@ list and pass it with `--component-classes`.
    `Pset_ServiceLife.ServiceLifeDuration` as ISO 8601 durations (`P5Y`), not "5 years".
 4. **No manufacturer/serial**: these arrive late from the contractor. Agree a template
    (the `Type` and `Component` sheets of this output work) and merge it back with
-   `ifc_bulk_edit.py` or in the authoring tool, not by editing the spreadsheet only. The
-   model and COBie must agree.
+   `ifc_bulk_edit.py` or in the authoring tool.
 
-## Rules
+## Pitfalls
 
-* COBie dates are ISO 8601; `CreatedBy` and every guarantor must be an e-mail that
-  appears on the Contact sheet. The script lists them there; complete company and phone.
-* Names must be unique within a sheet. Duplicate type names are the most common
-  rejection reason; the `Gaps` sheet lists them.
-* Use "n/a" only where the client's COBie responsibility matrix allows it. Never fill
-  blanks with placeholders just to pass a checker.
-* For UK projects, follow the client's AIR and BS EN ISO 19650-3 for the operational
-  phase. COBie 2.4 is the version in use; check whether the client requires the US NBIMS
-  or UK variant.
+* Duplicate names within a sheet are the most common rejection, duplicate type names
+  above all: clear the `Gaps` sheet first.
+* `CreatedBy` and every guarantor must be an e-mail on the Contact sheet, and dates ISO
+  8601; the script lists the e-mails there, but company and phone are yours to complete.
+* "n/a" or placeholders that pass a checker but break the CMMS import: use "n/a" only where
+  the client's COBie responsibility matrix allows it.
+* Fixing values in the spreadsheet only makes the model and COBie disagree at the next
+  export: merge them back into the model.
+* COBie 2.4 has a US (NBIMS) and a UK variant: check which one the client's AIR requires.

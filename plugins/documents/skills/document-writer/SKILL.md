@@ -1,6 +1,8 @@
 ---
 name: document-writer
-description: Plans, writes and checks Word documents (.docx) on an organisation's own template - reports, proposals, procedures and SOPs, policies and manuals, memos and specifications - with document control, consistent styles and headings, plain clear writing, and a final check for styles outside the template, fake headings and leftover placeholders. Use when the user asks to write, draft, restructure or review a document, report, manual, procedure, memo or proposal, especially for a company or client. Not for slides (presentation-deck), meeting minutes (meeting-notes), software and system documentation (technical-writing) or test plans and reports (test-documentation).
+description: "Plans, writes and checks Word documents (.docx) on an organisation's own template - reports, proposals, procedures and SOPs, policies and manuals, memos and specifications - with document control, consistent styles and headings, plain clear writing, and a final check for styles outside the template, fake headings and leftover placeholders. Use when the user asks to write, draft, restructure or review a document, report, manual, procedure, memo or proposal, especially for a company or client. Not for slides (presentation-deck), meeting minutes (meeting-notes), software and system documentation (technical-writing) or test plans and reports (test-documentation)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Document writer
@@ -9,7 +11,7 @@ description: Plans, writes and checks Word documents (.docx) on an organisation'
 
 If the document goes to a client, a team or a management system, it must use that
 organisation's template. **Ask in one message** (full list in
-[templates/document-intake.md](templates/document-intake.md)):
+[assets/document-intake.md](assets/document-intake.md)):
 
 1. The Word template (`.dotx`/`.docx`), or a recent approved document of the same kind.
 2. Document control: number or file name, revision, status, author, reviewer, approver,
@@ -33,8 +35,7 @@ uv run scripts/docx_template.py inspect template.dotx      # styles, page setup,
 uv run scripts/docx_template.py convert template.dotx base.docx
 ```
 
-Map each part of the document to a style by its exact name. python-docx cannot open
-a `.dotx` file, which is why `convert` exists.
+Map each part of the document to a style by its exact name.
 
 ## Step 2: outline, then write
 
@@ -71,7 +72,16 @@ or empty headings, leftover placeholders and an empty Title property. Fix them. 
 4. Hand over the file path, the template used, the assumptions to confirm and the open
    placeholders.
 
-Never accept or reject reviewers' tracked changes without the user's say-so.
+## Pitfalls
+
+* python-docx cannot open a `.dotx`; run `convert` first and build on `base.docx`.
+* python-docx does not update fields: contents, cross-references and page numbers stay
+  stale until they are updated in Word (or LibreOffice).
+* Bold body paragraphs used as headings are missing from the contents and the navigation
+  pane; apply the template's heading styles.
+* Template sample text and empty placeholders left behind; the check flags them, so fix
+  every finding before handover.
+* Accepting or rejecting reviewers' tracked changes without the user's say-so.
 
 ## Resources
 

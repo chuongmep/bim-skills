@@ -1,6 +1,8 @@
 ---
 name: parameter-completeness
-description: Measures information completeness of IFC models against a JSON requirements list (per IFC class - required attributes and Pset properties, optional allowed values and regex patterns), reporting percent filled per class and per field plus a gap list or bim-skills issues JSON. Use when the user asks how complete the data in a model is, to check LOD/LOIN or EIR/AIR property requirements, COBie readiness, or which elements are missing parameters. Not for .ids files (ids-validation, ids-authoring) or naming rules (naming-convention-check).
+description: "Measures information completeness of IFC models against a JSON requirements list (per IFC class - required attributes and Pset properties, optional allowed values and regex patterns), reporting percent filled per class and per field plus a gap list or bim-skills issues JSON. Use when the user asks how complete the data in a model is, to check LOD/LOIN or EIR/AIR property requirements, COBie readiness, or which elements are missing parameters. Not for .ids files (ids-validation, ids-authoring) or naming rules (naming-convention-check)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Parameter completeness
@@ -16,7 +18,7 @@ IDS file, use `ids-validation` instead - IDS is the formal, exchangeable equival
 From this skill folder:
 
 ```bash
-uv run scripts/check_completeness.py model.ifc --requirements templates/requirements.json
+uv run scripts/check_completeness.py model.ifc --requirements assets/requirements.json
 uv run scripts/check_completeness.py model.ifc --requirements req.json --format json -o completeness.json
 uv run scripts/check_completeness.py model.ifc --requirements req.json --format issues -o completeness-issues.json
 uv run scripts/check_completeness.py model.ifc --requirements req.json --min-percent 95   # gate
@@ -29,7 +31,7 @@ checks fails even with `--min-percent`, so a typo cannot pass a QA gate.
 
 ## Requirements file
 
-Start from [templates/requirements.json](templates/requirements.json):
+Start from [assets/requirements.json](assets/requirements.json):
 
 ```json
 {
@@ -41,7 +43,7 @@ Start from [templates/requirements.json](templates/requirements.json):
       "properties": [
         {"pset": "Pset_WallCommon", "name": "FireRating", "allowed": ["REI 60", "REI 120"]},
         {"pset": "Qto_WallBaseQuantities", "name": "NetVolume", "min": 0.01},
-        {"pset": "ePset_Project", "name": "AssetCode", "pattern": "^[A-Z]{2}\\d{4}$"}
+        {"pset": "CPset_Project", "name": "AssetCode", "pattern": "^[A-Z]{2}\\d{4}$"}
       ]
     }
   ]
@@ -55,16 +57,15 @@ Start from [templates/requirements.json](templates/requirements.json):
   on the type counts for every occurrence.
 - Empty strings and `None` count as missing. `allowed` and `pattern` also validate
   the value; `min`/`max` check numbers. Quantities are converted to SI (m, m2, m3, kg)
-  with the file's own unit for their kind before the range check; property values
-  (U-value, thickness in a custom Pset) are compared as stored, so state their unit in
-  the requirement or use an IDS range (`ids-authoring`), where values are SI.
+  with the file's own unit for their kind before the range check.
 
 ## Building requirements from a LOIN table
 
 1. Take the LOIN / property matrix from the EIR or BEP for the current stage.
 2. Map each row to an IFC class and a `Pset_*`/`Qto_*` property. Prefer the standard
    buildingSMART property sets; put project-specific data in one agreed custom set
-   (e.g. `ePset_Project`), never in `Pset_` names you invent.
+   (`CPset_Project` or a project prefix; the rule lives in `ifc`), never in `Pset_` names
+   you invent.
 3. Add `allowed` lists only where values come from a controlled vocabulary.
 4. Run on the latest model and share the per-class table.
 
@@ -74,3 +75,17 @@ Start from [templates/requirements.json](templates/requirements.json):
 - Group gaps by field, not by element: "FireRating missing on 37 of 120 walls,
   mostly on Level 03" is actionable; 37 rows are not.
 - Track the overall % per submission to show progress.
+
+## Pitfalls
+
+- Placeholders such as `-`, `TBC` or `n/a` are not empty, so they count as filled. Add
+  an `allowed` list or a `pattern` to fields where people type placeholders.
+- A value on the type counts for every occurrence: one filled type parameter can lift a
+  field to 100 %. Say so when the BEP wants the value per occurrence.
+- Property values (U-value, thickness in a custom Pset) are compared as stored, not
+  converted like quantities. State their unit in the requirement, or use an IDS range
+  (`ids-authoring`), where values are SI.
+- A class from another schema or with no elements is only reported on stderr; read it
+  before quoting a percentage.
+- IDS validation and this check often flag the same missing property. Pass only one of
+  them to `qaqc-report`.

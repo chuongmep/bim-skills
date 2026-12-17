@@ -1,6 +1,6 @@
 ---
-description: Run a full BIM QA/QC check (health, IDS, naming, completeness) on an IFC model and produce a scored report
-argument-hint: <path/to/model.ifc> [requirements.ids]
+description: "Run a full BIM QA/QC check (health, IDS, naming, completeness) on an IFC model and produce a scored report"
+argument-hint: "<path/to/model.ifc> [requirements.ids]"
 ---
 
 Run the full QA/QC pipeline on: $ARGUMENTS

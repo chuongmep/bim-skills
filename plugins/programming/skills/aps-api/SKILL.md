@@ -1,6 +1,8 @@
 ---
 name: aps-api
-description: Autodesk Platform Services (APS, formerly Forge) programming - OAuth v2 tokens (2-legged, 3-legged with PKCE, Secure Service Accounts), scopes and provisioning in Autodesk Forma / ACC and BIM 360 hubs, Data Management (hubs, projects, folders, items, versions, uploads), OSS buckets with signed S3 upload, Model Derivative (SVF2 translation, manifest, metadata and properties), the Viewer, Forma/ACC APIs (issues, admin, model coordination), the AEC Data Model GraphQL API, Design Automation for Revit and AutoCAD, webhooks and rate limits. Includes aps.py, a dependency-free CLI to get tokens, browse hubs, upload, translate and read properties. Use when the user mentions APS, Forge, developer.api.autodesk.com, ACC or Forma API, BIM 360 API, URN, derivative, SVF2, viewer, Design Automation, or gets 401, 403 or 429 from Autodesk cloud APIs. Not for desktop Revit add-ins (see revit-api) or Navisworks plug-ins (see navisworks-api).
+description: "Autodesk Platform Services (APS, formerly Forge) programming - OAuth v2 tokens (2-legged, 3-legged with PKCE, Secure Service Accounts), scopes and provisioning in Autodesk Forma / ACC and BIM 360 hubs, Data Management (hubs, projects, folders, items, versions, uploads), OSS buckets with signed S3 upload, Model Derivative (SVF2 translation, manifest, metadata and properties), the Viewer, Forma/ACC APIs (issues, admin, model coordination), the AEC Data Model GraphQL API, Design Automation for Revit and AutoCAD, webhooks and rate limits. Includes aps.py, a dependency-free CLI to get tokens, browse hubs, upload, translate and read properties. Use when the user mentions APS, Forge, developer.api.autodesk.com, ACC or Forma API, BIM 360 API, URN, derivative, SVF2, viewer, Design Automation, or gets 401, 403 or 429 from Autodesk cloud APIs. Not for desktop Revit add-ins (see revit-api) or Navisworks plug-ins (see navisworks-api)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Needs an APS app (client ID and secret) and network access to Autodesk Platform Services."
 ---
 
 # APS API
@@ -43,6 +45,11 @@ outside the US: `upload` creates the bucket there and every Model Derivative cal
 same `region` header; an unknown region stops with exit 2. `graphql --var limit=100` sends
 JSON types (a number here); `--vars-json vars.json` for objects. `--help` on any command
 lists its options. Output is a table by default, `--format json` for the raw API response.
+If the bucket already exists, `upload` checks that it belongs to this app and region and
+stops otherwise (bucket keys are global). `translate --force --wait` ignores the previous
+finished manifest until the new job has started. The script covers tokens, browsing, OSS
+upload, Model Derivative, issues and GraphQL; webhooks and uploads into a project folder
+are plain REST calls, shown in the references.
 
 ## Rules
 
@@ -88,6 +95,10 @@ lists its options. Output is a table by default, `--format json` for the raw API
 | Translation `failed` on Revit | Unsupported or cloud-workshared source, linked files not uploaded as references, or a corrupt upload (complete the signed S3 upload) |
 | Viewer shows nothing | Token lacks `viewables:read`, wrong region, or manifest not `success` yet |
 | Upload stuck at 0 bytes | Uploaded to the signed URL but never called *complete upload* |
+
+More per API in the Pitfalls of [references/data-management.md](references/data-management.md),
+[references/forma-acc.md](references/forma-acc.md) and
+[references/design-automation.md](references/design-automation.md).
 
 ## Verify
 

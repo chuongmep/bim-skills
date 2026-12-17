@@ -1,6 +1,7 @@
 ---
 name: cde-administration
-description: Administers common data environment and collaboration platforms - Autodesk Construction Cloud (and legacy BIM 360), Trimble Connect, Bentley ProjectWise and iTwin, SharePoint for documents - project templates, folder structure aligned with ISO 19650 states (WIP, shared, published, archived), roles and permissions, onboarding and offboarding of external users, naming enforcement, audit logs, and archiving and export at project close. Use when the user sets up a project on a CDE, designs permissions, adds or removes partners, audits access, or closes and archives a project. Not for the ISO 19650 process itself (iso-19650) or defining the naming scheme (naming-convention).
+description: "Administers common data environment and collaboration platforms - Autodesk Construction Cloud (and legacy BIM 360), Trimble Connect, Bentley ProjectWise and iTwin, SharePoint for documents - project templates, folder structure aligned with ISO 19650 states (WIP, shared, published, archived), roles and permissions, onboarding and offboarding of external users, naming enforcement, audit logs, and archiving and export at project close. Use when the user sets up a project on a CDE, designs permissions, adds or removes partners, audits access, or closes and archives a project. Not for the ISO 19650 process itself (iso-19650) or defining the naming scheme (naming-convention)."
+license: MIT
 ---
 
 # CDE administration
@@ -26,7 +27,7 @@ Plus `00_ADMIN` (BEP, registers) and incoming/outgoing transmittal folders if ne
 
 | Platform | Native features to use (verify names in your version) |
 |---|---|
-| Autodesk Construction Cloud (Docs) | Folder permission levels from view-only up to Manage, granted by role and company; Naming standards on folders; Reviews with approval workflows to move files to Shared or Published; Transmittals; file attributes for status and revision. BIM 360 is the legacy platform: new projects go on ACC |
+| Autodesk Construction Cloud (Docs) | Folder permission levels from view-only up to Manage, granted by role and company; Naming standards on folders; Reviews with approval workflows to move files to Shared or Published; Transmittals; file attributes for status and revision. BIM 360 Plan and BIM 360 Glue reached end of life on 2026-07-31; migrate remaining BIM 360 projects to ACC and check Autodesk's retired-products page for BIM 360 Docs and Design (Last verified: 2026-12, https://www.autodesk.com/support/account/manage/billing/retired-products) |
 | Bentley ProjectWise | Work areas per project; states and workflows on folders or documents to model WIP → Shared → Published; deliverables management for transmittals; attributes for suitability and revision |
 | SharePoint / Microsoft 365 | One library per state or a status metadata column with views; content approval or a Power Automate approval flow; retention labels for archive; sensitivity labels for confidential projects |
 | Trimble Connect | Folder permissions by group; ToDos and release workflows (check current features) |
@@ -66,6 +67,23 @@ Export activity logs (uploads, downloads, permission changes, deletions) on a sc
 3. Export: files with folder structure and metadata, issues/RFIs/reviews reports, models in native and IFC, audit logs. Verify the export (file counts, open samples).
 4. Store in the firm's archive with retention per contract (`backup-security`).
 5. Remove external users; downgrade or close the project to release licences/storage per the platform's terms.
+
+Copy [assets/project-close-checklist.md](assets/project-close-checklist.md) to record each step and the export check.
+
+## Pitfalls
+
+* **Permissions per person.** Grant by role and company; individual grants are never
+  reviewed and outlive the contract.
+* **Folders only.** Where the platform has native states, approval workflows and
+  attributes, use them; folder names alone do not stop a file skipping a state.
+* **Partners leaving silently.** Partner companies rarely report leavers; set end dates
+  and review access per project each quarter.
+* **Fixing names silently.** Report non-compliant files to the task team; renaming them
+  yourself hides the problem and breaks references.
+* **Short audit log retention.** Export activity logs on a schedule when the platform
+  keeps them for less than the project needs.
+* **Unverified close-out export.** Check file counts and open samples before removing
+  users and closing the project.
 
 ## Resources
 

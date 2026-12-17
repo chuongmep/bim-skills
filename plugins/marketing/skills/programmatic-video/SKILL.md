@@ -1,6 +1,8 @@
 ---
 name: programmatic-video
-description: Makes videos and animated GIFs with code for data-driven or repeatable output - Remotion (React), Motion Canvas (TypeScript), Manim Community (Python), gifenc for fast GIF encoding and ffmpeg for trimming, scaling, H.264 encoding and palette GIFs, with a tool comparison, minimal Remotion and Manim workflows, templating one video per data row from JSON or CSV, rendering at scale, and quality checks. Use when the user wants product-update videos, animated charts, tutorials or social clips generated from data or templates, or needs to convert and encode video from scripts. Not for filmed or hand-edited videos (video-production) or web page animation (web-ui-components).
+description: "Makes videos and animated GIFs with code for data-driven or repeatable output - Remotion (React), Motion Canvas (TypeScript), Manim Community (Python), gifenc for fast GIF encoding and ffmpeg for trimming, scaling, H.264 encoding and palette GIFs, with a tool comparison, minimal Remotion and Manim workflows, templating one video per data row from JSON or CSV, rendering at scale, and quality checks. Use when the user wants product-update videos, animated charts, tutorials or social clips generated from data or templates, or needs to convert and encode video from scripts. Not for filmed or hand-edited videos (video-production) or web page animation (web-ui-components)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Rendering needs Node.js and a Remotion project (npx remotion)."
 ---
 
 # Programmatic video
@@ -99,13 +101,16 @@ ffmpeg -i in.mp4 -vf "fps=12,scale=640:-1:flags=lanczos,split[a][b];[a]palettege
 2. Sheet or CSV → one JSON per row; validate types, text lengths and missing images.
 3. Loop: render each row to `out/<id>.mp4`; log id, status, duration, errors; retry failures.
    [scripts/render_batch.py](scripts/render_batch.py) does steps 2-3 for Remotion (exit 1
-   if any row fails; re-run with only the failed rows):
+   if any row fails; `--only-failed render-log.csv` re-runs only the failed and invalid
+   rows and keeps the other log entries):
 
    ```bash
    uv run scripts/render_batch.py rows.csv --composition Update --required title \
      --max-length title=40 --numeric value --dry-run     # validate, write data/<id>.json
    uv run scripts/render_batch.py rows.csv --composition Update --required title \
      --max-length title=40 --numeric value               # render; log in render-log.csv
+   uv run scripts/render_batch.py rows.csv --composition Update --required title \
+     --max-length title=40 --numeric value --only-failed render-log.csv   # retry failures
    ```
 4. Test the longest and shortest rows first; set max lengths or auto-fit text.
 5. Render samples, review, then the batch. Parallelise per video across cores or machines;
@@ -118,3 +123,16 @@ ffmpeg -i in.mp4 -vf "fps=12,scale=640:-1:flags=lanczos,split[a][b];[a]palettege
 - [ ] Text fits and reads on a phone; spot-checked rows match the source data
 - [ ] Audio levels, captions, and licences for fonts, music and images
 - [ ] GIF size acceptable (lower fps, width or colours); prefer MP4 where allowed
+
+## Pitfalls
+
+* **CSS transitions and timers in Remotion.** Frames render out of order and flicker;
+  animate only from `useCurrentFrame()`.
+* **Remotion licence.** Companies with 4 or more people need a paid Company License;
+  check the current terms before production use.
+* **`-c copy` trims.** Cuts snap to keyframes; re-encode for exact cuts.
+* **Players that refuse the file.** Encode H.264 with `-pix_fmt yuv420p` and an even
+  height (`scale=1280:-2`).
+* **Only typical rows tested.** Render the longest and shortest rows first; text
+  overflow shows there.
+* **gifenc is an encoder only.** It needs RGBA frames from another renderer.

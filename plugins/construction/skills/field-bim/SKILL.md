@@ -1,6 +1,8 @@
 ---
 name: field-bim
-description: Brings BIM to the construction site - choosing field tools (Autodesk Construction Cloud Build, Dalux, Trimble Connect, BIMcollab, Revizto, viewer apps), preparing light field models and sheets, offline use on tablets, setting out from the model with total stations (a script that exports grid intersections and element points from IFC in map coordinates), site issues and inspections linked to model elements, checklists, and getting field data back to the design team as BCF. Use when the user sets up BIM for site teams, prepares models for tablets, plans model-based setting out, or organises site issues and inspections. Not for clash coordination in design (see the coordination plugin), progress measurement (see progress-tracking) or project coordinate setup (see shared-coordinates).
+description: "Brings BIM to the construction site - choosing field tools (Autodesk Construction Cloud Build, Dalux, Trimble Connect, BIMcollab, Revizto, viewer apps), preparing light field models and sheets, offline use on tablets, setting out from the model with total stations (a script that exports grid intersections and element points from IFC in map coordinates), site issues and inspections linked to model elements, checklists, and getting field data back to the design team as BCF. Use when the user sets up BIM for site teams, prepares models for tablets, plans model-based setting out, or organises site issues and inspections. Not for clash coordination in design (see the coordination plugin), progress measurement (see progress-tracking) or project coordinate setup (see shared-coordinates)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Field BIM
@@ -51,14 +53,17 @@ user licences for subcontractors, and data export at the end of the project.
      It writes `id,E,N,Z,desc` in metres: every IfcGrid axis intersection (`A/1`) and,
      with `--class`, each element's placement origin (id = Tag, else Name). Coordinates
      go through the model's IfcMapConversion and map unit, so they are in the survey
-     grid; without one the script warns and writes local coordinates. Most total-station
-     software imports such a CSV after you map the columns.
+     grid; without one the script warns and writes local coordinates. It stops when the
+     map conversion Scale does not match the units (a mm model needs Scale 0.001 on a
+     metre grid; rules in `gis-bim`), and prints the first point in local and map
+     coordinates for a check. Most total-station software imports such a CSV after you
+     map the columns.
    * **From Revit, with the vendor add-ins:** Trimble Field Points (place point families,
      export to the Trimble field software) or Leica Building Link (free Revit add-in that
      creates and exports layout points for Leica iCON build). Menu names and formats
      change by version: unverified, check the vendor documentation.
 3. Before setting out, check two or three exported points against known control or
-   built grid points; a wrong map conversion shifts every point by the same amount.
+   built grid points.
 4. Set out, record the as-set points, and send back the deviations above tolerance.
 
 ## 5. Issues and inspections
@@ -75,6 +80,19 @@ user licences for subcontractors, and data export at the end of the project.
 Short training per role, a single page "how we use the model on site", and a weekly
 check of open issues in the site meeting. The measure of success is decisions made from
 the model on site, not the number of tablets.
+
+## Pitfalls
+
+* The placement origin is the family's insertion point, not always the setting-out point
+  (a column inserted at a corner or at its top, a sleeve at its face): check one element of
+  each family against its drawing, and export dedicated setting-out points where they
+  differ.
+* A wrong map conversion shifts every point by the same amount, so points agree with each
+  other and still miss the site: check against known control points, not between exports.
+* Without an IfcMapConversion `setting_out.py` only warns and writes local coordinates:
+  read stderr before sending the CSV to the surveyor.
+* Tablets keep offline copies until they sync: a superseded sheet stays on site; check the
+  sync and revision in the site meeting.
 
 ## Resources
 

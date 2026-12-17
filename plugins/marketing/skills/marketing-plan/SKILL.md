@@ -1,6 +1,7 @@
 ---
 name: marketing-plan
-description: Builds a practical marketing plan for any organisation, B2B or B2C - audience and positioning, goals and KPIs, channel mix (website, LinkedIn and other social, email, events, PR, partners), content pillars, campaign plan and calendar, budget split, measurement of reach, engagement, leads and conversion with UTM tags, and a review cadence. Use when the user plans marketing for a year, quarter, launch or campaign, chooses channels, sets marketing KPIs or budgets, or reviews what is working. Not for writing the content itself (content-marketing), making videos (video-production) or the plan document layout (document-writer).
+description: "Builds a practical marketing plan for any organisation, B2B or B2C - audience and positioning, goals and KPIs, channel mix (website, LinkedIn and other social, email, events, PR, partners), content pillars, campaign plan and calendar, budget split, measurement of reach, engagement, leads and conversion with UTM tags, and a review cadence. Use when the user plans marketing for a year, quarter, launch or campaign, chooses channels, sets marketing KPIs or budgets, or reviews what is working. Not for writing the content itself (content-marketing), making videos (video-production) or the plan document layout (document-writer)."
+license: MIT
 ---
 
 # Marketing plan
@@ -54,7 +55,7 @@ Few channels done well beat many done thinly; match channel to funnel stage and 
 
 * 3-5 **pillars** (themes the audience cares about, where you have proof), each with formats.
 * **Campaign** = one goal, one audience, one offer, set dates, several channels, one KPI.
-* **Calendar**: copy [templates/content-calendar.csv](templates/content-calendar.csv)
+* **Calendar**: copy [assets/content-calendar.csv](assets/content-calendar.csv)
   (date, channel, pillar, campaign, format, owner, status, link, utm_campaign); build
   the workbook with `spreadsheet-builder`. Mix campaign peaks with always-on content.
 * Plan reuse: one big piece per month repurposed across channels (see `content-marketing`).
@@ -96,3 +97,14 @@ Base amounts on quotes and past spend; do not assume benchmark percentages.
 | Yearly | Positioning, segments, goals; new plan |
 
 Record decisions and owners with `meeting-notes`.
+
+## Pitfalls
+
+* **Targets before baselines.** Measure where you are before setting the number.
+* **Benchmark budget percentages.** Base amounts on quotes and past spend.
+* **Inconsistent UTM values.** `LinkedIn` and `linkedin` are two sources in GA4; keep a
+  naming sheet, lower case, no spaces.
+* **Overwritten lead source.** Store the first UTM values in an "original source" field
+  that never changes, or wins cannot be traced to campaigns.
+* **Too many channels.** A few channels done well beat many done thinly; match them to
+  the team's capacity.

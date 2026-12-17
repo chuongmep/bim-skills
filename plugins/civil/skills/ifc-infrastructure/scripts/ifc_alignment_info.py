@@ -23,6 +23,13 @@ Checks:
                        (distance along or height; the height is checked after
                        CONSTANTGRADIENT, PARABOLICARC and CIRCULARARC segments only)
   length-mismatch      horizontal and vertical layouts differ in length
+  no-alignment         an IFC4X3 file without any IfcAlignment (also warned on stderr)
+
+Information (listed under "info", exit code unchanged):
+
+  not-in-project       an alignment that is neither aggregated to IfcProject (directly or
+                       through a parent alignment) nor referenced in a spatial element
+  no-referents         an alignment without nested IfcReferent (stations, mileposts)
 
 Joints after other segment types (CUBIC, BLOSSCURVE, ...) cannot be checked without the
 full geometry; their count is reported as "unchecked_joints".
@@ -196,7 +203,9 @@ def inspect(path: Path, tol: dict) -> dict:
             "facilities": [],
             "alignments": [],
             "findings": findings,
+            "info": [],
         }
+    info_list: list[dict] = []
     scale = {
         "length": uu.calculate_unit_scale(model, "LENGTHUNIT"),
         "angle": uu.calculate_unit_scale(model, "PLANEANGLEUNIT"),
@@ -210,6 +219,17 @@ def inspect(path: Path, tol: dict) -> dict:
     for al in model.by_type("IfcAlignment"):
         name = al.Name or al.GlobalId
         info = {"name": name, "horizontal": None, "vertical": None, "cant": None}
+        if not in_project(al):
+            info_list.append(
+                {
+                    "rule": "not-in-project",
+                    "detail": f"{name}: not aggregated to IfcProject or referenced by a facility",
+                }
+            )
+        referents = nested(al, "IfcReferent")
+        info["referents"] = len(referents)
+        if not referents:
+            info_list.append({"rule": "no-referents", "detail": f"{name}: no IfcReferent (stationing)"})
         horizontals = nested(al, "IfcAlignmentHorizontal")
         verticals = nested(al, "IfcAlignmentVertical")
         cants = nested(al, "IfcAlignmentCant")
@@ -242,6 +262,8 @@ def inspect(path: Path, tol: dict) -> dict:
                     }
                 )
         alignments.append(info)
+    if not alignments:
+        findings.append({"rule": "no-alignment", "detail": f"{path.name}: no IfcAlignment in the file"})
     return {
         "file": str(path),
         "schema": model.schema_identifier,
@@ -249,7 +271,23 @@ def inspect(path: Path, tol: dict) -> dict:
         "facilities": facilities,
         "alignments": alignments,
         "findings": findings,
+        "info": info_list,
     }
+
+
+def in_project(alignment) -> bool:
+    """Aggregated to IfcProject (possibly through parent alignments) or referenced in space."""
+    current, seen = alignment, set()
+    while current is not None and current.id() not in seen:
+        seen.add(current.id())
+        if any(rel.RelatingStructure for rel in getattr(current, "ReferencedInStructures", None) or []):
+            return True
+        parents = [rel.RelatingObject for rel in getattr(current, "Decomposes", None) or []]
+        parents += [rel.RelatingObject for rel in getattr(current, "Nests", None) or []]
+        if any(p.is_a("IfcProject") for p in parents):
+            return True
+        current = next((p for p in parents if p.is_a("IfcAlignment")), None)
+    return False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -286,6 +324,8 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # unreadable IFC
         print(f"error: cannot read {args.ifc}: {exc}", file=sys.stderr)
         return 2
+    if any(f["rule"] == "no-alignment" for f in r["findings"]):
+        print(f"warning: {args.ifc} has no IfcAlignment: nothing was checked", file=sys.stderr)
     if args.format == "json":
         print(json.dumps(r, indent=2))
     else:
@@ -296,6 +336,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  alignment {a['name']}: H {a['horizontal']}, V {a['vertical']}, cant {a['cant']}")
         for f in r["findings"]:
             print(f"  [{f['rule']}] {f['detail']}")
+        for f in r["info"]:
+            print(f"  info [{f['rule']}] {f['detail']}")
         print(f"{len(r['findings'])} finding(s)")
     return 1 if r["findings"] else 0
 

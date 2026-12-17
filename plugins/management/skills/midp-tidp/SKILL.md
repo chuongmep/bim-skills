@@ -1,6 +1,8 @@
 ---
 name: midp-tidp
-description: Plans and checks ISO 19650 information delivery - task information delivery plans (TIDP) per task team and the master information delivery plan (MIDP) for the delivery team. Includes a CSV template and a script that merges TIDPs into an MIDP and flags invalid container names, missing fields, bad dates, duplicates, unknown, late or circular predecessors, production starts after delivery, missing milestones and late or overdue deliverables. Use when the user asks for a MIDP, TIDP, information delivery plan, deliverables register, document register or drawing register, or wants to know which deliverables are late. Not for issuing or logging a transmittal (see transmittal) or validating container names in detail (see naming-convention).
+description: "Plans and checks ISO 19650 information delivery - task information delivery plans (TIDP) per task team and the master information delivery plan (MIDP) for the delivery team. Includes a CSV template and a script that merges TIDPs into an MIDP and flags invalid container names, missing fields, bad dates, duplicates, unknown, late or circular predecessors, production starts after delivery, missing milestones and late or overdue deliverables. Use when the user asks for a MIDP, TIDP, information delivery plan, deliverables register, document register or drawing register, or wants to know which deliverables are late. Not for issuing or logging a transmittal (see transmittal) or validating container names in detail (see naming-convention)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # MIDP and TIDP
@@ -15,7 +17,7 @@ The MIDP is a living register: update actual dates as containers are shared and 
 
 ## Template
 
-Copy [templates/tidp-template.csv](templates/tidp-template.csv), one file per task team.
+Copy [assets/tidp-template.csv](assets/tidp-template.csv), one file per task team.
 
 | Column | Required | Meaning |
 |---|---|---|
@@ -61,6 +63,24 @@ that column, **late** (planned date passed with no actual date) and **delivered 
 (actual after planned). A CSV that already has a `source_tidp` column (an MIDP written
 by the script) is skipped, so writing `--output` into the TIDP folder is safe.
 
+### Milestones
+
+Give the agreed milestones as a CSV and the script checks the plan against them:
+
+```csv
+stage,date,information_types
+3,2027-03-31,M3;DR
+4,2027-09-30,M3;DR;SP
+```
+
+```bash
+uv run scripts/build_midp.py tidps/ --milestones milestones.csv --format md
+```
+
+It reports milestones with no deliverables, deliverables planned after their milestone
+date, required `information_type` codes with no deliverable at a milestone, and `stage`
+values that are not in the file. Take the required types from the EIR delivery milestones.
+
 ## Workflow
 
 1. Agree the milestones and the naming convention first (BEP section on delivery
@@ -71,9 +91,22 @@ by the script) is skipped, so writing `--output` into the TIDP folder is safe.
 
 ## Reviewing plans by hand
 
-Also check what a script cannot: each milestone has the deliverables the EIR asks for;
-durations are realistic; dependencies between teams (for example structure before MEP
+Also check what a script cannot: the deliverables at each milestone are the ones the EIR
+asks for (the script checks only types and dates); durations are realistic; dependencies between teams (for example structure before MEP
 coordination) appear as predecessors; every container has one accountable person.
+
+## Pitfalls
+
+* TIDPs saved from Excel with locale dates (`01/04/2027`) fail the ISO date check; format
+  the date columns as `YYYY-MM-DD` before saving the CSV.
+* Without `--as-of` lateness is judged against today; give the reporting date for a
+  period report so re-runs give the same answer.
+* The default `--name-pattern` is the UK National Annex structure; for another
+  convention pass its regex, or every row is flagged.
+* `stage` values must match the milestones file exactly (`3`, not `Stage 3`), and
+  several predecessors are separated by `;`, not `,`.
+* A clean run checks only types and dates: it does not prove the deliverables are the ones
+  the EIR asks for (see Reviewing plans by hand).
 
 ## Related skills
 

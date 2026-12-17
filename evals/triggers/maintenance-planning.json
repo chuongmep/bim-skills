@@ -1,0 +1,48 @@
+{
+  "skill": "maintenance-planning",
+  "should_trigger": [
+    "Set up planned preventive maintenance from the asset register",
+    "Which maintenance strategy for chillers vs light fittings?",
+    "Forecast lifecycle replacement costs over 30 years with replacement_forecast.py",
+    "Define FM KPIs like PPM compliance and MTTR",
+    "Task library with SFG20 and statutory inspections",
+    "Life-cycle costing NPV to ISO 15686-5",
+    "RCM for the critical systems of a data centre",
+    "spare parts for critical assets, how to plan",
+    "spread the PPM workload across the year in the CMMS"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Collect the asset data from the BIM model",
+      "better": "fm-asset-data"
+    },
+    {
+      "query": "Stream vibration sensor data into the platform",
+      "better": "iot-integration"
+    },
+    {
+      "query": "Extract COBie Type sheets from the IFC",
+      "better": "cobie-handover"
+    },
+    {
+      "query": "Estimate construction cost from quantities",
+      "better": "cost-estimation"
+    },
+    {
+      "query": "Plan the IT workstation replacement cycle",
+      "better": "workstation-standards"
+    },
+    {
+      "query": "Schedule the construction programme in P6",
+      "better": "primavera-p6"
+    },
+    {
+      "query": "Design the digital twin architecture",
+      "better": "digital-twin-architecture"
+    },
+    {
+      "query": "How often should I service my car?",
+      "better": null
+    }
+  ]
+}

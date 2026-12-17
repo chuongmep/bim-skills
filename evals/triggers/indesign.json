@@ -1,0 +1,52 @@
+{
+  "skill": "indesign",
+  "should_trigger": [
+    "Set up an A1 competition board template in InDesign with bleed and slug",
+    "Build a portfolio template with parent pages, a column grid and a baseline grid",
+    "Export a print-ready PDF/X-4 of the boards for the print shop",
+    "The competition upload limit is 20 MB, how do I export the panels smaller?",
+    "Preflight says missing links and overset text, how do I fix it before sending?",
+    "Package the InDesign file with fonts and links for the printer",
+    "Paragraph styles show a plus sign, what does that mean and how do I clean it?",
+    "Use Data Merge to fill panel numbers and titles from a CSV",
+    "images look low res in the design report layout, check effective ppi"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Colour grade and add entourage to the renders before placing them",
+      "better": "photoshop"
+    },
+    {
+      "query": "Draw the site analysis diagram with arrows and zones",
+      "better": "illustrator"
+    },
+    {
+      "query": "Make a PowerPoint deck for the client meeting",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "Write the design report text: structure and tone",
+      "better": "document-writer"
+    },
+    {
+      "query": "Merge several PDFs and add page numbers",
+      "better": null
+    },
+    {
+      "query": "Set up Revit sheet sizes and title blocks",
+      "better": "revit-documentation"
+    },
+    {
+      "query": "Create a marketing brochure plan for the practice",
+      "better": "marketing-plan"
+    },
+    {
+      "query": "Write technical documentation for our plugin API",
+      "better": "technical-writing"
+    },
+    {
+      "query": "Choose a render engine for the competition images",
+      "better": "render-engines"
+    }
+  ]
+}

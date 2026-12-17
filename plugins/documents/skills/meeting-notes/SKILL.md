@@ -1,6 +1,7 @@
 ---
 name: meeting-notes
-description: Prepares and records meetings so decisions and actions are not lost - agenda with outcomes and time boxes, pre-reads, note-taking during the meeting, minutes with decisions, actions (owner, due date) and open issues, turning a transcript or rough notes into clean minutes, action logs carried between recurring meetings, and the follow-up email. Use when the user writes an agenda, takes or cleans up notes, summarises a meeting transcript or recording, writes minutes, or tracks actions across a meeting series. Not for long reports (document-writer), composing other emails (email-writer) or BIM coordination and clash review meetings (coordination-meeting).
+description: "Prepares and records meetings so decisions and actions are not lost - agenda with outcomes and time boxes, pre-reads, note-taking during the meeting, minutes with decisions, actions (owner, due date) and open issues, turning a transcript or rough notes into clean minutes, action logs carried between recurring meetings, and the follow-up email. Use when the user writes an agenda, takes or cleans up notes, summarises a meeting transcript or recording, writes minutes, or tracks actions across a meeting series. Not for long reports (document-writer), composing other emails (email-writer) or BIM coordination and clash review meetings (coordination-meeting)."
+license: MIT
 ---
 
 # Meeting notes
@@ -66,3 +67,13 @@ A spreadsheet works; build it with `spreadsheet-builder`.
 Send the minutes within one working day with a short email (`email-writer`): decisions,
 actions with owners, link to the full notes, deadline for corrections. Corrections go
 into the next version, noted at the top.
+
+## Pitfalls
+
+* Speaker labels from automatic transcription are often wrong; confirm who said or agreed
+  something before attributing a decision to a name.
+* Recording a discussion as a decision: write it as a decision only when the meeting
+  clearly agreed it; otherwise it is an open issue.
+* Relative due dates ("next week", "end of month"): convert them to dates from the meeting
+  date.
+* A team or company as action owner ("MEP", "the client"): name one person.

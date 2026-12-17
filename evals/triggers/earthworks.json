@@ -1,0 +1,48 @@
+{
+  "skill": "earthworks",
+  "should_trigger": [
+    "Compute cut and fill between existing.xml and design.xml",
+    "Earthworks balance with swell 1.25 and compaction factor 1.10",
+    "Cut/fill heatmap for stage 1 inside this boundary polygon",
+    "How much topsoil do we strip at 300 mm over the site?",
+    "Check the contractor's excavation volumes against our survey for payment",
+    "Prepare a mass haul diagram for the road",
+    "TIN-to-TIN vs average end area, which method for payment quantities?",
+    "The volume between EG and FG surfaces looks too large, what could be wrong?",
+    "drone survey this month, recompute volumes against last month"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Design the corridor and typical sections for the road",
+      "better": "alignment-corridor"
+    },
+    {
+      "query": "Extract concrete and steel quantities from the building IFC",
+      "better": "quantity-takeoff"
+    },
+    {
+      "query": "Plan laydown areas and haul routes on site",
+      "better": "site-logistics"
+    },
+    {
+      "query": "Register and clean the drone point cloud",
+      "better": "point-cloud-processing"
+    },
+    {
+      "query": "Track weekly construction progress against the schedule",
+      "better": "progress-tracking"
+    },
+    {
+      "query": "Grading commands in Civil 3D for a building pad",
+      "better": "civil3d"
+    },
+    {
+      "query": "Price the earthworks quantities with unit rates",
+      "better": "cost-estimation"
+    },
+    {
+      "query": "What is the angle of repose of sand?",
+      "better": null
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 ---
 name: model-diff
-description: Compares two versions of a model to show what changed between issues - added, removed and changed elements by IFC GlobalId, changed names, types, storeys, property and quantity values and moved elements, with a script that writes a table, JSON or the shared issues JSON; plus how to keep GlobalIds stable on export, comparing Revit versions, and reviewing changes before accepting a new model into the federated set. Use when the user asks what changed between two IFC or model versions, checks a consultant's revised model, verifies that comments were addressed, or reports changes per issue. Not for clashes between disciplines (clash-detection) or a full QA check of one model (model-health-check).
+description: "Compares two versions of a model to show what changed between issues - added, removed and changed elements by IFC GlobalId, changed names, types, storeys, property and quantity values and moved elements, with a script that writes a table, JSON or the shared issues JSON; plus how to keep GlobalIds stable on export, comparing Revit versions, and reviewing changes before accepting a new model into the federated set. Use when the user asks what changed between two IFC or model versions, checks a consultant's revised model, verifies that comments were addressed, or reports changes per issue. Not for clashes between disciplines (clash-detection) or a full QA check of one model (model-health-check)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Model diff
@@ -17,10 +19,13 @@ uv run scripts/ifc_diff.py old.ifc new.ifc --format issues -o diff-issues.json
 |---|---|
 | `--class` | Limit to classes (subclasses included); default all `IfcProduct` |
 | `--no-psets` | Skip property and quantity values: faster on big models |
-| `--tolerance` | Placement tolerance in metres (default 0.001) |
+| `--tolerance` | Placement and bounding-box tolerance in metres (default 0.001) |
+| `--geometry` | Also compare world bounding-box sizes: catches shapes changed in place (slower) |
 | `--format issues` | Shared issues JSON for `qaqc-report` and BCF export (`bcf-workflow`) |
 
-Exit code 0 means no differences, 1 differences found, 2 a read error. The script reads
+Exit code 0 means no differences, 1 differences found, 2 a read error or a `--class`
+that is not an IFC class of the schema (typo). Issues carry a stable `data.key` (change
+kind + GlobalId), so BCF topics follow the element across rounds. The script reads
 units from each file, so a mm and a m export of the same model compare correctly.
 
 ## 2. What it detects
@@ -32,7 +37,8 @@ units from each file, so a mm and a m export of the same model compare correctly
 | Type and container (storey, space) | ✅ | By name |
 | Property and quantity values | ✅ | Type properties are included as inherited values |
 | Moved elements | ✅ | Placement origin only |
-| Shape changed in place (thicker wall, new opening) | ❌ | Compare quantities (`Qto_*`) or check visually |
+| Shape changed in place (thicker wall, longer beam) | with `--geometry` | Bounding-box size; also compare `Qto_*` quantities |
+| Shape changed inside the same box (new opening) | ❌ | Compare `Qto_*` net quantities or check visually |
 
 ## 3. Stable GlobalIds first
 
@@ -46,8 +52,6 @@ A diff is only meaningful when the same element keeps its GlobalId between expor
   them. Before reviewing, diff one element you know did not change.
 * Archicad, Tekla and others keep GUIDs per element; deleting and redrawing creates a new
   one.
-* If almost everything shows as removed and added, the export changed the GUIDs; fix the
-  export before reviewing.
 
 ## 4. Review a revised model
 
@@ -58,6 +62,9 @@ A diff is only meaningful when the same element keeps its GlobalId between expor
 4. Re-run model checks on the new version (`model-health-check`, `ids-validation`).
 5. Record the summary (added, removed, changed by class) with the model's acceptance.
 
+This skill is the home of version-to-version comparison. `bim-data-analysis` (`diff`
+chart) and `sqlite-bim` (`ATTACH` two databases) only chart or query the result.
+
 ## Units
 
 * Placements are converted to metres, and `Qto_*` quantities to SI with each quantity's
@@ -65,6 +72,18 @@ A diff is only meaningful when the same element keeps its GlobalId between expor
   every quantity as changed. Other property values are compared as stored.
 * Elements whose placement cannot be resolved (for example `IfcGridPlacement`) get no
   placement comparison instead of stopping the run.
+
+## Pitfalls
+
+* Almost everything removed and added means the export regenerated GlobalIds (section 3).
+  Fix the export instead of reviewing the diff.
+* "Moved" compares the placement origin only: a rotated element, or a shape changed
+  inside the same bounding box, is not reported. Add `--geometry` and compare `Qto_*`
+  net quantities.
+* Type and container are compared by name: renaming a storey or a type reports every
+  element on it as changed. Check the name change first, then filter it out.
+* Values in custom property sets are compared as stored, so a unit change in the
+  exporter shows as a changed value on every element.
 
 ## Resources
 

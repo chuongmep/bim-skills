@@ -1,0 +1,48 @@
+{
+  "skill": "rfi-writer",
+  "should_trigger": [
+    "Draft an RFI to the structural engineer: beam B12 soffit vs duct route on L3",
+    "Review this RFI, it feels weak",
+    "Should this be an RFI or a BCF issue?",
+    "Set up an RFI log with statuses and days open",
+    "We have twelve overdue RFIs, how do I chase them?",
+    "How do I close out an RFI and link the answer to the drawings?",
+    "Write a request for information about the missing fire stopping detail",
+    "Does an RFI count as a notice of delay under our contract?",
+    "Audit the RFI log and report average response time"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Send the clash issues to the designers as BCF",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Group the clash report by element and assign owners",
+      "better": "clash-triage"
+    },
+    {
+      "query": "Write a polite email to the client about the meeting date",
+      "better": "email-writer"
+    },
+    {
+      "query": "Analyse the delay caused by late design information",
+      "better": "delay-analysis"
+    },
+    {
+      "query": "Take minutes of the design team meeting",
+      "better": "meeting-notes"
+    },
+    {
+      "query": "Prepare the transmittal for the drawing issue",
+      "better": "transmittal"
+    },
+    {
+      "query": "Explain the ISO 19650 information management process",
+      "better": "iso-19650"
+    },
+    {
+      "query": "Create the agenda for the clash coordination meeting",
+      "better": "coordination-meeting"
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 ---
 name: civil3d-api
-description: Programs Autodesk Civil 3D - the Civil 3D .NET API on top of the AutoCAD .NET API (CivilApplication and CivilDocument, getting surfaces, alignments, profiles, corridors and pipe networks, station and offset maths, surface elevations, styles and label sets, creating objects, rebuilding corridors), the COM API for gaps, and Dynamo for Civil 3D with Python. Use when the user writes or debugs Civil 3D add-ins or Dynamo graphs, extracts data from alignments, surfaces or pipes, or automates repetitive civil design tasks. Not for plain AutoCAD code (autocad-api), Civil 3D modelling practice (civil3d in modeling), or alignment design criteria and LandXML checks (alignment-corridor).
+description: "Programs Autodesk Civil 3D - the Civil 3D .NET API on top of the AutoCAD .NET API (CivilApplication and CivilDocument, surfaces, alignments, profiles, corridors and pipe networks, COGO points and point groups, feature lines, TIN surface creation and breaklines, sample lines and sections, property sets, station and offset maths, surface elevations, styles and label sets, creating objects, rebuilding corridors, CSV export, headless batch with accoreconsole), the COM API for gaps, and Dynamo for Civil 3D with Python. Use when the user writes or debugs Civil 3D add-ins or Dynamo graphs, extracts data from alignments, surfaces or pipes, or automates repetitive civil design tasks. Not for plain AutoCAD code (autocad-api), Civil 3D modelling practice (civil3d in modeling), or alignment design criteria and LandXML checks (alignment-corridor)."
+license: MIT
+compatibility: "Needs Autodesk Civil 3D on Windows and the .NET SDK to build plug-ins."
 ---
 
 # Civil 3D API
@@ -87,6 +89,41 @@ foreach (ObjectId nid in civilDoc.GetPipeNetworkIds())
 }
 ```
 
+## Common objects
+
+| Object | Entry calls |
+|---|---|
+| COGO points | `civilDoc.CogoPoints` (ids; `Add(point3d, description, useDescriptionKey)`); `CogoPoint.PointNumber`, `Easting`, `Northing`, `Elevation`, `RawDescription` |
+| Point groups | `civilDoc.PointGroups` (`Add(name)`, `PointGroup.GetPointNumbers()`, `Update()`) |
+| Feature lines | `FeatureLine.Create(name, polylineId, siteId)`; `site.GetFeatureLineIds()`; `GetPoints(FeatureLinePointType.AllPoints)` |
+| TIN surfaces | `TinSurface.Create(db, name)`; `AddVertices(points)`; `BreaklinesDefinition.AddStandardBreaklines(...)`; `PointGroupsDefinition.AddPointGroup(id)`; `Rebuild()` |
+| Sample lines, sections | `alignment.GetSampleLineGroupIds()`, `SampleLineGroup.GetSampleLineIds()`, `SampleLine.GetSectionIds()` |
+| Property sets | `Autodesk.Aec.PropertyData.DatabaseServices.PropertyDataServices.GetPropertySets(obj)` (`AecPropDataMgd`) |
+
+Export COGO points to CSV (inside the transaction above):
+
+```csharp
+var lines = new List<string> { "number,name,easting,northing,elevation,description" };
+foreach (ObjectId pid in civilDoc.CogoPoints)
+{
+    var p = (CogoPoint)tr.GetObject(pid, OpenMode.ForRead);
+    var ci = CultureInfo.InvariantCulture;   // dot decimals whatever the Windows locale
+    lines.Add(string.Join(",", p.PointNumber, p.PointName, p.Easting.ToString("F3", ci),
+        p.Northing.ToString("F3", ci), p.Elevation.ToString("F3", ci), $"\"{p.RawDescription}\""));
+}
+File.WriteAllLines(outPath, lines, new UTF8Encoding(true));   // BOM so Excel reads UTF-8
+```
+
+Report alignment or pipe data the same way. For QA findings write `bim-skills/issues@1`
+JSON (format in `bcf-workflow`; category `data`, a `data.key` hashed from the check name
+and the object handle) so they can go on to BCF.
+
+## Headless batch
+
+Use the accoreconsole loop from `autocad-api` and add `/product C3D` (and `/language
+en-US`) so the Civil 3D objects load (unverified: confirm the switch on your release).
+Only core assemblies load there: no UI calls.
+
 ## Dynamo for Civil 3D
 
 * Use the built-in Civil 3D nodes first, then a package, then a Python node.
@@ -124,6 +161,20 @@ OUT = names
 
 Sources: Civil 3D .NET API reference and Developer's Guide (Autodesk), Dynamo for Civil 3D
 documentation. Check the members against the reference for your Civil 3D release.
+
+## Pitfalls
+
+* `GetAlignmentIds()` returns site-less alignments only: also loop over `GetSiteIds()` and
+  each site's alignments, or sited alignments are missed.
+* With station equations the API works in raw stations: get labels from
+  `GetStationStringWithEquations`, never by adding numbers.
+* `PointLocation`, `StationOffset`, `ElevationAt` and `FindElevationAtXY` throw outside
+  the data: catch and report the station or point instead of stopping the run.
+* Objects from data shortcuts are read-only references: change the source drawing.
+* A changed alignment, profile or surface leaves dependent corridors out of date until
+  `Corridor.Rebuild()`; rebuild once, at the end.
+* `double.ToString()` uses the Windows locale (comma decimals on many systems): format with
+  `CultureInfo.InvariantCulture` for CSV.
 
 ## Resources
 

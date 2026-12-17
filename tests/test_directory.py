@@ -1,0 +1,28 @@
+"""scripts/build_directory.py: plugin folders for the Claude plugin directory, without code files."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from conftest import load_script
+
+builder = load_script("scripts/build_directory.py")
+
+
+def test_build_leaves_out_code_and_links_scripts(tmp_path: Path) -> None:
+    out = tmp_path / "directory"
+    assert builder.main(["--out", str(out), "--ref", "v9.9.9", "--repo", "o/r"]) == 0
+    files = [p for p in out.rglob("*") if p.is_file()]
+    assert files and not [p for p in files if builder.is_code(p)]
+    skill = (out / "construction" / "skills" / "quantity-takeoff" / "SKILL.md").read_text(encoding="utf-8")
+    url = "https://raw.githubusercontent.com/o/r/v9.9.9/plugins/construction/skills/quantity-takeoff/scripts/"
+    assert url + "qto_from_ifc.py" in skill
+    assert "Directory build" in skill
+    assert "uv run scripts/" not in skill
+    for md in out.rglob("*.md"):
+        text = md.read_text(encoding="utf-8")
+        assert "uv run scripts/" not in text and "uv run ../" not in text, md
+
+
+def test_unknown_plugin_is_an_input_error(tmp_path: Path) -> None:
+    assert builder.main(["--out", str(tmp_path), "--plugin", "nope", "--repo", "o/r", "--ref", "x"]) == 2

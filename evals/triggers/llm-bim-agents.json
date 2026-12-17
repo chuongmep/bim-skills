@@ -1,0 +1,49 @@
+{
+  "skill": "llm-bim-agents",
+  "should_trigger": [
+    "Design an MCP server that lets Claude read and edit our Revit model safely",
+    "What tools should an AI agent have for querying IFC files? Paging, filters, units?",
+    "Our Revit agent deleted walls without asking. How should confirmation and rollback work?",
+    "Build an evaluation set to test whether our BIM chatbot answers element counts correctly",
+    "MCP tool annotations readOnlyHint and destructiveHint for a Rhino plugin server",
+    "How do I stop the agent making up room areas instead of querying the model?",
+    "Logging and audit for an AI assistant that edits parameters in Revit",
+    "review the tool design of my ifcnext-style MCP server",
+    "Should the agent get a generic execute C# tool or narrow named tools?",
+    "Agent reads family names and sheet notes - how to keep text in them from steering it?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "How do I use FilteredElementCollector to get all doors on Level 1 in C#?",
+      "better": "revit-api"
+    },
+    {
+      "query": "Count IfcWall entities and sum NetVolume with IfcOpenShell",
+      "better": "ifc"
+    },
+    {
+      "query": "Approve MCP servers for the whole company and set data classes for AI tools",
+      "better": "ai-security"
+    },
+    {
+      "query": "Which AI use cases are worth it for a contractor?",
+      "better": "ai-in-aec"
+    },
+    {
+      "query": "Scan this cloned GitHub repo for malicious agent hooks before I open it",
+      "better": "prompt-injection-scan"
+    },
+    {
+      "query": "Write a RhinoCommon plugin command that creates a box",
+      "better": "rhino-api"
+    },
+    {
+      "query": "Explain what an LLM context window is",
+      "better": null
+    },
+    {
+      "query": "Call the APS Model Derivative API to translate a Revit file to SVF2",
+      "better": "aps-api"
+    }
+  ]
+}

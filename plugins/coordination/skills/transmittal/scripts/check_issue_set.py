@@ -6,18 +6,21 @@
 
 Finds register lines without a file, files not on the register, two files (two
 revisions) of one document, a revision in the file name that differs from the register,
-and formats on the register that are missing from the folder.
+formats on the register that are missing from the folder, empty (0-byte) files, Windows
+copies (``name (1).pdf``), and register lines with suitability ``S0`` (work in progress,
+never issued) or, with ``--allowed-status``, any code outside the project list.
 
 File names are matched by document number: ``<document_number>`` optionally followed by
 a separator and the revision (``PRJ01-ABC-ZZ-01-DR-A-0001.pdf``,
 ``PRJ01-ABC-ZZ-01-DR-A-0001-P02.pdf``, ``..._P02.pdf``, ``... [P02].pdf``). The register is a
 CSV with at least ``document_number`` and ``revision``; an optional ``format`` column
-lists the expected extensions (``pdf``, ``pdf;dwg``). See templates/document-register.csv.
+lists the expected extensions (``pdf``, ``pdf;dwg``). See assets/document-register.csv.
 
 Examples::
 
     uv run scripts/check_issue_set.py issue-folder/ document-register.csv
     uv run scripts/check_issue_set.py issue-folder/ register.csv --format json
+    uv run scripts/check_issue_set.py issue-folder/ register.csv --allowed-status S1 S2 S3 S4 A1 A2
 
 Exit codes: 0 folder and register match, 1 problems found, 2 usage or input error.
 """
@@ -34,6 +37,8 @@ from pathlib import Path
 
 SEPARATORS = re.compile(r"^[\s_\-.\[(]+|[\s\])]+$")
 IGNORED = {"thumbs.db", ".ds_store", "desktop.ini"}
+COPY_SUFFIX = re.compile(r"\s\((\d+)\)$")  # Explorer's "name (1).pdf"
+NEVER_ISSUED = {"S0"}
 
 
 class InputError(Exception):
@@ -68,13 +73,48 @@ def match(stem: str, numbers: list[str]) -> tuple[str | None, str]:
     return None, ""
 
 
-def check(folder: Path, register: list[dict[str, str]]) -> list[dict[str, str]]:
+def check(
+    folder: Path, register: list[dict[str, str]], allowed_status: list[str] | None = None
+) -> list[dict[str, str]]:
     by_number = {r["document_number"]: r for r in register}
     numbers = sorted(by_number, key=len, reverse=True)
     files = sorted(p for p in folder.rglob("*") if p.is_file() and p.name.lower() not in IGNORED)
     problems: list[dict[str, str]] = []
     found: dict[str, list[tuple[Path, str]]] = defaultdict(list)
+    allowed = {s.upper() for s in allowed_status or []}
+    for row in register:
+        code = row.get("status_code", "").upper()
+        if code in NEVER_ISSUED:
+            problems.append(
+                {
+                    "problem": f"status {code} is work in progress, not for issue",
+                    "document": row["document_number"],
+                    "file": "",
+                }
+            )
+        elif allowed and code not in allowed:
+            problems.append(
+                {
+                    "problem": f"status {code or '(empty)'} not in the allowed list",
+                    "document": row["document_number"],
+                    "file": "",
+                }
+            )
     for path in files:
+        if path.stat().st_size == 0:
+            problems.append(
+                {"problem": "empty file (0 bytes)", "document": "", "file": str(path.relative_to(folder))}
+            )
+        copy = COPY_SUFFIX.search(path.stem)
+        if copy:
+            problems.append(
+                {
+                    "problem": f"duplicate copy (' ({copy.group(1)})' suffix)",
+                    "document": "",
+                    "file": str(path.relative_to(folder)),
+                }
+            )
+            continue
         number, revision = match(path.stem, numbers)
         if number is None:
             problems.append(
@@ -133,6 +173,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("folder", type=Path, help="the folder of files to issue")
     parser.add_argument("register", type=Path, help="document register CSV")
     parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument(
+        "--allowed-status",
+        nargs="+",
+        metavar="CODE",
+        help="suitability codes allowed in this issue (register column status_code); S0 is always flagged",
+    )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -148,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     if not register:
         print(f"error: {args.register} has no document rows", file=sys.stderr)
         return 2
-    problems = check(args.folder, register)
+    problems = check(args.folder, register, args.allowed_status)
     if args.format == "json":
         print(json.dumps(problems, indent=2))
     elif problems:

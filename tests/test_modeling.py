@@ -203,6 +203,21 @@ def test_dxf_far_from_origin_in_other_units(tmp_path: Path, capsys: pytest.Captu
     assert "far-from-origin not checked" in capsys.readouterr().err
 
 
+def test_dxf_us_survey_units(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    doc = ezdxf.new("R2018")
+    doc.header["$INSUNITS"] = 23  # US survey yards: 20 000 yd = 18.3 km
+    doc.layers.add("A-WALL")
+    doc.modelspace().add_line((0, 0), (2e4, 0), dxfattribs={"layer": "A-WALL"})
+    path = tmp_path / "yd.dxf"
+    doc.saveas(path)
+    assert dxf.main([str(path), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert info["units"] == "US survey yards"
+    assert {f["rule"] for f in info["findings"]} == {"far-from-origin"}
+    assert dxf.METRES[22] == pytest.approx(0.0254000508)
+    assert dxf.METRES[24] == pytest.approx(1609.347219)
+
+
 # --- landxml_summary: branches not covered above ---------------------------------------
 
 
@@ -235,6 +250,37 @@ def test_landxml_empty_surface_zero_length_and_pipes(
     assert "ProfAlign" in findings["alignment-no-profile"]
     assert info["pipe_networks"] == [{"name": "STORM", "pipes": 2, "structures": 1}]
     assert info["surfaces"][0]["z_range"] == [1.0, 1.0]
+
+
+def test_landxml_large_surface_drops_counted_points(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch
+) -> None:
+    n = 5000
+    pnts = "".join(f'<P id="{i}">{i} {i} {i % 7}</P>' for i in range(1, n + 1))
+    faces = "".join(f"<F>{i} {i + 1} {i + 2}</F>" for i in range(1, n - 1))
+    text = f"""<?xml version="1.0"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2">
+  <CoordinateSystem epsgCode="25832"/>
+  <Surfaces><Surface name="EG"><Definition surfType="TIN">
+    <Pnts>{pnts}</Pnts><Faces>{faces}</Faces></Definition></Surface></Surfaces>
+</LandXML>"""
+    path = tmp_path / "big.xml"
+    path.write_text(text, encoding="utf-8")
+    widest = []
+    real_iterparse = landxml.ET.iterparse
+
+    def watching(*args, **kwargs):
+        for event, elem in real_iterparse(*args, **kwargs):
+            if landxml.local(elem.tag) in ("Pnts", "Faces") and event == "end":
+                widest.append(len(elem))
+            yield event, elem
+
+    monkeypatch.setattr(landxml.ET, "iterparse", watching)
+    assert landxml.main([str(path), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["surfaces"][0]["points"] == n and info["surfaces"][0]["faces"] == n - 2
+    assert info["surfaces"][0]["z_range"] == [0.0, 6.0]
+    assert widest and max(widest) <= 1  # counted children are not kept in memory
 
 
 # --- warnings_summary (revit-model-health) ---------------------------------------------
@@ -279,6 +325,16 @@ def test_warnings_summary_counts_and_baseline(tmp_path: Path, capsys: pytest.Cap
     worse.write_text(warnings_html([(WALLS, [1, 2])] * 4), encoding="utf-8")
     assert warnings_summary.main([str(worse), "--baseline", str(before), "--format", "json"]) == 1
     assert json.loads(capsys.readouterr().out)["findings"][0]["rule"] == "increase"
+
+
+def test_warnings_summary_localized_header(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    export = tmp_path / "de.html"
+    export.write_text(warnings_html([(WALLS, [1, 2])]).replace("Error message", "Fehlermeldung"), "utf-8")
+    assert warnings_summary.main([str(export)]) == 2
+    assert "--header-text" in capsys.readouterr().err
+    assert warnings_summary.main([str(export), "--header-text", "Fehlermeldung", "--max-warnings", "5"]) == 0
+    assert "1 warning(s)" in capsys.readouterr().out
+    assert warnings_summary.main([str(export), "--header-text", "  "]) == 2
 
 
 def test_warnings_summary_thresholds_and_bad_input(
@@ -347,24 +403,37 @@ def make_las(
     *,
     points: list[tuple[float, float, float, int]],
     epsg: int | None = 3405,
-    unit: int = 9001,
+    unit: int | None = 9001,
     version: tuple[int, int] = (1, 2),
     fmt: int = 0,
+    wkt: str | None = None,
+    evlr_wkt: str | None = None,
 ) -> Path:
-    """Write a minimal uncompressed LAS file (formats 0 or 6) with an optional GeoKey VLR."""
+    """Write a minimal uncompressed LAS file (formats 0 or 6) with an optional GeoKey VLR
+    (without key 3076 when unit is None), an optional WKT VLR and, for LAS 1.4, an optional
+    WKT extended VLR after the points."""
     header_size = 375 if version >= (1, 4) else 227
     rec_len = 20 if fmt == 0 else 30
     vlrs = b""
+    n_vlr = 0
     if epsg:
-        keys = [1, 1, 0, 2, 3072, 0, 1, epsg, 3076, 0, 1, unit]
+        keys = [1, 1, 0, 1, 3072, 0, 1, epsg]
+        if unit is not None:
+            keys[3] = 2
+            keys += [3076, 0, 1, unit]
         data = struct.pack(f"<{len(keys)}H", *keys)
-        vlrs = struct.pack("<H16sHH32s", 0, b"LASF_Projection", 34735, len(data), b"GeoKeys") + data
+        vlrs += struct.pack("<H16sHH32s", 0, b"LASF_Projection", 34735, len(data), b"GeoKeys") + data
+        n_vlr += 1
+    if wkt:
+        data = wkt.encode() + b"\0"
+        vlrs += struct.pack("<H16sHH32s", 0, b"LASF_Projection", 2112, len(data), b"WKT") + data
+        n_vlr += 1
     scale, offset = (0.001, 0.001, 0.001), (0.0, 0.0, 0.0)
     xs, ys, zs = ([p[i] for p in points] for i in range(3))
     head = bytearray(header_size)
     head[0:4] = b"LASF"
     head[24], head[25] = version
-    struct.pack_into("<HII", head, 94, header_size, header_size + len(vlrs), 1 if epsg else 0)
+    struct.pack_into("<HII", head, 94, header_size, header_size + len(vlrs), n_vlr)
     struct.pack_into("<BHI", head, 104, fmt, rec_len, len(points) if fmt == 0 else 0)
     struct.pack_into("<3d3d", head, 131, *scale, *offset)
     struct.pack_into("<6d", head, 179, max(xs), min(xs), max(ys), min(ys), max(zs), min(zs))
@@ -376,7 +445,12 @@ def make_las(
         struct.pack_into("<3i", rec, 0, *(round(v / 0.001) for v in (x, y, z)))
         rec[15 if fmt == 0 else 16] = cls
         body += bytes(rec)
-    path.write_bytes(bytes(head) + vlrs + body)
+    evlrs = b""
+    if evlr_wkt:
+        data = evlr_wkt.encode() + b"\0"
+        evlrs = struct.pack("<H16sHQ32s", 0, b"LASF_Projection", 2112, len(data), b"WKT") + data
+        struct.pack_into("<QI", head, 235, header_size + len(vlrs) + len(body), 1)
+    path.write_bytes(bytes(head) + vlrs + body + evlrs)
     return path
 
 
@@ -408,6 +482,66 @@ def test_pointcloud_summary_findings(tmp_path: Path, capsys: pytest.CaptureFixtu
     bad.write_bytes(b"not a point cloud")
     assert cloud.main([str(bad)]) == 2
     assert cloud.main([str(tmp_path / "none.las")]) == 2
+
+
+FT_US = 'UNIT["US survey foot",0.304800609601219,AUTHORITY["EPSG","9003"]]'
+COMPOUND_WKT = (
+    'COMPD_CS["NAD83 / New York Long Island (ftUS) + NAVD88 height",'
+    'PROJCS["NAD83 / New York Long Island (ftUS)",GEOGCS["NAD83",DATUM["North_American_Datum_1983",'
+    'SPHEROID["GRS 1980",6378137,298.257222101]],UNIT["degree",0.0174532925199433]],'
+    'PROJECTION["Lambert_Conformal_Conic_2SP"],PARAMETER["false_easting",984250],'
+    f'{FT_US},AXIS["X",EAST],AXIS["Y",NORTH]],'
+    'VERT_CS["NAVD88 height",VERT_DATUM["North American Vertical Datum 1988",2005],'
+    'UNIT["metre",1],AXIS["Up",UP]]]'
+)
+FAR_FT = [(1_000_000, 200_000, 10, 2), (1_000_100, 200_050, 12, 2)]
+
+
+def test_pointcloud_epsg_without_unit_key(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ny = make_las(tmp_path / "ny.las", points=FAR_FT, epsg=2263, unit=None)
+    assert cloud.main([str(ny), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    rules = {f["rule"]: f["detail"] for f in info["findings"]}
+    assert set(rules) == {"unit-unknown", "large-coordinates"}
+    assert "EPSG:2263" in rules["unit-unknown"]
+
+    utm = make_las(tmp_path / "utm.las", points=[(0, 0, 0, 2), (5, 5, 1, 2)], epsg=25832, unit=None)
+    assert cloud.main([str(utm), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["crs"] == {"epsg": 25832, "linear_unit": "metre"}
+
+
+def test_pointcloud_compound_wkt_uses_horizontal_unit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = make_las(tmp_path / "cmp.las", points=FAR_FT, epsg=None, wkt=COMPOUND_WKT)
+    assert cloud.main([str(path), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert info["crs"]["linear_unit"] == "US survey foot"
+    assert {f["rule"] for f in info["findings"]} == {"non-metre-units", "large-coordinates"}
+    assert cloud.wkt_linear_unit('VERT_CS["h",VERT_DATUM["d",2005],UNIT["metre",1]]') is None
+    wkt2 = (
+        'PROJCRS["ETRS89 / UTM zone 32N",BASEGEOGCRS["ETRS89",ANGLEUNIT["degree",0.01745]],'
+        'CONVERSION["UTM 32N",PARAMETER["False easting",500000,LENGTHUNIT["metre",1]]],'
+        'CS[Cartesian,2],AXIS["(E)",east,LENGTHUNIT["metre",1]],ID["EPSG",25832]]'
+    )
+    assert cloud.wkt_linear_unit(wkt2) == "metre"
+    assert cloud.wkt_linear_unit('GEOGCS["WGS 84",UNIT["degree",0.01745]]') is None
+
+
+def test_pointcloud_wkt_in_extended_vlr(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = make_las(
+        tmp_path / "evlr.las", points=FAR_FT, epsg=None, version=(1, 4), fmt=6, evlr_wkt=COMPOUND_WKT
+    )
+    assert cloud.main([str(path), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert info["crs"]["name"].startswith("NAD83 / New York")
+    assert "no-crs" not in {f["rule"] for f in info["findings"]}
+    assert info["classes"] == {"2 ground": 2}
+
+
+def test_pointcloud_class_names_cover_las14() -> None:
+    assert set(range(23)) <= set(cloud.CLASS_NAMES)
+    assert cloud.CLASS_NAMES[10] == "rail" and cloud.CLASS_NAMES[22] == "temporal exclusion"
 
 
 @pytest.mark.parametrize("module", [warnings_summary, catalog, cloud])
@@ -453,3 +587,11 @@ def test_bonsai_snippet_reuses_existing_pset() -> None:
         assert len(definitions) == 1
         assert ifcopenshell.util.element.get_pset(wall, "Pset_WallCommon", "FireRating") == "REI 60"
     assert ifcopenshell.util.element.get_pset(with_pset, "Pset_WallCommon", "IsExternal") is True
+
+
+def test_cad_interop_does_not_square_the_length_factor() -> None:
+    """cad-interop is the units home other skills link to; it must not tell readers to
+    square or cube a length factor for IFC/Revit quantities (docs/conventions.md section 3)."""
+    text = (SKILLS / "cad-interop" / "SKILL.md").read_text(encoding="utf-8")
+    assert "square and cube of the length factor" not in text
+    assert "AREAUNIT" in text and "VOLUMEUNIT" in text

@@ -248,10 +248,10 @@ def test_alignment_vertical_clothoid_skips_height_check(
 
 
 # --------------------------------------------------------------------------- georeferencing
-def georeferenced(src: Path, dst: Path, eastings: float, crs_name: str = "EPSG:3405") -> Path:
+def georeferenced(src: Path, dst: Path, eastings: float, crs_name: str = "EPSG:25831") -> Path:
     m = ifcopenshell.open(str(src))
     ctx = m.by_type("IfcGeometricRepresentationContext")[0]
-    crs = m.createIfcProjectedCRS(Name=crs_name, GeodeticDatum="VN-2000")
+    crs = m.createIfcProjectedCRS(Name=crs_name, GeodeticDatum="ETRS89")
     m.createIfcMapConversion(
         SourceCRS=ctx,
         TargetCRS=crs,
@@ -273,7 +273,7 @@ def test_georef_consistent_and_mismatch(
     assert georef.main([str(a), str(b), "--format", "json"]) == 0
     info = json.loads(capsys.readouterr().out)["files"][0]
     assert info["map_conversion"]["rotation_deg"] == pytest.approx(math.degrees(0.1))
-    assert info["crs"]["name"] == "EPSG:3405"
+    assert info["crs"]["name"] == "EPSG:25831"
     c = georeferenced(sample_ifc, tmp_path / "c.ifc", 580_000.5, crs_name="Local grid")
     assert georef.main([str(a), str(c), str(sample_ifc), "--format", "json"]) == 1
     rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
@@ -292,7 +292,8 @@ def georeferenced_in(src: Path, dst: Path, eastings: float, unit: str | None, ro
         map_unit = m.createIfcConversionBasedUnit(dims, "LENGTHUNIT", "FOOT", factor)
     else:
         map_unit = m.createIfcSIUnit(UnitType="LENGTHUNIT", Prefix=unit, Name="METRE") if unit else metre
-    crs = m.createIfcProjectedCRS(Name="EPSG:3405", MapUnit=map_unit)
+    crs = m.createIfcProjectedCRS(Name="EPSG:25831", MapUnit=map_unit)
+    per_metre = {None: 1.0, "MILLI": 1000.0, "FOOT": 1 / 0.3048}[unit]
     m.createIfcMapConversion(
         SourceCRS=ctx,
         TargetCRS=crs,
@@ -301,6 +302,7 @@ def georeferenced_in(src: Path, dst: Path, eastings: float, unit: str | None, ro
         OrthogonalHeight=0.0,
         XAxisAbscissa=math.cos(rotation),
         XAxisOrdinate=math.sin(rotation),
+        Scale=per_metre,  # the model is in metres: Scale converts metres to map units
     )
     m.write(str(dst))
     return dst
@@ -340,7 +342,7 @@ def georef_4x3(
     path: Path,
     *,
     factor: float = 1.0,
-    crs_name: str = "VN-2000 / TM-3 105-45",
+    crs_name: str = "ETRS89 / Local TM 3-01",
     wkt: bool = False,
     site_x: float = 0.0,
 ) -> Path:
@@ -356,12 +358,10 @@ def georef_4x3(
         RelativePlacement=f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((site_x * 1000, 0.0, 0.0)))
     )
     f.createIfcSite(GlobalId=ifcopenshell.guid.new(), Name="Site", ObjectPlacement=placement)
-    crs = f.createIfcProjectedCRS(
-        Name=crs_name, GeodeticDatum="VN-2000", MapProjection="TM-3", MapZone="105-45"
-    )
+    crs = f.createIfcProjectedCRS(Name=crs_name, GeodeticDatum="ETRS89", MapProjection="TM-3", MapZone="3-01")
     if wkt:
         f.createIfcWellKnownText(
-            WellKnownText='PROJCRS["VN-2000 / TM-3 105-45", ...]', CoordinateReferenceSystem=crs
+            WellKnownText='PROJCRS["ETRS89 / Local TM 3-01", ...]', CoordinateReferenceSystem=crs
         )
     f.createIfcMapConversionScaled(
         SourceCRS=ctx,
@@ -383,11 +383,11 @@ def georef_4x3(
 def test_georef_ifc4x3_scaled_custom_crs_and_site(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     a = georef_4x3(tmp_path / "a.ifc", factor=0.9999)
     b = georef_4x3(tmp_path / "b.ifc", factor=0.9999)
-    name = "VN-2000 / TM-3 105-45"
+    name = "ETRS89 / Local TM 3-01"
     assert georef.main([str(a), str(b), "--allow-crs-name", name, "--format", "json"]) == 0
     info = json.loads(capsys.readouterr().out)["files"][0]
     assert info["map_conversion"]["scale_xyz"] == pytest.approx([0.9999, 0.9999, 1.0])
-    assert info["crs"]["map_projection"] == "TM-3" and info["crs"]["map_zone"] == "105-45"
+    assert info["crs"]["map_projection"] == "TM-3" and info["crs"]["map_zone"] == "3-01"
     # Without --allow-crs-name a custom name needs a code; IfcWellKnownText also counts.
     assert georef.main([str(a), "--format", "json"]) == 1
     assert [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]] == ["no-crs-code"]
@@ -650,3 +650,181 @@ def test_place_by_station(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     assert "outside" in capsys.readouterr().out
     pts.write_text("name,sta\nX,1\n", encoding="utf-8")
     assert station.main([str(xml), str(pts)]) == 2
+
+
+# --------------------------------------------------------------------------- review 2 fixes
+def test_georef_unit_scale_and_effective_scales(
+    sample_ifc_mm: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A mm model on a metre CRS needs Scale 0.001: compared as effective scale, not raw."""
+
+    def mm_georef(dst: Path, scale: float, name: str = "EPSG:27700") -> Path:
+        m = ifcopenshell.open(str(sample_ifc_mm))
+        ctx = m.by_type("IfcGeometricRepresentationContext")[0]
+        metre = m.createIfcSIUnit(UnitType="LENGTHUNIT", Name="METRE")
+        crs = m.createIfcProjectedCRS(Name=name, MapUnit=metre)
+        m.createIfcMapConversion(
+            SourceCRS=ctx,
+            TargetCRS=crs,
+            Eastings=530_000.0,
+            Northings=180_000.0,
+            OrthogonalHeight=0.0,
+            Scale=scale,
+        )
+        m.write(str(dst))
+        return dst
+
+    good = mm_georef(tmp_path / "good.ifc", 0.001)
+    wrong = mm_georef(tmp_path / "wrong.ifc", 1.0)
+    assert georef.main([str(good), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)["files"][0]
+    assert info["map_conversion"]["effective_scale"] == pytest.approx(1.0)
+    assert georef.main([str(wrong), "--format", "json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [f["rule"] for f in findings] == ["unit-scale"] and "expected Scale 0.001" in findings[0]["detail"]
+    # URN and URI forms of an EPSG code are codes too
+    urn = mm_georef(tmp_path / "urn.ifc", 0.001, "urn:ogc:def:crs:EPSG::27700")
+    uri = mm_georef(tmp_path / "uri.ifc", 0.001, "http://www.opengis.net/def/crs/EPSG/0/27700")
+    for path in (urn, uri):
+        assert georef.has_crs_code(georef.read(path)["crs"], set())
+
+
+def test_georef_true_north_mismatch(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def with_north(dst: Path, north_deg: float) -> Path:
+        path = georeferenced_in(sample_ifc, dst, 580_000.0, None, rotation=math.radians(30))
+        m = ifcopenshell.open(str(path))
+        ctx = m.by_type("IfcMapConversion")[0].SourceCRS
+        r = math.radians(north_deg)
+        ctx.TrueNorth = m.createIfcDirection((math.sin(r), math.cos(r)))
+        m.write(str(path))
+        return path
+
+    ok = with_north(tmp_path / "ok.ifc", 31.0)  # 1 degree of convergence is normal
+    assert georef.main([str(ok), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["files"][0]["true_north_deg"] == pytest.approx(31.0)
+    bad = with_north(tmp_path / "bad.ifc", -30.0)  # rotation applied with the wrong sign
+    assert georef.main([str(bad), "--format", "json"]) == 1
+    assert [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]] == ["north-mismatch"]
+
+
+def spiral_alignment(rot: str = "ccw") -> str:
+    # Line east 100 m, then a clothoid L 50 from tangent to R 100 turning left.
+    # Fresnel series: x = 49.68840, y = 4.14810 at the end (A^2 = R L = 5000).
+    return f"""<Line><Start>0 0</Start><End>0 100</End></Line>
+   <Spiral length="50" radiusStart="INF" radiusEnd="100" rot="{rot}" spiType="clothoid">
+     <Start>0 100</Start><PI>0 133.3399</PI><End>4.14810 149.68840</End></Spiral>"""
+
+
+def test_place_by_station_on_clothoid_with_profile(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    profile = """<Profile name="P"><ProfAlign name="FG">
+   <PVI>0 10</PVI><UnsymParaCurve lengthIn="20" lengthOut="40">100 12</UnsymParaCurve><PVI>150 11</PVI>
+   </ProfAlign></Profile>"""
+    xml = write_landxml(tmp_path / "s.xml", spiral_alignment(), profile)
+    pts = tmp_path / "p.csv"
+    pts.write_text("id,station,offset\nA,125,0\nB,150,0\nC,50,0\nD,90,0\nE,120,0\n", encoding="utf-8")
+    out = tmp_path / "o.csv"
+    assert station.main([str(xml), str(pts), "--output", str(out)]) == 0
+    rows = {r["id"]: r for r in csv.DictReader(out.open(encoding="utf-8"))}
+    # mid spiral s = 25: x = 25 - 25^5/(40 A^4), y = 25^3/(6 A^2) - 25^7/(336 A^6)
+    assert float(rows["A"]["easting"]) == pytest.approx(124.99023, abs=1e-4)
+    assert float(rows["A"]["northing"]) == pytest.approx(0.520688, abs=1e-4)
+    assert float(rows["B"]["easting"]) == pytest.approx(149.6884, abs=1e-3)
+    # heading at the end: L / (2 R) = 0.25 rad left of east
+    assert float(rows["B"]["bearing_deg"]) == pytest.approx(90 - math.degrees(0.25), abs=1e-3)
+    # profile: tangent 2 % before the curve, unsymmetrical curve 80-140, g1 2 %, g2 -2 %
+    assert float(rows["C"]["design_z"]) == pytest.approx(11.0)
+    e = (-0.02 - 0.02) * 20 * 40 / (2 * 60)
+    assert float(rows["D"]["design_z"]) == pytest.approx(11.6 + 0.02 * 10 + e * (10 / 20) ** 2, abs=1e-4)
+    assert float(rows["E"]["design_z"]) == pytest.approx(11.2 - (-0.02) * 20 + e * (20 / 40) ** 2, abs=1e-4)
+    # the wrong rotation does not close at End: its stations become error rows
+    bad = write_landxml(tmp_path / "b.xml", spiral_alignment("cw"))
+    pts.write_text("id,station,offset\nA,125,0\nL,50,0\n", encoding="utf-8")
+    assert station.main([str(bad), str(pts)]) == 1
+    assert "does not close" in capsys.readouterr().out
+
+
+def test_landxml_spiral_superelevation_and_unsym_overlap(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    superelevation = """<Superelevation staStart="80" staEnd="300">
+   <BeginRunoffSta>90</BeginRunoffSta><FullSuperSta>120</FullSuperSta><FullSuperelev>8</FullSuperelev>
+   </Superelevation>
+   <Profile name="P"><ProfAlign name="FG">
+   <PVI>0 10</PVI><UnsymParaCurve lengthIn="10" lengthOut="70">100 12</UnsymParaCurve>
+   <ParaCurve length="20">150 11</ParaCurve><PVI>300 12</PVI>
+   </ProfAlign></Profile>"""
+    xml = write_landxml(tmp_path / "s.xml", spiral_alignment(), superelevation)
+    args = [str(xml), "--min-spiral-length", "60", "--max-superelevation", "7", "--min-runoff", "40"]
+    assert lxa.main([*args, "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    rules = sorted(f["rule"] for f in r["findings"])
+    # lengthOut 70 + half of 20 = 80 > 50 m spacing; with symmetric halves (40 + 10) it would not overlap
+    assert rules == ["curve-overlap", "max-superelevation", "short-runoff", "short-spiral"]
+    assert r["alignments"][0]["superelevation"] == [
+        {"station": 80.0, "full_superelevation_percent": 8.0, "runoff_length": 30.0}
+    ]
+
+
+def test_landxml_profile_stations_follow_equations(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    extra = """<StaEquation staInternal="50" staAhead="1050" staBack="50"/>
+   <Profile name="P"><ProfAlign name="FG">
+   <PVI>0 10</PVI><ParaCurve length="20">100 12</ParaCurve><PVI>200 10</PVI></ProfAlign></Profile>"""
+    xml = write_landxml(tmp_path / "e.xml", "<Line><Start>0 0</Start><End>0 200</End></Line>", extra)
+    assert lxa.main([str(xml), "--format", "json"]) == 0
+    curves = json.loads(capsys.readouterr().out)["alignments"][0]["profiles"][0]["curves"]
+    assert curves[0]["station"] == 1100.0
+
+
+def test_cut_fill_strip_depth_and_boundary_area(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    xml = (
+        '<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2"><Surfaces>'
+        + plane_surface("EG", lambda e, n: 10.0)
+        + plane_surface("FG", lambda e, n: 10.0 + 0.2 * (e - 5))
+        + "</Surfaces></LandXML>"
+    )
+    site = tmp_path / "site.xml"
+    site.write_text(xml, encoding="utf-8")
+    args = [str(site), str(site), "--existing-surface", "EG", "--design-surface", "FG", "--format", "json"]
+    assert cutfill.main([*args, "--strip-depth", "0.2"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    # 100 m2 x 0.2 m strip; FG minus stripped EG runs from -0.8 to +1.2 over 10 m (zero at e = 4)
+    assert r["topsoil_strip"] == pytest.approx(20.0)
+    assert r["cut_bank"] == pytest.approx(10 * 0.8 * 4 / 2)
+    assert r["fill_compacted"] == pytest.approx(10 * 1.2 * 6 / 2)
+    boundary = tmp_path / "tri.csv"
+    boundary.write_text("0,0\n10,0\n0,10\n", encoding="utf-8")  # 50 m2 triangle, cells kept by centre
+    assert cutfill.main([*args, "--boundary", str(boundary), "--cell", "2"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["boundary_area"] == pytest.approx(50.0)
+    assert r["area_difference_percent"] == pytest.approx(100 * (r["area"] - 50) / 50)
+    assert r["area"] != pytest.approx(50.0)
+    assert cutfill.main([*args, "--strip-depth", "-1"]) == 2
+
+
+def test_alignment_project_referents_and_none(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = alignment_model(tmp_path / "road.ifc")
+    assert align.main([str(path), "--format", "json"]) == 0
+    info = {f["rule"] for f in json.loads(capsys.readouterr().out)["info"]}
+    assert info == {"not-in-project", "no-referents"}
+    m = ifcopenshell.open(str(path))
+    al = m.by_type("IfcAlignment")[0]
+    m.createIfcRelAggregates(
+        GlobalId=ifcopenshell.guid.new(), RelatingObject=m.by_type("IfcProject")[0], RelatedObjects=[al]
+    )
+    ref = m.createIfcReferent(GlobalId=ifcopenshell.guid.new(), Name="0+000", PredefinedType="STATION")
+    m.createIfcRelNests(GlobalId=ifcopenshell.guid.new(), RelatingObject=al, RelatedObjects=[ref])
+    m.write(str(path))
+    assert align.main([str(path), "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["info"] == [] and r["alignments"][0]["referents"] == 1
+    empty = ifcopenshell.file(schema="IFC4X3_ADD2")
+    add_units(empty, mm=False, degrees=False)
+    empty.write(str(tmp_path / "empty.ifc"))
+    assert align.main([str(tmp_path / "empty.ifc")]) == 1
+    assert "no IfcAlignment" in capsys.readouterr().err

@@ -1,6 +1,8 @@
 ---
 name: embodied-carbon
-description: Estimates embodied carbon of buildings from BIM models - scope and life-cycle modules (EN 15978, A1-A3 to C and D), the standards and methods (EN 15804 EPDs, ISO 21930, RICS whole life carbon), choosing factors (product EPDs, generic databases such as ICE, EC3, national data), mapping model materials to factors, a script that calculates kgCO2e from IFC materials and quantities, hotspots and design comparisons, and reporting with assumptions. Use when the user calculates or compares embodied carbon, prepares carbon input for certification, maps BIM materials to EPDs, or reviews a carbon assessment. Not for operational energy (energy-modeling) or certification scoring (green-certification).
+description: "Estimates embodied carbon of buildings from BIM models - scope and life-cycle modules (EN 15978, A1-A3 to C and D), the standards and methods (EN 15804 EPDs, ISO 21930, RICS whole life carbon), choosing factors (product EPDs, generic databases such as ICE, EC3, national data), mapping model materials to factors, a script that calculates kgCO2e from IFC materials and quantities, hotspots and design comparisons, and reporting with assumptions. Use when the user calculates or compares embodied carbon, prepares carbon input for certification, maps BIM materials to EPDs, or reviews a carbon assessment. Not for operational energy (energy-modeling) or certification scoring (green-certification)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Embodied carbon
@@ -11,7 +13,7 @@ description: Estimates embodied carbon of buildings from BIM models - scope and 
 |---|---|
 | Life-cycle modules (EN 15978) | A1-A3 product (most common at design stage), A4 transport, A5 construction, B use and replacement, C end of life, D beyond the boundary (report separately) |
 | Building parts | Substructure, frame, envelope, internal finishes, services; state what is excluded |
-| Method | RICS whole life carbon (2nd edition), EN 15978, the certification's own rules (LEED, EDGE, LOTUS) |
+| Method | RICS whole life carbon (2nd edition), EN 15978, the certification's own rules (LEED, EDGE) |
 | Reference unit | Total kgCO2e and kgCO2e per m² gross floor area (state which area standard) |
 
 Results are only comparable with the same scope, method and area definition.
@@ -25,14 +27,19 @@ Results are only comparable with the same scope, method and area definition.
 * Keep one factors CSV per project:
 
   ```csv
-  material,unit,factor,density,source
-  Concrete C30*,m3,300,,EPD xxx (2025, A1-A3)
-  Reinforcement steel,kg,1.99,7850,ICE v3.0 UK average
-  Mineral wool,kg,1.28,30,ICE v3.0
+  material,unit,factor,density,source,module,biogenic
+  Concrete C30*,m3,300,,EPD xxx (2025),A1-A3,
+  Concrete C30*,m3,12,,transport estimate,A4,
+  Reinforcement steel,kg,1.99,7850,ICE v3.0 UK average,A1-A3,
+  Glulam*,m3,150,470,EPD yyy,A1-A3,-700
+  Glulam*,m3,720,470,EPD yyy,C3-C4,
   ```
 
   The numbers above are placeholders for the format, not values to use: take every
-  factor from its source and record the source on the row.
+  factor from its source and record the source on the row. `module` and `biogenic` are
+  optional: with `module`, a material has one row per module and the script totals per
+  module; `biogenic` (kgCO2e per unit, usually negative) is reported on its own line and
+  never added to the total.
 
 ## 3. Prepare the model
 
@@ -52,13 +59,18 @@ Results are only comparable with the same scope, method and area definition.
 ```bash
 uv run scripts/carbon_from_ifc.py model.ifc factors.csv --floor-area 5400
 uv run scripts/carbon_from_ifc.py model.ifc factors.csv --compute-volume --elements-csv elements.csv
+uv run scripts/carbon_from_ifc.py model.ifc factors.csv --class IfcWall --class IfcSlab --class IfcColumn
 ```
 
 The script splits each element's volume between its materials (layer thickness or
 constituent fraction), applies the factor by unit (`m3`, `kg` with density, `m2`,
-`item`), and reports totals by material (with source) and by IFC class, plus kgCO2e/m²
-when a floor area is given. Quantities are converted to m³, m² and kg with the file's own
-VOLUMEUNIT, AREAUNIT and MASSUNIT. Only leaf elements are counted: an aggregate such as a
+`item`; an `m2` factor takes the whole element area per layer, and the fraction of it per
+constituent), and reports totals by module, material (with source) and IFC class, plus
+kgCO2e/m² when a floor area is given. Quantities come from `Qto_*` sets first, then other
+sets (IFC2X3 `BaseQuantities`), and are converted to m³, m² and kg with the quantity's own
+unit or the file's VOLUMEUNIT, AREAUNIT and MASSUNIT. MEP, furnishing and transport
+elements are counted when they have a material and a factor; gaps on them are listed as
+`not_assessed` (info) unless `--strict`. Only leaf elements are counted: an aggregate such as a
 curtain wall, stair, roof or element assembly that has parts is skipped and its parts are
 counted (listed as `aggregates_skipped`), so nothing is counted twice. `--elements-csv`
 writes one row per element and material (GlobalId, material, quantity, kgCO2e) for
@@ -72,18 +84,11 @@ every finding before reporting.
   insulation) that make most of the total; focus design options on them.
 * **Compare options** with the same scope and factors: lower-carbon concrete mixes,
   structural grid and span changes, reuse of existing structure, timber or hybrid frames.
-* **Timber and other bio-based materials:** EPDs to EN 15804+A2 (with EN 16485 for wood)
-  declare biogenic carbon taken up as -1 in A1-A3 and released as +1 at end of life
-  (C3/C4), so it nets to zero over A-C. Compare timber options over A-C, never A1-A3
-  alone, and report biogenic carbon as its own line.
-* **Module D** (reuse, recycling, energy recovery credits) is reported separately and
-  never subtracted from the A-C total.
 * **Benchmarks:** compare per m² with benchmarks of the same building type and scope
   (for example LETI or RIBA targets); state the benchmark source.
-* **Vietnam:** EDGE (version 3) scores the materials category by embodied carbon, in the
-  EDGE app with its own material library; LOTUS has materials credits that use the same
-  model quantities. Use the certification's tool and factors for the credit, and this
-  script for design comparisons (see `green-certification`).
+* **Certification tools** such as EDGE score materials in their own app with their own
+  material library. Use the certification's tool and factors for the credit, and this
+  script for design comparisons (versions and credits: `green-certification`).
 
 ## 6. Report
 
@@ -96,3 +101,18 @@ carbon number without its scope and sources cannot be used.
 * Carbon factors are per declared unit (kg, m³, m², piece); the script converts model
   quantities to m³, m² and kg from the file's units (a mm² AREAUNIT or a tonne MASSUNIT is
   handled) and uses the `density` column to go from m³ to kg.
+
+## Pitfalls
+
+* Timber compared on A1-A3 alone looks carbon-negative: EPDs to EN 15804+A2 (EN 16485 for
+  wood) declare biogenic uptake as -1 in A1-A3 and its release as +1 in C3/C4. Compare
+  bio-based options over A-C and report biogenic carbon as its own line.
+* Module D (reuse, recycling, energy recovery credits) is reported separately and never
+  subtracted from the A-C total.
+* A factor in the wrong declared unit is off by the density or the thickness: check each
+  EPD's declared unit (m³, tonne, m² at a stated thickness) and modules before writing it
+  in the factors CSV.
+* Running the script on the architectural and the structural model and adding the totals
+  counts shared slabs, walls and columns twice: assess each element in one model only.
+* `--compute-volume` gives the gross modelled solid; say so in the report when Qto sets
+  were missing.

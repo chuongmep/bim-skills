@@ -4,7 +4,7 @@
 # ///
 """Validate ISO 19650 information-container names, or generate the next free name.
 
-The field rules come from a JSON config (default: ``../templates/naming-config.json``,
+The field rules come from a JSON config (default: ``../assets/naming-config.json``,
 shaped like the UK National Annex to BS EN ISO 19650-2). Edit a copy of that file to
 match your project information standard and pass it with ``--config``.
 
@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "templates" / "naming-config.json"
+DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "assets" / "naming-config.json"
 
 # Used only when the skill folder was copied without its templates.
 DEFAULT_EXTENSIONS = [
@@ -197,17 +197,35 @@ def check_status_revision(status: str, revision: str, config: dict[str, Any]) ->
     return []
 
 
+def read_text_any(path: Path) -> str:
+    """Decode a text file written by any common Windows or Unix tool.
+
+    UTF-16 with a BOM (Windows PowerShell 5.1 ``>``), UTF-8 with or without a BOM, then
+    cp1252 (``Out-File -Encoding Default``). Undecodable input raises ConfigError (exit 2).
+    """
+    data = Path(path).read_bytes()
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        encodings = ["utf-16"]
+    else:
+        encodings = ["utf-8-sig", "cp1252"]
+    for encoding in encodings:
+        try:
+            return data.decode(encoding)
+        except UnicodeError:
+            continue
+    raise ConfigError(f"cannot decode {path}: save it as UTF-8 (Out-File -Encoding utf8)")
+
+
 def validate_register(path: Path, name_col: str, status_col: str | None, revision_col: str | None, config):
     """Validate every row of a CSV register: name, and status/revision when columns are given."""
     try:
-        with path.open(encoding="utf-8-sig", newline="") as handle:
-            reader = csv.DictReader(handle)
-            columns = reader.fieldnames or []
-            for col in filter(None, (name_col, status_col, revision_col)):
-                if col not in columns:
-                    raise ConfigError(f"{path} has no column '{col}' (columns: {', '.join(columns)})")
-            rows = list(reader)
-    except (UnicodeDecodeError, csv.Error) as exc:
+        reader = csv.DictReader(io.StringIO(read_text_any(path), newline=""))
+        columns = reader.fieldnames or []
+        for col in filter(None, (name_col, status_col, revision_col)):
+            if col not in columns:
+                raise ConfigError(f"{path} has no column '{col}' (columns: {', '.join(columns)})")
+        rows = list(reader)
+    except csv.Error as exc:
         raise ConfigError(f"cannot read {path}: {exc}") from exc
     results = []
     for row in rows:
@@ -234,7 +252,7 @@ def validate_register(path: Path, name_col: str, status_col: str | None, revisio
 def read_names(args: argparse.Namespace) -> list[str]:
     names = list(args.names or [])
     if args.file:
-        text = Path(args.file).read_text(encoding="utf-8-sig")
+        text = read_text_any(Path(args.file))
         names.extend(line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#"))
     return names
 
@@ -263,9 +281,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument(
-        "--config", type=Path, help="naming config JSON (default: templates/naming-config.json)"
-    )
+    parser.add_argument("--config", type=Path, help="naming config JSON (default: assets/naming-config.json)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     v = sub.add_parser("validate", help="validate one or more names")
@@ -313,10 +329,10 @@ def main(argv: list[str] | None = None) -> int:
             values[key] = value
         existing = []
         if args.existing:
-            existing = Path(args.existing).read_text(encoding="utf-8-sig").splitlines()
+            existing = read_text_any(Path(args.existing)).splitlines()
         print(next_name(values, existing, config))
         return 0
-    except (ConfigError, OSError) as exc:
+    except (ConfigError, OSError, UnicodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

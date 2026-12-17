@@ -1,6 +1,7 @@
 ---
 name: ai-render
-description: Guides AI-assisted rendering of architecture from model screenshots, line drawings and sketches - tool choice (Stable Diffusion with ControlNet depth, canny and lineart, ComfyUI workflows, AI features built into renderers, commercial AI render services), keeping geometry faithful with control images and denoise strength, prompt structure for architecture, consistency across a set (seeds, reference images, style models), and honesty, IP, licensing and client-confidentiality rules. Use when the user wants AI images or style variations from a 3D view or sketch, gets AI images that change the design, needs a consistent AI image set, or asks whether an AI image can be used in a presentation. Not for physically based rendering (render-engines) or retouching (photoshop).
+description: "Guides AI-assisted rendering of architecture from model screenshots, line drawings and sketches - tool choice (Stable Diffusion with ControlNet depth, canny and lineart, ComfyUI workflows, AI features built into renderers, commercial AI render services), keeping geometry faithful with control images and denoise strength, prompt structure for architecture, consistency across a set (seeds, reference images, style models), and honesty, IP, licensing and client-confidentiality rules. Use when the user wants AI images or style variations from a 3D view or sketch, gets AI images that change the design, needs a consistent AI image set, or asks whether an AI image can be used in a presentation. Not for physically based rendering (render-engines) or retouching (photoshop)."
+license: MIT
 ---
 
 # AI-assisted rendering
@@ -37,6 +38,9 @@ Base models and licences (read December 2026; check the licence file of the exac
 | Stable Diffusion 3.x | Stability AI Community Licence: free below USD 1 M annual revenue, enterprise licence above | Yours |
 | FLUX.1 [schnell] | Apache-2.0 | Yours |
 | FLUX.1 [dev] | Non-commercial for the model; commercial hosting needs a BFL licence | May be used commercially, per its licence |
+
+Newer open-weight image models appear every few months: check for them, and apply the
+same licence check to the exact version before use.
 
 Rough VRAM for 1024 px images: SDXL 8 GB (12 GB comfortable), FLUX.1 12 GB with fp8
 weights, 24 GB at full precision (community figures, unverified).
@@ -84,7 +88,15 @@ cut off.
 * Log settings per image (ComfyUI embeds them in PNG metadata; keep a sheet otherwise).
 * Upscale and grade all images together in `photoshop`.
 
-## 6. Honesty rules
+## 6. Video
+
+AI animation (image-to-video from a still, or restyling a walkthrough) is out of scope
+here: the models change fast and drift frame to frame, which breaks geometry. Render
+animation in the 3D engine (`render-engines`); if a client asks for AI video, apply the
+same licence, data and labelling rules as for stills and check every frame against the
+model.
+
+## 7. Honesty rules
 
 * **Label** AI-generated or AI-assisted images on boards and slides (e.g. "AI-assisted
   visualisation, illustrative").
@@ -100,6 +112,19 @@ cut off.
 * [ ] Control images from the approved camera; geometry checked by overlay
 * [ ] Seed and settings logged; set looks consistent
 * [ ] Images labelled as AI-assisted; nothing misrepresented
+
+## Pitfalls
+
+* Denoise above about 0.5 lets the model redraw openings, floor count and roof form even
+  with ControlNet: keep the faithful values in §3 and check every image by overlay.
+* Control images exported from another camera, crop or resolution than the base render
+  shift the geometry: export depth and lineart from the same saved view and pixel size.
+* FLUX.1 [dev] weights are non-commercial: offering it as a hosted service to clients
+  needs a BFL licence, even though its outputs may be used (§2).
+* AI upscalers and "enhance" passes invent detail (mullions, joints, railings): check the
+  upscaled image against the model, not only the first output.
+* Changing model version, sampler or seed halfway through a set breaks its look; log the
+  settings per image (§5).
 
 ## Resources
 

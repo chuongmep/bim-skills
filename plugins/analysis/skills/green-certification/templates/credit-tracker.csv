@@ -1,7 +1,0 @@
-system,version,credit_code,credit_name,points_available,points_targeted,status,owner,evidence,data_source,bim_property,due,notes
-LEED,v4.1 BD+C,EAc,Optimize Energy Performance,,,Maybe,,Energy model report,energy-modeling,,,
-LEED,v4.1 BD+C,EQc,Daylight,,,Maybe,,Daylight study,daylight-solar,,,
-EDGE,3,EEM,Energy efficiency measures,,,Yes,,EDGE app export,Model areas + specification,,,
-EDGE,3,WEM,Water efficiency measures,,,Yes,,Fixture schedule,Plumbing fixture schedule,CPset_Sustainability.FlowRate,,
-EDGE,3,MEM,Materials efficiency measures,,,Yes,,Materials schedule + EPDs,Model quantities,CPset_Sustainability.EPDReference,,
-LOTUS,(current),,(credit from the manual),,,Maybe,,,,,,

@@ -1,0 +1,48 @@
+{
+  "skill": "space-management",
+  "should_trigger": [
+    "Build a space inventory from the IFC with areas per department",
+    "space_inventory.py reports zero-area spaces",
+    "Measure office areas to IPMS for leasing",
+    "Analyse meeting room utilisation from booking and sensor data",
+    "Stacking and blocking plan for the move",
+    "Export Revit rooms to our CAFM/IWMS",
+    "BOMA vs RICS areas, which should we use?",
+    "Department and cost-centre allocation per space",
+    "keep space data current after refurbishments"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Gross floor area schedule for the design stage",
+      "better": "area-calculation"
+    },
+    {
+      "query": "Build the asset register for FM",
+      "better": "fm-asset-data"
+    },
+    {
+      "query": "Extract the COBie Space and Floor sheets",
+      "better": "cobie-handover"
+    },
+    {
+      "query": "Model rooms and room separation lines in Revit",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Check compliance with occupancy limits in the building code",
+      "better": "building-codes"
+    },
+    {
+      "query": "Connect occupancy sensors through LoRaWAN",
+      "better": "iot-integration"
+    },
+    {
+      "query": "Write the HR policy for hybrid work",
+      "better": "hr-policy"
+    },
+    {
+      "query": "How do I organise my home office?",
+      "better": null
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "skill": "iso-19650",
+  "should_trigger": [
+    "What's the difference between Shared and Published in the CDE?",
+    "Which suitability code should a drawing issued for construction have?",
+    "Explain ISO 19650 roles: appointing party vs lead appointed party vs task team",
+    "How do we make our next project ISO 19650 compliant? We're a design consultant",
+    "What does BS EN ISO 19650-2 require at mobilization?",
+    "Is S5 still a valid status code?",
+    "Audit our information management process against ISO 19650",
+    "What's the PIM vs the AIM?",
+    "Which parts of ISO 19650 are being revised and when?",
+    "who is accountable for accepting the information model?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set up the CDE workflow states and permissions in Autodesk Docs",
+      "better": "cde-administration"
+    },
+    {
+      "query": "Validate PRJ1-ABC-ZZ-01-DR-A-0001 against the UK naming fields",
+      "better": "naming-convention"
+    },
+    {
+      "query": "Issue a transmittal for these 12 drawings to the contractor",
+      "better": "transmittal"
+    },
+    {
+      "query": "Draft our post-appointment BEP",
+      "better": "bep-builder"
+    },
+    {
+      "query": "Write an AIR for the client's maintenance team",
+      "better": "eir-air-oir"
+    },
+    {
+      "query": "Merge these TIDPs and tell me what's late",
+      "better": "midp-tidp"
+    },
+    {
+      "query": "What is ISO 9001 and how do we get certified?",
+      "better": null
+    },
+    {
+      "query": "Explain ISO 27001 controls for our IT team",
+      "better": "it-governance"
+    }
+  ]
+}

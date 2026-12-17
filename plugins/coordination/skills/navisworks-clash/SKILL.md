@@ -1,6 +1,8 @@
 ---
 name: navisworks-clash
-description: Set up and run Autodesk Navisworks Manage Clash Detective - search sets and selection sets, test types and tolerances, rules, grouping, status workflow, viewpoints and HTML/XML reports - and convert Clash Detective XML reports to bim-skills issues JSON for triage, BCF or dashboards. Use when the user mentions Navisworks, NWD/NWF/NWC files, Clash Detective, search sets, clash groups, clash reports or exporting clash results. Not for the Navisworks .NET API or plug-ins (navisworks-api) or IFC clash runs without Navisworks (clash-detection).
+description: "Set up and run Autodesk Navisworks Manage Clash Detective - search sets and selection sets, test types and tolerances, rules, grouping, status workflow, viewpoints and HTML/XML reports - and convert Clash Detective XML reports to bim-skills issues JSON for triage, BCF or dashboards. Use when the user mentions Navisworks, NWD/NWF/NWC files, Clash Detective, search sets, clash groups, clash reports or exporting clash results. Not for the Navisworks .NET API or plug-ins (navisworks-api) or IFC clash runs without Navisworks (clash-detection)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Clash Detective steps need Autodesk Navisworks Manage; the script reads its XML reports without it."
 ---
 
 # Navisworks Clash Detective
@@ -11,6 +13,13 @@ Navisworks is a GUI tool: the agent cannot click inside it, so this skill does t
    reports), and
 2. converts exported XML reports with `scripts/navisworks_xml_to_issues.py` so results can
    be triaged, tracked and published as BCF outside Navisworks.
+
+Written for Navisworks Manage 2025-2027; menu names have been stable across these
+releases (last verified: 2026-12, against the Clash Detective workflow, not every dialog;
+check your version if a name differs). Many teams now run automatic clash detection in
+Autodesk Construction Cloud (ACC) Model Coordination instead of Clash Detective; its
+results come through the APS API (`aps-api`, `references/forma-acc.md`), not this
+converter.
 
 ## Recommended setup (summary)
 
@@ -67,24 +76,23 @@ elements in other tools.
 by name (`exchange > batchtest > clashtests > clashtest > clashresults > clashresult`,
 `clashgroup`, `clashpoint/pos3f`, `clashobjects/clashobject` with `objectattribute`,
 `pathlink/node` and `smarttags/smarttag`) and tolerates missing elements.
-`templates/sample-clash-report.xml` is a **synthetic** example of that structure, not a
+`assets/sample-clash-report.xml` is a **synthetic** example of that structure, not a
 real export. If a real report converts with empty fields, compare its tags with the
 sample and adjust `parse_object()`.
 
 ## Pitfalls
 
-* Selection sets frozen to old element IDs after a model refresh: use search sets.
+* Selection sets stay frozen to old element IDs after a model refresh: use search sets.
 * "Hard" on curved MEP is slow and noisy; "Hard (Conservative)" reports more but misses
   less. Decide per test.
 * Resolved clashes reappear as New when models are re-exported with new element IDs.
   Track by GUID (IFC) or by stable clash grouping, not by clash name.
-* Units: the report `units` attribute drives the conversion (m, cm, mm, ft, in and long
-  names such as `Feet`). An unknown value stops the converter; a missing attribute is read
-  as metres with a warning. Pass `--units ft` when you know better.
-* Item Type is often "Solid", "Geometry" or a Revit family name, not an IFC class, so
-  `clash-triage` cannot infer the discipline from it. Tick an IFC Entity property in the
-  report when the models came from IFC, or give `clash-triage` rules by model name or
-  element name keywords.
-* Coordinates: clash points are in the NWF's coordinates, which can differ from the IFC
-  coordinates a BCF viewer uses (shared vs internal origin, NWC transforms). Check one clash
-  point against the IFC before publishing BCF cameras.
+* Units: the report `units` attribute drives the conversion; an unknown value stops the
+  converter and a missing one is read as metres with a warning (`--units ft` overrides).
+  `ft-in` is read as decimal feet (unverified): check one clash point against the model.
+* Item Type is often "Solid", "Geometry" or a family name, so `clash-triage` cannot infer
+  the discipline. Tick an IFC Entity property in the report, or give `clash-triage`
+  rules by model name or name keywords.
+* Clash points are in the NWF's coordinates, which can differ from the IFC coordinates a
+  BCF viewer uses (shared vs internal origin, NWC transforms). Check one clash point
+  against the IFC before publishing BCF cameras.

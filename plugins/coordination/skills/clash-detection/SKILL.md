@@ -1,6 +1,8 @@
 ---
 name: clash-detection
-description: Run clash detection on IFC models with IfcOpenShell - hard (intersection) clashes, clearance (soft) clashes and duplicate elements, within one model or across federated discipline models. Outputs a table, raw JSON or bim-skills issues JSON for triage and BCF. Use when the user asks to find clashes, collisions, interferences, overlaps or duplicates in .ifc files, to check MEP against structure, to federate models, or to run a clash matrix without Navisworks. Not for Navisworks Clash Detective or NWD/NWC files (navisworks-clash), planning which tests and tolerances to use (clash-matrix), or grouping and assigning results (clash-triage).
+description: "Run clash detection on IFC models with IfcOpenShell - hard (intersection) clashes, clearance (soft) clashes and duplicate elements, within one model or across federated discipline models. Outputs a table, raw JSON or bim-skills issues JSON for triage and BCF. Use when the user asks to find clashes, collisions, interferences, overlaps or duplicates in .ifc files, to check MEP against structure, to federate models, or to run a clash matrix without Navisworks. Not for Navisworks Clash Detective or NWD/NWC files (navisworks-clash), planning which tests and tolerances to use (clash-matrix), or grouping and assigning results (clash-triage)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Clash detection (IFC)
@@ -29,7 +31,9 @@ uv run scripts/ifc_clash.py *.ifc --config clash-matrix.json --format issues --o
 PowerShell does not expand `*.ifc` for native programs: list the files
 (`ARC.ifc STR.ifc MEP.ifc`) or use `(Get-ChildItem *.ifc).FullName`.
 
-Exit code `0` = no clashes, `1` = clashes found, `2` = bad input. Progress goes to stderr.
+Exit code `0` = no clashes, `1` = clashes found or every test skipped (nothing checked),
+`2` = bad input (also a class name no loaded schema declares, e.g. `IfcWal`). Progress
+goes to stderr.
 
 ## Choosing the sets
 
@@ -42,7 +46,8 @@ Exit code `0` = no clashes, `1` = clashes found, `2` = bad input. Progress goes 
   contain similar classes.
 * Without `--b` the A set is checked against itself. Each pair is reported once, also when
   the A and B sets overlap (`--a IfcElement --b IfcBeam`).
-* A test whose model globs or query match nothing is logged as `skipped` on stderr.
+* A test whose model globs or query match nothing is logged as `skipped` on stderr; when
+  every test is skipped the run warns and exits 1.
 * `IfcOpeningElement`, `IfcSpace`, `IfcVirtualElement`, `IfcAnnotation` and `IfcGrid` are
   always excluded, as are elements without a representation.
 
@@ -50,16 +55,23 @@ Exit code `0` = no clashes, `1` = clashes found, `2` = bad input. Progress goes 
 
 | Mode | Reports | Key option | Default |
 |---|---|---|---|
-| `intersection` | solids overlapping deeper than the tolerance | `--tolerance` (m) | 0.01 |
-| `clearance` | solids closer than the required gap | `--clearance` (m) | 0.05 |
+| `intersection` | solids overlapping deeper than the tolerance, plus a collision pass | `--tolerance` (m), `--no-collision` | 0.01 |
+| `clearance` | solids closer than the required gap; overlapping pairs as `collision`, distance 0 | `--clearance` (m) | 0.05 |
 | `duplicates` | same IFC class, bounding boxes equal within tolerance | `--dup-tolerance` (m) | 0.001 |
 
 * The 10 mm default suits coordination runs (same as the `clash-matrix` template). Go down
   to 2 mm only for fabrication checks: it finds every touching joint and floods the report.
+* Collision pass (intersection mode): the intersection engine misses overlaps whose solids
+  share coplanar faces (a wall standing 200 mm into a slab edge, a beam flush with a slab
+  top). `clash_collision_many` finds them; they are reported as `clash_type` `collision`
+  with the depth estimated from the bounding-box overlap, and kept only when deeper than
+  the tolerance. It also reports overlapping wall corners in a self-check: pass
+  `--no-collision` (config key `"collision": false`) there, or for speed on huge sets.
+  This is the "touching/collision" test that Navisworks and Solibri users expect next to
+  hard and clearance.
 * Clearance results for pairs that are already hard clashes are dropped (one finding per
   pair). Pass `--keep-overlaps` to keep both.
-* Duplicates are detected by bounding box, not by the clash engine: two identical solids
-  are not reported as an intersection by IfcOpenShell. In issues JSON they have category
+* Duplicates are detected by bounding box, not by the clash engine. In issues JSON they have category
   `geometry`, like `model-health-check` H05. H05 is the check for one model; use
   `--mode duplicates` across a federation (double-loaded links). Pass only one of them to
   `qaqc-report` for the same model.
@@ -81,8 +93,8 @@ Exit code `0` = no clashes, `1` = clashes found, `2` = bad input. Progress goes 
 ```
 
 `a`/`b` are either a selector string or `{"query", "models"}`. Per-test keys: `mode`,
-`tolerance`, `clearance`, `dup_tolerance`, `severity`, `labels`, `enabled`. A ready-made
-matrix lives in the `clash-matrix` skill (`templates/clash-matrix.json`).
+`tolerance`, `clearance`, `dup_tolerance`, `collision`, `severity`, `labels`, `enabled`. A ready-made
+matrix lives in the `clash-matrix` skill (`assets/clash-matrix.json`).
 
 ## Output
 
@@ -107,21 +119,25 @@ matrix lives in the `clash-matrix` skill (`templates/clash-matrix.json`).
 
 * Coordinates: IFC from different tools may use different base points. Compare a known
   element (a grid intersection or a column) in each model before trusting results.
-* Beam-column and wall-slab joints in the structural model are connections, not
-  clashes. Do not run "everything against everything" in one discipline model; clash
-  discipline sets against each other.
-* Insulation, sleeves and openings: modelled insulation overlaps its host duct or pipe by
-  design. Exclude it with the query, or clash the host only.
-* Large models: geometry generation dominates run time and only the selected elements
-  are triangulated. Narrow the queries, and split very large federations into per-storey
-  or per-zone exports.
-* Report every number in metres. The script works in SI metres regardless of the IFC length unit.
+* Beam-column and wall-slab joints in a structural model are connections, not clashes.
+  Never run "everything against everything" in one discipline model; clash discipline
+  sets against each other.
+* Modelled insulation overlaps its host duct or pipe by design. Exclude it with the
+  query, or clash the host only.
+* Identical solids are not an intersection for IfcOpenShell: find copies with
+  `--mode duplicates`, not with a hard test.
+* Large models: geometry generation dominates run time and only selected elements are
+  triangulated. Narrow the queries, or split the federation per storey or zone.
+* Distances and locations are in metres whatever the IFC length unit; do not rescale them.
 
 ## Other engines
 
 * **IFClite**: `ifc-lite clash model.ifc --matrix --bcf clashes.bcfzip` runs a matrix and
   writes BCF directly; `ifc-lite merge arch.ifc str.ifc mep.ifc --out fed.ifc` federates
   (command syntax unverified: check `ifc-lite --help` of your version).
+* **Autodesk Construction Cloud (ACC) Model Coordination**: runs automatic clash
+  detection on models published to ACC; read results through the APS API (see
+  `aps-api`, `references/forma-acc.md`).
 * **ifcnext**: the `ifc_clash` MCP tool (hard overlaps, clearance, duplicates, with `a`/`b`
   selections) when the ifcnext MCP server is connected.
 

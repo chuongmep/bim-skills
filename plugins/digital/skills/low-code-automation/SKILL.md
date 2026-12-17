@@ -1,6 +1,7 @@
 ---
 name: low-code-automation
-description: Automates office and project workflows without full software development - choosing between Power Automate, n8n, Zapier or Make, Excel and Office Scripts, and Dynamo or pyRevit for Revit-side tasks; connectors and authentication, error handling and retries, logging, ownership and documentation, governance (who may build, data access, approval), and when to escalate to proper code. Use when the user wants to automate a repetitive task (file transfers, notifications, approvals, reports, model exports), picks a low-code tool, or reviews or hands over an existing flow. Not for writing Revit, Rhino or AutoCAD add-ins (programming plugin) or Grasshopper and parametric design (computational-design).
+description: "Automates office and project workflows without full software development - choosing between Power Automate, n8n, Zapier or Make, Excel and Office Scripts, and Dynamo or pyRevit for Revit-side tasks; connectors and authentication, error handling and retries, logging, ownership and documentation, governance (who may build, data access, approval), and when to escalate to proper code. Use when the user wants to automate a repetitive task (file transfers, notifications, approvals, reports, model exports), picks a low-code tool, or reviews or hands over an existing flow. Not for writing Revit, Rhino or AutoCAD add-ins (programming plugin) or Grasshopper and parametric design (computational-design)."
+license: MIT
 ---
 
 # Low-code automation
@@ -54,8 +55,9 @@ supports.
 ## Ownership and documentation
 
 Each flow has a named owner and a deputy, plus one page: purpose, trigger, systems
-touched, account used, data accessed, failure behaviour, how to turn it off. Review
-yearly; retire flows nobody owns.
+touched, account used, data accessed, failure behaviour, how to turn it off. Keep one row
+per flow in [assets/flow-register.csv](assets/flow-register.csv). Review yearly;
+retire flows nobody owns.
 
 ## Governance
 
@@ -76,6 +78,20 @@ or a data platform (`databricks-bim`) when the flow:
 * is business-critical and needs version control, tests and code review;
 * has grown past what one page of documentation can explain;
 * hits licensing or rate limits that cost more than development.
+
+## Pitfalls
+
+* **Personal logins.** A flow on a person's account stops when they leave; use a
+  service account or managed identity and transfer ownership in the leaver checklist.
+* **Retries that duplicate.** A retried step that creates records twice corrupts
+  registers; make steps idempotent (Building a flow, step 3).
+* **Headless Revit.** Desktop Revit has no supported headless mode; pick one of the
+  three export routes and check the licence allows unattended use.
+* **Licence surprises.** Power Automate premium connectors, Zapier and Make per-task
+  pricing, and n8n's Sustainable Use License for services sold to clients: check the
+  terms before building.
+* **Dynamo package versions.** Packages are bound to a Revit version; test each graph
+  on every version in use.
 
 ## Resources
 

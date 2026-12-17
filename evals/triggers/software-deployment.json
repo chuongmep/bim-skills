@@ -1,0 +1,48 @@
+{
+  "skill": "software-deployment",
+  "should_trigger": [
+    "Package Revit 2027 for Intune with a detection rule",
+    "Roll out AutoCAD updates in rings with a pilot group",
+    "Deploy our firm add-ins to all machines - which folder for Revit 2027?",
+    "SCCM or Intune for multi-GB Autodesk deployment packages?",
+    "Silent install and uninstall commands for a Bentley product",
+    "Annual version upgrade plan: keep 2025 for frozen projects, add 2027",
+    "how do we stop Autodesk Access updating machines on its own",
+    "Rollback plan if the update breaks the pilot group",
+    "Software inventory report from Intune: versions per machine"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Build an installer for my Revit add-in with WiX",
+      "better": "revit-api"
+    },
+    {
+      "query": "CI pipeline to build and sign the add-in on each tag",
+      "better": "devops-ci-cd"
+    },
+    {
+      "query": "Revit install failed on one machine, how to repair",
+      "better": "it-support"
+    },
+    {
+      "query": "Plan champions and communication for the new tool rollout",
+      "better": "technology-adoption"
+    },
+    {
+      "query": "Standard Windows 11 image and hardware tiers for workstations",
+      "better": "workstation-standards"
+    },
+    {
+      "query": "Reassign idle licences before buying more",
+      "better": "license-management"
+    },
+    {
+      "query": "Deploy my React app to Vercel",
+      "better": null
+    },
+    {
+      "query": "Deploy a Grasshopper definition to Rhino.Compute",
+      "better": "rhino-api"
+    }
+  ]
+}

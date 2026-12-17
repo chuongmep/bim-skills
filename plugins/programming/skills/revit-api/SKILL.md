@@ -1,6 +1,8 @@
 ---
 name: revit-api
-description: Revit programming in C# end to end - scaffolding add-ins with the Nice3point templates and SDK (one codebase for Revit 2023-2027, .NET 8/10), the checklist for correct API code (internal units and ForgeTypeId, type vs instance parameters, StorageType, transactions and failures, collectors, element state, coordinates, version differences), inspecting live models with RevitLookup and RevitDBExplorer, reloading with RevitAddInManager, testing with Nice3point.TUnit.Revit, and packaging as MSI, EXE or .bundle. Use when the user writes, reviews, debugs, tests or deploys Revit add-in or API code, asks why a parameter or unit is wrong, or ports an add-in to a newer Revit. Not for Revit modelling practice (modeling plugin) or Rhino.Inside.Revit (design plugin).
+description: "Revit programming in C# end to end - scaffolding add-ins with the Nice3point templates and SDK (one codebase for Revit 2023-2027, .NET 8/10), the checklist for correct API code (internal units and ForgeTypeId, type vs instance parameters, StorageType, transactions and failures, collectors, element state, coordinates, version differences), inspecting live models with RevitLookup and RevitDBExplorer, reloading with RevitAddInManager, testing with Nice3point.TUnit.Revit, and packaging as MSI, EXE or .bundle. Use when the user writes, reviews, debugs, tests or deploys Revit add-in or API code, asks why a parameter or unit is wrong, or ports an add-in to a newer Revit. Not for Revit modelling practice (modeling plugin) or Rhino.Inside.Revit (design plugin)."
+license: MIT
+compatibility: "Needs Autodesk Revit 2023 or later on Windows and the .NET SDK to build add-ins."
 ---
 
 # Revit API
@@ -17,6 +19,12 @@ the one home for the rules of correct Revit API code.
 | Port to a newer Revit: .NET 8/10, removed APIs by year, dependency clashes | [references/porting.md](references/porting.md) |
 | Units, parameters, transactions, coordinates in depth | [references/units.md](references/units.md), [parameters.md](references/parameters.md), [transactions.md](references/transactions.md), [coordinates.md](references/coordinates.md) |
 | Run code in an open model through a Revit MCP server | Test with a rolled-back transaction first (see Review procedure) |
+
+Files to copy: [assets/RevitAddin.iss](assets/RevitAddin.iss) (Inno Setup installer, when
+packaging an EXE), [assets/WallTests.cs](assets/WallTests.cs) and
+[assets/TestsConfiguration.cs](assets/TestsConfiguration.cs) (a test project's first test and
+its configuration). Read [references/testing-alternatives.md](references/testing-alternatives.md)
+only when the project already uses another test framework (ricaun.RevitTest and others).
 
 ## The checklist
 
@@ -90,6 +98,13 @@ and lock it in with a test from [references/testing.md](references/testing.md).
       before editing; edits of elements owned by others fail at commit or sync.
 - [ ] Family documents (`doc.IsFamilyDocument`) use `FamilyManager` for parameters, and
       values are set per `FamilyType`.
+- [ ] Cloud models (ACC/BIM 360): path from `ModelPathUtils.ConvertCloudGUIDsToCloudPath(region,
+      projectGuid, modelGuid)`, opened with `app.OpenDocumentFile(path, options, callback)`;
+      workshared ones saved by `SynchronizeWithCentral`, non-workshared by `SaveCloudModel()`,
+      never by `Save()`/`SaveAs()` to a local path.
+- [ ] `IUpdater` (Dynamic Model Update): registered once in `OnStartup` with a stable
+      `UpdaterId` (add-in id + fixed GUID) and triggers, unregistered in `OnShutdown`;
+      `Execute` runs inside the triggering transaction, so it starts none and stays fast.
 
 ### Coordinates ([references/coordinates.md](references/coordinates.md))
 
@@ -106,7 +121,9 @@ and lock it in with a test from [references/testing.md](references/testing.md).
 - [ ] `ElementId.Value` (`long`, Revit 2024+) instead of `IntegerValue`, which is removed
       in Revit 2026; ids stored as `long`, never as `int`.
 - [ ] Target frameworks: .NET Framework 4.8 up to Revit 2024, .NET 8 for 2025-2026,
-      .NET 10 for 2027 (Autodesk "Migrating Revit to .NET 10"); no packages that
+      .NET 10 for 2027 (Autodesk "Migrating Revit to .NET 10"). The 2025.5 and 2026.5
+      updates run on .NET 10 too, so test a .NET 8 build on the updated release as well
+      (Last verified: 2026-12). No packages that
       conflict with the assemblies Revit ships. Porting steps and removed APIs by year:
       [references/porting.md](references/porting.md).
 - [ ] Version-specific code behind `#if REVIT2025_OR_GREATER`-style symbols (see
@@ -125,6 +142,21 @@ and lock it in with a test from [references/testing.md](references/testing.md).
 Sources: Revit API documentation and Developer's Guide (Autodesk), revitapidocs.com,
 Nice3point SDK README. API members change between releases: confirm against the API docs
 for the target Revit version.
+
+## Pitfalls
+
+* `Parameter.Set` and `SetValueString` return `false` instead of throwing: check the
+  result, or failed writes pass unnoticed.
+* `SetValueString("3000")` reads the string in display units, so the same code writes
+  different values in a metre and a millimetre project: use `Set(double)` in internal
+  units ([references/units.md](references/units.md)).
+* Geometry often contains empty solids (`Volume == 0`), and `GetSymbolGeometry()` is in
+  family coordinates: skip the empty ones and apply the instance transform
+  ([references/coordinates.md](references/coordinates.md)).
+* Add-ins share one assembly load context by default: two add-ins with different versions
+  of Newtonsoft.Json or System.Text.Json clash ([references/porting.md](references/porting.md)).
+* Modal dialogs (missing links, upgrade prompts) block test and batch runs: use clean seed
+  files saved in the target Revit version ([references/testing.md](references/testing.md)).
 
 ## Resources
 

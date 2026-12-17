@@ -1,6 +1,7 @@
 ---
 name: green-certification
-description: Manages green building certification with BIM data - choosing a rating system (LEED, EDGE, LOTUS in Vietnam, BREEAM, Green Mark, WELL), checking the current version and rules, a credit tracker with owners and evidence, which credits BIM can support (energy, daylight, water, materials and embodied carbon, quantities, views), collecting evidence from models and schedules, and preparing submissions. Use when the user plans or tracks a certification, asks which credits a model can support, builds a credit tracker, or prepares evidence for LEED, EDGE, LOTUS or similar systems. Not for running the simulations themselves (energy-modeling, daylight-solar, embodied-carbon).
+description: "Manages green building certification with BIM data - choosing a rating system (LEED, EDGE, BREEAM, Green Mark, WELL), checking the current version and rules, a credit tracker with owners and evidence, which credits BIM can support (energy, daylight, water, materials and embodied carbon, quantities, views), collecting evidence from models and schedules, and preparing submissions. Use when the user plans or tracks a certification, asks which credits a model can support, builds a credit tracker, or prepares evidence for LEED, EDGE, BREEAM or similar systems. Not for running the simulations themselves (energy-modeling, daylight-solar, embodied-carbon)."
+license: MIT
 ---
 
 # Green building certification
@@ -10,18 +11,16 @@ description: Manages green building certification with BIM data - choosing a rat
 | System | Owner | Notes |
 |---|---|---|
 | LEED | USGBC / GBCI | LEED v5 launched in April 2025 (embodied carbon becomes a prerequisite); v4.1 is still used by projects registered under it. Check which version the project can still register under |
-| EDGE | IFC (World Bank Group), certified by approved bodies | At least 20 % predicted savings in energy, water and materials against a local baseline, in the EDGE app; since version 3 the materials indicator is embodied carbon (formerly embodied energy) |
-| LOTUS | Vietnam Green Building Council (VGBC) | Vietnamese system for several building types |
-| BREEAM, Green Mark, WELL, others | Their own bodies | Choose by market, client and investor requirements |
+| EDGE | IFC (World Bank Group), certified by approved bodies | At least 20 % predicted savings in energy, water and materials against a local baseline, in the EDGE app; since version 3 the materials indicator is embodied carbon. EDGE v4 was presented in August 2026: check which version the project registers under (go-live date unverified) |
+| BREEAM, Green Mark, WELL, national systems | Their own bodies | Choose by market, client and investor requirements |
 
-Rating systems change their versions, thresholds and accepted tools. **Read the current
-reference guide and the project's registration terms before planning credits**, and mark
-anything taken from memory or an older version as *Unverified*.
+Last verified: 2026-12 (EDGE v4 webinar page on edgebuildings.com). This skill is the one
+home for rating-system versions; other skills point here.
 
 ## 2. Credit tracker
 
 One table for the project, kept in the CDE (starter CSV:
-[templates/credit-tracker.csv](templates/credit-tracker.csv)):
+[assets/credit-tracker.csv](assets/credit-tracker.csv)):
 
 | Credit | Points targeted | Status | Owner | Evidence | Source of data | Due |
 |---|---|---|---|---|---|---|
@@ -57,7 +56,9 @@ them with an IDS so evidence comes from schedules, not hand counts:
 ```
 
 Write and run IDS files with `ids-authoring` and `ids-validation`. Credit areas mapped to
-BIM data for EDGE and LOTUS: [references/credit-data-map.md](references/credit-data-map.md).
+BIM data, with EDGE specifics: [references/credit-data-map.md](references/credit-data-map.md).
+The tracker template has example rows for LEED v5, LEED v4.1 and EDGE; replace them with
+the credits of the version the project registers under.
 
 ## 4. Evidence
 
@@ -72,3 +73,16 @@ BIM data for EDGE and LOTUS: [references/credit-data-map.md](references/credit-d
 Submit by the system's stages (design review, construction review); answer reviewer
 comments with traceable changes (which model or calculation changed). Keep the tracker
 and evidence after certification for audits and operation.
+
+## Pitfalls
+
+* Rating systems change versions, thresholds and accepted tools (LEED v4.1 and v5, EDGE
+  v3 and v4): read the reference guide and registration terms of the version the project
+  registers under before planning credits, and mark anything from memory or an older
+  version as *Unverified*.
+* EDGE scores materials in the EDGE app with its own library: a carbon calculation from
+  another tool supports design choices but is not the credit evidence.
+* EPDs and product data expire: one valid at design review may be out of date at
+  construction review, so check validity against the submission date.
+* Credit data typed into schedules by hand cannot be traced to a model revision: put the
+  properties on types early and require them with IDS, as in section 3.

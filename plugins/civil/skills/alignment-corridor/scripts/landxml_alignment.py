@@ -18,10 +18,19 @@ and K-values, and flags:
   max-grade      a profile grade steeper than --max-grade (percent)
   min-k-crest    a crest vertical curve with K = L / |g2 - g1| below --min-k-crest
   min-k-sag      a sag vertical curve with K below --min-k-sag
-  curve-overlap  two vertical curves overlap (half lengths exceed the PVI spacing)
+  curve-overlap  two vertical curves overlap (lengthOut of one plus lengthIn of the next,
+                 half lengths for symmetrical curves, exceed the PVI spacing)
+  short-spiral   a Spiral shorter than --min-spiral-length
+  max-superelevation
+                 a Superelevation FullSuperelev (percent) above --max-superelevation
+  short-runoff   superelevation run-off (BeginRunoffSta to the first FullSuperSta) shorter
+                 than --min-runoff
+
+Crossfall of the typical sections (CrossSects) is not checked.
 
 K is the curve length per 1 % change of grade (m/% for metric files, ft/% for imperial).
-Station equations (StaEquation with staInternal) are applied to the reported stations.
+Station equations (StaEquation with staInternal) are applied to the reported stations,
+horizontal and vertical (profile stations are taken as internal stations).
 Directions come from the element points: Line Start->End; Curve and Spiral Start->PI and
 PI->End when PI is given, otherwise (curves) from the centre. A joint after a Spiral
 without PI cannot be checked for kinks; such joints are counted as "unchecked_joints".
@@ -34,6 +43,7 @@ Examples::
     uv run scripts/landxml_alignment.py road.xml
     uv run scripts/landxml_alignment.py road.xml --min-radius 250 --tolerance 0.005 --format json
     uv run scripts/landxml_alignment.py road.xml --max-grade 6 --min-k-crest 30 --min-k-sag 20
+    uv run scripts/landxml_alignment.py road.xml --min-spiral-length 60 --max-superelevation 7 --min-runoff 40
 
 Exit codes: 0 no findings, 1 findings, 2 usage or read error.
 """
@@ -130,7 +140,42 @@ def station_map(al: ET.Element, findings: list, name: str):
 VERTICAL = ("PVI", "ParaCurve", "UnsymParaCurve", "CircCurve")
 
 
-def check_profile(al: ET.Element, name: str, crit: dict, findings: list) -> list[dict]:
+def check_superelevation(al: ET.Element, name: str, crit: dict, display, findings: list) -> list[dict]:
+    """Superelevation blocks: full rate (percent) and run-off length, checked against criteria."""
+    out = []
+    for se in (e for e in al.iter() if local(e.tag) == "Superelevation"):
+
+        def first_value(tag: str, node: ET.Element = se) -> float | None:
+            el = next((c for c in node if local(c.tag) == tag and (c.text or "").strip()), None)
+            return float(el.text.split()[0]) if el is not None else None
+
+        rate = first_value("FullSuperelev")
+        begin, full = first_value("BeginRunoffSta"), first_value("FullSuperSta")
+        runoff = full - begin if begin is not None and full is not None else None
+        at = display(float(se.get("staStart") or (begin if begin is not None else 0.0)))
+        out.append({"station": round(at, 4), "full_superelevation_percent": rate, "runoff_length": runoff})
+        if (
+            rate is not None
+            and crit.get("max_superelevation") is not None
+            and abs(rate) > crit["max_superelevation"]
+        ):
+            findings.append(
+                {
+                    "rule": "max-superelevation",
+                    "detail": f"{name} at sta {at:.3f}: {rate} % > {crit['max_superelevation']} %",
+                }
+            )
+        if runoff is not None and crit.get("min_runoff") is not None and runoff < crit["min_runoff"]:
+            findings.append(
+                {
+                    "rule": "short-runoff",
+                    "detail": f"{name} at sta {at:.3f}: run-off {runoff:.3f} < {crit['min_runoff']}",
+                }
+            )
+    return out
+
+
+def check_profile(al: ET.Element, name: str, crit: dict, findings: list, display=lambda s: s) -> list[dict]:
     profiles = []
     for prof in (e for e in al.iter() if local(e.tag) == "ProfAlign"):
         pvis = []
@@ -140,10 +185,19 @@ def check_profile(al: ET.Element, name: str, crit: dict, findings: list) -> list
                 continue
             sta, z = (float(v) for v in el.text.split()[:2])
             if kind == "UnsymParaCurve":
-                length = float(el.get("lengthIn") or 0) + float(el.get("lengthOut") or 0)
+                l_in, l_out = float(el.get("lengthIn") or 0), float(el.get("lengthOut") or 0)
             else:
-                length = float(el.get("length") or 0)
-            pvis.append({"type": kind, "station": sta, "elevation": z, "length": length})
+                l_in = l_out = float(el.get("length") or 0) / 2
+            pvis.append(
+                {
+                    "type": kind,
+                    "station": sta,
+                    "elevation": z,
+                    "length": l_in + l_out,
+                    "l_in": l_in,
+                    "l_out": l_out,
+                }
+            )
         pname = f"{name}/{prof.get('name') or 'profile'}"
         grades = []
         for a, b in zip(pvis, pvis[1:], strict=False):
@@ -154,8 +208,8 @@ def check_profile(al: ET.Element, name: str, crit: dict, findings: list) -> list
                 findings.append(
                     {
                         "rule": "max-grade",
-                        "detail": f"{pname}: {g:.3f} % between sta {pvis[i]['station']:.3f} "
-                        f"and {pvis[i + 1]['station']:.3f}",
+                        "detail": f"{pname}: {g:.3f} % between sta {display(pvis[i]['station']):.3f} "
+                        f"and {display(pvis[i + 1]['station']):.3f}",
                     }
                 )
         curves = []
@@ -167,22 +221,25 @@ def check_profile(al: ET.Element, name: str, crit: dict, findings: list) -> list
             change = g2 - g1
             k = v["length"] / abs(change) if change else None
             kind = "crest" if change < 0 else "sag"
-            curves.append({"station": v["station"], "length": v["length"], "kind": kind, "K": k})
+            curves.append(
+                {"station": round(display(v["station"]), 4), "length": v["length"], "kind": kind, "K": k}
+            )
             limit = crit["min_k_crest"] if kind == "crest" else crit["min_k_sag"]
             if k is not None and limit is not None and k < limit:
                 findings.append(
                     {
                         "rule": f"min-k-{kind}",
-                        "detail": f"{pname}: {kind} curve at sta {v['station']:.3f}, "
+                        "detail": f"{pname}: {kind} curve at sta {display(v['station']):.3f}, "
                         f"L {v['length']:.3f}, A {change:.3f} %, K {k:.2f} < {limit}",
                     }
                 )
         for a, b in zip(pvis, pvis[1:], strict=False):
-            if (a["length"] + b["length"]) / 2 > b["station"] - a["station"] + 1e-9:
+            if a["l_out"] + b["l_in"] > b["station"] - a["station"] + 1e-9:
                 findings.append(
                     {
                         "rule": "curve-overlap",
-                        "detail": f"{pname}: curves at sta {a['station']:.3f} and {b['station']:.3f} overlap",
+                        "detail": f"{pname}: curves at sta {display(a['station']):.3f} and "
+                        f"{display(b['station']):.3f} overlap",
                     }
                 )
         profiles.append(
@@ -215,7 +272,16 @@ def directions(el: ET.Element, kind: str, start, end) -> tuple[float | None, flo
 def check(
     path: Path, min_radius: float | None, tol: float, angle_tol: float, allow_kinks: bool, crit=None
 ) -> dict:
-    crit = crit or {"max_grade": None, "min_k_crest": None, "min_k_sag": None}
+    crit = crit or {}
+    crit = {
+        "max_grade": None,
+        "min_k_crest": None,
+        "min_k_sag": None,
+        "min_spiral_length": None,
+        "max_superelevation": None,
+        "min_runoff": None,
+        **crit,
+    }
     root = ET.parse(path).getroot()
     if local(root.tag) != "LandXML":
         raise ValueError("root element is not LandXML")
@@ -289,6 +355,14 @@ def check(
                     )
             if kind == "Curve" and radius and min_radius and float(radius) < min_radius:
                 findings.append({"rule": "min-radius", "detail": f"{name} #{i} at sta {sta:.3f}: R {radius}"})
+            min_spiral = crit.get("min_spiral_length")
+            if kind == "Spiral" and min_spiral is not None and length < min_spiral:
+                findings.append(
+                    {
+                        "rule": "short-spiral",
+                        "detail": f"{name} #{i} at sta {sta:.3f}: L {length:.3f} < {min_spiral}",
+                    }
+                )
             prev_end, prev_dir = end, d_end
             station += length
             total += length
@@ -303,7 +377,8 @@ def check(
                 "length": round(total, 4),
                 "unchecked_joints": unchecked,
                 "elements": rows,
-                "profiles": check_profile(al, name, crit, findings),
+                "profiles": check_profile(al, name, crit, findings, display),
+                "superelevation": check_superelevation(al, name, crit, display, findings),
             }
         )
     return {"file": str(path), "units": units(root), "alignments": alignments, "findings": findings}
@@ -318,6 +393,11 @@ def main(argv: list[str] | None = None) -> int:
         "--min-k-crest", type=float, help="smallest crest curve K (length per %% grade change)"
     )
     parser.add_argument("--min-k-sag", type=float, help="smallest sag curve K (length per %% grade change)")
+    parser.add_argument("--min-spiral-length", type=float, help="shortest allowed spiral (transition) length")
+    parser.add_argument(
+        "--max-superelevation", type=float, help="largest allowed full superelevation, percent"
+    )
+    parser.add_argument("--min-runoff", type=float, help="shortest allowed superelevation run-off length")
     parser.add_argument("--tolerance", type=float, default=0.001, help="gap tolerance in file units")
     parser.add_argument("--angle-tolerance", type=float, default=0.01, help="kink tolerance in degrees")
     parser.add_argument("--allow-kinks", action="store_true", help="do not flag direction changes at joints")
@@ -328,7 +408,14 @@ def main(argv: list[str] | None = None) -> int:
     if not args.landxml.is_file():
         print(f"error: {args.landxml} not found", file=sys.stderr)
         return 2
-    crit = {"max_grade": args.max_grade, "min_k_crest": args.min_k_crest, "min_k_sag": args.min_k_sag}
+    crit = {
+        "max_grade": args.max_grade,
+        "min_k_crest": args.min_k_crest,
+        "min_k_sag": args.min_k_sag,
+        "min_spiral_length": args.min_spiral_length,
+        "max_superelevation": args.max_superelevation,
+        "min_runoff": args.min_runoff,
+    }
     try:
         r = check(
             args.landxml,
@@ -364,6 +451,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  profile {pr['name']}: max grade {pr['max_grade_percent']} %")
                 for c in pr["curves"]:
                     print(f"    {c['kind']:<5} sta {c['station']:>10} L {c['length']} K {c['K']}")
+            for se in a["superelevation"]:
+                print(
+                    f"  superelevation sta {se['station']}: full {se['full_superelevation_percent']} %, "
+                    f"run-off {se['runoff_length']}"
+                )
         for f in r["findings"]:
             print(f"[{f['rule']}] {f['detail']}")
         print(f"{len(r['findings'])} finding(s)")

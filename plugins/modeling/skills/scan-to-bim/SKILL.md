@@ -1,6 +1,7 @@
 ---
 name: scan-to-bim
-description: Models existing conditions from point clouds - agreeing scope, LOD and LOA, linking clouds in Revit and Archicad, setting up sections and views to trace, modelling walls, floors, structure and MEP from the cloud, idealised versus as-is tolerances, deviation analysis (cloud versus model heat maps), QA and sign-off, and common pitfalls. Use when the user plans or runs a scan-to-BIM job, writes its scope, models from a point cloud, or checks a model against the scan. Not for registering or cleaning scans (point-cloud-processing) or checking new construction against design (as-built-verification).
+description: "Models existing conditions from point clouds - agreeing scope, LOD and LOA, linking clouds in Revit and Archicad, setting up sections and views to trace, modelling walls, floors, structure and MEP from the cloud, idealised versus as-is tolerances, deviation analysis (cloud versus model heat maps), QA and sign-off, and common pitfalls. Use when the user plans or runs a scan-to-BIM job, writes its scope, models from a point cloud, or checks a model against the scan. Not for registering or cleaning scans (point-cloud-processing) or checking new construction against design (as-built-verification)."
+license: MIT
 ---
 
 # Scan to BIM
@@ -69,17 +70,21 @@ Example colour bands, tied to the represented LOA in the scope (USIBD ranges at 
 - [ ] Assumptions and hidden items listed; model health per `revit-model-health`
 - [ ] Client or surveyor signs off before design starts on the model
 
-## Common pitfalls
+## Pitfalls
 
-* Wrong units or coordinates on link: the model sits 1000x off or kilometres away.
-* Model too detailed: tracing every bump costs time and makes a heavy model nobody needs.
-* Unwritten idealised vs as-is rule: rework at review.
-* Modelling from a decimated or old cloud; record the scan date and cloud file used.
-* Treating the model as the measured survey; the cloud stays the reference.
+* **Wrong units or coordinates on link:** the model sits 1000× off or kilometres away;
+  check the cloud against the control markers before the first wall.
+* **Over-modelling:** tracing every bump costs time and gives a heavy model nobody needs;
+  model to the agreed LOD and deviation threshold.
+* **Unwritten idealised vs as-is rule:** rework at review; write it into the scope.
+* **Old or decimated cloud:** model from the current, full-density registration, and record
+  the scan date and cloud file used.
+* **Model treated as the survey:** the cloud stays the reference; the model only meets its
+  represented LOA.
 
 ## Units
 
-* E57 is in metres; LAS/LAZ use the unit of their CRS (can be feet; see `point-cloud-processing`). Revit internal units are feet and the project shows mm; check one known dimension after linking.
+* Cloud units (E57, LAS/LAZ, PTS): `point-cloud-processing`. After linking, check one known dimension in the authoring tool.
 * Thresholds in the scope (mm) must match the units in the deviation tool.
 * General unit checks: `cad-interop`.
 

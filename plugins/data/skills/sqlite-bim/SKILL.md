@@ -1,6 +1,8 @@
 ---
 name: sqlite-bim
-description: Turns IFC models into a SQLite database (elements, properties, quantities, materials, one row per value) and answers BIM questions with SQL - counts by class and storey, property completeness, value distributions, cross-model comparison and version-to-version change. Use when the user wants to analyse model data with SQL, build a dataset for Power BI, Databricks or pandas, or compare models or exports in tables. Not for single quick lookups in one model (ifc), dataframe analysis and charts (bim-data-analysis) or rule-based checking (coordination skills).
+description: "Turns IFC models into a SQLite database (elements, properties, quantities, materials, one row per value) and answers BIM questions with SQL - counts by class and storey, property completeness, value distributions, cross-model comparison and version-to-version change. Use when the user wants to analyse model data with SQL, build a dataset for Power BI, Databricks or pandas, or compare models or exports in tables. Not for single quick lookups in one model (ifc), dataframe analysis and charts (bim-data-analysis) or rule-based checking (coordination skills)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # SQLite for BIM data
@@ -25,8 +27,7 @@ uv run scripts/ifc_to_sqlite.py model.ifc -o model.sqlite --csv out/ --overwrite
 | `materials` | One row per element and material | `material` |
 | `v_counts`, `v_props` | Views | Counts by class and storey; elements joined to properties |
 
-Instance values override type values. Quantities are only as good as the exporter, so
-check that `Qto_*` sets exist before you trust a sum. `quantities.value` is already SI:
+Instance values override type values. `quantities.value` is already SI:
 each quantity is converted with the file's own unit for its kind (LENGTHUNIT, AREAUNIT,
 VOLUMEUNIT, MASSUNIT), never with the length factor squared or cubed. A Revit export in
 mm has `length_unit_m = 0.001` but `area_unit_m2 = volume_unit_m3 = 1`.
@@ -68,8 +69,9 @@ SELECT 'added', guid, ifc_class, name FROM v2.elements
  WHERE guid NOT IN (SELECT guid FROM elements);
 ```
 
-Changes are tracked by GlobalId. Authoring tools that regenerate GUIDs on export make
-every element look new, so check this with a known unchanged element first.
+Changes are tracked by GlobalId. This query only lists added and removed elements; the
+method for reviewing a revised model (attribute, property, placement and shape changes)
+is `model-diff`.
 
 ## 3. Rules
 
@@ -85,6 +87,20 @@ every element look new, so check this with a known unchanged element first.
   lengths and areas never land in one sum. `raw_value * factor = value`.
 * Property values (`properties.num`) are stored as written; IFC property sets carry no
   unit conversion here. Check their unit before summing.
+
+## Pitfalls
+
+* Authoring tools that regenerate GUIDs on export make every element look removed and
+  added in the `ATTACH` query. Check one known unchanged element first.
+* Elements that reuse a GlobalId are exported once, with only a warning on stderr. Fix the
+  model first (`model-health-check` H03), or counts come out low.
+* `properties.value` is text: `MAX`, `SUM` and comparisons on it are string operations.
+  Use `num` for numbers and booleans.
+* Completeness must treat `''` like `NULL` (the recipe does), and a `LEFT JOIN` filter on
+  `pset`/`name` belongs in the `ON` clause: in `WHERE` it drops the elements without a
+  value and the result shows 100 %.
+* A sum over `quantities` is only as good as the exporter: no `Qto_*` sets gives zero or
+  low totals, not an error. Count the rows before quoting a total.
 
 ## Resources
 

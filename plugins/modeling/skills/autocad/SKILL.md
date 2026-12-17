@@ -1,6 +1,8 @@
 ---
 name: autocad
-description: Produces and cleans AutoCAD drawings to a CAD standard - layer naming (AIA, ISO 13567 or company), colour, lineweight and plot styles (CTB/STB), blocks and attributes, xrefs with relative paths, model and paper space with annotative scaling, sheet sets, drawing clean-up (AUDIT, PURGE, OVERKILL, RECOVER), batch work with scripts and AutoLISP, and an audit script for DXF files. Use when the user drafts or checks DWG/DXF drawings, sets up a CAD standard or template, cleans drawings received from others, or automates repetitive AutoCAD tasks. Not for exporting Revit to DWG (cad-interop) or civil design objects (civil3d).
+description: "Produces and cleans AutoCAD drawings to a CAD standard - layer naming (AIA, ISO 13567 or company), colour, lineweight and plot styles (CTB/STB), blocks and attributes, xrefs with relative paths, model and paper space with annotative scaling, sheet sets, drawing clean-up (AUDIT, PURGE, OVERKILL, RECOVER), batch work with scripts and AutoLISP, and an audit script for DXF files. Use when the user drafts or checks DWG/DXF drawings, sets up a CAD standard or template, cleans drawings received from others, or automates repetitive AutoCAD tasks. Not for exporting Revit to DWG (cad-interop) or civil design objects (civil3d)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Drawing steps need AutoCAD; the script reads DXF files without it."
 ---
 
 # AutoCAD
@@ -76,6 +78,18 @@ Always work on copies when you batch-edit, and keep a log of the files changed.
 * Insertion scale between drawings and blocks follows `INSUNITS` of each file; a block
   drawn in m inserted in a mm drawing scales by 1000. Set it before inserting.
 * General unit checks: `cad-interop`.
+
+## Pitfalls
+
+* **Rescaling to fix units:** scaling geometry without setting `INSUNITS` makes blocks and
+  xrefs insert at the wrong scale again; set `INSUNITS`, then scale once against a known dimension.
+* **Overrides instead of ByLayer:** a drawing with object colour or lineweight overrides
+  looks right on screen and plots wrong under the CTB/STB; run `SETBYLAYER`.
+* **Absolute xref paths** break as soon as the folder is moved or sent; use relative paths
+  and eTransmit for issue.
+* **Dialogs in headless runs:** `accoreconsole` shows no dialogs, so `.scr` files must use
+  the command-line forms (`-PURGE`, `-LAYER`, `-INSERT`) and set `FILEDIA 0`.
+* **DWG into the audit script:** `dxf_audit.py` reads DXF only; convert first.
 
 ## Resources
 

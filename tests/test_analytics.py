@@ -325,3 +325,68 @@ def test_excel_diff_reports_changes_and_problems(tmp_path: Path, capsys) -> None
     assert excel_diff.main([str(exported), str(exported)]) == 0
     assert excel_diff.main([str(exported), str(tmp_path / "missing.xlsx")]) == 2
     assert excel_diff.main([str(exported), str(edited), "--key", "GUID"]) == 2
+
+
+def test_excel_diff_read_only_matches_header_with_unit(tmp_path: Path, capsys) -> None:
+    import json
+
+    header = ["UniqueId", "Mark", "Area [m2]"]
+    exported = _workbook(tmp_path / "a.xlsx", [header, ["u1", "D01", 10]])
+    edited = _workbook(tmp_path / "b.xlsx", [header, ["u1", "D01", 11]])
+    assert excel_diff.main([str(exported), str(edited), "--read-only", "Area", "--format", "json"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["changes"] == []
+    assert out["problems"][0]["parameter"] == "Area [m2]"
+    assert out["problems"][0]["problem"].startswith("read-only edited")
+
+
+def test_excel_diff_csv_refused_while_problems_remain(tmp_path: Path, capsys) -> None:
+    header = ["UniqueId", "Mark"]
+    exported = _workbook(tmp_path / "a.xlsx", [header, ["u1", "D01"], ["u2", "D02"]])
+    edited = _workbook(tmp_path / "b.xlsx", [header, ["u1", "D01x"]])  # u2 deleted
+    assert excel_diff.main([str(exported), str(edited), "--format", "csv"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "no CSV written" in captured.err
+    clean = _workbook(tmp_path / "c.xlsx", [header, ["u1", "D01x"], ["u2", "D02"]])
+    assert excel_diff.main([str(exported), str(clean), "--format", "csv"]) == 1
+    assert "u1,Mark,D01,D01x" in capsys.readouterr().out
+
+
+def test_excel_diff_skips_sheets_without_key(tmp_path: Path, capsys) -> None:
+    from openpyxl import Workbook
+
+    def book(path: Path, mark: str) -> Path:
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Doors"
+        ws.append(["UniqueId", "Mark"])
+        ws.append(["u1", mark])
+        ids = wb.create_sheet("Parameters")
+        ids.append(["Column", "BuiltInParameter"])
+        ids.append(["Mark", "ALL_MODEL_MARK"])
+        wb.save(path)
+        return path
+
+    a, b = book(tmp_path / "a.xlsx", "D01"), book(tmp_path / "b.xlsx", "D02")
+    assert excel_diff.main([str(a), str(b), "--format", "csv"]) == 1
+    captured = capsys.readouterr()
+    assert "sheet skipped" in captured.err
+    assert "u1,Mark,D01,D02" in captured.out
+
+
+def test_duplicate_globalid_exported_once_with_warning(sample_ifc_copy: Path, tmp_path: Path, capsys) -> None:
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    walls = model.by_type("IfcWall")
+    walls[1].GlobalId = walls[0].GlobalId
+    model.write(str(sample_ifc_copy))
+    db = tmp_path / "dup.sqlite"
+    assert tool.main([str(sample_ifc_copy), "-o", str(db)]) == 0
+    assert "reuse a GlobalId" in capsys.readouterr().err
+    con = sqlite3.connect(db)
+    guid = walls[0].GlobalId
+    assert con.execute("SELECT COUNT(*) FROM elements WHERE guid=?", (guid,)).fetchone()[0] == 1
+    rows = con.execute(
+        "SELECT COUNT(*) FROM properties WHERE guid=? GROUP BY pset, name HAVING COUNT(*) > 1", (guid,)
+    ).fetchall()
+    assert rows == []

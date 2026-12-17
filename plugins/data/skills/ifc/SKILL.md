@@ -1,6 +1,8 @@
 ---
 name: ifc
-description: Everything IFC (Industry Foundation Classes, ISO 16739) with IfcOpenShell - how models are structured (schemas IFC2X3/IFC4/IFC4X3, entities, spatial structure, types, Pset and Qto sets, relationships, placements, units, GlobalIds), summarising and querying models into tables and CSV, bulk-editing properties and attributes on a copy, creating models from a JSON spec or Python, fixing IFC exports from Revit, Archicad and Tekla, and faster engines and MCP servers (ifcnext, IFClite). Use when the user asks how IFC represents something, opens, inspects, counts, schedules, edits, creates or repairs an IFC file, or fixes missing data after export. Not for IDS files (ids-authoring), BCF issues (bcf-workflow) or rule-based model checks (coordination plugin).
+description: "Everything IFC (Industry Foundation Classes, ISO 16739) with IfcOpenShell - how models are structured (schemas IFC2X3/IFC4/IFC4X3, entities, spatial structure, types, Pset and Qto sets, relationships, placements, units, GlobalIds), summarising and querying models into tables and CSV, bulk-editing properties and attributes on a copy, creating models from a JSON spec or Python, fixing IFC exports from Revit, Archicad and Tekla, and faster engines and MCP servers (ifcnext, IFClite). Use when the user asks how IFC represents something, opens, inspects, counts, schedules, edits, creates or repairs an IFC file, or fixes missing data after export. Not for IDS files (ids-authoring), BCF issues (bcf-workflow) or rule-based model checks (coordination plugin)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # IFC
@@ -60,21 +62,18 @@ Edits always go to a copy first and are verified with a new summary.
 | IFC4 ADD2 TC1 | Default for buildings: better types, materials, quantities, IDS support |
 | IFC4X3 ADD2 | Infrastructure (roads, rail, bridges, ports) and alignment; ISO 16739-1:2024 |
 
-IFC2X3 differences that break scripts: `IfcWallStandardCase` exists in IFC2X3 and IFC4
-(deprecated there) and is removed in IFC4X3, so select `IfcWall` (it includes subclasses);
-`IfcDoorStyle`/`IfcWindowStyle` instead of `IfcDoorType`/`IfcWindowType`, no
-`IfcMapConversion` (georeferencing via `IfcSite.RefLatitude` or property sets), and
-`PredefinedType` is missing on many classes.
+IFC2X3 differences that break scripts: `IfcDoorStyle`/`IfcWindowStyle` instead of
+`IfcDoorType`/`IfcWindowType`, no `IfcMapConversion` (georeferencing via
+`IfcSite.RefLatitude` or property sets), and `PredefinedType` is missing on many classes.
 
 ## Property sets and quantities
 
 * `Pset_*` and `Qto_*` names are **reserved for buildingSMART standard sets**. Company
-  data goes in your own prefix (`ACME_Common`, `EPset_` is used by some tools). Never
-  invent a `Pset_` name.
+  data goes in a project prefix (`ACME_Common`) or `CPset_` (`CPset_Project`); this is the
+  one rule other skills point to. Never invent a `Pset_` name.
 * Look up the standard property for a requirement before creating a custom one. Common
   ones are listed in [references/common-psets.md](references/common-psets.md).
-* Quantities live in `IfcElementQuantity` (`Qto_WallBaseQuantities.NetVolume`). Many
-  exporters omit them unless "export base quantities" is enabled.
+* Quantities live in `IfcElementQuantity` (`Qto_WallBaseQuantities.NetVolume`).
 
 ## GlobalId rules
 
@@ -94,13 +93,29 @@ stripping it.
 
 ## Units
 
-* Lengths, areas and volumes each have their own unit: use `calculate_unit_scale(model,
-  "AREAUNIT")` and `"VOLUMEUNIT"` for quantities, and check `PLANEANGLEUNIT` (degrees or
-  radians).
+* Lengths, areas, volumes and masses each have their own unit (`LENGTHUNIT`, `AREAUNIT`,
+  `VOLUMEUNIT`, `MASSUNIT`); never square or cube the length factor. Convert each quantity
+  with `unit_to_si` (copy it from `scripts/ifc_query.py`), which raises the SI prefix to
+  the unit's power (MILLI SQUARE_METRE = 1e-6 m2) and returns mass in kg.
+  `calculate_unit_scale(model, unit_type)` is right only for length and angle: for
+  prefixed areas, volumes and masses it gives wrong factors (0.001 for mm2).
+* Check `PLANEANGLEUNIT` (degrees or radians).
 * IFC2X3 exports from imperial projects often use conversion-based units (feet, inches);
   always read units instead of assuming mm or m.
 * Quantity sets can come from different tools with different units in a federated set;
   normalise to SI before summing (`ifc_query.py --si`).
+
+## Pitfalls
+
+* Select `IfcWall`, never `IfcWallStandardCase`: it is deprecated in IFC4 and removed in
+  IFC4X3, and `IfcWall` already includes subclasses.
+* Empty `Qto_*` sums: many exporters omit quantities unless "export base quantities" is
+  on. Check that the sets exist before reporting a total.
+* Avoid the `ePset_`/`EPset_` prefix for custom sets: Revit's exporter uses it for its own.
+* `ObjectPlacement` is relative to the container's placement. Get world coordinates with
+  `ifcopenshell.util.placement.get_local_placement`, then scale from the file's length unit.
+* Site latitude/longitude alone is approximate, not georeferencing; IFC4 and later need
+  `IfcMapConversion` to an `IfcProjectedCRS`.
 
 ## References
 
@@ -108,6 +123,12 @@ stripping it.
   for common building elements, with predefined types.
 * [references/common-psets.md](references/common-psets.md): the standard properties most
   often required in EIRs.
+* [references/ifc-engines.md](references/ifc-engines.md): read when IfcOpenShell is too slow
+  or the user mentions ifcnext, IFClite or an IFC MCP server.
+* [assets/building-spec.json](assets/building-spec.json): a complete spec for
+  `ifc_from_spec.py`; copy and edit it when creating a model.
+* [assets/revit-user-defined-psets.txt](assets/revit-user-defined-psets.txt): copy it when a
+  Revit export needs custom property sets (user-defined mapping file).
 * Official documentation: <https://ifc43-docs.standards.buildingsmart.org/> and
   <https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/>.
 

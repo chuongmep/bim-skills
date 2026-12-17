@@ -1,6 +1,8 @@
 ---
 name: illustrator
-description: Produces architectural presentation graphics in Adobe Illustrator - importing DWG, DXF and PDF plans at a known scale, layer mapping, cleaning linework, layer, colour and lineweight conventions that match the office identity, analysis, programme and circulation diagrams, symbols, graphic styles and swatches, artboards, and exporting for boards (PDF/X, SVG, PNG) or placing into InDesign. Use when the user turns CAD or Make2D drawings into presentation plans, sections or diagrams, sets up an office Illustrator template, or exports vector graphics for a board. Not for render post-production (photoshop), board layout (indesign) or producing the linework in Rhino (rhino-modeling).
+description: "Produces architectural presentation graphics in Adobe Illustrator - importing DWG, DXF and PDF plans at a known scale, layer mapping, cleaning linework, layer, colour and lineweight conventions that match the office identity, analysis, programme and circulation diagrams, symbols, graphic styles and swatches, artboards, and exporting for boards (PDF/X, SVG, PNG) or placing into InDesign. Use when the user turns CAD or Make2D drawings into presentation plans, sections or diagrams, sets up an office Illustrator template, or exports vector graphics for a board. Not for render post-production (photoshop), board layout (indesign) or producing the linework in Rhino (rhino-modeling)."
+license: MIT
+compatibility: "Needs Adobe Illustrator."
 ---
 
 # Illustrator for architectural graphics
@@ -48,7 +50,7 @@ Use one office template (`.ait`) with fixed layers, swatches and graphic styles:
   management).
 * Store stroke + fill combinations as **graphic styles**; never style objects ad hoc.
 * Lineweights are absolute: set them for the final printed scale, and do not scale strokes when
-  resizing (*Preferences > Scale Strokes & Effects* off) unless you mean to.
+  resizing (*Edit > Preferences > General > Scale Strokes & Effects* off) unless you mean to.
 
 ## 4. Diagrams
 
@@ -84,3 +86,14 @@ Use one office template (`.ait`) with fixed layers, swatches and graphic styles:
 * [ ] Colours are global swatches, styles are graphic styles
 * [ ] Lineweights read correctly at the final print size (test print)
 * [ ] Artboards named and sized to their InDesign frames; placed as links
+
+## Pitfalls
+
+* A DWG imported with the wrong unit mapping (1 unit = 1 m instead of 1 mm) is off by a
+  factor of 1000 without warning: measure a known dimension straight after import (§1).
+* CAD exports hide stray and invisible paths inside clipping masks and compound paths:
+  release them before selecting by stroke weight (§2).
+* With *Scale Strokes & Effects* on, resizing a drawing to fit a frame changes its
+  lineweights: keep it off and set strokes for the print scale (§3).
+* Colours that are not global swatches do not follow a palette change: convert them.
+* A pasted or embedded drawing in InDesign no longer updates: place the `.ai` linked (§5).

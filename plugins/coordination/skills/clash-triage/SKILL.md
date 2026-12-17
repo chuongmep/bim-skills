@@ -1,6 +1,8 @@
 ---
 name: clash-triage
-description: Triage clash results into actionable issues - group clashes by shared element or by spatial grid cell, assign the responsible discipline with priority rules (the more flexible system moves), set severity from penetration depth, and output grouped issues JSON and a summary per discipline. Use when the user has a clash report (from IFC clash runs or Navisworks) that is too long to act on, asks who should fix which clash, wants clashes prioritised or grouped, or needs to prepare clashes for BCF or a coordination meeting. Not for running clash tests (clash-detection, navisworks-clash), planning tests and tolerances (clash-matrix) or writing the BCF file (bcf-workflow).
+description: "Triage clash results into actionable issues - group clashes by shared element or by spatial grid cell, assign the responsible discipline with priority rules (the more flexible system moves), set severity from penetration depth, and output grouped issues JSON and a summary per discipline. Use when the user has a clash report (from IFC clash runs or Navisworks) that is too long to act on, asks who should fix which clash, wants clashes prioritised or grouped, or needs to prepare clashes for BCF or a coordination meeting. Not for running clash tests (clash-detection, navisworks-clash), planning tests and tolerances (clash-matrix) or writing the BCF file (bcf-workflow)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Clash triage
@@ -28,12 +30,18 @@ With `--output`, the summary table is also printed to stderr.
    items without an IFC class (`name_override_classes`), so a wall named `WAL-FIRE-200`
    stays ARC. Walls and slabs take a discipline token from their model file name when
    there is one (`PRJ-STR-01.ifc` -> STR, `model_first_classes`); otherwise they are ARC.
+   IFC2X3 exports use generic MEP classes (`IfcFlowSegment`, `IfcFlowFitting`,
+   `IfcFlowTerminal`, `IfcEnergyConversionDevice`, ...) for ducts, pipes and trays alike:
+   these take the model file token first, then name keywords (duct/air -> HVAC,
+   pipe/water -> PLU, cable/tray -> ELE; `generic_mep_keywords`), else `MEP` (rank 45).
 2. **Responsible discipline** = the lower-ranked discipline of the pair (the more
-   flexible system moves): STR 100 > ARC 80 > DRN 70 > HVAC 60 > PLU 50 > FP 40 > ELE 30 > OTHER 10.
+   flexible system moves): STR 100 > ARC 80 > DRN 70 > HVAC 60 > PLU 50 > MEP 45 > FP 40 >
+   ELE 30 > OTHER 10.
    Both elements in one discipline = internal clash, that discipline fixes it.
    An existing `assigned_to` (for example from Navisworks) is kept.
 3. **Severity** for hard clashes from `data.distance`: >= 0.10 m critical, >= 0.025 m
-   major, otherwise minor. Clearance = minor, duplicates = major. A clash with any class
+   major, otherwise minor. Clearance = minor (an overlap found by a clearance run, `clash_type`
+   collision, = major), duplicates = major. A clash with any class
    in `critical_classes` (empty by default, e.g. `["IfcColumn"]`) is critical. The
    severity set per test in the clash matrix is replaced by these rules.
 4. **Grouping**
@@ -48,10 +56,7 @@ With `--output`, the summary table is also printed to stderr.
    `data.members` and `data.member_keys`, the responsible discipline in `assigned_to`
    (majority of members) and the deepest penetration in `data.max_distance`.
 6. **Stable keys**: every output issue has `data.key`. Single clashes keep the clash's own
-   key; a group's key is a hash of its anchor element (or cell). `CG-nnnn` ids are
-   renumbered every run, so trackers and `bcf-workflow` (topic GUIDs) use `key`. A group's
-   anchor can change when clashes come and go; for one tracker row per clash, use
-   `--group-by none`.
+   key; a group's key is a hash of its anchor element (or cell).
 
 Non-clash issues in the input (QA findings) are left out, with a count on stderr. Exit
 codes: 0 nothing to triage, 1 issues written, 2 bad input or bad `--rules`.
@@ -71,9 +76,6 @@ Override any part with `--rules rules.json` (merged into the defaults; your
 }
 ```
 
-Navisworks items often have no IFC class ("Solid", a family name); give them disciplines
-by model name or by name keywords in the rules.
-
 Take the ranks from the BEP or the clash matrix (`clash-matrix` skill) so automated
 triage matches what was agreed.
 
@@ -88,3 +90,19 @@ Automation proposes; the coordinator decides. Before sending issues out:
 * Merge groups that are one design decision (a duct run hitting five beams).
 * Then export to BCF (`bcf-workflow` skill in `data`, if installed) or to the tracker
   in `coordination-meeting`.
+
+## Pitfalls
+
+* `CG-nnnn` ids are renumbered every run: trackers and BCF topic GUIDs must follow
+  `data.key`, never `id`.
+* A group's anchor element can change when clashes come and go, and its key with it. For
+  exactly one tracker row per clash, use `--group-by none`.
+* Navisworks items often have no IFC class ("Solid", a family name). Without a name
+  keyword or a discipline token in the model file name they become OTHER, the lowest
+  rank, and every clash they touch is assigned to OTHER. Add keywords in `--rules`.
+* Walls and slabs are ARC unless the model file name carries a discipline token
+  (`PRJ-STR-01.ifc`); a structural model named without one hands its walls to ARC.
+* The severity set per test in the clash matrix is overwritten. Put project thresholds
+  and `critical_classes` in `--rules`.
+* Non-clash issues (QA findings) are dropped from the output with only a count on
+  stderr; merge them back after triage, not before.

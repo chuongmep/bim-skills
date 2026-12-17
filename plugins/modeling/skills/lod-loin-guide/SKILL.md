@@ -1,6 +1,7 @@
 ---
 name: lod-loin-guide
-description: Explains and specifies Level of Development (LOD 100-500, BIMForum LOD Specification), LOD versus LOI versus LOG, and ISO 7817-1 Level of Information Need (geometry, alphanumeric, documentation by purpose, milestone and actor), and builds an element-by-stage LOD/LOIN matrix linked to EIR, BEP and IDS checks, with example rows for walls, doors and ducts. Use when the user writes a LOD or LOIN matrix, sets information requirements per stage, or argues about what a LOD number means. Not for writing the EIR itself (eir-air-oir) or authoring IDS files (ids-authoring).
+description: "Explains and specifies Level of Development (LOD 100-500, BIMForum LOD Specification), LOD versus LOI versus LOG, and ISO 7817-1 Level of Information Need (geometry, alphanumeric, documentation by purpose, milestone and actor), and builds an element-by-stage LOD/LOIN matrix linked to EIR, BEP and IDS checks, with example rows for walls, doors and ducts. Use when the user writes a LOD or LOIN matrix, sets information requirements per stage, or argues about what a LOD number means. Not for writing the EIR itself (eir-air-oir) or authoring IDS files (ids-authoring)."
+license: MIT
 ---
 
 # LOD and Level of Information Need
@@ -9,10 +10,10 @@ description: Explains and specifies Level of Development (LOD 100-500, BIMForum 
 
 | Term | Means | Source |
 |---|---|---|
-| LOD (Level of Development) | How far an element's geometry and information can be relied on | BIMForum LOD Specification (check current edition) |
+| LOD (Level of Development) | How far an element's geometry and information can be relied on | BIMForum LOD Specification (2025 edition, updated yearly; last verified: 2026-12) |
 | LOD (Level of Detail) | Older or loose use: how much geometric detail is shown | Informal, regional |
 | LOG / LOI | Level of Geometry / Level of Information, split out (UK PAS 1192 era) | Superseded by LOIN in ISO practice |
-| LOIN | Level of Information Need: what information is needed, for what purpose, when, by whom | ISO 7817-1 (formerly EN 17412-1; check current version) |
+| LOIN | Level of Information Need: what information is needed, for what purpose, when, by whom | ISO 7817-1:2024 (formerly EN 17412-1) |
 
 ## 2. LOD 100-500 (BIMForum)
 
@@ -39,7 +40,7 @@ LOIN describes need, not a number; a LOD label is at most a shorthand for its ge
 
 ## 4. Build the matrix
 
-Start from [templates/loin-matrix.csv](templates/loin-matrix.csv): one row per element,
+Start from [assets/loin-matrix.csv](assets/loin-matrix.csv): one row per element,
 classification and stage, with LOD, property sets, documents, supplier, receiver, purpose
 and the IDS file that checks it (same columns as `ids-authoring` needs).
 
@@ -61,12 +62,11 @@ and the IDS file that checks it (same columns as `ids-authoring` needs).
 | Duct (main) | Developed design | 200-300 | System, size, flow | - | Space allocation |
 | Duct (main) | Construction | 350-400 | Insulation, hangers, joints | Shop drawings | Coordination, fabrication |
 
-## 6. Common misunderstandings
+## Pitfalls
 
 * **"The model is LOD 300."** LOD applies per element and stage, never to a whole model.
 * **LOD 400 is not "more accurate 300";** it is fabrication content, usually by the trade contractor.
-* **LOD 500 is about verification,** not geometry detail; the BIMForum spec itself does not define it in depth (check current edition).
+* **LOD 500 is about verification,** not geometry detail; the BIMForum spec itself does not define it in depth (2025 edition).
 * **Higher LOD everywhere is not better:** it costs time and file size with no purpose.
 * **Geometry and information progress separately:** a LOD 200 object may need full FM data, and vice versa.
-* **Regional terms differ;** state which definition the contract uses. Vietnam: see
-  `vietnam-bim` for the LOD terms in the Ministry of Construction guidance.
+* **Regional terms differ;** state which definition the contract uses.

@@ -1,0 +1,52 @@
+{
+  "skill": "freecad",
+  "should_trigger": [
+    "Model a small house in FreeCAD's BIM workbench with walls, windows and levels",
+    "NativeIFC or a classic FCStd document for editing an IFC from the architect?",
+    "Export FreeCAD to IFC headless with freecadcmd",
+    "My FreeCAD window doesn't cut the wall",
+    "TechDraw plans and sections from a FreeCAD BIM model",
+    "Set IFC types and properties on FreeCAD Arch objects before export",
+    "FreeCAD Python macro to batch export several FCStd files to IFC",
+    "IFC import fails in FreeCAD with an import ifcopenshell error",
+    "Units schema in FreeCAD: my script gets mm when I set metres"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Edit an IFC natively in Blender with Bonsai",
+      "better": "bonsai-blenderbim"
+    },
+    {
+      "query": "Validate the exported IFC against IDS rules",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Check the IFC for proxies, missing storeys and duplicate GUIDs",
+      "better": "model-health-check"
+    },
+    {
+      "query": "IfcOpenShell script to rename all spaces in an IFC",
+      "better": "ifc"
+    },
+    {
+      "query": "Model freeform NURBS surfaces in Rhino",
+      "better": "rhino-modeling"
+    },
+    {
+      "query": "Render a FreeCAD export in Blender with Cycles",
+      "better": "blender"
+    },
+    {
+      "query": "Draw a 2D floor plan in AutoCAD to our layer standard",
+      "better": "autocad"
+    },
+    {
+      "query": "Set up a CI pipeline that runs our Python tests",
+      "better": "devops-ci-cd"
+    },
+    {
+      "query": "What is the best free CAD software for 3D printing?",
+      "better": null
+    }
+  ]
+}

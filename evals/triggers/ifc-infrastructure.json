@@ -1,0 +1,48 @@
+{
+  "skill": "ifc-infrastructure",
+  "should_trigger": [
+    "Check the IfcAlignment in road.ifc for tangency breaks",
+    "How do stations work in IFC 4.3? IfcReferent?",
+    "The buildingSMART validation fails ALB015 on our export",
+    "Which IFC 4.3 classes for pavement courses and kerbs?",
+    "Our Civil 3D IFC 4.3 export uses IfcBuilding for a road, is that right?",
+    "Summarise the facilities and parts in railway.ifc",
+    "Exchange checklist for IFC4X3 road models in the BEP",
+    "what is the difference between PredefinedType and UsageType on IfcRoadPart",
+    "Test what OpenRoads writes in IFC 4.3 before we agree it with the client"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "List all doors with fire rating from model.ifc",
+      "better": "ifc"
+    },
+    {
+      "query": "Check the LandXML alignment for minimum radius",
+      "better": "alignment-corridor"
+    },
+    {
+      "query": "Georeference the IFC model and check the EPSG code",
+      "better": "gis-bim"
+    },
+    {
+      "query": "Model a bridge pier along the alignment",
+      "better": "bridge-bim"
+    },
+    {
+      "query": "Write an IDS for the road model property sets",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Create corridors in Civil 3D",
+      "better": "civil3d"
+    },
+    {
+      "query": "Compare two IFC versions of the building",
+      "better": "model-diff"
+    },
+    {
+      "query": "What does ISO stand for?",
+      "better": null
+    }
+  ]
+}

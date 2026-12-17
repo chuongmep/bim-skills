@@ -4,7 +4,7 @@
 # ///
 """Check element, type, storey and file names in an IFC model against a rules file.
 
-Rules file (JSON, see templates/naming-rules.json)::
+Rules file (JSON, see assets/naming-rules.json)::
 
     {
       "name": "Project naming rules v1",
@@ -20,18 +20,22 @@ The first rule whose ``ifc_class`` matches an entity (subclasses included, unles
 ``"include_subtypes": false``) applies; put specific classes before general ones.
 ``"unique": true`` also flags names used by more than one entity of that rule.
 Entities with no matching rule are not checked; use ``--report-unmatched`` to list them.
+A rule whose ``ifc_class`` is not an IFC class (typo) is an input error; a rule that matches
+nothing in the model is warned about on stderr, and a run that checks no name exits 1.
+Every issue carries a stable ``data.key`` (hash of check kind, rule class and GlobalIds).
 
 Usage::
 
-    uv run scripts/check_names.py model.ifc --rules templates/naming-rules.json
+    uv run scripts/check_names.py model.ifc --rules assets/naming-rules.json
     uv run scripts/check_names.py model.ifc --rules rules.json --format issues -o naming-issues.json
 
-Exit codes: 0 all names comply, 1 violations found, 2 usage or input error.
+Exit codes: 0 all names comply, 1 violations found (or nothing checked), 2 usage or input error.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -41,11 +45,30 @@ from pathlib import Path
 from typing import Any
 
 import ifcopenshell
+import ifcopenshell.ifcopenshell_wrapper as wrapper
 
 SOURCE = "coordination/naming-convention-check"
 CHECKED_ROOTS = ("IfcElement", "IfcTypeObject", "IfcSpatialElement")
 # IfcSpatialElement is IFC4+; IFC2X3 only has IfcSpatialStructureElement.
 IFC2X3_ROOTS = ("IfcElement", "IfcTypeObject", "IfcSpatialStructureElement")
+SCHEMAS = ("IFC2X3", "IFC4", "IFC4X3_ADD2")
+
+
+def known_in(cls: str) -> list[str]:
+    """The IFC schemas that declare an entity of this name."""
+    found = []
+    for schema in SCHEMAS:
+        try:
+            wrapper.schema_by_name(schema).declaration_by_name(cls)
+            found.append(schema)
+        except Exception:  # RuntimeError / IndexError for unknown names, depending on version
+            continue
+    return found
+
+
+def finding_key(*parts: Any) -> str:
+    """Stable identity of a finding across runs (conventions: issues data.key)."""
+    return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
 
 
 def load_rules(path: Path) -> dict[str, Any]:
@@ -53,6 +76,8 @@ def load_rules(path: Path) -> dict[str, Any]:
     for rule in data.get("rules", []):
         if "ifc_class" not in rule or "pattern" not in rule:
             raise ValueError(f"rule needs 'ifc_class' and 'pattern': {rule}")
+        if not known_in(rule["ifc_class"]):
+            raise ValueError(f"{rule['ifc_class']!r} is not an IFC class (typo?)")
         rule["_regex"] = re.compile(rule["pattern"])
     if data.get("file_name", {}).get("pattern"):
         data["file_name"]["_regex"] = re.compile(data["file_name"]["pattern"])
@@ -62,8 +87,11 @@ def load_rules(path: Path) -> dict[str, Any]:
 def matching_rule(entity: ifcopenshell.entity_instance, rules: list[dict[str, Any]]):
     for rule in rules:
         if rule.get("include_subtypes", True):
-            if entity.is_a(rule["ifc_class"]):
-                return rule
+            try:
+                if entity.is_a(rule["ifc_class"]):
+                    return rule
+            except RuntimeError:  # class not in this model's schema
+                continue
         elif entity.is_a() == rule["ifc_class"]:
             return rule
     return None
@@ -96,9 +124,19 @@ def check(model_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
                 "title": f"File name '{model_path.stem}' does not match the naming convention",
                 "expected": file_rule.get("description") or file_rule["pattern"],
                 "elements": [],
+                "key": finding_key("file-name", model_path.name),
             }
         )
 
+    for rule in rules.get("rules", []):
+        try:
+            wrapper.schema_by_name(model.schema).declaration_by_name(rule["ifc_class"])
+        except Exception:  # not declared in this model's schema
+            print(
+                f"warning: {rule['ifc_class']} does not exist in {model.schema}; rule skipped",
+                file=sys.stderr,
+            )
+    hits: dict[int, int] = defaultdict(int)
     roots = IFC2X3_ROOTS if model.schema == "IFC2X3" else CHECKED_ROOTS
     entities = [e for root in roots for e in model.by_type(root)]
     for e in entities:
@@ -109,6 +147,7 @@ def check(model_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
             unmatched[e.is_a()] += 1
             continue
         checked += 1
+        hits[id(rule)] += 1
         value = (e.Name or "").strip()
         expected = rule.get("description") or rule["pattern"]
         if not value:
@@ -119,6 +158,9 @@ def check(model_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
                     "title": f"{e.is_a()} #{e.id()} has no Name",
                     "expected": expected,
                     "elements": [ref(e, name)],
+                    "key": finding_key(
+                        "missing-name", rule["ifc_class"], e.GlobalId if hasattr(e, "GlobalId") else e.id()
+                    ),
                 }
             )
             continue
@@ -130,6 +172,9 @@ def check(model_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
                     "title": f"{e.is_a()} name '{value}' does not match {rule['ifc_class']} rule",
                     "expected": expected,
                     "elements": [ref(e, name)],
+                    "key": finding_key(
+                        "pattern", rule["ifc_class"], e.GlobalId if hasattr(e, "GlobalId") else e.id()
+                    ),
                 }
             )
         if rule.get("unique"):
@@ -145,9 +190,16 @@ def check(model_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
                         "title": f"Name '{value}' is used by {len(group)} {rule['ifc_class']} entities",
                         "expected": "unique names",
                         "elements": [ref(e, name) for e in group],
+                        # keyed by the shared name, so the issue survives a third copy appearing
+                        "key": finding_key("duplicate-name", rule["ifc_class"], value),
                     }
                 )
 
+    for rule in rules.get("rules", []):
+        if not hits.get(id(rule)):
+            print(f"warning: rule for {rule['ifc_class']} matched no entity in {name}", file=sys.stderr)
+    if not checked:
+        print(f"warning: no name in {name} was checked; check the rules' ifc_class values", file=sys.stderr)
     return {
         "model": name,
         "rules": rules.get("name"),
@@ -170,7 +222,7 @@ def to_issues(result: dict[str, Any]) -> dict[str, Any]:
             "elements": v["elements"],
             "labels": ["naming", v["kind"]],
             "assigned_to": None,
-            "data": {"kind": v["kind"], "rules": result["rules"]},
+            "data": {"kind": v["kind"], "rules": result["rules"], "key": v["key"]},
         }
         for i, v in enumerate(result["violations"], start=1)
     ]
@@ -240,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(text)
-    return 1 if result["violations"] else 0
+    return 1 if result["violations"] or not result["checked"] else 0
 
 
 if __name__ == "__main__":

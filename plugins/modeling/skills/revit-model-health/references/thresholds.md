@@ -21,7 +21,16 @@ values in the BEP and override these. Scale them with the model: a 2 GB hospital
 | Design options still open at a model issue | 0 (unless the BEP asks for them) | - | > 0 |
 
 Count warnings per 1000 elements with `scripts/warnings_summary.py --elements N`, where N
-is the model element count (a schedule of all model categories, or the API).
+is the model element count. Two routes:
+
+* **API (complete):** `FilteredElementCollector(doc).WhereElementIsNotElementType()`,
+  keeping elements whose category is a model category (`CategoryType.Model`); see
+  `revit-api`.
+* **Schedule (close enough):** a *Multi-Category* schedule with *Itemize every instance*
+  off and *Grand totals* showing the count. It leaves out some categories (unverified
+  which), so it undercounts a little.
+
+Use the same route each time so the numbers compare.
 
 ## Score
 

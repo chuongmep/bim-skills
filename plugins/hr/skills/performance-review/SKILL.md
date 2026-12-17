@@ -1,15 +1,15 @@
 ---
 name: performance-review
-description: Runs performance management - SMART goals and OKRs, regular 1-to-1s, mid-year and annual reviews, self-assessment, evidence-based feedback with the SBI model, rating scales and calibration, writing specific review comments about behaviour, development plans, handling underperformance and performance improvement plans fairly, and linking reviews to promotion and pay. Use when the user sets objectives, prepares a 1-to-1 or review, writes feedback or review comments, calibrates ratings, or plans a PIP. Not for probation of new starters (onboarding-offboarding), training design (training-program) or disciplinary policy wording (hr-policy).
+description: "Runs performance management - SMART goals and OKRs, regular 1-to-1s, mid-year and annual reviews, self-assessment, evidence-based feedback with the SBI model, rating scales and calibration, writing specific review comments about behaviour, development plans, handling underperformance and performance improvement plans fairly, and linking reviews to promotion and pay. Use when the user sets objectives, prepares a 1-to-1 or review, writes feedback or review comments, calibrates ratings, or plans a PIP. Not for probation of new starters (onboarding-offboarding), training design (training-program) or disciplinary policy wording (hr-policy)."
+license: MIT
 ---
 
 # Performance review
 
 Not legal advice. Underperformance and dismissal processes must follow local labour law,
 the contract and HR policy: check them before starting a PIP. Some laws only allow
-termination for poor performance against written work criteria published in advance
-(Vietnam: the employer's work-completion criteria, Labour Code 2019 Art. 36; see
-`hr-policy` references/vietnam.md): check those criteria exist before the PIP starts.
+termination for poor performance against written work criteria published in advance:
+check those criteria exist before the PIP starts.
 
 ## 1. Goals
 
@@ -82,8 +82,23 @@ Per development area: goal, actions (on-the-job, mentoring, courses from
    the formal process in `hr-policy`. A PIP is a real chance to improve, not paperwork
    for an exit already decided.
 
+Copy [assets/pip.md](assets/pip.md) for the written plan and review record.
+
 ## 9. Promotion and pay
 
 Use the calibrated rating and evidence of working at the next level against written
 criteria. Separate the development conversation from the pay conversation where
 possible, and document the decision and reason.
+
+## Pitfalls
+
+* **Recency bias.** A review built from the last month misjudges the year; use the
+  1-to-1 notes as evidence across the cycle.
+* **Personality words.** "Lazy" or "not a team player" cannot be acted on or defended;
+  describe behaviour and results (section 6).
+* **Ratings shared before calibration.** Changing a rating after the employee has seen
+  it damages trust; calibrate first.
+* **PIP without written criteria.** Some laws allow termination for poor performance
+  only against work criteria published in advance; check they exist before starting.
+* **Surprises in the review.** A rating at odds with what was said in 1-to-1s means
+  feedback was withheld; raise issues when they happen.

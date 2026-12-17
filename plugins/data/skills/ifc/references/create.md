@@ -3,10 +3,10 @@
 ## Fast path: JSON spec -> IFC
 
 ```bash
-uv run scripts/ifc_from_spec.py templates/building-spec.json -o building.ifc
+uv run scripts/ifc_from_spec.py assets/building-spec.json -o building.ifc
 ```
 
-[templates/building-spec.json](../templates/building-spec.json) is a complete example
+[assets/building-spec.json](../assets/building-spec.json) is a complete example
 (two storeys, walls, slab, columns, beam, spaces). Spec rules:
 
 * All dimensions in the spec are **metres**. `length_unit` (`"m"` or `"mm"`) only

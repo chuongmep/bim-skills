@@ -1,6 +1,8 @@
 ---
 name: space-management
-description: Manages space data from BIM for operations - area measurement standards (IPMS, BOMA, RICS, national rules) and consistent space boundaries, space classification and coding, department and cost-centre allocation, a space inventory script that totals IFC space areas and finds duplicate numbers and missing or zero areas, space data from Revit rooms or IFC spaces into CAFM/IWMS, occupancy and utilisation analysis, stacking and blocking plans, move management, and keeping space data current. Use when the user measures or reports areas for operation or leasing, builds a space inventory from a model, analyses space utilisation, or plans moves and consolidation. Not for design-stage area schedules (design plugin), asset data (see fm-asset-data) or COBie worksheets (see cobie-handover).
+description: "Manages space data from BIM for operations - area measurement standards (IPMS, BOMA, RICS, national rules) and consistent space boundaries, space classification and coding, department and cost-centre allocation, a space inventory script that totals IFC space areas and finds duplicate numbers and missing or zero areas, space data from Revit rooms or IFC spaces into CAFM/IWMS, occupancy and utilisation analysis, stacking and blocking plans, move management, and keeping space data current. Use when the user measures or reports areas for operation or leasing, builds a space inventory from a model, analyses space utilisation, or plans moves and consolidation. Not for design-stage area schedules (design plugin), asset data (see fm-asset-data) or COBie worksheets (see cobie-handover)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Space management
@@ -11,9 +13,9 @@ description: Manages space data from BIM for operations - area measurement stand
   Measurement Standards), **BOMA** (office, industrial and others), **RICS** code of
   measuring practice, or national rules. They differ in what is included (walls,
   columns, shafts, balconies), so totals from different standards are not comparable.
-* Vietnam: **TCVN 9255:2012** (identical to ISO 9836:2011) defines area and volume
-  indicators of buildings; ISO has since withdrawn ISO 9836, so confirm the TCVN is still
-  the one the owner and authority use.
+* ISO 9836 (area and volume indicators of buildings) is withdrawn by ISO; national
+  standards adopted from it may still apply, so confirm which one the owner and authority
+  use.
 * Write down the rules for boundaries (wall centre, internal face), heights and
   exclusions, and model rooms or areas accordingly.
 
@@ -42,9 +44,9 @@ m²) and totals per storey, classification, zone and department (`--department` 
 your project property). Findings (exit code 1):
 `duplicate-number`, `no-number`, `missing-area`, `zero-area` (typically a Revit room
 that is not enclosed), `no-storey`, `no-classification`; skip one with
-`--ignore`. Areas come from `Qto_SpaceBaseQuantities` (net, else gross) in the file's
-area unit, or from `--area Pset.Prop`. The areas are what the authoring tool computed:
-they follow its boundary rules, not automatically your measurement standard.
+`--ignore`. Areas come from `Qto_SpaceBaseQuantities` (net, else gross), else from any
+other quantity set with those names (IFC2X3 exports often use `BaseQuantities`), in the
+quantity's or the file's area unit, or from `--area Pset.Prop`.
 
 ## 3. Into the CAFM/IWMS
 
@@ -73,3 +75,14 @@ they follow its boundary rules, not automatically your measurement standard.
 Every refurbishment or change updates the model and the CAFM space data at closeout. Run
 a yearly check of areas against the plans; space data that drifts loses trust and is
 replaced by spreadsheets.
+
+## Pitfalls
+
+* Space areas are what the authoring tool computed with its boundary rules, not your
+  measurement standard: report areas by standard from Revit Areas with an area scheme, or
+  measure them to the standard's rules.
+* Totals measured to different standards (IPMS, BOMA, RICS) are not comparable: state the
+  standard on every report.
+* A `zero-area` space is typically a Revit room that is not enclosed: fix the room
+  bounding elements, not the number.
+* Utilisation reported per person is personal data: aggregate by space and team.

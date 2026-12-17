@@ -1,6 +1,8 @@
 ---
 name: ms-project
-description: Builds and maintains construction schedules in Microsoft Project desktop - auto-scheduled tasks, project, task and resource calendars, summary tasks and outline as WBS, links and lags, constraints and deadlines, durations, task types and effort-driven scheduling, resources and costs, baselines, tracking against a status date, views and filters for critical path and slack, reports, MSPDI XML export for exchange and checking, differences from Project for the web and Planner, and common errors. Use when the user creates, reviews, updates or exports a schedule in MS Project (.mpp or XML). Not for CPM theory (scheduling-fundamentals), DCMA-style checks (schedule-quality-check) or Primavera (primavera-p6).
+description: "Builds and maintains construction schedules in Microsoft Project desktop - auto-scheduled tasks, project, task and resource calendars, summary tasks and outline as WBS, links and lags, constraints and deadlines, durations, task types and effort-driven scheduling, resources and costs, baselines, tracking against a status date, views and filters for critical path and slack, reports, MSPDI XML export for exchange and checking, differences from Project for the web and Planner, and common errors. Use when the user creates, reviews, updates or exports a schedule in MS Project (.mpp or XML). Not for CPM theory (scheduling-fundamentals), DCMA-style checks (schedule-quality-check) or Primavera (primavera-p6)."
+license: MIT
+compatibility: "Needs Microsoft Project desktop (Windows)."
 ---
 
 # Microsoft Project for construction schedules
@@ -22,7 +24,7 @@ skill is how to do them well in MS Project desktop.
 
 * **Outline = WBS:** summary tasks by zone, level and trade; indent with Alt+Shift+Right.
   Show the WBS code (or a custom outline code) and keep a stable activity ID in a text
-  field, because MS Project *ID* renumbers when rows move; *Unique ID* does not.
+  field (see Pitfalls).
 * **Links on detail tasks only**, never on summary tasks. Every task has a predecessor
   and a successor except start and finish milestones.
 * **Link types:** FS by default; SS/FF with a lag where work overlaps. Lags are in
@@ -78,20 +80,29 @@ skill is how to do them well in MS Project desktop.
 
 ## Desktop vs online
 
-Project for the web and Planner have fewer scheduling features (calendars, constraint
-types, baselines, XML export differ). Check current Microsoft offerings and plans
-before choosing them for a contract schedule; most contract submissions require
-the desktop file or XML.
+Last verified: 2026-12.
 
-## Common errors
+* Project Online (PWA) was retired on 30 Sep 2026. Schedules still held there must be
+  exported (to .mpp or MSPDI) before access ends.
+* Project for the web is now Planner (Premium plan). It has fewer scheduling features
+  (calendars, constraint types, baselines, no MSPDI export).
+* Project desktop and Project Server Subscription Edition continue.
 
-| Symptom | Cause / fix |
-|---|---|
-| Task does not move with its predecessor | Manually scheduled, or a constraint; set Auto and ASAP |
-| Strange durations like 0.6d | Hours per day in Options does not match the calendar |
-| Critical path breaks | Open ends, constraints, or *Mark on track* used instead of actuals |
-| Dates jump after assigning resources | Effort-driven task type; set Fixed Duration |
-| Progress in the future / work left in the past | Status date missing; reschedule incomplete work after status date |
+Use the desktop .mpp or MSPDI XML for contract schedules; most contract submissions
+require them.
+
+## Pitfalls
+
+* Task does not move with its predecessor: it is manually scheduled or constrained; set
+  Auto Scheduled and *As Soon As Possible*.
+* Durations like 0.6d: hours per day in Options do not match the project calendar.
+* Critical path breaks after an update: open ends, constraints, or *Mark on Track* used
+  instead of actual dates and remaining duration.
+* Dates jump when resources are assigned: the task is effort driven; set Fixed Duration
+  and clear *Effort driven*.
+* Progress in the future or work left in the past: no status date, or the reschedule
+  options in Calculation are off.
+* Referencing tasks by *ID*: it renumbers when rows move; use *Unique ID* or a text field.
 
 ## Resources
 

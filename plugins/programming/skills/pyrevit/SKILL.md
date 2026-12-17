@@ -1,13 +1,15 @@
 ---
 name: pyrevit
-description: pyRevit tools for Revit - extension, tab, panel and pushbutton folder structure with bundle.yaml and icons, smart, URL, invoke and content buttons, the pyrevit module (revit, DB, forms, script), selection, transactions, forms.alert, SelectFromList and WPF windows, output window with print_md, linkify and charts, event hooks and Routes, CPython vs IronPython engines, user config and logging, units, testing on a copy, deploying extensions to a team from git with the pyrevit CLI, the pyRevit Agent Runtime that lets MCP agents such as Claude Code run queries and approved changes in a live Revit model (pyrevit mcp, run_query, run_modify), and when to move to a C# add-in. Use when the user writes, debugs or deploys a pyRevit button or extension, or connects an AI agent to Revit through pyRevit. Not for Dynamo graphs (dynamo), compiled C# add-ins (revit-api) or designing agent tools in general (llm-bim-agents).
+description: "pyRevit tools for Revit - extension, tab, panel and pushbutton folder structure with bundle.yaml and icons, smart, URL, invoke and content buttons, the pyrevit module (revit, DB, forms, script), selection, transactions, forms.alert, SelectFromList and WPF windows, output window with print_md, linkify and charts, event hooks and Routes, CPython vs IronPython engines, user config and logging, units, testing on a copy, deploying extensions to a team from git with the pyrevit CLI, the pyRevit Agent Runtime that lets MCP agents such as Claude Code run queries and approved changes in a live Revit model (pyrevit mcp, run_query, run_modify), and when to move to a C# add-in. Use when the user writes, debugs or deploys a pyRevit button or extension, or connects an AI agent to Revit through pyRevit. Not for Dynamo graphs (dynamo), compiled C# add-ins (revit-api) or designing agent tools in general (llm-bim-agents)."
+license: MIT
+compatibility: "Needs Autodesk Revit with pyRevit installed."
 ---
 
 # pyRevit
 
 Open-source Revit add-in that turns folders of Python scripts into ribbon buttons. Names
-below were checked against the pyRevit source and docs (develop branch, latest release
-7.1, read December 2026); options change between versions, so check `pyrevit --help` and
+below were checked against the pyRevit source and docs (release v7.1.0, tag
+`v7.1.0.26319+1907` of 15 November 2026, and the develop branch; Last verified: 2026-12); options change between versions, so check `pyrevit --help` and
 docs.pyrevitlabs.io for yours.
 
 ## Folder structure
@@ -143,7 +145,20 @@ signed installer point to a C# add-in (`revit-api`). Graph-based one-off work: `
 * `AsDouble()` returns internal units (feet, square feet, radians). Convert with
   `DB.UnitUtils.ConvertFromInternalUnits(v, DB.UnitTypeId.Millimeters)`; details in the
   `references/units.md` in the `revit-api` skill.
-* General unit checks: `cad-interop`.
+* General unit rules (SI output, unit scales): `ifc`.
+
+## Pitfalls
+
+* `ElementId.IntegerValue` is removed in Revit 2026: read `Value` with an `IntegerValue`
+  fallback for older years (Several Revit versions).
+* From pyRevit 7.2 docs, children missing from a `layout` list are hidden: add new buttons
+  to the parent's `bundle.yaml`.
+* `pyrevit extensions update` overwrites local edits to tracked files: never edit a
+  deployed extension in place.
+* Under CPython, unported pyRevit forms raise `PyRevitCPythonNotSupported`: test in the
+  engine you ship.
+* The Agent Runtime has no sandbox: scripts reach the file system and network as the user,
+  so keep policy `ask` and run `dry_run=true` first.
 
 ## Resources
 

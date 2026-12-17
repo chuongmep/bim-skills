@@ -1,0 +1,51 @@
+{
+  "skill": "scan-to-bim",
+  "should_trigger": [
+    "Model existing walls in Revit from a point cloud",
+    "Scope for a scan-to-BIM job: LOD, LOA, idealised or as-is",
+    "Deviation heat map of my Revit model against the E57 scan in CloudCompare",
+    "Set up Revit views for tracing a point cloud",
+    "Modelling tolerance for leaning walls in a heritage building scan",
+    "QA and sign-off checklist for a scan-to-BIM model",
+    "Link a point cloud into Archicad and model the existing building",
+    "MEP mains from the scan: what to model and at what LOD?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Register scans with targets and check the registration report",
+      "better": "point-cloud-processing"
+    },
+    {
+      "query": "Compare the as-built slab against design during construction",
+      "better": "as-built-verification"
+    },
+    {
+      "query": "Which point cloud format should we deliver, E57 or LAS?",
+      "better": "point-cloud-processing"
+    },
+    {
+      "query": "Write a LOD matrix for new design work",
+      "better": "lod-loin-guide"
+    },
+    {
+      "query": "Set up Revit worksets and links for a new building",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Track progress on site from weekly drone flights",
+      "better": "progress-tracking"
+    },
+    {
+      "query": "Set up the project coordinate system and survey point",
+      "better": "shared-coordinates"
+    },
+    {
+      "query": "Write the BEP section on survey deliverables",
+      "better": "bep-builder"
+    },
+    {
+      "query": "How does a laser scanner work physically?",
+      "better": null
+    }
+  ]
+}

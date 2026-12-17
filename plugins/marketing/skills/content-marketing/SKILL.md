@@ -1,6 +1,7 @@
 ---
 name: content-marketing
-description: Writes marketing content that is clear, credible and reusable - case studies (challenge, approach, result with numbers and client approval), blog posts and articles, social posts (hook, one idea, call to action), newsletters with the 2024+ bulk-sender rules (SPF, DKIM, DMARC, one-click unsubscribe, spam rate), website copy, SEO basics (search intent, titles, headings, meta descriptions, internal links) and AI search answers, repurposing one piece across channels, and approvals for claims, client names and image rights. Use when the user drafts or edits a case study, article, post, newsletter or web page, optimises content for search, or plans how to reuse content. Not for the overall plan (marketing-plan), videos (video-production), general emails (email-writer), reports (document-writer) or slides (presentation-deck).
+description: "Writes marketing content that is clear, credible and reusable - case studies (challenge, approach, result with numbers and client approval), blog posts and articles, social posts (hook, one idea, call to action), newsletters with the 2024+ bulk-sender rules (SPF, DKIM, DMARC, one-click unsubscribe, spam rate), website copy, SEO basics (search intent, titles, headings, meta descriptions, internal links) and AI search answers, repurposing one piece across channels, and approvals for claims, client names and image rights. Use when the user drafts or edits a case study, article, post, newsletter or web page, optimises content for search, or plans how to reuse content. Not for the overall plan (marketing-plan), videos (video-production), general emails (email-writer), reports (document-writer) or slides (presentation-deck)."
+license: MIT
 ---
 
 # Content marketing
@@ -48,17 +49,19 @@ Consistent schedule and template; one lead story plus 2-4 short items; clear sub
 and preview text; one main call to action. Consent, sender identity and unsubscribe link
 are required. Email wording rules live in `email-writer`.
 
-Technical checklist (Gmail and Yahoo rules since 2024 for senders of about 5,000+
-messages a day; worth meeting at any volume):
+Technical checklist (Gmail and Yahoo rules since 2024, Microsoft Outlook.com, Hotmail and
+Live since 2025-05-05, for senders of about 5,000+ messages a day; worth meeting at any
+volume). Microsoft junks failing mail and then rejects it with `550 5.7.515` (Last
+verified: 2026-12,
+https://techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/strengthening-email-ecosystem/4399730):
 
 * [ ] SPF and DKIM on the sending domain, aligned with the From domain; DMARC record (at
   least `p=none`).
 * [ ] One-click unsubscribe headers (`List-Unsubscribe` and `List-Unsubscribe-Post`,
   RFC 8058) on marketing mail, honoured within 2 days.
 * [ ] Spam complaint rate in Google Postmaster Tools kept below 0.3% (aim for under 0.1%).
-* [ ] Vietnam: Decree 91/2020/ND-CP on spam requires prior consent and an advertising
-  label at the start of the subject line (`[QC]`; check the allowed English form and
-  whether a replacement decree is in force).
+* [ ] Local anti-spam law: some countries require prior consent and an advertising
+  label in the subject line; check where the recipients are.
 
 ## 5. Website copy
 
@@ -100,3 +103,15 @@ Adapt the hook and length per channel; keep facts identical.
   credit photographers when required. Edit images with `photoshop` or `illustrator`.
 * AI-generated text or images (`ai-render`): fact-check, check rights, disclose where required.
 * Review chain: author → subject expert → client (if named) → approver; keep the record.
+
+## Pitfalls
+
+* **Numbers without a source.** Case study figures come from client or project records;
+  "best", "first" and "leading" need evidence on file.
+* **Names, logos and images without permission.** Get written approval for each before
+  publishing (section 8).
+* **Bulk mail without authentication.** Missing aligned SPF, DKIM, a DMARC record or
+  one-click unsubscribe gets mail junked, then rejected (`550 5.7.515` at Microsoft).
+* **Spam rate.** Above 0.3% in Google Postmaster Tools, delivery drops; aim under 0.1%.
+* **Platform limits from memory.** Post lengths and image sizes change often; check the
+  current limits.

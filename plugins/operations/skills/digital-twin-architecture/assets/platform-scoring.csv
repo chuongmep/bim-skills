@@ -1,0 +1,8 @@
+criterion,weight_percent,must,what_to_check,platform_a_score,platform_b_score,platform_c_score,notes
+Use-case fit,25,yes,"Each chosen use case shown with the owner's data, not a vendor demo",,,,
+Data sources,15,yes,"BACnet, Modbus, MQTT, meters, CMMS, booking connectors; edge gateway",,,,
+Semantic model,10,no,"Brick, Haystack, DTDL or own; import and export of the model",,,,
+BIM / IFC,10,no,"IFC import (schema, size), GlobalId kept, model updates without re-linking",,,,
+Openness,15,yes,"APIs, bulk export of data and model, standard formats (exit plan)",,,,
+Security and hosting,10,yes,"Certifications (ISO 27001, SOC 2), hosting region, SSO, OT access model",,,,
+Cost,15,no,"Licence model (per m2, per point, per user), integration effort, 5-year total",,,,

@@ -1,6 +1,8 @@
 ---
 name: bridge-bim
-description: Models bridges with BIM along an alignment - breaking down the bridge (substructure, superstructure, bearings, deck, barriers, approach slabs), placing components by station and offset on the alignment (with a script that converts station/offset to coordinates from LandXML), parametric girders and piers, precast segments and camber, tools (Revit with Dynamo, Civil 3D, OpenBridge, Allplan Bridge, Tekla), IFC 4.3 IfcBridge, bridge parts (PredefinedType) and element classes, linking to structural analysis, reinforcement and fabrication, and inspection and maintenance data. Use when the user models or coordinates a bridge, sets up a bridge BIM workflow, places bridge elements along an alignment, or prepares bridge models for IFC, analysis or asset management. Not for alignment design (alignment-corridor) or structural analysis exchange in general (structural-analysis-exchange in analysis).
+description: "Models bridges with BIM along an alignment - breaking down the bridge (substructure, superstructure, bearings, deck, barriers, approach slabs), placing components by station and offset on the alignment (with a script that converts station/offset to coordinates from LandXML), parametric girders and piers, precast segments and camber, tools (Revit with Dynamo, Civil 3D, OpenBridge, Allplan Bridge, Tekla), IFC 4.3 IfcBridge, bridge parts (PredefinedType) and element classes, linking to structural analysis, reinforcement and fabrication, and inspection and maintenance data. Use when the user models or coordinates a bridge, sets up a bridge BIM workflow, places bridge elements along an alignment, or prepares bridge models for IFC, analysis or asset management. Not for alignment design (alignment-corridor) or structural analysis exchange in general (structural-analysis-exchange in analysis)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Bridge BIM
@@ -44,7 +46,9 @@ modelling; it drives naming, quantities, 4D and asset data.
   construction stage they refer to.
 
 Compute setting-out coordinates for a table of stations and offsets (offset positive to
-the right, Line and Curve elements; spirals are reported as errors):
+the right; Line, Curve and clothoid Spiral elements, so piers on transitions are placed
+too), with the profile elevation at each station (`design_z`) when the LandXML has a
+vertical profile:
 
 ```bash
 uv run scripts/place_by_station.py road.xml piers.csv --output piers_xy.csv
@@ -52,8 +56,11 @@ uv run scripts/place_by_station.py road.xml piers.csv --output piers_xy.csv
 
 **Verify the placement:** export a pier and bearing schedule from the model (id,
 station, offset, top elevation, skew) and compare it row by row with the design table
-and with the script output; differences above the agreed tolerance (e.g. 5 mm) are
-modelling errors. Check skews at abutments and the span lengths between bearing lines.
+and with the script output (easting, northing, and `design_z` minus the agreed depth from
+the profile grade line to the element top); differences above the agreed tolerance (e.g.
+5 mm) are modelling errors. Check skews at abutments and the span
+lengths between bearing lines. A spiral whose computed end misses its End point is
+reported per row: fix the LandXML before using its stations.
 
 ## 3. Tools (check current capabilities)
 
@@ -73,6 +80,9 @@ modelling errors. Check skews at abutments and the span lengths between bearing 
   in drawings and schedules.
 * Precast segments: unique ids, casting data, match-cast relations, erection sequence
   (`4d-scheduling` in construction).
+* Design checks follow the bridge design code the project uses (the national code,
+  AASHTO LRFD or a Eurocode): cite it with its edition; this skill does not summarise
+  design codes.
 
 ## 5. IFC and handover
 
@@ -82,12 +92,18 @@ modelling errors. Check skews at abutments and the span lengths between bearing 
   system, materials, bearing and joint types, inspection access, design life
   (`fm-asset-data` in operations).
 
-## 6. Vietnam
-
-Road bridge design follows TCVN 11823:2017 (Thiết kế cầu đường bộ, several parts);
-check the current edition before citing clauses.
-
 ## Units
 
 * Analysis models often use kN and m, drawings mm, loads kN/m or kN/m²; record the
   units in the exchange agreement. Stations and offsets use the LandXML linear unit.
+
+## Pitfalls
+
+* `design_z` is the profile grade elevation at the alignment, without crossfall or
+  superelevation at the offset: add them before comparing it with an element top.
+* Offset sign: the script takes positive to the right of the alignment direction; a table
+  from a tool or drawing with left-positive offsets mirrors every pier.
+* Skew: agree whether it is measured from the normal to the alignment or from the
+  alignment itself, and record it in the design table; the two give complementary angles.
+* Camber values without the construction stage they refer to (casting shape, after
+  prestress, final) put the deck at the wrong level.

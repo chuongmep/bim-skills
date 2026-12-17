@@ -1,6 +1,7 @@
 ---
 name: workstation-standards
-description: Defines hardware and OS baselines for BIM, CAD, rendering and visualisation workstations - CPU single-thread vs multi-core needs, RAM, GPU (certified drivers, VRAM for rendering), storage, monitors, standard Windows 11 image and configuration (Windows 10 end of support and ESU), VDI and cloud workstations (when they fit, latency, GPU-backed VMs), peripherals, and the refresh cycle. Gives selection criteria, not product picks or prices. Use when the user specifies new workstations, sets user tiers, builds a standard image, evaluates VDI or cloud workstations, or plans hardware refresh. Not for troubleshooting a single machine (it-support) or deploying software (software-deployment).
+description: "Defines hardware and OS baselines for BIM, CAD, rendering and visualisation workstations - CPU single-thread vs multi-core needs, RAM, GPU (certified drivers, VRAM for rendering), storage, monitors, standard Windows 11 image and configuration (Windows 10 end of support and ESU), VDI and cloud workstations (when they fit, latency, GPU-backed VMs), peripherals, and the refresh cycle. Gives selection criteria, not product picks or prices. Use when the user specifies new workstations, sets user tiers, builds a standard image, evaluates VDI or cloud workstations, or plans hardware refresh. Not for troubleshooting a single machine (it-support) or deploying software (software-deployment)."
+license: MIT
 ---
 
 # Workstation standards
@@ -74,3 +75,16 @@ Size RAM from measurement: peak memory on your largest projects with typical app
 * Typical cycle per tier (e.g. shorter for heavy and viz, longer for light); cascade heavy machines to lighter users when still within warranty.
 * Review each year against the new software versions' requirements and helpdesk data (performance tickets per model).
 * Retire with secure data wiping and asset register update.
+
+## Pitfalls
+
+* **Core count for authoring.** Revit, Archicad and most CAD are mostly single-thread;
+  buy clock speed for modellers and cores for rendering and point clouds.
+* **RAM from the vendor minimum.** Size from measured peak memory on your largest
+  projects with typical apps open.
+* **GPU off the certification list.** Uncertified cards cause display faults that look
+  like software bugs.
+* **Windows 10 past end of support.** Support ended on 2025-10-14; keep a machine only
+  under paid ESU with a retirement date.
+* **VDI far from the data.** Place VMs in the same region as the file servers or CDE
+  cache and pilot with real models before committing.

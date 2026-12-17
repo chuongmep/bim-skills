@@ -1,6 +1,8 @@
 ---
 name: template-setup
-description: Sets up and maintains a Revit project template (RTE) - what belongs in it (units, browser organisation, view templates, object, line and fill styles, text and dimension types, annotation families, title blocks, schedules, shared and project parameters, phases, workset defaults, DWG and IFC export mappings, starting view) and what does not, naming, discipline variants, the yearly version upgrade, change control with release notes, Transfer Project Standards caveats, and testing with a sample project. Use when the user builds, audits, upgrades or rolls out a Revit template. Not for modelling in a project (revit-modeling), families (revit-families) or sheets and views in a project (revit-documentation).
+description: "Sets up and maintains a Revit project template (RTE) - what belongs in it (units, browser organisation, view templates, object, line and fill styles, text and dimension types, annotation families, title blocks, schedules, shared and project parameters, phases, workset defaults, DWG and IFC export mappings, starting view) and what does not, naming, discipline variants, the yearly version upgrade, change control with release notes, Transfer Project Standards caveats, and testing with a sample project. Use when the user builds, audits, upgrades or rolls out a Revit template. Not for modelling in a project (revit-modeling), families (revit-families) or sheets and views in a project (revit-documentation)."
+license: MIT
+compatibility: "Needs Autodesk Revit."
 ---
 
 # Revit template setup
@@ -17,6 +19,7 @@ description: Sets up and maintains a Revit project template (RTE) - what belongs
 | Fill patterns | Drafting and model patterns, named and purged |
 | Annotation | Text types, dimension types, tags, keynote settings, spot elevations, arrowheads |
 | Title blocks | Company title blocks with shared parameters for project and sheet data |
+| Sheets and revisions | Sheet Collections per package or discipline (Revit 2025+); revision numbering sequences (Revit 2022+) |
 | Schedules | Standard schedules (doors, rooms, sheets, QA schedules) |
 | Parameters | Shared parameter file reference, project parameters bound to categories |
 | Phases | Standard phases and phase filters |
@@ -27,8 +30,10 @@ description: Sets up and maintains a Revit project template (RTE) - what belongs
 
 **IFC export in the template:** keep the IFC export classes mapping file, a saved IFC setup
 per purpose (IFC version and MVD, *Coordinate Base = Shared Coordinates*, common property
-sets, base quantities, classification), the user-defined property set file, and the
-built-in IFC type parameters on the template's types. Store the files next to the
+sets, base quantities, classification), its property mapping (Revit 2027+: a property
+mapping setup edited in *Modify Setup* and exported to a file; older: the user-defined
+property set `.txt`; last verified: 2026-12), and the built-in IFC type parameters on the
+template's types. Store the files next to the
 template in the controlled folder. How to set each option: `ifc`,
 references/export-mapping.md.
 
@@ -42,7 +47,7 @@ references/export-mapping.md.
 ## 3. Naming and variants
 
 * Name every type, view template, filter and parameter by the company standard (`naming-convention`).
-* File name carries discipline, Revit version and template version, for example `CO_ARC_R2026_v3.2.rte`.
+* File name carries discipline, Revit version and template version, for example `CO_ARC_R2027_v3.2.rte`.
 * One core template plus discipline variants (ARC, STR, MEP) built from it, or one combined template with discipline view templates. Variants are easier to use, harder to keep in sync; record which approach and why.
 
 ## 4. Version upgrade (each Revit release)
@@ -78,3 +83,16 @@ references/export-mapping.md.
 
 * Project units (*Manage > Project Units*: length, area, volume, angle, slope, rounding) are set here and inherited by every project.
 * DWG and IFC export setups carry their own unit setting; check it matches (mm vs m) per discipline.
+
+## Pitfalls
+
+* **Overwriting on upgrade:** save the upgraded template as a new file; live projects may
+  still need the old one.
+* **Transfer Project Standards** overwrites same-named types and view templates and drags
+  in dependents; test on a copy (caveats above).
+* **Worksets in the template** appear only when worksharing is enabled; document the names
+  or create them with a script.
+* **Library content in the template:** large families, imported CAD and test views slow
+  every new project.
+* **Expecting live projects to update:** they keep the template they started from; decide
+  per change whether and how to push it.

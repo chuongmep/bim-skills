@@ -1,6 +1,7 @@
 ---
 name: ui-ux-design
-description: Designs usable interfaces for web apps, dashboards, add-ins and AI tools - understanding users and tasks, information architecture and user flows, wireframes to high-fidelity in Figma, layout, typography, colour and spacing systems, design tokens and a small design system, states (empty, loading, error, success), forms and data tables, dashboards, AI and chat interfaces, accessibility (WCAG contrast, keyboard, focus, labels), usability testing, and handoff to developers. Use when the user designs or reviews a screen, app, dashboard, plugin dialog or AI interface, builds a design system, or wants an interface that does not look generic. Not for choosing and coding UI libraries and animation (web-ui-components), slide decks (presentation-deck), diagrams and flowcharts as graphics (diagrams), print graphics (illustrator, indesign) or marketing content (marketing plugin).
+description: "Designs usable interfaces for web apps, dashboards, add-ins and AI tools - understanding users and tasks, information architecture and user flows, wireframes to high-fidelity in Figma, layout, typography, colour and spacing systems, design tokens and a small design system, states (empty, loading, error, success), forms and data tables, dashboards, AI and chat interfaces, accessibility (WCAG 2.2 contrast, keyboard, focus, target size, labels), usability testing, and handoff to developers. Use when the user designs or reviews a screen, app, dashboard, plugin dialog or AI interface, builds a design system, or wants an interface that does not look generic. Not for choosing and coding UI libraries and animation (web-ui-components), slide decks (presentation-deck), diagrams and flowcharts as graphics (diagrams), print graphics (illustrator, indesign) or marketing content (marketing plugin)."
+license: MIT
 ---
 
 # UI/UX design
@@ -53,10 +54,20 @@ permission-denied states. Long names, many items and no items must not break the
 
 ## 6. Accessibility
 
-Contrast at least WCAG AA (4.5:1 body text, 3:1 large text and UI parts), full keyboard
-use with visible focus, labels on every input and icon button, no meaning by colour
-alone, respect reduced motion, text resizable to 200 %. Check with an automated checker
-(axe in Playwright tests, see `web-ui-components`) and a keyboard-only pass.
+Target **WCAG 2.2 AA** (W3C Recommendation, October 2023). Contrast at least 4.5:1 body
+text, 3:1 large text and UI parts; full keyboard use with visible focus; labels on every
+input and icon button; no meaning by colour alone; respect reduced motion; text
+resizable to 200 %. New in 2.2 and easy to miss in add-in dialogs and canvas tools:
+
+* **2.4.11 Focus Not Obscured (Minimum):** the focused control is not hidden by sticky
+  headers, toolbars or floating panels.
+* **2.5.7 Dragging Movements:** everything done by dragging (canvas, sliders, reordering)
+  also works with single clicks or taps.
+* **2.5.8 Target Size (Minimum):** click targets at least 24 × 24 CSS px, or spaced so a
+  24 px circle around each does not overlap another.
+
+Check with an automated checker (axe in Playwright tests, see `web-ui-components`) and a
+keyboard-only pass.
 
 ## 7. Review procedure (existing screens)
 
@@ -84,3 +95,14 @@ slows or confuses most users; **minor** polish. Fix critical and major before re
 * Usability test with 5 users per round on the key tasks; note where they hesitate.
 * Hand off: components and tokens named as in code, specs for states and breakpoints,
   motion specs (duration, easing), content rules. Build with `web-ui-components`.
+
+## Pitfalls
+
+* Screens designed with short placeholder data break with real names, long numbers and
+  hundreds of rows: test every screen with real-length data and the empty state (§4).
+* Status shown only by colour (red/green chips) fails WCAG 1.4.1 and colour-blind users:
+  add an icon or text.
+* Sticky headers, toolbars and floating panels can cover the focused control (WCAG 2.4.11).
+* Canvas tools that work only by dragging fail WCAG 2.5.7: offer a click or keyboard way.
+* A clean axe report is not an accessibility pass: axe finds only part of WCAG issues, so
+  keep the keyboard-only pass (§6).

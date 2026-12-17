@@ -1,6 +1,8 @@
 ---
 name: microstation-openroads
-description: Works in the Bentley design stack - MicroStation fundamentals (DGN, WorkSpaces and WorkSets, DGNLib standards, levels, references, design and sheet models, item types, geographic coordinate systems), OpenBuildings Designer for building models, OpenRoads Designer for terrain, horizontal and vertical geometry, templates and corridors (high level), sharing through the iTwin Platform and iModels (formerly iModelHub) with iTwin Synchronizer connectors, and IFC exchange. Use when the user models, references or publishes in MicroStation, OpenBuildings or OpenRoads, sets up Bentley standards, or exchanges Bentley models through IFC or iModels. Not for road design rules (alignment-corridor, earthworks), IFC for infrastructure schemas (ifc-infrastructure) or AutoCAD/Civil 3D (autocad, civil3d).
+description: "Works in the Bentley design stack - MicroStation fundamentals (DGN, WorkSpaces and WorkSets, DGNLib standards, levels, references, design and sheet models, item types, geographic coordinate systems), OpenBuildings Designer for building models, OpenRoads Designer for terrain, horizontal and vertical geometry, templates and corridors (high level), sharing through the iTwin Platform and iModels (formerly iModelHub) with iTwin Synchronizer connectors, and IFC exchange. Use when the user models, references or publishes in MicroStation, OpenBuildings or OpenRoads, sets up Bentley standards, or exchanges Bentley models through IFC or iModels. Not for road design rules (alignment-corridor, earthworks), IFC for infrastructure schemas (ifc-infrastructure) or AutoCAD/Civil 3D (autocad, civil3d)."
+license: MIT
+compatibility: "Needs Bentley MicroStation or OpenRoads Designer."
 ---
 
 # MicroStation, OpenBuildings and OpenRoads
@@ -64,13 +66,26 @@ current version and the organisation's WorkSpace before applying the details bel
 2. Map item types and datagroup properties to property sets; set the georeferencing.
 3. Import received IFC as a **reference**, not as converted elements, unless you need
    to edit them.
-4. Check the exported IFC with the data and coordination plugins before sharing.
+4. Before sharing, check the exported IFC with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
 
 ## Units
 
 * Check working units (master unit, sub unit, resolution) in the seed file; a reference
   attached with a different unit setting shows at the wrong size. US projects: survey vs
   international foot (`cad-interop`).
+
+## Pitfalls
+
+* **Local copies of standards:** levels, styles or item types edited in a project DGN
+  instead of the DGNLib drift from the standard and miss WorkSpace updates.
+* **Symbology overrides:** colour or weight set on elements instead of ByLevel breaks the
+  print and display standards.
+* **Deep live nesting** pulls unwanted references into exports and clash runs, sometimes
+  twice; set the nesting depth on purpose.
+* **Wrong seed:** a DGN not started from the project seed has the wrong working units,
+  GCS or global origin, so references and survey data land at the wrong size or place.
+* **Converting received IFC** into native elements when a reference would do leaves you
+  with copies that no longer follow the author's updates.
 
 ## Resources
 

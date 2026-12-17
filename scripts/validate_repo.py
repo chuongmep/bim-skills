@@ -27,6 +27,20 @@ KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SEMVER = re.compile(r"^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 MAX_SKILL_LINES = 200
+MAX_COMPATIBILITY = 500
+SPEC_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+QUOTED_KEYS = ("description", "compatibility")
+BUNDLED_FOLDERS = ("references", "assets", "scripts")
+SKIP_PARTS = {"__pycache__", ".pytest_cache", ".ruff_cache"}
+# National law and codes go stale fast and are noise for most users: skills stay country-neutral.
+COUNTRY_SPECIFIC = re.compile(
+    r"\bViet ?nam\b|Việt Nam|\bQCVN\b|\bTCVN\b|Nghị định|Thông tư|Bộ Xây dựng|thuvienphapluat",
+    re.IGNORECASE,
+)
+# Skills whose job needs the terms (multilingual attack patterns).
+COUNTRY_ALLOWED = {"prompt-injection-scan"}
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+TEXT_SUFFIXES = {".md", ".py", ".json", ".csv", ".yaml", ".yml", ".txt", ".xml", ".html"}
 
 
 class Report:
@@ -82,6 +96,56 @@ def check_links(path: Path, text: str, report: Report, inside: Path | None = Non
             )
 
 
+def check_spec_fields(skill_md: Path, meta: dict, report: Report) -> None:
+    """Optional Agent Skills fields (agentskills.io/specification); this repo requires license."""
+    license_ = meta.get("license")
+    if not isinstance(license_, str) or not license_.strip():
+        report.error(skill_md, "license is required (license: MIT)")
+    if "compatibility" in meta:
+        compatibility = meta["compatibility"]
+        if not isinstance(compatibility, str) or not 1 <= len(compatibility) <= MAX_COMPATIBILITY:
+            report.error(skill_md, f"compatibility must be a string of 1-{MAX_COMPATIBILITY} characters")
+        elif "<" in compatibility or ">" in compatibility:
+            report.error(skill_md, "compatibility must not contain angle brackets")
+    if "metadata" in meta:
+        metadata = meta["metadata"]
+        if not isinstance(metadata, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in metadata.items()
+        ):
+            report.error(skill_md, "metadata must map strings to strings")
+
+
+def check_quoted(skill_md: Path, meta: dict, report: Report) -> None:
+    """description and compatibility are one-line double-quoted YAML strings.
+
+    Plain scalars with ': ', '#' or a leading quote are misread by some frontmatter parsers
+    (the Claude plugin directory warns "Frontmatter value may be misread").
+    """
+    head = skill_md.read_text(encoding="utf-8").split("\n---", 1)[0]
+    for key in QUOTED_KEYS:
+        if key not in meta:
+            continue
+        line = next((x for x in head.splitlines() if x.startswith(f"{key}:")), "")
+        value = line[len(key) + 1 :].strip()
+        if len(value) < 2 or not value.startswith('"') or not value.endswith('"'):
+            report.error(skill_md, f'{key} must be one double-quoted line ({key}: "...")')
+
+
+def check_files_named(skill_dir: Path, body: str, report: Report) -> None:
+    """Every file in references/, assets/ and scripts/ is named in SKILL.md.
+
+    The agent only reads SKILL.md up front, so a file it never names is a file it never
+    loads (references stay one level deep from SKILL.md).
+    """
+    for folder in BUNDLED_FOLDERS:
+        root = skill_dir / folder
+        if not root.is_dir():
+            continue
+        for path in sorted(root.rglob("*")):
+            if path.is_file() and not (SKIP_PARTS & set(path.parts)) and path.name not in body:
+                report.error(path, "not named in SKILL.md (link it and say when to read or use it)")
+
+
 def check_skill(skill_dir: Path, report: Report) -> str | None:
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.is_file():
@@ -109,9 +173,12 @@ def check_skill(skill_dir: Path, report: Report) -> str | None:
             report.warn(skill_md, "description should say when to use the skill ('Use when ...')")
         if "not for" not in description.lower():
             report.warn(skill_md, "description should end with 'Not for X (see Y)'")
-    extra = set(meta) - {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
+    extra = set(meta) - SPEC_KEYS
     if extra:
         report.warn(skill_md, f"unknown frontmatter keys: {sorted(extra)}")
+    check_spec_fields(skill_md, meta, report)
+    check_quoted(skill_md, meta, report)
+    check_files_named(skill_dir, body, report)
     lines = body.count("\n")
     if lines > MAX_SKILL_LINES:
         report.warn(skill_md, f"{lines} lines; move detail to references/ (target < {MAX_SKILL_LINES})")
@@ -196,6 +263,45 @@ def check_freshness(skills: dict[str, Path], report: Report, today: date | None 
                     report.warn(md, f"last verified {match.group(1)}-{match.group(2)}; check the facts again")
 
 
+def check_country_neutral(skills: dict[str, Path], report: Report) -> None:
+    """Skills carry no national law, decree or code references (see COUNTRY_SPECIFIC)."""
+    for name, skill_dir in skills.items():
+        if name in COUNTRY_ALLOWED:
+            continue
+        for path in sorted(skill_dir.rglob("*")):
+            if path.suffix not in TEXT_SUFFIXES or not path.is_file():
+                continue
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                match = COUNTRY_SPECIFIC.search(line)
+                if match:
+                    report.error(path, f"line {number}: country-specific content {match.group(0)!r}")
+
+
+def check_directory_listing(source: Path, manifest: dict, report: Report) -> None:
+    """Rules of the Claude plugin directory that the repo can check (claude.com pre-submission checklist)."""
+    manifest_path = source / ".claude-plugin" / "plugin.json"
+    icon = manifest.get("icon")
+    icon_path = (source / icon).resolve() if isinstance(icon, str) else None
+    if not icon_path or not icon_path.is_file():
+        report.error(manifest_path, "set 'icon' to a square PNG in the plugin (./.claude-plugin/icon.png)")
+    else:
+        head = icon_path.read_bytes()[:24]
+        width, height = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+        if head[:8] != b"\x89PNG\r\n\x1a\n" or width != height or not 512 <= width <= 2048:
+            report.error(icon_path, "icon must be a square PNG of 512-2048 px")
+        elif icon_path.stat().st_size >= 2 * 1024 * 1024:
+            report.error(icon_path, "icon must be under 2 MB")
+    readme = source / "README.md"
+    if readme.is_file() and len(readme.read_text(encoding="utf-8").split()) < 40:
+        report.error(readme, "the directory needs a README of at least 40 words")
+    files = [f for f in source.rglob("*") if f.is_file() and "__pycache__" not in f.parts]
+    if len(files) > 512:
+        report.error(source, f"{len(files)} files; the directory holds plugins over 512 files")
+    for f in files:
+        if f.suffix.lower() not in IMAGE_SUFFIXES and f.stat().st_size > 256 * 1024:
+            report.error(f, "files other than images must stay under 256 KiB for the directory")
+
+
 def main(argv: list[str] | None = None) -> int:
     del argv
     report = Report()
@@ -236,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
             report.error(manifest_path, "version must be semantic (MAJOR.MINOR.PATCH)")
         if not manifest.get("description"):
             report.error(manifest_path, "description is required")
+        check_directory_listing(source, manifest, report)
         readme = source / "README.md"
         if not readme.is_file():
             report.error(source, "plugin README.md is missing")
@@ -258,6 +365,7 @@ def main(argv: list[str] | None = None) -> int:
 
     check_cross_references(skill_names, seen_plugins, report)
     check_freshness(skill_names, report)
+    check_country_neutral(skill_names, report)
 
     for plugin_dir in sorted((ROOT / "plugins").iterdir()):
         if plugin_dir.is_dir() and plugin_dir.resolve() not in listed:

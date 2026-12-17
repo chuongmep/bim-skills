@@ -1,0 +1,48 @@
+{
+  "skill": "marketing-plan",
+  "should_trigger": [
+    "Build a marketing plan for our engineering consultancy for next year",
+    "Which channels should a B2B architecture firm focus on?",
+    "Set marketing KPIs and targets for the launch of our new service",
+    "Split a 50k marketing budget across channels and events",
+    "Plan a quarterly content calendar with pillars and campaigns",
+    "How do we tag campaign links with UTM and track leads to the CRM?",
+    "positioning statement for our BIM consultancy vs bigger firms",
+    "Review what is working in our marketing each quarter",
+    "Marketing plan for a product launch campaign in Q3"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write the LinkedIn post for the campaign",
+      "better": "content-marketing"
+    },
+    {
+      "query": "Produce the launch video",
+      "better": "video-production"
+    },
+    {
+      "query": "Lay out the plan document with headings and a table of contents",
+      "better": "document-writer"
+    },
+    {
+      "query": "Build the firm's digital strategy for the board",
+      "better": "digital-strategy"
+    },
+    {
+      "query": "Build a Power BI dashboard of project hours",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Plan the construction schedule for the new office fit-out",
+      "better": "scheduling-fundamentals"
+    },
+    {
+      "query": "Plan our recruitment campaign: job ads, interviews, offers",
+      "better": "recruitment"
+    },
+    {
+      "query": "Explain the 4 Ps of marketing",
+      "better": null
+    }
+  ]
+}

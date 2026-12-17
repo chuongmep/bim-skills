@@ -33,6 +33,9 @@ Examples::
     uv run scripts/ifc_to_brick.py model.ifc building.ttl
     uv run scripts/ifc_to_brick.py model.ifc b.ttl --namespace https://example.org/bldg-a# --map map.csv
 
+Equipment is located in its containing space, else a space it is referenced to, else its
+container (storey), else a referenced storey: the same rule as fm-asset-data and COBie.
+
 Exit codes: 0 written, 1 written but some elements had no location, 2 usage or read error.
 """
 
@@ -103,6 +106,26 @@ def curie(value: str, default_prefix: str = "brick") -> str:
     return value if ":" in value else f"{default_prefix}:{value}"
 
 
+def location_of(element):
+    """Containing space, else a referenced space, else the container, else a referenced storey.
+
+    Same rule as ``asset_register.location`` (fm-asset-data) and the COBie Space column, so a
+    pump contained in a level and referenced to a room is located in the room.
+    """
+    import ifcopenshell.util.element as ue
+
+    container = ue.get_container(element)
+    if container is not None and container.is_a("IfcSpace"):
+        return container
+    referenced = ue.get_referenced_structures(element)
+    space = next((s for s in referenced if s.is_a("IfcSpace")), None)
+    if space is not None:
+        return space
+    if container is not None:
+        return container
+    return next((s for s in referenced if s.is_a("IfcBuildingStorey")), None)
+
+
 def convert(
     ifc_path: Path,
     ns: str,
@@ -165,7 +188,7 @@ def convert(
             stats["points"] += 1
         else:
             stats["equipment"] += 1
-        container = ue.get_container(e)
+        container = location_of(e)
         if container is None or container.is_a() not in SPATIAL_CLASSES:
             stats["unlocated"] += 1
         elif is_point:  # points cannot have a location in Brick

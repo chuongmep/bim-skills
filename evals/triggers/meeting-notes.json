@@ -1,0 +1,48 @@
+{
+  "skill": "meeting-notes",
+  "should_trigger": [
+    "Write an agenda for tomorrow's project kickoff",
+    "Turn this meeting transcript into minutes with decisions and actions",
+    "Clean up my rough notes from the client meeting",
+    "Track actions across our weekly meetings",
+    "Summarise the Teams recording transcript into minutes",
+    "Write minutes for the steering committee, decisions first",
+    "Follow-up email with the minutes and action list",
+    "Make an agenda with time boxes and pre-reads",
+    "what should go in the minutes of a board meeting?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Run the BIM coordination meeting and review the clashes",
+      "better": "coordination-meeting"
+    },
+    {
+      "query": "Write an email asking for a meeting next week",
+      "better": "email-writer"
+    },
+    {
+      "query": "Write a 30-page project report",
+      "better": "document-writer"
+    },
+    {
+      "query": "Make slides for the kickoff meeting",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "Find a time that suits everyone for the workshop",
+      "better": null
+    },
+    {
+      "query": "Write the RFI raised in the meeting",
+      "better": "rfi-writer"
+    },
+    {
+      "query": "Write a performance review for my team member",
+      "better": "performance-review"
+    },
+    {
+      "query": "Build an issue tracker spreadsheet for snags",
+      "better": "spreadsheet-builder"
+    }
+  ]
+}

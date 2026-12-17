@@ -1,6 +1,8 @@
 ---
 name: allplan
-description: Models and documents in Nemetschek Allplan - project set-up and office standards, the building structure and drawing files, plane model (storey planes), layers, architectural components, reinforcement modelling (bar and mesh placement, bending schedules) and precast, attributes and IFC object types, IFC export with mapping, automation (PythonParts, Visual Scripting, Bimplus API), and collaboration in Bimplus with issues and BCF. Use when the user sets up an Allplan project, models architecture or reinforced concrete in Allplan, maps attributes for IFC, or shares an Allplan model through Bimplus. Not for Tekla detailing (tekla-structures), Archicad (archicad) or IFC checks after export (data and coordination plugins).
+description: "Models and documents in Nemetschek Allplan - project set-up and office standards, the building structure and drawing files, plane model (storey planes), layers, architectural components, reinforcement modelling (bar and mesh placement, bending schedules) and precast, attributes and IFC object types, IFC export with mapping, automation (PythonParts, Visual Scripting, Bimplus API), and collaboration in Bimplus with issues and BCF. Use when the user sets up an Allplan project, models architecture or reinforced concrete in Allplan, maps attributes for IFC, or shares an Allplan model through Bimplus. Not for Tekla detailing (tekla-structures), Archicad (archicad) or IFC checks after export (model-health-check, ids-validation)."
+license: MIT
+compatibility: "Needs Nemetschek Allplan."
 ---
 
 # Allplan
@@ -49,8 +51,7 @@ and feature names vary by version and region - check the current version.
 ## Attributes
 
 * Use the **attribute favourites** / sets from the standard, not free-typed text.
-* Set the **IFC object type** (entity) and predefined type on each element; Allplan
-  guesses from the tool otherwise.
+* Set the **IFC object type** (entity) and predefined type on each element.
 * User-defined attributes map to IFC property sets through the export mapping.
 
 ## IFC export
@@ -63,7 +64,7 @@ and feature names vary by version and region - check the current version.
    General mapping rules: `ifc`, references/export-mapping.md.
 3. Export from the building structure (selected storeys), not from loose drawing files.
 4. Include georeferencing and base quantities as agreed.
-5. Check the file with the data and coordination plugins before sharing.
+5. Before sharing, check the file with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
 
 ## Automation
 
@@ -87,6 +88,17 @@ and feature names vary by version and region - check the current version.
 
 * Check the length and angle units in the options and in the IFC export settings; they
   can differ. Unit checks: `cad-interop`.
+
+## Pitfalls
+
+* **Outside the building structure:** a drawing file not assigned to a storey is left out
+  of the IFC export and the storey quantities; check the structure before every export.
+* **No IFC object type:** Allplan then guesses from the tool, so general 3D solids land as
+  `IfcBuildingElementProxy`. Set the type and predefined type on each element.
+* **Boolean openings:** openings cut with booleans or free solids export as plain
+  geometry, not as openings, doors and windows; use the opening tools and SmartParts.
+* **Stale reinforcement:** 2D-drawn bars never reach the bending schedules, and marks lag
+  behind a concrete change; renumber and regenerate the schedules before every issue.
 
 ## Resources
 

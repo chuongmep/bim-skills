@@ -1,6 +1,8 @@
 ---
 name: naming-convention
-description: Validates and generates ISO 19650 information container names (for example PRJ1-ABC-ZZ-01-DR-A-0001) using the field structure of the UK National Annex - project, originator, volume/system, level/location, type, role, number - plus status/suitability and revision codes. Field code lists are configurable per project. Use when the user asks to check file names, drawing numbers, document numbering, a naming convention or naming standard, a document register, or to create the next drawing or model number, or to check status and revision codes in a document register. Not for element, type, level or room names inside an IFC model (see naming-convention-check).
+description: "Validates and generates ISO 19650 information container names (for example PRJ1-ABC-ZZ-01-DR-A-0001) using the field structure of the UK National Annex - project, originator, volume/system, level/location, type, role, number - plus status/suitability and revision codes. Field code lists are configurable per project. Use when the user asks to check file names, drawing numbers, document numbering, a naming convention or naming standard, a document register, or to create the next drawing or model number, or to check status and revision codes in a document register. Not for element, type, level or room names inside an IFC model (see naming-convention-check)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # ISO 19650 naming convention
@@ -38,8 +40,11 @@ any name is invalid.
 To check every file in a folder, list it first:
 
 ```bash
-ls exports/ > register.txt      # PowerShell: Get-ChildItem exports -Name > register.txt
+ls exports/ > register.txt
+# PowerShell: Get-ChildItem exports -Name | Out-File -Encoding utf8 register.txt
 ```
+
+Name lists and registers may be UTF-8 (with or without BOM), UTF-16 with a BOM or cp1252.
 
 ## Check a document register (status and revision)
 
@@ -65,7 +70,7 @@ The script keeps the number width already used for that prefix.
 
 ## Adapting to a project
 
-Copy [templates/naming-config.json](templates/naming-config.json), then:
+Copy [assets/naming-config.json](assets/naming-config.json), then:
 
 * set `pattern` for free fields (project, originator, volume, level);
 * replace `codes` lists with the project's agreed lists (an allowed list is stricter
@@ -73,15 +78,24 @@ Copy [templates/naming-config.json](templates/naming-config.json), then:
 * change `delimiter` or add/remove fields for non-UK schemes (the last field is always
   treated as the sequential number by `next`).
 
-Many national and company standards (Vietnam projects included) adopt the UK NA
-structure with local code lists. Always confirm the project's information standard.
-
 ## Checking names in other places
 
 * Revit sheets/views and model file names: export lists from Revit and run
   `validate --file`. Names of elements, types, levels and rooms inside a model are
   checked by `naming-convention-check`.
 * CDE: most platforms can export a document register to CSV; pass the name column.
+
+## Pitfalls
+
+* Appending status or revision to the name (`...-0001-S2-P01`, `...-0001.P01`): both are
+  metadata, so the name fails validation; keep them in register columns.
+* Using S5: it is withdrawn in the current UK National Annex and the script rejects it.
+* Patterns alone let typos through (`ABD` for `ABC`); load the project's agreed code
+  lists into `codes`.
+* Mixed number widths (`0008` and `008`) for one prefix; `next` keeps the width already
+  used, so fix stray widths in the register first.
+* Assuming the UK NA fields: many national and company standards change the field order,
+  delimiter or code lists, so confirm the project's information standard first.
 
 ## Related skills
 

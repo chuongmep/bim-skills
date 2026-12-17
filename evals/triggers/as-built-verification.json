@@ -1,0 +1,47 @@
+{
+  "skill": "as-built-verification",
+  "should_trigger": [
+    "Compare the laser scan with the model and make a deviation heat map",
+    "Run deviation_classes.py with 10 mm tolerance and 20 mm warning",
+    "What tolerances should we agree for slab levels and wall verticality?",
+    "CloudCompare cloud-to-mesh distance between scan.e57 and the model zone",
+    "Accept the as-built model before handover, what to check?",
+    "The scan shows the riser 40 mm off, how do we record and resolve it?",
+    "Plan the scans before the ceiling closes on level 3",
+    "95% of points within tolerance as acceptance rule, how to apply"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Create a Revit model of an existing building from scans",
+      "better": "scan-to-bim"
+    },
+    {
+      "query": "Register and clean the point clouds from 40 scan stations",
+      "better": "point-cloud-processing"
+    },
+    {
+      "query": "Report weekly progress per zone from 360 photos",
+      "better": "progress-tracking"
+    },
+    {
+      "query": "Export setting-out points from the model to the total station",
+      "better": "field-bim"
+    },
+    {
+      "query": "Check the model for warnings and duplicate elements",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Find clashes between structure and MEP in design",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Write a BCF topic for an issue found on site",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "What laser scanner should I buy for home renovation?",
+      "better": null
+    }
+  ]
+}

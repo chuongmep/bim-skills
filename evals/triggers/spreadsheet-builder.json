@@ -1,0 +1,48 @@
+{
+  "skill": "spreadsheet-builder",
+  "should_trigger": [
+    "Build an Excel calculation sheet for concrete volumes",
+    "Create a budget tracker workbook with inputs and outputs",
+    "Check workbook.xlsx for #REF errors and hardcoded numbers",
+    "Make an Excel template for our RFI register",
+    "Review this spreadsheet before we send it to the client",
+    "Make a risk register in Excel with drop-downs",
+    "Build an action log spreadsheet for our meetings",
+    "My formulas are inconsistent down the column, find them",
+    "spreadsheet to compare supplier quotes"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Analyse 5 million rows of sensor data",
+      "better": null
+    },
+    {
+      "query": "Export Revit schedules to Excel and import edits back",
+      "better": "schedule-excel-roundtrip"
+    },
+    {
+      "query": "Build a Power BI report from the model data",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Query the IFC model with SQL",
+      "better": "sqlite-bim"
+    },
+    {
+      "query": "Translate this workbook into French",
+      "better": "translation-glossary"
+    },
+    {
+      "query": "Estimate the project cost by element",
+      "better": "cost-estimation"
+    },
+    {
+      "query": "Analyse the model data with pandas and find outliers",
+      "better": "bim-data-analysis"
+    },
+    {
+      "query": "Explain how VLOOKUP works",
+      "better": null
+    }
+  ]
+}

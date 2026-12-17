@@ -1,6 +1,8 @@
 ---
 name: test-documentation
-description: Writes test documentation for software, systems or processes - test strategy and test plan (scope, approach, levels, environments, data, entry and exit criteria, risks, schedule, roles), requirements traceability, test cases and scenarios with preconditions, steps, data and expected results, acceptance (UAT) scripts, bug reports, test execution logs and test summary reports with metrics and a release recommendation, aligned with ISO/IEC/IEEE 29119 terms. Use when the user writes a test plan, test cases, UAT script, bug report, traceability matrix or test report, or reviews existing test documents. Not for writing automated test code itself, other technical docs (technical-writing) or acceptance of model deliverables against an IDS (ids-validation).
+description: "Writes test documentation for software, systems or processes - test strategy and test plan (scope, approach, levels, environments, data, entry and exit criteria, risks, schedule, roles), requirements traceability, test cases and scenarios with preconditions, steps, data and expected results, acceptance (UAT) scripts, bug reports, test execution logs and test summary reports with metrics and a release recommendation, aligned with ISO/IEC/IEEE 29119 terms. Use when the user writes a test plan, test cases, UAT script, bug report, traceability matrix or test report, or reviews existing test documents. Not for writing automated test code itself, other technical docs (technical-writing) or acceptance of model deliverables against an IDS (ids-validation)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Test documentation
@@ -29,8 +31,8 @@ schedule, roles, tools, deliverables.
 
 ## 3. Test cases
 
-Start from [templates/test-cases.csv](templates/test-cases.csv) (one row per case) and
-list the requirements in [templates/traceability.csv](templates/traceability.csv).
+Start from [assets/test-cases.csv](assets/test-cases.csv) (one row per case) and
+list the requirements in [assets/traceability.csv](assets/traceability.csv).
 
 | Field | Rule |
 |---|---|
@@ -80,3 +82,16 @@ One defect per report; reproduce it before filing; attach the smallest file that
 
 Write long plans and reports on the organisation's template with `document-writer`;
 keep matrices and logs in `spreadsheet-builder`.
+
+## Pitfalls
+
+* Expected results like "works correctly" or "as expected" cannot fail; state the value,
+  message or file the tester must see.
+* Confusing severity (impact of the defect) with priority (order of fixing); report both
+  when the team uses both.
+* Test cases that depend on the state left by another case: one failure cascades. Give
+  each case its own preconditions.
+* Requirement IDs must match exactly in both CSV files (`REQ-1` and `REQ-001` are different
+  requirements to the check).
+* Blocked cases counted as failed, or dropped from the metrics: report them separately
+  with the reason.

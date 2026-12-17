@@ -1,6 +1,8 @@
 ---
 name: ids-validation
-description: Validates IFC models against buildingSMART IDS (Information Delivery Specification, .ids) files with IfcTester and produces a console summary, JSON, HTML, BCF and bim-skills issues JSON. Use when the user has an .ids file or information requirements to check, asks whether a model meets the EIR/AIR/LOIN, wants an IDS compliance report, or needs to check that an .ids file itself is valid. Not for writing IDS files (ids-authoring) or JSON property checklists (parameter-completeness).
+description: "Validates IFC models against buildingSMART IDS (Information Delivery Specification, .ids) files with IfcTester and produces a console summary, JSON, HTML, BCF and bim-skills issues JSON. Use when the user has an .ids file or information requirements to check, asks whether a model meets the EIR/AIR/LOIN, wants an IDS compliance report, or needs to check that an .ids file itself is valid. Not for writing IDS files (ids-authoring) or JSON property checklists (parameter-completeness)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # IDS validation
@@ -30,8 +32,8 @@ uv run scripts/ids_validate.py requirements.ids model.ifc \
 |---|---|
 | `--html` | IfcTester's HTML report, good for sharing with the author |
 | `--json` | full IfcTester JSON (every applicable, passed and failed entity) |
-| `--issues` | one `bim-skills/issues@1` issue per failing element, for `qaqc-report` |
-| `--bcf` | IfcTester BCF, open it in any BCF-capable viewer (Solibri, BIMcollab, Bonsai) |
+| `--issues` | one `bim-skills/issues@1` issue per failing element with a stable `data.key` (specification + GlobalId), for `qaqc-report` and `bcf-workflow` |
+| `--bcf` | IfcTester's BCF **2.1** with random topic GUIDs: fine for a one-off review in any BCF viewer (Solibri, BIMcollab, Bonsai), but the next round creates new topics. For tracked rounds use `--issues` and `bcf_tool.py from-issues` (`bcf-workflow`) |
 | `--filter-version` | skip specifications whose `ifcVersion` does not match the model |
 
 Exit codes: 0 all specifications pass (or the IDS is valid), 1 a specification fails (or
@@ -40,7 +42,7 @@ the IDS is invalid), 2 missing file or unreadable input. The script pins
 crashed (segmentation fault) in our runs.
 
 Try it on the sample model in the bim-skills repository (`examples/sample-model.ifc`):
-`uv run scripts/ids_validate.py templates/sample-requirements.ids <path>/sample-model.ifc`
+`uv run scripts/ids_validate.py assets/sample-requirements.ids <path>/sample-model.ifc`
 finds the wall without `Pset_WallCommon.FireRating`.
 
 ## Reading results
@@ -66,17 +68,18 @@ finds the wall without `Pset_WallCommon.FireRating`.
 
 ## Pitfalls
 
-- Data types are IFC types in capitals: `IFCLABEL`, `IFCBOOLEAN`, `IFCLENGTHMEASURE`.
+- Data types are IFC types in capitals (`IFCLABEL`, `IFCBOOLEAN`, `IFCLENGTHMEASURE`).
   A Revit text parameter exported as `IfcText` fails an `IFCLABEL` requirement.
-- IDS values for measures are SI (a 200 mm thickness is `0.2`); the checker converts the
-  model's values to SI before comparing (IfcTester 0.8 does this for property values with
-  a unit). Never rewrite the IDS in mm: if a 0.2 m requirement fails on a mm model, check
-  the checker and the property's unit, not the IDS.
-  Source: [IDS user manual, units](https://github.com/buildingSMART/IDS/blob/development/Documentation/UserManual/units.md).
-- Boolean values in IDS are uppercase `TRUE`/`FALSE`; lower case fails in conformant
-  checkers even where IfcTester accepts it.
-- Property facets match properties on the element *and* inherited from its type.
-- Large models: IfcTester loads the full model into memory; allow ~5-10x the file size.
+- IDS measure values are SI (200 mm is `0.2`) and the checker converts the model's values
+  before comparing. Never rewrite the IDS in mm: if 0.2 m fails on a mm model, check the
+  property's unit. Source: [IDS user manual, units](https://github.com/buildingSMART/IDS/blob/development/Documentation/UserManual/units.md).
+- Booleans are uppercase `TRUE`/`FALSE`; lower case fails in conformant checkers even
+  where IfcTester accepts it.
+- Property facets match values on the element *and* inherited from its type, so a value
+  on the type passes every occurrence.
+- `--bcf` gives random topic GUIDs, so every round creates new topics. For tracked rounds
+  write `--issues` and build the BCF with `bcf-workflow`.
+- IfcTester loads the full model into memory; allow about 5-10x the file size.
 
 ## Other engines
 

@@ -1,0 +1,48 @@
+{
+  "skill": "technology-adoption",
+  "should_trigger": [
+    "We bought ACC last year but half the teams still use the file server. How do we get adoption up?",
+    "Plan the rollout of our new Revit template across five offices",
+    "Communication plan for switching from Bluebeam to a new markup tool",
+    "Champions network for a new CDE rollout - how many and how much time?",
+    "When do we retire the old tool after go-live?",
+    "Rollout waves and gates for an AI writing assistant for all staff",
+    "How do we measure adoption of the new tool - weekly active users?",
+    "people resist the new scheduling software, what do we do",
+    "Readiness checklist before we roll out Enscape to everyone"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Should we adopt this tool at all? Write the business case",
+      "better": "innovation-proposal"
+    },
+    {
+      "query": "Put the new tool in the right ring on our technology radar",
+      "better": "tech-radar-aec"
+    },
+    {
+      "query": "Write the training curriculum and exercises for the new tool",
+      "better": "training-program"
+    },
+    {
+      "query": "Package the new software for Intune and deploy it in rings",
+      "better": "software-deployment"
+    },
+    {
+      "query": "Assign named-user licences for the new product and plan renewals",
+      "better": "license-management"
+    },
+    {
+      "query": "Write the onboarding checklist for a new employee starting Monday",
+      "better": "onboarding-offboarding"
+    },
+    {
+      "query": "Write the firm's 3-year digital strategy",
+      "better": "digital-strategy"
+    },
+    {
+      "query": "What is the technology adoption life cycle curve by Rogers?",
+      "better": null
+    }
+  ]
+}

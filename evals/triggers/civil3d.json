@@ -1,0 +1,54 @@
+{
+  "skill": "civil3d",
+  "should_trigger": [
+    "Build an existing ground surface in Civil 3D from survey points with breaklines",
+    "Set up data shortcuts for a Civil 3D road project: EG, alignments, corridors, pipes",
+    "Create a corridor from an alignment, profile and assembly in Civil 3D",
+    "Check this LandXML export: uv run scripts/landxml_summary.py corridor.xml",
+    "Export Civil 3D corridors and pipe networks to IFC 4.3",
+    "Description keys for survey codes in Civil 3D",
+    "Gravity pipe network rules for cover and slope in Civil 3D",
+    "Cut and fill volumes from sample lines vs TIN-to-TIN in Civil 3D",
+    "Assign a coordinate system in Civil 3D before importing survey data",
+    "Feature lines and grading groups for a building pad",
+    "Send a Civil 3D drawing to plain AutoCAD for the architect"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "What minimum curve radius and K-values should a 60 km/h road have?",
+      "better": "alignment-corridor"
+    },
+    {
+      "query": "Earthworks balance and mass haul for the site",
+      "better": "earthworks"
+    },
+    {
+      "query": "Which IFC 4.3 entities describe an alignment and a road?",
+      "better": "ifc-infrastructure"
+    },
+    {
+      "query": "C# code to create a Civil 3D alignment through the .NET API",
+      "better": "civil3d-api"
+    },
+    {
+      "query": "Clean up a DWG with purge and audit",
+      "better": "autocad"
+    },
+    {
+      "query": "Build terrain and corridors in OpenRoads Designer",
+      "better": "microstation-openroads"
+    },
+    {
+      "query": "Bring GIS layers and a CRS transform into the BIM model",
+      "better": "gis-bim"
+    },
+    {
+      "query": "Model a bridge deck and piers in BIM",
+      "better": "bridge-bim"
+    },
+    {
+      "query": "What does a civil engineer do on a road project?",
+      "better": null
+    }
+  ]
+}

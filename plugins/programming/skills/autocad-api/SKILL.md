@@ -1,6 +1,8 @@
 ---
 name: autocad-api
-description: Programs AutoCAD - the .NET API in C# (project references, commands and IExtensionApplication, transactions and opening objects, document locking, model and paper space, selection filters, side databases for batch work, XData, Xrecords and extension dictionaries), headless runs with accoreconsole, AutoLISP and Visual LISP, autoloader bundles for deployment, and reading or writing DXF in Python with ezdxf when AutoCAD is not available. Use when the user writes, debugs or deploys AutoCAD .NET or LISP code, batch-processes DWG files, or automates drawings without AutoCAD. Not for drafting standards (autocad in modeling) or Civil 3D objects (civil3d-api).
+description: "Programs AutoCAD - the .NET API in C# (project references, commands and IExtensionApplication, transactions and opening objects, document locking, model and paper space, selection filters, side databases for batch work, XData, Xrecords and extension dictionaries), headless runs with accoreconsole, AutoLISP and Visual LISP, autoloader bundles for deployment, and reading or writing DXF in Python with ezdxf when AutoCAD is not available. Use when the user writes, debugs or deploys AutoCAD .NET or LISP code, batch-processes DWG files, or automates drawings without AutoCAD. Not for drafting standards (autocad in modeling) or Civil 3D objects (civil3d-api)."
+license: MIT
+compatibility: "Needs AutoCAD on Windows and the .NET SDK to build plug-ins."
 ---
 
 # AutoCAD API
@@ -24,8 +26,9 @@ description: Programs AutoCAD - the .NET API in C# (project references, commands
   **.NET 8 for 2025-2026**, **.NET 10 for 2027** (and for the 2025/2026 updates that moved
   to .NET 10). Table for all Autodesk hosts: `references/porting.md` in the `revit-api`
   skill. To support several releases, multi-target one project
-  (`<TargetFrameworks>net48;net8.0-windows</TargetFrameworks>`) with one build per AutoCAD
-  reference set, or keep one project per release.
+  (`<TargetFrameworks>net48;net8.0-windows;net10.0-windows</TargetFrameworks>`) with one
+  AutoCAD reference set per target (conditional `ItemGroup` on `$(TargetFramework)`), or
+  keep one project per release.
 * Commands: `[CommandMethod("MYCMD")]`, with `CommandFlags.Modal` (default) or
   `CommandFlags.Session` for document switching. Start-up code goes in a class that
   implements `IExtensionApplication`.
@@ -88,11 +91,16 @@ description: Programs AutoCAD - the .NET API in C# (project references, commands
 one drawing and one script per call:
 
 ```powershell
-$acc = "C:\Program Files\Autodesk\AutoCAD 2026\accoreconsole.exe"
+$ver = 2027
+$acc = "C:\Program Files\Autodesk\AutoCAD $ver\accoreconsole.exe"
 New-Item -ItemType Directory -Force out, logs | Out-Null
 Get-ChildItem in\*.dwg | ForEach-Object {
     $copy = Copy-Item $_.FullName out\ -PassThru            # never run on the source
-    & $acc /i $copy.FullName /s run.scr /l en-US | Out-File "logs\$($_.BaseName).log" -Encoding utf8
+    $before = $copy.LastWriteTimeUtc
+    # accoreconsole writes UTF-16: strip the NUL characters or the grep below never matches
+    $log = (& $acc /i $copy.FullName /s run.scr /l en-US | Out-String) -replace "`0", ""
+    $log | Out-File "logs\$($_.BaseName).log" -Encoding utf8
+    if ((Get-Item $copy.FullName).LastWriteTimeUtc -le $before) { Write-Warning "$($_.Name): not saved" }
 }
 Select-String -Path logs\*.log -Pattern "error|Unknown command|failed"   # exit codes are not reliable
 ```
@@ -147,6 +155,17 @@ _.QSAVE
 
 Sources: AutoCAD .NET Developer's Guide and ObjectARX SDK (Autodesk). Check the target
 framework and API changes for each AutoCAD release.
+
+## Pitfalls
+
+* A transaction disposed without `Commit()` rolls back every change silently.
+* Changing the drawing from a modeless palette, an event handler or a session command
+  without `doc.LockDocument()` throws `eLockViolation`.
+* `ObjectId`s are valid for one session only: store the Handle to find objects later.
+* In accoreconsole a DLL that references `AcMgd` does not load, the exit code says nothing
+  about success, and the log is UTF-16: read the log and check the output files.
+* AutoCAD LT runs AutoLISP but has no ActiveX: `vla-`, `vlax-` and `vlr-` calls fail there.
+* Localised AutoCAD rejects English command names without the `_` prefix: write `"_.LINE"`.
 
 ## Resources
 

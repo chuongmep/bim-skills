@@ -1,0 +1,52 @@
+{
+  "skill": "microstation-openroads",
+  "should_trigger": [
+    "Set up a MicroStation WorkSpace and WorkSet with DGNLibs for our standards",
+    "References in MicroStation: coincident world and live nesting",
+    "OpenRoads Designer: build a terrain model and a corridor from a template",
+    "Publish our DGN models to an iModel with iTwin Synchronizer",
+    "Export an IFC from OpenBuildings Designer with item types mapped",
+    "Item types in MicroStation for asset data",
+    "Sheet models and drawing seeds in MicroStation",
+    "A referenced DGN shows at the wrong size, working units question",
+    "Set the geographic coordinate system in a MicroStation seed file"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Design criteria for horizontal curves and superelevation",
+      "better": "alignment-corridor"
+    },
+    {
+      "query": "Which IFC 4.3 entities are used for roads and alignments?",
+      "better": "ifc-infrastructure"
+    },
+    {
+      "query": "Model a road corridor in Civil 3D",
+      "better": "civil3d"
+    },
+    {
+      "query": "Clean up an AutoCAD drawing to our layer standard",
+      "better": "autocad"
+    },
+    {
+      "query": "Earthworks quantities and mass haul for the motorway",
+      "better": "earthworks"
+    },
+    {
+      "query": "Set up Autodesk Docs folder permissions for the project",
+      "better": "cde-administration"
+    },
+    {
+      "query": "Design a digital twin architecture with IoT sensors",
+      "better": "digital-twin-architecture"
+    },
+    {
+      "query": "Integrate GIS data and transform the CRS for the BIM model",
+      "better": "gis-bim"
+    },
+    {
+      "query": "What does Bentley Systems sell?",
+      "better": null
+    }
+  ]
+}

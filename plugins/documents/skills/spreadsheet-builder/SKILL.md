@@ -1,6 +1,8 @@
 ---
 name: spreadsheet-builder
-description: Designs, builds and checks Excel workbooks (.xlsx) that others can trust and maintain - organisation template first, separate input, calculation and output areas, formulas instead of typed numbers, named ranges and data validation, consistent number formats and units, and a check for error values, broken or external references, overwritten formulas, inconsistent formulas and constants hidden in formulas. Use when the user asks for a spreadsheet, calculation sheet, tracker, register, budget or Excel template, or wants an existing workbook reviewed. Not for analysing large datasets (use a database or BI tool).
+description: "Designs, builds and checks Excel workbooks (.xlsx) that others can trust and maintain - organisation template first, separate input, calculation and output areas, formulas instead of typed numbers, named ranges and data validation, consistent number formats and units, and a check for error values, broken or external references, overwritten formulas, inconsistent formulas and constants hidden in formulas. Use when the user asks for a spreadsheet, calculation sheet, tracker, register, budget or Excel template, or wants an existing workbook reviewed. Not for analysing large datasets (use a database or BI tool)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Spreadsheet builder
@@ -36,8 +38,8 @@ description: Designs, builds and checks Excel workbooks (.xlsx) that others can 
 
 Create or edit the file with Anthropic's **xlsx** skill
 (`/plugin install document-skills@anthropic-agent-skills` after
-`/plugin marketplace add anthropics/skills`), which writes formulas and recalculates. Without it, use openpyxl: write formulas as strings (`"=SUM(C2:C20)"`), then
-open the file in Excel or LibreOffice once so the cached values are calculated.
+`/plugin marketplace add anthropics/skills`), which writes formulas and recalculates.
+Without it, use openpyxl: write formulas as strings (`"=SUM(C2:C20)"`).
 
 ## Step 3: check
 
@@ -53,9 +55,11 @@ The script reports:
 * links to other workbooks;
 * typed numbers inside a formula column (overwritten formulas);
 * formulas that break their column's pattern;
-* constants other than 0 and 1 used in arithmetic inside a formula (`=A2*1.1`).
+* constants other than 0 and 1 used in arithmetic inside a formula (`=A2*1.1`), once per
+  copied formula with its cell range.
 
-Error values are visible only after a recalculation.
+Array formulas are checked too. An unknown `--sheet` name stops with exit 2 and lists the
+sheets.
 
 Then test by hand:
 
@@ -73,6 +77,20 @@ Hand over with:
 * the inputs the user must fill;
 * the assumptions;
 * the results of the check and the hand tests.
+
+## Pitfalls
+
+* openpyxl stores formulas without results: other readers and the check see no values,
+  and no error values, until the file is opened and recalculated in Excel or LibreOffice.
+* Loading with `data_only=True` and saving replaces every formula with its last value;
+  keep that mode for reading only.
+* Formulas written through openpyxl use English function names and commas whatever the
+  user's locale; newer functions need the `_xlfn.` prefix (`_xlfn.XLOOKUP`) or show
+  `#NAME?`, and older Excel versions lack them.
+* Dates typed as text (`01/04/2027`) sort and calculate wrongly; write real dates with a
+  number format.
+* Merged cells inside a data block break sorting, filtering and Excel Tables; merge only
+  in titles.
 
 ## Resources
 

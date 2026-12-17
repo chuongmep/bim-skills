@@ -1,0 +1,52 @@
+{
+  "skill": "revit-model-health",
+  "should_trigger": [
+    "Our Revit model is 900 MB and slow to sync, audit it",
+    "Summarise this warnings export: uv run scripts/warnings_summary.py \"Model_Error Report.html\"",
+    "Compare Revit warnings before and after cleanup with a baseline",
+    "Find imported CAD and in-place families in the Revit model",
+    "Health check score for the Revit model before stage 4",
+    "Central model maintenance: audit, compact and new locals",
+    "Purge unused safely without losing template families",
+    "Revit keeps crashing on sync, where do I start?",
+    "duplicate Mark values warnings everywhere, how do I fix them by type?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Health check of an IFC model: proxies, storeys, duplicate GUIDs",
+      "better": "model-health-check"
+    },
+    {
+      "query": "How should I model rooms and walls so they schedule?",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "What belongs in our company Revit template?",
+      "better": "template-setup"
+    },
+    {
+      "query": "Write a QA/QC report for the whole federated model",
+      "better": "qaqc-report"
+    },
+    {
+      "query": "Check parameter completeness against the BEP requirements",
+      "better": "parameter-completeness"
+    },
+    {
+      "query": "C# add-in that collects element counts via the Revit API",
+      "better": "revit-api"
+    },
+    {
+      "query": "Our workstations are slow, which RAM and CPU to buy?",
+      "better": "workstation-standards"
+    },
+    {
+      "query": "Run a clash test in Navisworks",
+      "better": "navisworks-clash"
+    },
+    {
+      "query": "How do I speed up my Windows laptop?",
+      "better": null
+    }
+  ]
+}

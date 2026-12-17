@@ -1,0 +1,48 @@
+{
+  "skill": "speckle",
+  "should_trigger": [
+    "Set up a Speckle exchange between Revit and Rhino",
+    "Read a Speckle model version in Python with specklepy",
+    "Should we use Speckle or IFC for weekly exchanges with the structural engineer?",
+    "Speckle receive in Revit gives meshes instead of walls, why?",
+    "What are streams, branches and commits called in current Speckle?",
+    "Hosted Speckle vs self-hosted server for confidential projects",
+    "Load Speckle data into Power BI with the Speckle connector",
+    "Grasshopper to Archicad via Speckle, objects come in with the wrong units",
+    "Write a Speckle automation that checks each new version"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Query an IFC file with IfcOpenShell",
+      "better": "ifc"
+    },
+    {
+      "query": "Convert DWG files to DGN for the client",
+      "better": "cad-interop"
+    },
+    {
+      "query": "Build a Power BI star schema for issues and quantities",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Write a Grasshopper definition for a parametric façade",
+      "better": "grasshopper"
+    },
+    {
+      "query": "Use Rhino.Inside.Revit to push geometry into Revit",
+      "better": "rhino-inside-revit"
+    },
+    {
+      "query": "Set up shared coordinates between linked Revit models",
+      "better": "shared-coordinates"
+    },
+    {
+      "query": "Exchange BCF issues between BIMcollab and Revizto",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Choose a common data environment platform for the project",
+      "better": "cde-administration"
+    }
+  ]
+}

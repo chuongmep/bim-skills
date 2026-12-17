@@ -1,6 +1,7 @@
 ---
 name: render-engines
-description: Chooses and uses real-time and offline renderers for architecture - Enscape, Twinmotion, Lumion, D5 Render, V-Ray and Corona compared by host apps, live link, strengths and licence model, PBR material workflow at real-world scale, sun and sky, HDRI and IES lighting, cameras (eye height, two-point perspective), draft versus final render settings, render passes, animation, panoramas and VR, and an output checklist. Use when the user picks a renderer, sets up materials, lights or cameras, gets noisy or flat renders, or prepares stills, animations or VR for a review. Not for scene preparation in 3ds Max (3dsmax), image post-production (photoshop) or AI image generation (ai-render).
+description: "Chooses and uses real-time and offline renderers for architecture - Enscape, Twinmotion, Lumion, D5 Render, V-Ray and Corona compared by host apps, live link, strengths and licence model, PBR material workflow at real-world scale, sun and sky, HDRI and IES lighting, cameras (eye height, two-point perspective), draft versus final render settings, render passes, animation, panoramas and VR, and an output checklist. Use when the user picks a renderer, sets up materials, lights or cameras, gets noisy or flat renders, or prepares stills, animations or VR for a review. Not for scene preparation in 3ds Max (3dsmax), image post-production (photoshop) or AI image generation (ai-render)."
+license: MIT
 ---
 
 # Render engines for architecture
@@ -13,14 +14,14 @@ Workflow: model (`revit-modeling`, `rhino-modeling`, `sketchup`, `3dsmax` scene 
 Version, platform, feature and pricing details change often: **check the vendor's current
 terms and system requirements** before committing.
 
-| Engine | Type | Typical hosts | Live link | Strengths | Licence model |
+| Engine | Type | Typical hosts | Live link | Strengths | Licence model (read December 2026) |
 |---|---|---|---|---|---|
-| Enscape | Real-time | Revit, SketchUp, Rhino, Archicad, Vectorworks | Plug-in inside the host | Fast design reviews from BIM, VR, low learning curve | Subscription; check current terms |
-| Twinmotion | Real-time (Unreal) | Revit, SketchUp, Rhino, Archicad, standalone | Datasmith direct link | Landscape, animation, seasons and weather, large scenes | Check current terms (free tiers have existed) |
-| Lumion | Real-time | Standalone, imports from most tools | LiveSync plug-ins | Large asset library, landscape, fast stills and films | Check current terms |
-| D5 Render | Real-time (ray-traced) | Standalone with plug-ins (SketchUp, Revit, Rhino, 3ds Max, Archicad...) | LiveSync | Quality per time on GPU, assets | Free and paid tiers; check current terms |
-| V-Ray | Offline (CPU/GPU) | 3ds Max, SketchUp, Rhino, Revit, others | Runs inside host; Vantage for real-time | Highest control, industry standard, render passes | Subscription; check current terms |
-| Corona | Offline (CPU) | 3ds Max, Cinema 4D | Inside host | Photoreal interiors with simple settings, interactive LightMix | Subscription; check current terms |
+| Enscape | Real-time | Revit, SketchUp, Rhino, Archicad, Vectorworks | Plug-in inside the host | Fast design reviews from BIM, VR, low learning curve | Subscription |
+| Twinmotion | Real-time (Unreal) | Revit, SketchUp, Rhino, Archicad, standalone | Datasmith direct link | Landscape, animation, seasons and weather, large scenes | Subscription; free for education and for companies below a revenue threshold |
+| Lumion | Real-time | Standalone, imports from most tools | LiveSync plug-ins | Large asset library, landscape, fast stills and films | Subscription |
+| D5 Render | Real-time (ray-traced) | Standalone with plug-ins (SketchUp, Revit, Rhino, 3ds Max, Archicad...) | LiveSync | Quality per time on GPU, assets | Free tier plus Pro subscription |
+| V-Ray | Offline (CPU/GPU) | 3ds Max, SketchUp, Rhino, Revit, others | Runs inside host; Vantage for real-time | Highest control, industry standard, render passes | Subscription |
+| Corona | Offline (CPU) | 3ds Max, Cinema 4D | Inside host | Photoreal interiors with simple settings, interactive LightMix | Subscription |
 
 Rules of thumb: design reviews and VR from BIM → real-time plug-in; marketing stills with
 full control → V-Ray/Corona via `3dsmax`; landscape-heavy films → Twinmotion/Lumion/D5.
@@ -30,8 +31,8 @@ Check GPU requirements (VRAM) before choosing a real-time engine.
 
 * Use **PBR** maps: base colour (albedo), roughness, metallic, normal, optional
   displacement and opacity. Keep albedo within physical ranges (no pure white or black).
-* **Real-world scale:** set texture size in metres/mm (the local brick, e.g. 215 mm long in the UK or
-  220 mm in Vietnam; tiles at real size); check visible repetition from the main cameras.
+* **Real-world scale:** set texture size in metres/mm (the local brick size, e.g. 215 mm long in the UK;
+  tiles at real size); check visible repetition from the main cameras.
 * Map materials by **host material or layer name** so updates from the live link keep them.
   Name them as the finish schedule.
 * Glass: thin single-surface or thickness as the engine expects; correct IOR and no back faces.
@@ -47,6 +48,9 @@ Check GPU requirements (VRAM) before choosing a real-time engine.
 
 * Use physical exposure (EV, ISO, shutter) or auto-exposure consistently across a set.
 * White balance per view type (daylight about 6500 K, warm interior about 3000 K).
+* Colour management: pick one view transform (ACES, AgX or Filmic, as the engine offers)
+  and keep it identical across a set. Save passes for post-production as linear EXR
+  (16- or 32-bit float), not tone-mapped JPEG or PNG, so `photoshop` grades them in 16-bit.
 
 ## 4. Cameras
 
@@ -85,6 +89,18 @@ D5): [references/engines.md](references/engines.md).
 * [ ] Draft reviewed and approved before final render
 * [ ] Final at the required pixel size with passes for post-production
 * [ ] Files named `<project>_<view>_<date>_<version>`
+
+## Pitfalls
+
+* A texture left at the default tile size makes bricks and tiles the wrong size: set the
+  real-world dimension and check repetition from the main cameras (§2).
+* An HDRI sun and the engine sun pointing different ways give two sets of shadows: match
+  them or use one (§3).
+* The denoiser smears fine textures (wood grain, fabric, small joints): check final
+  renders at 100 % (§5).
+* Draft and final presets, or auto and manual exposure, mixed in one set look
+  inconsistent side by side: one preset per set ([references/engines.md](references/engines.md)).
+* Passes saved as tone-mapped JPEG or PNG lose highlight data: save linear EXR (§3).
 
 ## Resources
 

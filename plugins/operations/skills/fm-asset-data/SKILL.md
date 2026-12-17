@@ -1,6 +1,8 @@
 ---
 name: fm-asset-data
-description: Defines and delivers asset data for facility management in the client's own format - which assets to register (maintainable, with a criticality), the asset information requirements per asset type (identity, location, system, manufacturer, warranty, maintenance), asset tagging and coding, collecting data through design and construction, an asset register script that extracts and checks assets from IFC, and loading the register into CAFM/CMMS systems (Maximo, Planon, IBM TRIRIGA, others). Use when the user defines FM data requirements, builds or checks an asset register from BIM, sets up asset tagging, or prepares data for a CMMS import. Not for COBie worksheets specifically (cobie-handover) or maintenance strategies (maintenance-planning).
+description: "Defines and delivers asset data for facility management in the client's own format - which assets to register (maintainable, with a criticality), the asset information requirements per asset type (identity, location, system, manufacturer, warranty, maintenance), asset tagging and coding, collecting data through design and construction, an asset register script that extracts and checks assets from IFC, and loading the register into CAFM/CMMS systems (Maximo, Planon, IBM TRIRIGA, others). Use when the user defines FM data requirements, builds or checks an asset register from BIM, sets up asset tagging, or prepares data for a CMMS import. Not for COBie worksheets specifically (cobie-handover) or maintenance strategies (maintenance-planning)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # FM asset data
@@ -77,3 +79,15 @@ the completeness per field and per contractor (run it on each contractor's model
   then load to production.
 * After handover, the CMMS is the master for asset status; agree how changes flow back
   to the model (if the model is maintained as the AIM).
+
+## Pitfalls
+
+* Serial numbers and barcodes belong to the occurrence (`Pset_ManufacturerOccurrence`),
+  manufacturer and model to the type (`Pset_ManufacturerTypeInformation`): a requirement
+  on the wrong level fails every element or hides gaps.
+* Equipment exported in storeys has a floor, not a room, as its location: add space
+  references (`cobie-handover`, Fixing gaps) before the register goes to the CMMS.
+* Registering pipe, duct and cable runs floods the CMMS with assets nobody maintains: keep
+  to the maintainable classes of section 3.
+* Tags assigned at handover do not match drawings and site labels: set them at design and
+  never reuse one.

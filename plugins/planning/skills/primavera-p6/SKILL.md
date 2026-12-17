@@ -1,6 +1,8 @@
 ---
 name: primavera-p6
-description: Works in Oracle Primavera P6 (Professional and EPPM) for construction schedules - EPS, OBS and project setup, WBS, activity types (task dependent, resource dependent, level of effort, WBS summary, milestones), calendars, relationships and lags, constraints, activity codes and user-defined fields, resources and roles, schedule options (retained logic vs progress override, longest path, total float calculation), baselines, updating with the data date, layouts and filters, global change, and XER or P6 XML exchange. Use when the user builds, updates, reviews or exports a schedule in P6, or asks about a P6 setting or XER file. Not for CPM concepts in general (scheduling-fundamentals), Microsoft Project (ms-project) or metric checks (schedule-quality-check).
+description: "Works in Oracle Primavera P6 (Professional and EPPM) for construction schedules - EPS, OBS and project setup, WBS, activity types (task dependent, resource dependent, level of effort, WBS summary, milestones), calendars, relationships and lags, constraints, activity codes and user-defined fields, resources and roles, schedule options (retained logic vs progress override, longest path, total float calculation), baselines, updating with the data date, layouts and filters, global change, and XER or P6 XML exchange. Use when the user builds, updates, reviews or exports a schedule in P6, or asks about a P6 setting or XER file. Not for CPM concepts in general (scheduling-fundamentals), Microsoft Project (ms-project) or metric checks (schedule-quality-check)."
+license: MIT
+compatibility: "Needs Oracle Primavera P6 Professional or EPPM."
 ---
 
 # Primavera P6
@@ -18,9 +20,6 @@ check your version. CPM rules are in `scheduling-fundamentals`.
 | Activity codes | Area, level, trade, phase, responsibility: group and filter without changing WBS |
 | UDFs | Extra fields (model element key for 4D, cost code, reference) |
 | Calendars | Global, project or resource; set hours per day consistently |
-
-Prefer project-level activity codes and calendars for exchange; global ones travel with
-the XER and can clash with the receiver's database.
 
 ## 2. Activity types
 
@@ -82,6 +81,17 @@ the same dates.
 * Python, XER only: `xerparser`. Several formats, or MS Project conversion: MPXJ (Java,
   .NET, Python).
 * Compare counts (activities, relationships) and the data date with P6 after parsing.
-  Durations in the file are in hours, and exports are often Windows-1252.
 * Libraries, examples and the XER table layout:
   [references/resources.md](references/resources.md).
+
+## Pitfalls
+
+* Global activity codes and calendars travel with the XER and can overwrite or clash with
+  the receiver's database; use project-level ones for exchange.
+* XER durations and float are in hours: divide by each activity's calendar hours per day,
+  not a fixed 8.
+* XER exports are often Windows-1252; reading them as UTF-8 garbles names with accents.
+* The receiver gets different dates when it schedules with other options (retained logic,
+  float calculation, lag calendar); state the options with every issue.
+* Logic on WBS summary or level of effort activities: they roll up or span, they must not
+  drive dates.
