@@ -10,8 +10,8 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 ## 1. Define progress first
 
 * **Status values** per element, agreed with the planner and the QS, for example
-  `Not started`, `In progress`, `Installed`, `Inspected`, `Accepted`. A status needs a
-  definition (installed means fixed in final position, not delivered).
+  `Not started`, `In progress`, `Installed`, `Inspected`, `Accepted`, each with a
+  definition.
 * **Unit of progress:** element, zone or task. Elements give detail; zones are faster to
   update. Match it to the 4D link granularity.
 * **Properties** on each element: `Status`, `ActualStart`, `ActualFinish`, `UpdatedBy`,
@@ -70,3 +70,14 @@ A weekly page per project: overall percent complete with its basis, behind-plan 
 and trades with reasons, a look-ahead of critical tasks, and photos as evidence. A
 dashboard (`powerbi-bim` in the data plugin) reading the model status and the schedule
 keeps the numbers out of hand-made slides.
+
+## Pitfalls
+
+* Percent complete by element count overweights small elements: weight by quantity or
+  budget and state the basis.
+* Status written into an IFC export is gone in the next export: keep the progress CSV as
+  the master and re-apply it to each new model revision with `progress_to_ifc.py`.
+* GlobalIds change when elements are deleted and re-created in the authoring tool: rows
+  reported as unknown GlobalIds are lost progress, not noise.
+* "Installed" counted at delivery inflates progress: installed means fixed in its final
+  position, as the planner and the QS agreed.

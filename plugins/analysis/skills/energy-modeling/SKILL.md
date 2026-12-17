@@ -33,8 +33,7 @@ also marketed as Forma Carbon Insights (operational and embodied carbon). Last v
   the other side changes, so every face has one partner. Revit IFC export: *Modify setup >
   General > Space boundaries: 2nd Level*. Check the file: IFC4 has
   `IfcRelSpaceBoundary2ndLevel` instances (with `CorrespondingBoundary` set on internal
-  faces); IFC2X3 has `IfcRelSpaceBoundary` with Name `2ndLevel`. 1st-level boundaries
-  (one per wall and space) are not enough for heat transfer between zones.
+  faces); IFC2X3 has `IfcRelSpaceBoundary` with Name `2ndLevel`.
 * Check a gbXML export before simulation:
 
   ```bash
@@ -99,6 +98,21 @@ limitations. Keep the model files with the report.
 * gbXML declares units on the root (for example `lengthUnit`, `areaUnit`); check them, and
   keep SI vs IP consistent in inputs (W/m²K vs Btu/h·ft²·°F for U-values).
 * General unit checks: `cad-interop`.
+
+## Pitfalls
+
+* An IFC with 1st-level space boundaries (one per wall and space) looks complete but has
+  no partner faces, so heat transfer between zones is wrong: check for 2nd-level
+  boundaries before simulating.
+* Tool template defaults silently fill every input you did not set (constructions,
+  infiltration, schedules, plant efficiencies): compare the model's inputs with the inputs
+  table before the first run.
+* Merging spaces of different orientation or use into one thermal zone averages away peak
+  loads and unmet hours.
+* Unmet load hours above the Appendix G limits make the baseline-proposed comparison
+  invalid: fix sizing or zoning before reading savings.
+* Orientation: a model exported in project north instead of true north shifts the solar
+  gain of every facade; compare one facade's azimuth with the site plan.
 
 ## Resources
 

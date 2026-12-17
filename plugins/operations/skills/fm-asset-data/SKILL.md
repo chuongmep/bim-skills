@@ -79,3 +79,15 @@ the completeness per field and per contractor (run it on each contractor's model
   then load to production.
 * After handover, the CMMS is the master for asset status; agree how changes flow back
   to the model (if the model is maintained as the AIM).
+
+## Pitfalls
+
+* Serial numbers and barcodes belong to the occurrence (`Pset_ManufacturerOccurrence`),
+  manufacturer and model to the type (`Pset_ManufacturerTypeInformation`): a requirement
+  on the wrong level fails every element or hides gaps.
+* Equipment exported in storeys has a floor, not a room, as its location: add space
+  references (`cobie-handover`, Fixing gaps) before the register goes to the CMMS.
+* Registering pipe, duct and cable runs floods the CMMS with assets nobody maintains: keep
+  to the maintainable classes of section 3.
+* Tags assigned at handover do not match drawings and site labels: set them at design and
+  never reuse one.

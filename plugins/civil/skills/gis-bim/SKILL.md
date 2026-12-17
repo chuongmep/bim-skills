@@ -82,7 +82,13 @@ This skill owns the georeferencing rules; `field-bim` (setting out) and `bridge-
 * Transform to the project CRS once, in a GIS or FME, and document the transformation;
   never move data by eye.
 
-## 5. Common errors
+## Units
+
+* The map unit (IfcProjectedCRS.MapUnit) can differ from the project length unit; the
+  script converts both to metres. Missing MapUnit means the project length unit (the
+  script's assumption): give MapUnit explicitly, as EPSG grids are in metres.
+
+## Pitfalls
 
 | Symptom | Likely cause |
 |---|---|
@@ -92,12 +98,7 @@ This skill owns the georeferencing rules; `field-bim` (setting out) and `bridge-
 | Wrong heights | Different height datums, or elevation in the base point and the map conversion |
 | Small consistent offset | Datum transformation not applied (e.g. local datum vs WGS 84) |
 | Lengths differ from survey | Grid vs ground scale factor |
-
-## Units
-
-* The map unit (IfcProjectedCRS.MapUnit) can differ from the project length unit; the
-  script converts both to metres. Missing MapUnit means the project length unit (the
-  script's assumption): give MapUnit explicitly, as EPSG grids are in metres.
+| Model placed from IfcSite latitude/longitude is hundreds of metres off | That location is approximate; place with the map conversion |
 
 ## Resources
 

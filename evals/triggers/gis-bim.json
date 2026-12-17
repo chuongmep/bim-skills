@@ -1,0 +1,49 @@
+{
+  "skill": "gis-bim",
+  "should_trigger": [
+    "Georeference the IFC model with IfcMapConversion and EPSG code",
+    "Why does my model land in the ocean in Cesium?",
+    "Compare the georeferencing of arch.ifc, str.ifc and civil.ifc",
+    "georef_check flags unit-scale, model is in mm",
+    "Bring building footprints and parcels from QGIS into the BIM model",
+    "Export the BIM to 3D Tiles for a web map",
+    "Our survey uses a local transverse Mercator zone with no EPSG code. How do we record it in IFC?",
+    "Grid vs ground distance on a 3 km site, which should the model use?",
+    "Heights are off by 30 m between the GIS and the model",
+    "ArcGIS Pro shows the IFC rotated relative to the orthophoto"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set up shared coordinates and the survey point in Revit",
+      "better": "shared-coordinates"
+    },
+    {
+      "query": "Check the IfcAlignment geometry in the IFC 4.3 road file",
+      "better": "ifc-infrastructure"
+    },
+    {
+      "query": "Export setting-out points to the total station",
+      "better": "field-bim"
+    },
+    {
+      "query": "Register laser scans to control points",
+      "better": "point-cloud-processing"
+    },
+    {
+      "query": "Convert DWG units between mm and m during import",
+      "better": "cad-interop"
+    },
+    {
+      "query": "Query all IfcWall elements and their properties with IfcOpenShell",
+      "better": "ifc"
+    },
+    {
+      "query": "Make a nice map of our office locations for the website",
+      "better": null
+    },
+    {
+      "query": "What is the capital of the Netherlands?",
+      "better": null
+    }
+  ]
+}

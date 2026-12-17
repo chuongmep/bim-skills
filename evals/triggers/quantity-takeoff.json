@@ -1,0 +1,48 @@
+{
+  "skill": "quantity-takeoff",
+  "should_trigger": [
+    "Take off quantities from model.ifc grouped by class, type and storey",
+    "Prepare a bill of quantities from the Revit model to NRM 2",
+    "qto_from_ifc says missing-quantities on 120 elements",
+    "Net or gross wall areas for the BoQ?",
+    "Reconcile the model concrete volume with the 2D takeoff",
+    "Export base quantities from Revit so we can measure in IFC",
+    "Are the curtain wall quantities double counted with their panels?",
+    "Quantities of slabs and walls for the cost estimator, in m2 and m3",
+    "what can't the model give us for the takeoff: rebar, formwork?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Price the takeoff with unit rates and add contingency",
+      "better": "cost-estimation"
+    },
+    {
+      "query": "Compute cut and fill volumes between two terrain surfaces",
+      "better": "earthworks"
+    },
+    {
+      "query": "Room areas and departments for the FM space inventory",
+      "better": "space-management"
+    },
+    {
+      "query": "Gross floor area schedule for the planning application",
+      "better": "area-calculation"
+    },
+    {
+      "query": "Link quantities to schedule tasks for 4D",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Query the IFC with IfcOpenShell for a list of walls",
+      "better": "ifc"
+    },
+    {
+      "query": "Calculate embodied carbon from the quantities",
+      "better": "embodied-carbon"
+    },
+    {
+      "query": "Convert 25 square feet to square metres",
+      "better": null
+    }
+  ]
+}

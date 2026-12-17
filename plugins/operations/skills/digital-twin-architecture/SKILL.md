@@ -90,6 +90,17 @@ Phase 1: one building, one or two use cases, data foundation (asset register, se
 model, data pipeline). Phase 2: more use cases and analytics. Phase 3: portfolio and
 automation. Each phase has success measures from the use cases, reviewed before the next.
 
+## Pitfalls
+
+* Choosing the platform before the use cases: a vendor demo on sample data proves
+  nothing; score platforms on the owner's data and use cases.
+* GlobalIds change when elements are re-created in the authoring tool: join live data on
+  the asset tag and keep the GlobalId as an attribute.
+* A twin whose AIM is not updated after changes drifts from the building, and users stop
+  trusting it: name who updates it at each trigger event.
+* Write-back to the BMS without limits, audit logs and the BMS contractor's agreement can
+  upset plant control: start read-only.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

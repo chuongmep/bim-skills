@@ -44,9 +44,6 @@ those exactly when the study is for a credit. LEED v4 and v4.1 daylight threshol
   and LEED-style checks; documented in the Revit 2026 help, unavailable for Revit 2019
   and older; the Revit 2027 help was not checked (unverified)).
   Autodesk's Insight *energy* analysis is retired; see `energy-modeling`.
-* Use the Radiance parameters the method requires (for example at least 6 ambient
-  bounces for LM-83 sDA, direct sun only for ASE); low-quality settings give wrong
-  numbers fast. Record them in the report.
 
 ## 4. Sun and shadow
 
@@ -82,8 +79,6 @@ uv run scripts/grid_passing.py sda.csv --spaces rooms.csv --threshold 50 --min-p
 uv run scripts/grid_passing.py ase.csv --spaces rooms.csv --threshold 250 --compare gt --max-percent 10
 ```
 
-sDA: the value is the % of occupied hours at or above 300 lx, so the threshold is 50. ASE:
-the value is the hours above 1000 lx of direct sun, and a point counts when it is above 250.
 The script warns about points that fall in no space and exits 1 when a space fails.
 
 ## Units
@@ -91,6 +86,19 @@ The script warns about points that fall in no space and exits 1 when a space fai
 * Illuminance in lux vs foot-candles; check the Rhino/model unit before analysis, as grid
   size and sensor height are in model units.
 * General unit checks: `cad-interop`.
+
+## Pitfalls
+
+* Preview-quality Radiance settings give plausible but wrong numbers: use at least 6
+  ambient bounces (`-ab 6`) for LM-83 sDA and direct sun only (`-ab 0`) for ASE, and record
+  the parameters in the report.
+* Blinds: ASE is computed with blinds open, sDA with blinds operated as LM-83 describes;
+  one blind state for both gives the wrong pair.
+* Grid values are not lux: an sDA grid holds the % of occupied hours at or above 300 lx
+  (threshold 50), an ASE grid the hours above 1000 lx of direct sun (`--compare gt`, 250).
+* LEED v4 and v4.1 score daylight differently (area share with an ASE cap vs the average
+  sDA of the spaces, where ASE above 10 % needs a glare explanation, not a fail); use the
+  version the project registers under ([references/metric-settings.md](references/metric-settings.md)).
 
 ## Resources
 

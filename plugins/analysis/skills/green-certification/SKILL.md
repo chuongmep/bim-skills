@@ -17,10 +17,6 @@ license: MIT
 Last verified: 2026-12 (EDGE v4 webinar page on edgebuildings.com). This skill is the one
 home for rating-system versions; other skills point here.
 
-Rating systems change their versions, thresholds and accepted tools. **Read the current
-reference guide and the project's registration terms before planning credits**, and mark
-anything taken from memory or an older version as *Unverified*.
-
 ## 2. Credit tracker
 
 One table for the project, kept in the CDE (starter CSV:
@@ -77,3 +73,16 @@ the credits of the version the project registers under.
 Submit by the system's stages (design review, construction review); answer reviewer
 comments with traceable changes (which model or calculation changed). Keep the tracker
 and evidence after certification for audits and operation.
+
+## Pitfalls
+
+* Rating systems change versions, thresholds and accepted tools (LEED v4.1 and v5, EDGE
+  v3 and v4): read the reference guide and registration terms of the version the project
+  registers under before planning credits, and mark anything from memory or an older
+  version as *Unverified*.
+* EDGE scores materials in the EDGE app with its own library: a carbon calculation from
+  another tool supports design choices but is not the credit evidence.
+* EPDs and product data expire: one valid at design review may be out of date at
+  construction review, so check validity against the submission date.
+* Credit data typed into schedules by hand cannot be traced to a model revision: put the
+  properties on types early and require them with IDS, as in section 3.

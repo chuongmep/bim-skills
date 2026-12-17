@@ -1,0 +1,48 @@
+{
+  "skill": "iot-integration",
+  "should_trigger": [
+    "Connect the BMS over BACnet/IP to our twin platform",
+    "Parse the BMS point list with bms_points.py and a regex",
+    "LoRaWAN occupancy sensors, gateways and MQTT to the cloud",
+    "Data quality checks for sensor data: gaps, flat lines, units",
+    "Is BACnet/SC needed for the new gateways?",
+    "Map BMS points to model assets and spaces",
+    "Modbus energy meters into a timeseries database",
+    "Where should we place the new CO2 sensors in the model?",
+    "OT security for the building network and IoT gateways"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write the Brick model with SPARQL queries",
+      "better": "brick-haystack"
+    },
+    {
+      "query": "Choose a digital twin platform for the portfolio",
+      "better": "digital-twin-architecture"
+    },
+    {
+      "query": "Plan condition-based maintenance for pumps",
+      "better": "maintenance-planning"
+    },
+    {
+      "query": "Secure our AI chatbot against prompt injection",
+      "better": "ai-security"
+    },
+    {
+      "query": "Set up backups for the project server",
+      "better": "backup-security"
+    },
+    {
+      "query": "Build an analytics dashboard from IFC data",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Set up a CI pipeline for our Python scripts",
+      "better": "devops-ci-cd"
+    },
+    {
+      "query": "How do I connect my smart bulb to Wi-Fi?",
+      "better": null
+    }
+  ]
+}

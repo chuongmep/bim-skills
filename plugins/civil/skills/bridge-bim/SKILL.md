@@ -58,8 +58,7 @@ uv run scripts/place_by_station.py road.xml piers.csv --output piers_xy.csv
 station, offset, top elevation, skew) and compare it row by row with the design table
 and with the script output (easting, northing, and `design_z` minus the agreed depth from
 the profile grade line to the element top); differences above the agreed tolerance (e.g.
-5 mm) are modelling errors. `design_z` is the profile grade elevation at the alignment,
-without crossfall or superelevation at the offset. Check skews at abutments and the span
+5 mm) are modelling errors. Check skews at abutments and the span
 lengths between bearing lines. A spiral whose computed end misses its End point is
 reported per row: fix the LandXML before using its stations.
 
@@ -97,3 +96,14 @@ reported per row: fix the LandXML before using its stations.
 
 * Analysis models often use kN and m, drawings mm, loads kN/m or kN/m²; record the
   units in the exchange agreement. Stations and offsets use the LandXML linear unit.
+
+## Pitfalls
+
+* `design_z` is the profile grade elevation at the alignment, without crossfall or
+  superelevation at the offset: add them before comparing it with an element top.
+* Offset sign: the script takes positive to the right of the alignment direction; a table
+  from a tool or drawing with left-positive offsets mirrors every pier.
+* Skew: agree whether it is measured from the normal to the alignment or from the
+  alignment itself, and record it in the design table; the two give complementary angles.
+* Camber values without the construction stage they refer to (casting shape, after
+  prestress, final) put the deck at the wrong level.

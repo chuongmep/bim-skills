@@ -1,0 +1,53 @@
+{
+  "skill": "daylight-solar",
+  "should_trigger": [
+    "Run an sDA and ASE study for the office floors in Honeybee",
+    "Does this classroom meet EN 17037 medium daylight level?",
+    "check daylight factor for the ground floor flats from my rhino model",
+    "We need LEED v4.1 daylight credit evidence: sDA300/50% and ASE for the regularly occupied spaces",
+    "Glare analysis (DGP) for the reception desk facing west",
+    "Shadow study for the neighbours on the winter solstice, 9am to 3pm",
+    "How much solar radiation hits the roof? We want to size PV panels",
+    "I exported sda.csv from ClimateStudio with x,y,value. Which rooms pass 55%?",
+    "set up sensor grids for an annual daylight simulation, what spacing and height?",
+    "radiation map on the south facade to decide where to put external shading"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Simulate annual heating and cooling energy use for the office in EnergyPlus",
+      "better": "energy-modeling"
+    },
+    {
+      "query": "Which LEED credits can the BIM model support for our project?",
+      "better": "green-certification"
+    },
+    {
+      "query": "Render a photoreal sunset image of the lobby in V-Ray",
+      "better": "render-engines"
+    },
+    {
+      "query": "Size the electrical cable for the rooftop PV inverter, 120 m run",
+      "better": "mep-calculations"
+    },
+    {
+      "query": "Calculate the embodied carbon of the facade glazing options",
+      "better": "embodied-carbon"
+    },
+    {
+      "query": "Set up view templates and sheets for the daylight study drawings",
+      "better": "revit-documentation"
+    },
+    {
+      "query": "What is the minimum window area per room in the building code?",
+      "better": "building-codes"
+    },
+    {
+      "query": "Model a parametric louvre facade in Grasshopper",
+      "better": "grasshopper"
+    },
+    {
+      "query": "What is the difference between lux and lumens?",
+      "better": null
+    }
+  ]
+}

@@ -12,8 +12,7 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 * **Existing ground (EG):** from a recent survey (points, breaklines, boundary), with
   date and accuracy. Check for spikes and holes before using it.
 * **Design (FG):** corridor, grading and platform surfaces combined into one final
-  surface, including subgrade (not the finished road top) where volumes are measured to
-  formation level.
+  surface.
 * Both surfaces in the same coordinates, units and height datum (`gis-bim`).
 
 ## 2. Volume methods
@@ -41,8 +40,7 @@ needed for the fill (`--fill-factor`) and `balance` = cut bank - fill bank neede
 (positive = surplus). Factors come from the geotechnical report, not from defaults.
 
 * `--boundary` is a CSV of `easting,northing` vertices (the contract, stage or payment
-  limit). Without it the script uses the overlap of the two surfaces' extents, which is
-  rarely the payment area.
+  limit).
   The script reports the boundary polygon area beside the compared area: cells are kept
   by their centre point, so the two differ by up to about a cell along the edge (more where
   the surfaces do not cover the boundary). Use a smaller cell when the difference matters.
@@ -81,3 +79,15 @@ more than a few percent means a surface or boundary problem.
 * The script reads `linearUnit` from each file's `Units` element, stops if they differ
   and reports volumes in that unit cubed (m³ or ft³; convert to yd³ explicitly). Both
   surfaces must also use the same vertical datum.
+
+## Pitfalls
+
+* Measuring to the finished road top instead of formation (subgrade) level under-reports
+  cut by the pavement thickness: use the subgrade surface where volumes are measured to
+  formation.
+* Without `--boundary` the script compares the overlap of the two surfaces' extents, which
+  is rarely the payment area.
+* Bank, loose and compacted volumes are not comparable: never balance cut bank against
+  fill compacted directly; use `balance` with factors from the geotechnical report.
+* Spikes and holes in the survey TIN become false cut or fill: check the existing ground
+  (and the `--grid-csv` heatmap) before reporting.

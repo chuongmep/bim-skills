@@ -12,7 +12,7 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 | Concept | Classes | Notes |
 |---|---|---|
 | Facilities | IfcRoad, IfcRailway, IfcBridge, IfcMarineFacility, IfcFacility | Replace IfcBuilding for infrastructure |
-| Facility parts | IfcRoadPart, IfcRailwayPart, IfcBridgePart, IfcMarinePart, IfcFacilityPartCommon | IfcFacilityPart itself is abstract. The kind of part (CARRIAGEWAY, TRACK, PIER, DECK...) is `PredefinedType`; `UsageType` only says how the part divides the facility: LONGITUDINAL, LATERAL, VERTICAL, REGION |
+| Facility parts | IfcRoadPart, IfcRailwayPart, IfcBridgePart, IfcMarinePart, IfcFacilityPartCommon | IfcFacilityPart itself is abstract; the kind of part is `PredefinedType` |
 | Alignment | IfcAlignment → IfcAlignmentHorizontal / Vertical / Cant → IfcAlignmentSegment | Business logic in segments (`DesignParameters`), geometry in IfcCompositeCurve / IfcGradientCurve / IfcSegmentedReferenceCurve |
 | Linear placement | IfcLinearPlacement, IfcReferent (stations, kilometre posts) | Place elements by distance along an alignment |
 | Road and rail elements | IfcPavement, IfcCourse, IfcKerb, IfcRail, IfcTrackElement, IfcSign... | Check the class list in the standard before mapping |
@@ -35,8 +35,7 @@ Civil 3D, OpenRoads, 12d and Allplan, so record the tool version with the result
   previous one ends.
 * Horizontal and vertical layouts should cover the same length.
 * Every layout (horizontal, vertical, cant) ends with a segment of length 0 that marks
-  the end point (buildingSMART validation rule ALB015). Missing end segments are among
-  the most common validation errors from exporters.
+  the end point (buildingSMART validation rule ALB015).
 * Stationing: IfcReferent with the station value; agree the start station with the
   designers.
 
@@ -78,6 +77,18 @@ Then:
 * Lengths, radii, heights and stations are in the project LENGTHUNIT (often mm from
   building tools); directions in PLANEANGLEUNIT. The script converts both; check one
   known station and elevation after export.
+
+## Pitfalls
+
+* A missing zero-length end segment (ALB015) is among the most common validation errors
+  from exporters: check every layout, horizontal, vertical and cant.
+* The kind of part (CARRIAGEWAY, TRACK, PIER, DECK...) is `PredefinedType`; `UsageType`
+  only says how the part divides the facility (LONGITUDINAL, LATERAL, VERTICAL, REGION).
+  Putting PIER in `UsageType` is invalid.
+* Script tolerances are in metres and radians whatever the file units, while the file's
+  values are in its LENGTHUNIT (often mm): do not scale `--tolerance` to the file.
+* A file that opens in a viewer is not a valid one: run the buildingSMART validation
+  service before agreeing an exporter in the BEP.
 
 ## Resources
 

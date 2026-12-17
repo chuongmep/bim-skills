@@ -1,0 +1,48 @@
+{
+  "skill": "alignment-corridor",
+  "should_trigger": [
+    "Check the road alignment in road.xml for minimum radius 250 m",
+    "Are the crest K-values in this LandXML profile above 30?",
+    "Set up typical sections and corridor regions for a dual carriageway",
+    "landxml_alignment reports a kink at station 1+240, what does it mean?",
+    "Which design criteria do I need before laying out a rail alignment?",
+    "Review the superelevation runoff lengths in the LandXML",
+    "How should we hand the alignment to the bridge team, LandXML or IFC 4.3?",
+    "maximum grade check on the vertical profile, 6 percent limit",
+    "Corridor sample frequency on curves and transitions, what is enough?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "How do I create a corridor in Civil 3D step by step, which commands?",
+      "better": "civil3d"
+    },
+    {
+      "query": "Write a Civil 3D .NET plugin to read alignment stations",
+      "better": "civil3d-api"
+    },
+    {
+      "query": "Check the IfcAlignment segments in road.ifc for tangency",
+      "better": "ifc-infrastructure"
+    },
+    {
+      "query": "Compute cut and fill between existing ground and the corridor surface",
+      "better": "earthworks"
+    },
+    {
+      "query": "Place the bridge piers by station and offset",
+      "better": "bridge-bim"
+    },
+    {
+      "query": "Set up OpenRoads Designer templates for our road project",
+      "better": "microstation-openroads"
+    },
+    {
+      "query": "Georeference the road model in the national grid",
+      "better": "gis-bim"
+    },
+    {
+      "query": "What does superelevation mean?",
+      "better": null
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "skill": "fm-asset-data",
+  "should_trigger": [
+    "Build an asset register from the IFC with tags and locations",
+    "Define FM asset information requirements per asset type",
+    "asset_register.py --require Pset_ManufacturerOccurrence.SerialNumber",
+    "Which assets should we register as maintainable?",
+    "Asset tagging scheme like B1-CHW-PMP-001",
+    "Prepare the asset data for a Maximo import",
+    "Completeness per field of the asset data from each contractor",
+    "equipment has no space in the register, only the floor",
+    "load the register into Planon, test first?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Extract the COBie workbook for handover",
+      "better": "cobie-handover"
+    },
+    {
+      "query": "Choose maintenance strategies per asset type",
+      "better": "maintenance-planning"
+    },
+    {
+      "query": "Space inventory with room areas and departments",
+      "better": "space-management"
+    },
+    {
+      "query": "Map BMS points to equipment",
+      "better": "iot-integration"
+    },
+    {
+      "query": "Write the EIR for the appointment",
+      "better": "eir-air-oir"
+    },
+    {
+      "query": "Check the IFC against an IDS file",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Find idle Revit licences we can reclaim before renewal",
+      "better": "license-management"
+    },
+    {
+      "query": "What is facility management as a career?",
+      "better": null
+    }
+  ]
+}

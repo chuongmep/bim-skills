@@ -1,0 +1,48 @@
+{
+  "skill": "digital-twin-architecture",
+  "should_trigger": [
+    "Plan a digital twin for our hospital portfolio",
+    "Compare Autodesk Tandem, Bentley iTwin and Azure Digital Twins",
+    "Write a digital twin architecture and roadmap",
+    "Which use cases justify a building digital twin?",
+    "Proof of concept checklist for a twin platform",
+    "Is AWS IoT TwinMaker still a good choice?",
+    "Governance and security for a twin with BMS write-back",
+    "weighted scoring matrix for twin platform selection",
+    "what maturity level should our first twin target"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Map BMS points to Brick classes",
+      "better": "brick-haystack"
+    },
+    {
+      "query": "Connect LoRaWAN occupancy sensors to the platform",
+      "better": "iot-integration"
+    },
+    {
+      "query": "Write the company's overall digital transformation strategy",
+      "better": "digital-strategy"
+    },
+    {
+      "query": "Build an AI agent that answers questions about the BIM model",
+      "better": "llm-bim-agents"
+    },
+    {
+      "query": "Collect asset data for FM handover from the model",
+      "better": "fm-asset-data"
+    },
+    {
+      "query": "Plan predictive maintenance tasks for chillers",
+      "better": "maintenance-planning"
+    },
+    {
+      "query": "Write an innovation proposal to fund a pilot project",
+      "better": "innovation-proposal"
+    },
+    {
+      "query": "What is a digital twin in manufacturing?",
+      "better": null
+    }
+  ]
+}

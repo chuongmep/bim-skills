@@ -45,8 +45,7 @@ uv run scripts/landxml_alignment.py road.xml --max-grade 6 --min-k-crest 30 --mi
 Horizontal: lists each element (type, station, length, radius) and flags gaps, kinks,
 radii below the criterion, elements without a `length` (curves are recomputed as R x delta)
 and a declared length that differs from the sum of elements. Station equations with
-`staInternal` are applied to the reported stations. Joints after a spiral without PI
-cannot be checked; the script counts them (`unchecked_joints`) and warns on stderr.
+`staInternal` are applied to the reported stations.
 
 Vertical (`Profile/ProfAlign`): grades between PVIs in %, and for each ParaCurve,
 UnsymParaCurve or CircCurve the K-value K = L / |g2 - g1| (length per 1 % of grade
@@ -57,8 +56,7 @@ station equations. Exit code 1 on findings.
 
 Transitions and superelevation: `--min-spiral-length` flags short spirals,
 `--max-superelevation` (percent) checks the `FullSuperelev` of each `Superelevation`
-block, and `--min-runoff` the run-off from `BeginRunoffSta` to `FullSuperSta`. Crossfall
-of the typical sections is not checked: review it in the corridor (section 4).
+block, and `--min-runoff` the run-off from `BeginRunoffSta` to `FullSuperSta`.
 
 For a whole-file summary (surfaces, profiles, pipes) use `landxml_summary.py` from
 `civil3d`.
@@ -82,5 +80,16 @@ For a whole-file summary (surfaces, profiles, pipes) use `landxml_summary.py` fr
 
 ## Units
 
-* The script reports the `Units` element of the file; criteria are in the same unit
-  (K in m/% or ft/%). Watch US survey foot vs international foot, and grade as % vs ratio.
+* The script reports the `Units` element of the file. Watch US survey foot vs
+  international foot, and grade as % vs ratio.
+
+## Pitfalls
+
+* No findings is not a pass when `unchecked_joints` is above 0: joints after a spiral
+  without a PI cannot be checked, so inspect them in the design tool.
+* Give K-value criteria in the file's unit: a metric K of 30 m/% compared with a US file
+  in ft/% passes crest curves about three times too short.
+* The script does not check the crossfall of typical sections: review it in the corridor
+  at the critical stations.
+* A corridor sampled too coarsely on curves and transitions cuts corners in the surfaces
+  and the volumes that `earthworks` takes from them.

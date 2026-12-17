@@ -1,0 +1,49 @@
+{
+  "skill": "energy-modeling",
+  "should_trigger": [
+    "Export gbXML from Revit and check it before running OpenStudio",
+    "gbxml_check reports dangling adjacencies, what does that mean?",
+    "Set up an ASHRAE 90.1 Appendix G baseline vs proposed model",
+    "Compare EUI of three glazing options with DesignBuilder",
+    "Our IFC export only has 1st level space boundaries, can EnergyPlus use it?",
+    "Calibrate the energy model of an existing building to monthly bills (Guideline 14)",
+    "Which weather file and internal loads should I use for an early massing energy study?",
+    "Is Insight energy analysis still available in Revit?",
+    "Unmet load hours are 600 in the proposed model, how to fix",
+    "zone the spaces into thermal zones for an HVAC options study in IES VE"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Run an annual daylight autonomy study for the classrooms",
+      "better": "daylight-solar"
+    },
+    {
+      "query": "Calculate the embodied carbon of the structure",
+      "better": "embodied-carbon"
+    },
+    {
+      "query": "Size the supply duct for 1200 l/s at 6 m/s max",
+      "better": "mep-calculations"
+    },
+    {
+      "query": "Plan which LEED energy credits we target and who owns them",
+      "better": "green-certification"
+    },
+    {
+      "query": "Connect the BMS meters to our analytics platform over BACnet",
+      "better": "iot-integration"
+    },
+    {
+      "query": "Set up mechanical systems and duct routing preferences in Revit",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Create a dashboard of monthly electricity use from meter data in Power BI",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "What is a good U-value for a wall in general?",
+      "better": null
+    }
+  ]
+}

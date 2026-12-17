@@ -64,8 +64,7 @@ cost) and failure behaviour, not by habit.
   counted in the first year; rows with missing data are listed (exit code 1). An event
   falls in the calendar year of install date + life (the install month counts).
 * For life-cycle costing (**ISO 15686-5**) give `--discount`: each event gets a present
-  value at the start year and the forecast an NPV. Pair a nominal discount rate with
-  nominal escalation, or a real rate with `--escalation 0`.
+  value at the start year and the forecast an NPV.
 * Review the forecast yearly with condition data; it is a plan, not a commitment.
 
 ## 5. KPIs
@@ -88,3 +87,14 @@ types between strategies.
   technicians can locate assets in the model and see history by location.
 * Condition and sensor data (`iot-integration`) feed condition-based and predictive
   tasks.
+
+## Pitfalls
+
+* Mixing a real discount rate with nominal escalation (or the reverse) skews the NPV: pair
+  nominal with nominal, or a real rate with `--escalation 0`.
+* Assets already past their life all land in the first forecast year: present that
+  backlog separately and phase it by condition, not as one year's budget.
+* Starting every planned task on the same date gives workload peaks: spread start dates
+  across the year.
+* Statutory inspection frequencies come from the regulation, never from cost
+  optimisation; cite the regulation for each.

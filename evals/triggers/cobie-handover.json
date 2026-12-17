@@ -1,0 +1,48 @@
+{
+  "skill": "cobie-handover",
+  "should_trigger": [
+    "Extract COBie from model.ifc to Excel",
+    "The COBie checker rejects duplicate type names, how to fix",
+    "Components have no Space in the COBie output",
+    "Map IFC property sets to COBie Type fields like Manufacturer and ModelNumber",
+    "Warranty durations come out unreadable in COBie",
+    "We need COBie 2.4 for FM handover, what sheets do we deliver?",
+    "cobie_extract.py --format csv for the O&M data",
+    "populate the AIM as COBie for the client",
+    "COBie Gaps sheet lists missing AssetType for most types"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Build an asset register in the client's CMMS template",
+      "better": "fm-asset-data"
+    },
+    {
+      "query": "Space inventory with area checks for the FM team",
+      "better": "space-management"
+    },
+    {
+      "query": "Plan the maintenance schedule from the asset register",
+      "better": "maintenance-planning"
+    },
+    {
+      "query": "Write the asset information requirements in the AIR",
+      "better": "eir-air-oir"
+    },
+    {
+      "query": "Classify types with Uniclass Pr codes",
+      "better": "uniclass-omniclass"
+    },
+    {
+      "query": "Write an IDS that requires manufacturer on equipment types",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Export a Revit schedule to Excel and import changes back",
+      "better": "schedule-excel-roundtrip"
+    },
+    {
+      "query": "How do I merge cells in Excel?",
+      "better": null
+    }
+  ]
+}

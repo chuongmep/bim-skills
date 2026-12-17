@@ -89,6 +89,18 @@ Mark any rate as *Unverified* until it has been checked against the current sour
 Do not give investment or financing advice; the estimate is input for the people who
 decide.
 
+## Pitfalls
+
+* Rates from different dates are at different price levels: bring each to the estimate's
+  base date with a stated index before adding them up.
+* A rate built for one measure priced against another (a gross wall-area rate on a net
+  takeoff column) is wrong by the openings: match the rate basis to the takeoff column and
+  the measurement rules.
+* Percent lines compound: a `running` base includes the lines above it, so the order of
+  `adj.csv` changes the total; follow the client's estimate format.
+* Preliminaries or risk hidden inside unit rates cannot be traced or compared: keep them as
+  separate lines.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
