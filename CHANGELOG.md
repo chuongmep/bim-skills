@@ -5,13 +5,66 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+Fixes from the second skill review of 2026-12-17 (3 P0, 47 P1, 110 P2, 54 P3 items), the
+Agent Skills specification and the Claude plugin directory rules.
+
+### Removed
+
+* management: the `vietnam-bim` skill, and every national law, decree, QCVN/TCVN and
+  Vietnamese-language example in other skills (hr-policy, it-governance, building-codes,
+  area-calculation, cost-estimation, site-logistics, maintenance-planning, delay-analysis,
+  rfi-writer, translation-glossary, email-writer and others). Skills stay country-neutral;
+  `validate_repo.py` fails on national law references. LOTUS dropped from green-certification.
+
+### Fixed
+
+* P0: `ifc` edit example no longer uses the non-existent `IfcBollard`; `excel_diff`
+  `--read-only Area` matches `Area [m2]` and `--format csv` refuses to write while problems
+  remain; the `devops-ci-cd` add-in workflow strips the `v` from the tag before `-p:Version`.
+* units: `ifc`, `databricks-bim` and `cad-interop` teach `unit_to_si` for areas, volumes and
+  masses (no squared length factor, no `calculate_unit_scale` for prefixed units).
+* clash-detection: overlaps that share a face (wall in slab) are found by a collision pass;
+  clearance mode reports them as collisions. coordination-meeting keeps approved clashes
+  and human statuses. Every issues@1 writer adds a stable `data.key`; misspelled IFC classes
+  exit 2 instead of passing.
+* gis-bim / field-bim: `IfcMapConversion.Scale` is checked against the units (`unit-scale`);
+  `setting_out` stops when it does not match. space-management and COBie read any quantity
+  set (IFC2X3 `BaseQuantities`). `gbxml_check` keeps doors out of the WWR; `voltage_drop`
+  takes a resistance per batch row; `area_check` sums one area basis and skips nested spaces.
+* prompt-injection-scan: fewer false positives on ordinary text; nested archives, split
+  hidden Word runs and requests to read and post secret files are caught; `--since` keeps an
+  earlier BLOCKED verdict; `--repo` scans git files (`--include-ignored` for the rest).
+* scripts that read text accept UTF-8 with or without BOM, UTF-16 and cp1252 and normalise to
+  NFC (`glossary_check`, `iso19650_name`); `xlsx_check --sheet` rejects unknown sheets;
+  `build_midp` reports unwritable output with exit 2.
+* Revit 2027: add-in folders under Program Files (software-deployment, it-support), the
+  installer template, .NET 10 targets, the IFC property-mapping screen; analytical model text
+  for Revit 2023+.
+
 ### Changed
 
+* Behaviour: `deviation_classes` reports `tolerance` as `{minus, plus}` and takes
+  `--max-out-percent`; `cost_from_qto` rejects decimal commas without `--decimal-comma`;
+  `crane_reach` checks the pick radius (`--pick`); `pointcloud_summary` flags
+  `unit-unknown` and reads the horizontal WKT unit; `ifc_clash` self-checks flag overlapping
+  wall corners (`--no-collision` turns the pass off); `model_health` adds H11-H13;
+  `check_names` exits 1 when it checked no name; COBie adds an Attribute sheet and no longer
+  defaults AssetType to Fixed; `schedule_compare` uses one constraint vocabulary.
+* Facts brought up to date: ISO 19650 revision status, Uniclass 15 tables (`Ro`, `RK`),
+  Project Online retirement, LEED v4.1 daylight tiers, EDGE v4, ASHRAE Guideline 14-2023,
+  OWASP LLM and Agentic Top 10 2026, MCP 2026-07-28, Bonsai on Blender 5.1+, FreeCAD 1.1,
+  Archicad 29, Tekla 2026, Civil 3D 2027, Autodesk multi-user retirement.
 * repo: skills follow the Agent Skills specification layout. Every skill `templates/` folder
   is now `assets/`; every SKILL.md has `license: MIT`, double-quoted `description`, and a
   `compatibility` line when it needs scripts (uv, Python 3.10+) or a host application.
   SKILL.md names every file in `references/`, `assets/` and `scripts/` (one level deep).
   The validator enforces these, and CI runs `skills-ref validate` on every skill.
+* repo: every plugin has a square `.claude-plugin/icon.png` and `icon` in plugin.json;
+  `scripts/build_directory.py` and `.github/workflows/directory.yml` publish a script-free
+  copy of each plugin to the `directory` branch for the Claude plugin directory (scripts run
+  from GitHub, pinned to the tag). Command and agent descriptions are double-quoted.
+* repo: `scripts/eval_triggers.py` measures whether each skill triggers on its eval set in
+  `evals/triggers/` (calls the Claude API; `--dry-run` to check the sets).
 
 ## [0.8.0] - 2026-12-17
 
