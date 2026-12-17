@@ -152,7 +152,11 @@ area = load_script("plugins/design/skills/area-calculation/scripts/area_check.py
 
 
 def build_space_model(
-    path: Path, spaces: list[dict], schema: str = "IFC4", qto_name: str = "Qto_SpaceBaseQuantities"
+    path: Path,
+    spaces: list[dict],
+    schema: str = "IFC4",
+    qto_name: str = "Qto_SpaceBaseQuantities",
+    elevations: dict[str, float] | None = None,
 ) -> Path:
     """Millimetre lengths with square-metre areas: a wrong (length scale squared) unit
     conversion would be off by a factor of a million."""
@@ -178,13 +182,21 @@ def build_space_model(
             )
         elif storey_name:
             if storey_name not in storeys:
-                storeys[storey_name] = model.createIfcBuildingStorey(new(), Name=storey_name)
+                storeys[storey_name] = model.createIfcBuildingStorey(
+                    new(), Name=storey_name, Elevation=(elevations or {}).get(storey_name)
+                )
                 model.createIfcRelAggregates(
                     new(), RelatingObject=project, RelatedObjects=[storeys[storey_name]]
                 )
             model.createIfcRelAggregates(new(), RelatingObject=storeys[storey_name], RelatedObjects=[space])
+        unit = None
+        if spec.get("sqft"):  # quantity carries its own unit: square foot, not the project's m2
+            sqm = model.createIfcSIUnit(None, "AREAUNIT", None, "SQUARE_METRE")
+            factor = model.createIfcMeasureWithUnit(model.createIfcAreaMeasure(0.09290304), sqm)
+            dims = model.createIfcDimensionalExponents(2, 0, 0, 0, 0, 0, 0)
+            unit = model.createIfcConversionBasedUnit(dims, "AREAUNIT", "square foot", factor)
         quantities = [
-            model.createIfcQuantityArea(name, None, None, value)
+            model.createIfcQuantityArea(name, None, unit, value)
             for name, value in (("NetFloorArea", spec.get("net")), ("GrossFloorArea", spec.get("gross")))
             if value is not None
         ]
@@ -292,3 +304,104 @@ def test_area_gfa_and_room_spaces_are_not_mixed(tmp_path: Path, capsys: pytest.C
     assert json.loads(capsys.readouterr().out)["total_m2"] == pytest.approx(70.0)
     assert area.main([*args[:3], "--predefined-type", "PARKING", "--format", "json"]) == 1
     assert "no-matching-spaces" in {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+
+
+def test_area_quantity_own_unit_wins_over_project_unit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Regression: IfcQuantityArea.Unit was ignored and the project AREAUNIT applied instead."""
+    path = build_space_model(
+        tmp_path / "sqft.ifc",
+        [
+            {"name": "101", "storey": "L1", "net": 100.0, "sqft": True},  # 100 ft2 = 9.290304 m2
+            {"name": "102", "storey": "L1", "net": 10.0},
+        ],
+    )
+    assert area.main([str(path), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["total_m2"] == pytest.approx(19.290, abs=1e-3)
+
+
+def test_area_storeys_sorted_by_elevation(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = build_space_model(
+        tmp_path / "order.ifc",
+        [
+            {"name": "1", "storey": "Level 10", "net": 1.0},
+            {"name": "2", "storey": "Level 2", "net": 1.0},
+            {"name": "3", "storey": "Basement", "net": 1.0},
+        ],
+        elevations={"Basement": -3000.0, "Level 2": 3000.0, "Level 10": 27000.0},
+    )
+    assert area.main([str(path), "--format", "json"]) == 0
+    rows = json.loads(capsys.readouterr().out)["groups"]
+    assert [r["storey"] for r in rows] == ["Basement", "Level 2", "Level 10"]
+
+
+def test_area_issues_format_has_stable_keys(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = build_space_model(
+        tmp_path / "issues.ifc",
+        [{"name": "101", "storey": "L1", "net": 25.0, "gross": 20.0}, {"name": "102", "storey": "L1"}],
+    )
+    assert area.main([str(path), "--format", "issues"]) == 1
+    first = json.loads(capsys.readouterr().out)
+    assert first["schema"] == "bim-skills/issues@1"
+    assert first["source"] == "design/area-calculation"
+    rules = {i["data"]["rule"] for i in first["issues"]}
+    assert rules == {"net-exceeds-gross", "missing-quantity"}
+    assert all(i["elements"] and i["elements"][0]["ifc_class"] == "IfcSpace" for i in first["issues"])
+    assert area.main([str(path), "--format", "issues"]) == 1
+    second = json.loads(capsys.readouterr().out)
+    assert [i["data"]["key"] for i in first["issues"]] == [i["data"]["key"] for i in second["issues"]]
+
+
+def test_area_from_geometry_measures_the_sample_model(
+    sample_ifc: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The sample model's space has a 9.6 x 5.6 m box and no quantities."""
+    assert area.main([str(sample_ifc), "--format", "json"]) == 1
+    assert json.loads(capsys.readouterr().out)["total_m2"] == 0
+    assert area.main([str(sample_ifc), "--from-geometry", "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["total_m2"] == pytest.approx(53.76, abs=0.01)
+    assert info["sources"] == {"quantity": 0, "geometry": 1}
+
+
+def test_area_compare_with_previous_run(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    before = build_space_model(tmp_path / "a.ifc", [{"name": "1", "storey": "L1", "net": 100.0}])
+    after = build_space_model(tmp_path / "b.ifc", [{"name": "1", "storey": "L1", "net": 104.0}])
+    assert area.main([str(before), "--format", "json"]) == 0
+    previous = tmp_path / "previous.json"
+    previous.write_text(capsys.readouterr().out, encoding="utf-8")
+    assert area.main([str(before), "--compare", str(previous), "--format", "json"]) == 0
+    capsys.readouterr()
+    assert area.main([str(after), "--compare", str(previous), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert {f["rule"] for f in info["findings"]} == {"changed-since-previous"}
+    assert info["changes"][0]["diff_m2"] == pytest.approx(4.0)
+    # 4 m2 on 100 m2 is inside 5 m2 absolute + 0.5 %
+    args = [str(after), "--compare", str(previous), "--compare-abs", "5", "--format", "json"]
+    assert area.main(args) == 0
+    capsys.readouterr()
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    assert area.main([str(after), "--compare", str(bad)]) == 2
+
+
+def test_area_help_lists_exit_codes(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        area.main(["--help"])
+    out = capsys.readouterr().out
+    assert "Exit codes" in out and "--from-geometry" in out
+
+
+def test_area_logic_errors_are_not_reported_as_unreadable_input(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: a bare except turned every bug into 'cannot read' and exit 2."""
+    path = build_space_model(tmp_path / "ok.ifc", [{"name": "1", "storey": "L1", "net": 1.0}])
+
+    def boom(*_args, **_kwargs):
+        raise ZeroDivisionError("bug")
+
+    monkeypatch.setattr(area, "_quantities", boom)
+    with pytest.raises(ZeroDivisionError):
+        area.main([str(path)])

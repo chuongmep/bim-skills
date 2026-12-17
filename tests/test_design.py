@@ -1,0 +1,245 @@
+"""Tests for the design plugin scripts other than area_check.py (in test_rhino.py)."""
+
+from __future__ import annotations
+
+import base64
+import csv
+import json
+from pathlib import Path
+
+import pytest
+from conftest import load_script
+
+gh_deps = load_script("plugins/design/skills/grasshopper/scripts/gh_deps.py")
+panel_types = load_script("plugins/design/skills/computational-design/scripts/panel_types.py")
+pareto = load_script("plugins/design/skills/computational-design/scripts/pareto.py")
+
+
+# ---------------------------------------------------------------- grasshopper/gh_deps
+
+
+def _item(name: str, value: str) -> str:
+    return f'<item name="{name}" type_name="gh_string" type_code="10">{value}</item>'
+
+
+def _object(kind: str, container_items: str) -> str:
+    return (
+        f'<chunk name="Object"><items>{_item("Name", kind)}</items>'
+        f'<chunks><chunk name="Container"><items>{container_items}</items></chunk></chunks></chunk>'
+    )
+
+
+def build_ghx(path: Path, note: str, *, encoded_script: bool = False) -> Path:
+    script = "# r: numpy==1.26.4\n# r: pandas\nimport numpy\n"
+    script_value = base64.b64encode(script.encode()).decode() if encoded_script else script
+    libraries = (
+        '<chunk name="GHALibraries"><chunks>'
+        f'<chunk name="Library" index="0"><items>{_item("Name", "Wallacei")}{_item("Author", "W")}'
+        f"{_item('Version', '2.7.0')}{_item('Id', 'abc')}</items></chunk>"
+        "</chunks></chunk>"
+    )
+    objects = (
+        _object("Python 3 Script", _item("Text", script_value))
+        + _object("Hops", _item("RemoteDefinitionLocation", "http://10.0.0.5:5000/solar"))
+        + _object("Panel", _item("UserText", note))
+    )
+    xml = (
+        '<?xml version="1.0" encoding="utf-8"?><Archive name="Root"><chunks>'
+        f'<chunk name="Definition"><chunks>{libraries}'
+        f'<chunk name="DefinitionObjects"><chunks>{objects}</chunks></chunk>'
+        "</chunks></chunk></chunks></Archive>"
+    )
+    path.write_text(xml, encoding="utf-8")
+    return path
+
+
+def test_gh_deps_flags_undocumented_dependencies(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = build_ghx(tmp_path / "facade.ghx", "Purpose: facade study. Plug-ins: none")
+    assert gh_deps.main([str(path), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert [lib["name"] for lib in info["libraries"]] == ["Wallacei"]
+    assert {p["name"] for p in info["script_packages"]} == {"numpy", "pandas"}
+    assert info["urls"] == ["http://10.0.0.5:5000/solar"]
+    assert {f["rule"] for f in info["findings"]} == {
+        "undocumented-plugin",
+        "undocumented-script-package",
+        "undocumented-url",
+    }
+
+
+def test_gh_deps_documented_definition_passes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    note = "Needs Wallacei 2.7, numpy 1.26.4, pandas; Hops server 10.0.0.5:5000"
+    path = build_ghx(tmp_path / "ok.ghx", note, encoded_script=True)
+    assert gh_deps.main([str(path)]) == 0
+    assert "Findings (0)" in capsys.readouterr().out
+
+
+def test_gh_deps_ignore_and_bad_input(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = build_ghx(tmp_path / "f.ghx", "numpy pandas 10.0.0.5:5000")
+    assert gh_deps.main([str(path), "--ignore", "wallacei"]) == 0
+    assert gh_deps.main([str(tmp_path / "missing.ghx")]) == 2
+    binary = tmp_path / "f.gh"
+    binary.write_bytes(b"\x00\x01")
+    assert gh_deps.main([str(binary)]) == 2
+    broken = tmp_path / "broken.ghx"
+    broken.write_text("<Archive><chunks>", encoding="utf-8")
+    assert gh_deps.main([str(broken)]) == 2
+    other = tmp_path / "other.ghx"
+    other.write_text("<root/>", encoding="utf-8")
+    assert gh_deps.main([str(other)]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- computational-design/panel_types
+
+
+def write_panels(path: Path, panels: list[tuple[str, list[tuple[float, float, float]]]]) -> Path:
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["id", *panel_types.COLUMNS])
+        for pid, corners in panels:
+            writer.writerow([pid, *[v for c in corners for v in c]])
+    return path
+
+
+def rect(x0: float, w: float, h: float, warp: float = 0.0) -> list[tuple[float, float, float]]:
+    return [(x0, 0, 0), (x0 + w, 0, 0), (x0 + w, h, warp), (x0, h, 0)]
+
+
+def test_panel_types_groups_within_tolerance(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # metres: two 1.5 x 3.0 panels 1 mm apart, one 1.2 x 3.0, one warped 1.5 x 3.0
+    panels = [
+        ("A", rect(0, 1.5, 3.0)),
+        ("B", rect(2, 1.501, 3.0)),
+        ("C", rect(4, 1.2, 3.0)),
+        ("D", rect(6, 1.5, 3.0, warp=0.008)),
+    ]
+    path = write_panels(tmp_path / "panels.csv", panels)
+    assert panel_types.main([str(path), "--units", "m", "--tolerance", "2", "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["panels"] == 4 and info["types"] == 2
+    by_id = {r["id"]: r for r in info["panel_table"]}
+    assert by_id["A"]["type"] == by_id["B"]["type"] == by_id["D"]["type"] != by_id["C"]["type"]
+    assert by_id["A"]["warp_mm"] == 0
+    assert 3 < by_id["D"]["warp_mm"] < 8  # one corner lifted 8 mm
+    assert panel_types.main([str(path), "--units", "m", "--max-warp", "1"]) == 1
+    assert "warp-exceeds-limit" in capsys.readouterr().err
+
+
+def test_panel_types_handed_separates_mirror_images(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    trapezoid = [(0, 0, 0), (1000, 0, 0), (800, 2000, 0), (0, 2000, 0)]
+    # mirror image, listed with the same winding seen from the outside face (so in reverse)
+    mirrored = [(-x, y, z) for x, y, z in reversed(trapezoid)]
+    path = write_panels(tmp_path / "t.csv", [("L", trapezoid), ("R", mirrored)])
+    assert panel_types.main([str(path), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["types"] == 1
+    assert panel_types.main([str(path), "--handed", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["types"] == 2
+
+
+def test_panel_types_bad_input(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    bad = tmp_path / "bad.csv"
+    bad.write_text("id,x1,y1\nA,0,0\n", encoding="utf-8")
+    assert panel_types.main([str(bad)]) == 2
+    assert panel_types.main([str(tmp_path / "none.csv")]) == 2
+    js = tmp_path / "p.json"
+    js.write_text(json.dumps([{"id": "T", "corners": [[0, 0, 0], [1, 0, 0], [0, 1, 0]]}]), encoding="utf-8")
+    assert panel_types.main([str(js)]) == 2
+    utf16 = write_panels(tmp_path / "u.csv", [("A", rect(0, 1000, 2000))])
+    utf16.write_bytes(utf16.read_text(encoding="utf-8").encode("utf-16"))
+    assert panel_types.main([str(utf16)]) == 0
+
+
+# ---------------------------------------------------------------- computational-design/pareto
+
+
+def write_runs(path: Path, rows: list[dict]) -> Path:
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+RUNS = [
+    {"run_id": "R1", "m_daylit": 100, "m_cost": 50, "feasible": "true"},
+    {"run_id": "R2", "m_daylit": 120, "m_cost": 60, "feasible": "true"},
+    {"run_id": "R3", "m_daylit": 90, "m_cost": 70, "feasible": "true"},  # dominated by R1
+    {"run_id": "R4", "m_daylit": 200, "m_cost": 10, "feasible": "false"},  # best but infeasible
+]
+
+
+def test_pareto_front_and_infeasible_runs(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = write_runs(tmp_path / "runs.csv", RUNS)
+    plot = tmp_path / "front.png"
+    args = [str(path), "--max", "m_daylit", "--min", "m_cost", "--plot", str(plot), "--format", "json"]
+    assert pareto.main(args) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert {r["run_id"] for r in info["front"]} == {"R1", "R2"}
+    assert info["infeasible"] == ["R4"]
+    assert plot.stat().st_size > 1000
+    assert pareto.main([str(path), "--max", "m_daylit", "--min", "m_cost", "--format", "csv"]) == 0
+    fronts = {r["run_id"]: r["front"] for r in csv.DictReader(capsys.readouterr().out.splitlines())}
+    assert fronts == {"R1": "1", "R2": "1", "R3": "2", "R4": ""}
+
+
+def test_pareto_usage_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = write_runs(tmp_path / "runs.csv", RUNS)
+    assert pareto.main([str(path), "--max", "m_daylit"]) == 2
+    assert pareto.main([str(path), "--max", "m_daylit", "--min", "nope"]) == 2
+    bad = write_runs(tmp_path / "bad.csv", [{**RUNS[0], "m_cost": "n/a"}, RUNS[1]])
+    assert pareto.main([str(bad), "--max", "m_daylit", "--min", "m_cost"]) == 1
+    assert "non-numeric" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- ai-render/control_overlay
+
+overlay = load_script("plugins/design/skills/ai-render/scripts/control_overlay.py")
+
+
+def _drawing(path: Path, shift: int = 0, filled: bool = False, size=(320, 200)) -> Path:
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGB", size, "white")
+    draw = ImageDraw.Draw(img)
+    for x in (40, 120, 200):  # three windows on a facade
+        box = (x + shift, 50, x + shift + 50, 140)
+        if filled:
+            draw.rectangle(box, fill=(70, 90, 120))
+        else:
+            draw.rectangle(box, outline="black", width=2)
+    img.save(path)
+    return path
+
+
+def test_control_overlay_passes_faithful_and_fails_moved(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    control = _drawing(tmp_path / "lineart.png")
+    faithful = _drawing(tmp_path / "ai_ok.png", filled=True)
+    moved = _drawing(tmp_path / "ai_moved.png", shift=25, filled=True)
+    out = tmp_path / "check.png"
+    args = [str(faithful), str(control), "--overlay", str(out), "--format", "json"]
+    assert overlay.main(args) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["line_recall"] > 0.9 and out.stat().st_size > 0
+    assert overlay.main([str(moved), str(control), "--format", "json"]) == 1
+    assert json.loads(capsys.readouterr().out)["line_recall"] < 0.6
+
+
+def test_control_overlay_resizes_and_rejects_bad_input(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    control = _drawing(tmp_path / "lineart.png")
+    big = _drawing(tmp_path / "ai_big.png", filled=True, size=(640, 400))
+    assert overlay.main([str(big), str(control), "--format", "json"]) in (0, 1)
+    assert json.loads(capsys.readouterr().out)["resized_ai"] is True
+    square = _drawing(tmp_path / "ai_square.png", filled=True, size=(300, 300))
+    assert overlay.main([str(square), str(control)]) == 2
+    text = tmp_path / "not_image.png"
+    text.write_text("nope", encoding="utf-8")
+    assert overlay.main([str(text), str(control)]) == 2
+    assert overlay.main([str(tmp_path / "none.png"), str(control)]) == 2
+    assert overlay.main([str(control), str(control), "--min-recall", "2"]) == 2

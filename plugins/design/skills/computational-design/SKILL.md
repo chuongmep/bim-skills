@@ -1,7 +1,8 @@
 ---
 name: computational-design
-description: "Plans computational design studies for AEC - framing the design problem as parameters, rules and metrics, parametric massing and facade panelisation, design-space exploration and optimisation (Galapagos and multi-objective solvers), rationalisation for fabrication (panel types, planarity, curvature), and recording options so the chosen design can be traced and handed to BIM. Use when the user wants to explore design options, optimise a massing or facade, rationalise a free-form surface, or set up a parametric study. Not for Grasshopper wiring and data trees (grasshopper), RhinoCommon code (rhino-api) or pushing results into Revit (rhino-inside-revit)."
+description: "Plans computational design studies for AEC - framing the design problem as parameters, rules and metrics, parametric massing and facade panelisation, design-space exploration and optimisation (Galapagos and multi-objective solvers), rationalisation for fabrication (panel types, planarity, curvature) with panel_types.py, Pareto fronts from a run log with pareto.py, run budgets, sampling and sensitivity, and recording options so the chosen design can be traced and handed to BIM. Use when the user wants to explore design options, optimise a massing or facade, rationalise a free-form surface, or set up a parametric study. Not for Grasshopper wiring and data trees (grasshopper), RhinoCommon code (rhino-api) or pushing results into Revit (rhino-inside-revit)."
 license: MIT
+compatibility: "Studies run in Rhino 8 or 9 with Grasshopper; scripts need uv and Python 3.10+."
 ---
 
 # Computational design
@@ -25,7 +26,10 @@ values. Agree the weighting with the user. Do not invent it.
 ## 2. Build the model
 
 * Use one Grasshopper definition laid out as inputs → geometry → analysis → metrics →
-  output, following the `grasshopper` skill.
+  output, following the `grasshopper` skill (which also covers Rhino 9 / Grasshopper 2).
+  Whether a given GH1 solver plug-in (Galapagos, Wallacei, Octopus, Opossum, Tunny) runs
+  inside Grasshopper 2 is **not verified** (McNeel only says GH1 components run in GH2):
+  run optimisation studies in GH1 until the plug-in's page confirms GH2.
 * Keep the analysis simple enough for hundreds of runs: a coarse mesh and grid for
   daylight, area takeoffs instead of full detail.
 * Daylight and energy: Ladybug Tools in Grasshopper (Honeybee-Radiance for daylight,
@@ -35,6 +39,21 @@ values. Agree the weighting with the user. Do not invent it.
   not good enough.
 
 ## 3. Explore and optimise
+
+**Budget the runs before you start:** evaluations = population × generations (or the
+sample count), and wall time = evaluations × seconds per run. At 30 s per run, 50 × 40
+evaluations take about 17 hours. When one run takes more than about 30 s, use a
+surrogate-based solver (Opossum, Tunny with TPE), coarsen the analysis, or cut
+parameters.
+
+**Sample, then screen:** with 4 or more parameters use a Latin hypercube or quasi-random
+(Sobol, Halton: Optuna's QMC sampler in Tunny) sample from a pre-generated table instead
+of a grid, which grows as levels^parameters. Run a
+sensitivity check (one-at-a-time, or Sobol indices from the sample table) and freeze
+parameters that barely move any metric before optimising.
+
+**Normalise objectives** to 0-1 (by the range found in the sample) before a weighted
+sum or penalty: otherwise a metric in m² swamps one in ratios.
 
 | Approach | Use when |
 |---|---|
@@ -52,8 +71,19 @@ values. Agree the weighting with the user. Do not invent it.
 
 Check each plug-in's Rhino version and licence on its download page before a project.
 
-* Record **every** run: the parameters, the metrics, a screenshot or a geometry
-  reference, in CSV or Excel, or in Speckle (one commit per option).
+* Record **every** run with the columns of
+  [assets/run_log_template.csv](assets/run_log_template.csv): `run_id, seed, timestamp,
+  p_<parameter>..., m_<metric with unit>..., feasible, violations, geometry_ref` (a Speckle
+  version, a `.3dm` path or an image). Keep infeasible runs with `feasible=false`.
+* Find the front from the log (copy the template, fill it from the solver output):
+
+  ```bash
+  uv run scripts/pareto.py runs.csv --max m_daylit_area_m2 --min m_facade_area_m2 --plot front.png
+  uv run scripts/pareto.py runs.csv --max m_daylit_area_m2 --min m_facade_area_m2 --format csv > ranked.csv
+  ```
+
+  It adds a `front` layer to every feasible row (1 = Pareto front), lists infeasible
+  and unusable rows instead of dropping them, and draws the first two objectives.
 * Present the trade-offs with a scatter or parallel-coordinates plot. The "best" option
   is the user's decision.
 
@@ -75,6 +105,19 @@ For facades and free-form surfaces:
 * **Curvature:** check the minimum radius against what the material can bend to.
 * **Repetition:** report the share of the area covered by the 10 most common types.
 
+Export the panel corners from Grasshopper (one row per panel: `id,x1,y1,z1,...,x4,y4,z4`,
+corners in order around the panel) and run:
+
+```bash
+uv run scripts/panel_types.py panels.csv --units m --tolerance 2 --max-warp 5
+uv run scripts/panel_types.py panels.csv --units m --tolerance 2 --handed --format json
+```
+
+It reports the type count, the top-10 area share, warp (diagonal distance) per panel and
+a deviation histogram, and exits 1 when a panel exceeds `--max-warp`. Grouping is
+greedy, so near the tolerance edge the count can change by a few types with input order:
+report the tolerance with the count.
+
 ## 5. Hand over
 
 * Store the chosen option's parameter set with a name and a date, beside the definition.
@@ -83,6 +126,18 @@ For facades and free-form surfaces:
 * Write a short study report with the `document-writer` skill, or a deck with
   `presentation-deck`. Include the question, the method, the options and metrics, and
   the recommendation.
+
+## Limits
+
+* Evolutionary solvers do not guarantee the global optimum and do not repeat a result
+  without a fixed seed (and the same plug-in version).
+* A Pareto front is only as good as the chosen metrics and their fidelity: a coarse
+  metric can reorder options (§2), and options outside the sampled ranges do not exist
+  for the study.
+* Sensitivity from a small sample is indicative, not proof; interactions between
+  parameters can hide in one-at-a-time checks.
+* `panel_types.py` handles quads only (split triangles and n-gons out first) and does not
+  check curvature or bending radius.
 
 ## Pitfalls
 
@@ -94,8 +149,7 @@ For facades and free-form surfaces:
   compare the ranking (§2).
 * Reducing a multi-objective run to one "best" option hides the trade-off: show the Pareto
   front and let the user choose (§3).
-* A run without a fixed random seed cannot be reproduced: set it, and record it with the
-  parameters.
+* A weighted sum of unnormalised metrics optimises the metric with the biggest numbers (§3).
 
 ## Resources
 
