@@ -131,8 +131,8 @@ def test_name_list_in_windows_encodings(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], encoding: str
 ) -> None:
     names = tmp_path / "names.txt"
-    # cp1252-only byte (Ã©) in a comment line, then a valid and an invalid name
-    names.write_text("# exportÃ©e\nPRJ1-ABC-ZZ-01-DR-A-0001\nbad name\n", encoding=encoding)
+    # cp1252-only character (é) in a comment line, then a valid and an invalid name
+    names.write_text("# exportée\nPRJ1-ABC-ZZ-01-DR-A-0001\nbad name\n", encoding=encoding)
     assert naming.main(["validate", "--file", str(names)]) == 1
     assert "1/2 names valid" in capsys.readouterr().out
     assert (
