@@ -41,12 +41,19 @@ needed for the fill (`--fill-factor`) and `balance` = cut bank - fill bank neede
 * `--boundary` is a CSV of `easting,northing` vertices (the contract, stage or payment
   limit). Without it the script uses the overlap of the two surfaces' extents, which is
   rarely the payment area.
+  The script reports the boundary polygon area beside the compared area: cells are kept
+  by their centre point, so the two differ by up to about a cell along the edge (more where
+  the surfaces do not cover the boundary). Use a smaller cell when the difference matters.
+* `--strip-depth 0.3` removes topsoil from the existing ground over the compared area,
+  reports it as `topsoil_strip`, and computes cut and fill from the stripped ground.
+  Other materials (unsuitable, rock) need their own surfaces: run the script per layer.
 * `--grid-csv` writes `easting,northing,dz` per cell for a cut/fill heatmap.
 * Pure Python: about a million cells take tens of seconds. Pick the cell so that
   area / cell² stays near that, or split by boundary.
 
 Mass haul is not scripted: take cut and fill per station interval from the civil
-software's section volumes (average end area) and accumulate them along the alignment. Compare the result with the civil software's TIN-to-TIN volume; a difference of
+software's section volumes (average end area) and accumulate them along the alignment.
+Compare the result with the civil software's TIN-to-TIN volume; a difference of
 more than a few percent means a surface or boundary problem.
 
 ## 4. Balance and haul

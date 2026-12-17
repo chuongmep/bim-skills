@@ -13,6 +13,13 @@ stage limit) given as a CSV of ``easting,northing`` vertices; ``--grid-csv`` wri
 sampled cell (easting, northing, dz) for a heatmap. Volumes are in the cube of the file's
 linear unit, read from the LandXML ``Units`` element and reported.
 
+``--strip-depth`` removes topsoil of that depth from the existing ground over the compared
+area: the strip volume is reported on its own (``topsoil_strip``), and cut and fill are
+computed from the stripped ground, so topsoil is not counted as cut and the fill includes
+replacing it. With a boundary, cells are kept or dropped by their centre point, so the
+compared area differs from the polygon area by up to about one cell along the edge; the
+script reports both areas and the difference in percent.
+
 The grid has (width / cell) x (height / cell) cells and runs in pure Python: about a
 million cells take tens of seconds. Use a coarser cell or a boundary for large sites.
 
@@ -136,7 +143,15 @@ def inside(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
     return result
 
 
-def volumes(eg: Tin, fg: Tin, cell: float, boundary=None, cells: list | None = None) -> dict:
+def polygon_area(poly: list[tuple[float, float]]) -> float:
+    return (
+        abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1], strict=True))) / 2
+    )
+
+
+def volumes(
+    eg: Tin, fg: Tin, cell: float, boundary=None, cells: list | None = None, strip: float = 0.0
+) -> dict:
     x0, y0 = max(eg.bbox[0], fg.bbox[0]), max(eg.bbox[1], fg.bbox[1])
     x1, y1 = min(eg.bbox[2], fg.bbox[2]), min(eg.bbox[3], fg.bbox[3])
     if boundary:
@@ -144,7 +159,7 @@ def volumes(eg: Tin, fg: Tin, cell: float, boundary=None, cells: list | None = N
         x1, y1 = min(x1, max(p[0] for p in boundary)), min(y1, max(p[1] for p in boundary))
     cut = fill = area = 0.0
     if x1 <= x0 or y1 <= y0:
-        return {"cut": 0.0, "fill": 0.0, "area": 0.0}
+        return {"cut": 0.0, "fill": 0.0, "area": 0.0, "strip": 0.0}
     nx, ny = max(1, round((x1 - x0) / cell)), max(1, round((y1 - y0) / cell))
     dx, dy = (x1 - x0) / nx, (y1 - y0) / ny
     for i in range(nx):
@@ -156,7 +171,7 @@ def volumes(eg: Tin, fg: Tin, cell: float, boundary=None, cells: list | None = N
             z_eg, z_fg = eg.z(x, y), fg.z(x, y)
             if z_eg is None or z_fg is None:
                 continue
-            dz = z_fg - z_eg
+            dz = z_fg - (z_eg - strip)
             if cells is not None:
                 cells.append((x, y, dz))
             d = dz * dx * dy
@@ -165,7 +180,7 @@ def volumes(eg: Tin, fg: Tin, cell: float, boundary=None, cells: list | None = N
                 fill += d
             else:
                 cut -= d
-    return {"cut": cut, "fill": fill, "area": area}
+    return {"cut": cut, "fill": fill, "area": area, "strip": strip * area}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -180,13 +195,16 @@ def main(argv: list[str] | None = None) -> int:
         "--fill-factor", type=float, default=1.0, help="bank volume per compacted fill (e.g. 1.1)"
     )
     parser.add_argument("--boundary", type=Path, help="CSV of easting,northing polygon vertices")
+    parser.add_argument(
+        "--strip-depth", type=float, default=0.0, help="topsoil strip depth in file units, reported apart"
+    )
     parser.add_argument("--grid-csv", type=Path, help="write easting,northing,dz per sampled cell")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    if args.cell <= 0:
-        print("error: --cell must be positive", file=sys.stderr)
+    if args.cell <= 0 or args.strip_depth < 0:
+        print("error: --cell must be positive and --strip-depth not negative", file=sys.stderr)
         return 2
     try:
         eg_name, eg, eg_unit = load_surface(args.existing, args.existing_surface)
@@ -202,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
     if not unit:
         print("warning: no Units element; volumes are in cubic file units", file=sys.stderr)
     cells: list | None = [] if args.grid_csv else None
-    v = volumes(eg, fg, args.cell, boundary, cells)
+    v = volumes(eg, fg, args.cell, boundary, cells, args.strip_depth)
     if args.grid_csv:
         with args.grid_csv.open("w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
@@ -215,6 +233,14 @@ def main(argv: list[str] | None = None) -> int:
         "cell": args.cell,
         "boundary": str(args.boundary) if args.boundary else None,
         "area": round(v["area"], 3),
+        "boundary_area": round(polygon_area(boundary), 3) if boundary else None,
+        "area_difference_percent": round(
+            100 * (v["area"] - polygon_area(boundary)) / polygon_area(boundary), 3
+        )
+        if boundary and polygon_area(boundary)
+        else None,
+        "strip_depth": args.strip_depth,
+        "topsoil_strip": round(v["strip"], 3),
         "cut_bank": round(v["cut"], 3),
         "fill_compacted": round(v["fill"], 3),
         "fill_minus_cut": round(v["fill"] - v["cut"], 3),
@@ -228,6 +254,13 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"{eg_name} -> {fg_name}, cell {args.cell}, compared area {result['area']} (unit: {unit or '?'})"
         )
+        if boundary:
+            print(
+                f"  boundary area {result['boundary_area']}, compared area differs by "
+                f"{result['area_difference_percent']} % (cells kept by centre point)"
+            )
+        if args.strip_depth:
+            print(f"  topsoil strip       {result['topsoil_strip']:>14,.3f}  (depth {args.strip_depth})")
         print(f"  cut (bank)          {result['cut_bank']:>14,.3f}")
         print(f"  fill (compacted)    {result['fill_compacted']:>14,.3f}")
         print(f"  cut (loose, haul)   {result['cut_loose']:>14,.3f}")
