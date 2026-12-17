@@ -555,3 +555,67 @@ def test_ids_writes_bcf(ids_validate, sample_ifc, tmp_path):
     assert ids_validate.main([str(IDS_TEMPLATE), str(sample_ifc), "--bcf", str(bcf)]) == 1
     assert zipfile.is_zipfile(bcf)
     assert any(n.endswith("markup.bcf") for n in zipfile.ZipFile(bcf).namelist())
+
+
+# --- model-health-check: H11-H13, IFC2X3 georeference, keys ------------------------
+
+
+def test_health_schema_validation_and_far_geometry(health, sample_ifc_copy):
+    import ifcopenshell
+
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    model.by_type("IfcWall")[0].GlobalId = "bad"
+    model.write(str(sample_ifc_copy))
+    checks = {c["id"]: c for c in health.run_checks(sample_ifc_copy, max_distance=5.0)["checks"]}
+    assert checks["H11"]["status"] == "fail"
+    assert (
+        "GlobalId" in checks["H11"]["findings"][0]["title"] or "Guid" in checks["H11"]["findings"][0]["title"]
+    )
+    assert checks["H12"]["status"] == "fail" and checks["H12"]["findings"][0]["elements"]
+    skipped = {c["id"]: c for c in health.run_checks(sample_ifc_copy, validate=False)["checks"]}
+    assert skipped["H11"]["status"] == "skipped" and skipped["H12"]["status"] == "pass"
+
+
+def test_health_representation_without_shape(health, sample_ifc_copy):
+    import ifcopenshell
+    import ifcopenshell.api
+
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    context = model.by_type("IfcGeometricRepresentationContext")[0]
+    rep = model.createIfcShapeRepresentation(
+        context, "Body", "PointCloud", [model.createIfcCartesianPoint((0.0, 0.0, 0.0))]
+    )
+    wall = ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcWall", name="EMPTY")
+    wall.Representation = model.createIfcProductDefinitionShape(None, None, [rep])
+    model.write(str(sample_ifc_copy))
+    h13 = next(c for c in health.run_checks(sample_ifc_copy, validate=False)["checks"] if c["id"] == "H13")
+    assert [f["elements"][0]["name"] for f in h13["findings"]] == ["EMPTY"]
+
+
+def test_health_ifc2x3_revit_georeference_psets(health, ifc2x3_model):
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    model = ifcopenshell.open(str(ifc2x3_model))
+    project = model.by_type("IfcProject")[0]
+    prop = model.createIfcPropertySingleValue("Eastings", None, model.createIfcLengthMeasure(500000.0), None)
+    pset = model.createIfcPropertySet(
+        ifcopenshell.guid.new(), Name="ePset_MapConversion", HasProperties=[prop]
+    )
+    model.createIfcRelDefinesByProperties(
+        ifcopenshell.guid.new(), RelatedObjects=[project], RelatingPropertyDefinition=pset
+    )
+    model.write(str(ifc2x3_model))
+    h02 = next(c for c in health.run_checks(ifc2x3_model, use_geometry=False)["checks"] if c["id"] == "H02")
+    assert h02["status"] == "pass"
+
+
+def test_health_issue_keys_are_stable(health, sample_ifc, tmp_path):
+    keys = []
+    for n in (1, 2):
+        out = tmp_path / f"h{n}.json"
+        health.main([str(sample_ifc), "--format", "issues", "-o", str(out)])
+        issues = read_issues(out)["issues"]
+        assert all(len(i["data"]["key"]) == 12 for i in issues)
+        keys.append([i["data"]["key"] for i in issues])
+    assert keys[0] == keys[1] and len(set(keys[0])) == len(keys[0])

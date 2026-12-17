@@ -1,6 +1,6 @@
 ---
 name: model-health-check
-description: Runs a structural health check on IFC models (BIM model audit) - units, georeferencing, duplicate GlobalIds, elements outside the spatial structure, duplicated/overlapping elements, missing geometry, untyped elements, IfcBuildingElementProxy usage, unnamed elements and empty storeys - and outputs a table, JSON or bim-skills issues JSON. Use when the user asks to audit, health-check, sanity-check or "QA" an .ifc file, before model submission or federation, or when a model behaves oddly in a viewer or coordination tool. Not for native Revit .rvt model health (revit-model-health), clash runs (clash-detection) or property requirements (ids-validation, parameter-completeness).
+description: Runs a structural health check on IFC models (BIM model audit) - schema validity, units, georeferencing, duplicate GlobalIds, elements outside the spatial structure, duplicated/overlapping elements, missing geometry, untyped elements, IfcBuildingElementProxy usage, unnamed elements, empty storeys, geometry far from the origin and shapes that fail to triangulate - and outputs a table, JSON or bim-skills issues JSON. Use when the user asks to audit, health-check, sanity-check or "QA" an .ifc file, before model submission or federation, or when a model behaves oddly in a viewer or coordination tool. Not for native Revit .rvt model health (revit-model-health), clash runs (clash-detection) or property requirements (ids-validation, parameter-completeness).
 ---
 
 # Model health check
@@ -17,11 +17,14 @@ From this skill folder:
 uv run scripts/model_health.py model.ifc                         # readable table
 uv run scripts/model_health.py model.ifc --format issues -o health-issues.json
 uv run scripts/model_health.py model.ifc --format json -o health.json
-uv run scripts/model_health.py model.ifc --no-geometry           # large models: skip H05
+uv run scripts/model_health.py model.ifc --no-geometry           # large models: skip H05, H12, H13
+uv run scripts/model_health.py model.ifc --no-validate           # skip schema validation (H11)
 uv run scripts/model_health.py model.ifc --tolerance 0.005       # duplicate tolerance in m
 ```
 
-Exit code `0` = only info findings, `1` = findings, `2` = cannot read the input.
+Exit code `0` = only info findings, `1` = findings, `2` = cannot read the input. Every
+issue has a stable `data.key` (check id + element GlobalIds), so BCF topics and tracker
+rows follow the finding across runs.
 `--format issues` produces `bim-skills/issues@1`, which `qaqc-report` merges into the
 final report and the `bcf-workflow` skill can turn into BCF topics.
 
@@ -39,6 +42,9 @@ final report and the `bcf-workflow` skill can turn into BCF topics.
 | H08 | No IfcBuildingElementProxy | minor | unmapped categories in the export setup |
 | H09 | Physical elements have a Name | minor | exporter mapping |
 | H10 | Storeys are not empty | info | unused levels exported as storeys |
+| H11 | File valid against the schema (`ifcopenshell.validate`, first 50 errors) | major | exporter bug, hand or script edits |
+| H12 | No geometry further than `--max-distance` (10 km) from 0,0,0 | minor | map coordinates in placements instead of georeferencing |
+| H13 | A representation produces a shape | minor | broken BRep, unsupported geometry, silently dropped by viewers |
 
 Rationale, false positives and fixes per check: [references/check-catalogue.md](references/check-catalogue.md).
 
@@ -59,12 +65,16 @@ Rationale, false positives and fixes per check: [references/check-catalogue.md](
   and GlobalIds before calling them duplicates. H05 is the duplicate check for one
   model; `clash-detection --mode duplicates` is for federations (a link loaded twice).
   Both write category `geometry`; pass only one of them per model to `qaqc-report`.
+  Their tolerances differ on purpose: H05 uses 10 mm to catch copies nudged by a few
+  millimetres in one model, the federation check 1 mm because a double-loaded link is
+  an exact copy. Set `--tolerance 0.001` here if you need the two to agree.
 - H07 is noise for some deliverables (e.g. survey models). Say so instead of
   inflating the issue list; drop the finding from the report if the BEP does not
   require types.
 - H04 follows aggregates, nests and door/window fills, so stair flights and windows
   are not reported when their host is contained.
-- Geometry (H05) is the slow part. On models over ~200 MB start with `--no-geometry`.
+- Geometry (H05, H12, H13) is the slow part. On models over ~200 MB start with
+  `--no-geometry`; H11 also reads every entity (`--no-validate` to skip it).
 
 ## Going further
 
