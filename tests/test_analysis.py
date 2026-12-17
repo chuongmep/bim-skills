@@ -291,3 +291,213 @@ def test_gbxml_check(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
     bad = tmp_path / "bad.xml"
     bad.write_text("<gbXML", encoding="utf-8")
     assert gbxml.main([str(bad)]) == 2
+
+
+# --- review 2 fixes -------------------------------------------------------------------
+
+grid = load_script("plugins/analysis/skills/daylight-solar/scripts/grid_passing.py")
+structural = load_script("plugins/analysis/skills/structural-analysis-exchange/scripts/structural_counts.py")
+
+
+def test_grid_passing_polygons_and_targets(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    rooms = tmp_path / "rooms.csv"
+    rooms.write_text("space,x,y\nA,0,0\nA,2,0\nA,2,2\nA,0,2\nB,2,0\nB,4,0\nB,4,2\nB,2,2\n", encoding="utf-8")
+    pts = ["x,y,value"]
+    # room A: 4 points, 3 at or above 50; room B: 4 points, 1 above 50
+    for (x, y), v in zip([(0.5, 0.5), (1.5, 0.5), (0.5, 1.5), (1.5, 1.5)], [50, 80, 60, 10], strict=True):
+        pts.append(f"{x},{y},{v}")
+    for (x, y), v in zip([(2.5, 0.5), (3.5, 0.5), (2.5, 1.5), (3.5, 1.5)], [70, 0, 0, 0], strict=True):
+        pts.append(f"{x},{y},{v}")
+    sda = tmp_path / "sda.csv"
+    sda.write_text("\n".join(pts) + "\n", encoding="utf-8")
+    args = [str(sda), "--spaces", str(rooms), "--threshold", "50", "--min-percent", "55", "--cell-area", "1"]
+    assert grid.main([*args, "--format", "json"]) == 1
+    r = {s["space"]: s for s in json.loads(capsys.readouterr().out)["spaces"]}
+    assert r["A"]["percent"] == 75.0 and r["A"]["pass"] is True and r["A"]["area_meeting_m2"] == 3
+    assert r["B"]["percent"] == 25.0 and r["B"]["pass"] is False
+    # ASE style: a point counts when above the threshold, pass when at most 30 %
+    assert (
+        grid.main(
+            [str(sda), "--spaces", str(rooms), "--threshold", "60", "--compare", "gt", "--max-percent", "30"]
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "A: 25.0 %" in out and "B: 25.0 %" in out
+
+
+def test_grid_passing_space_column_outside_and_errors(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    g = tmp_path / "g.csv"
+    g.write_text("x,y,value,space\n0,0,400,R1\n1,0,100,R1\n5,5,900,\n", encoding="utf-8")
+    assert grid.main([str(g), "--threshold", "300"]) == 1  # one point in no space
+    assert "1 grid point(s) fall in no space" in capsys.readouterr().err
+    assert grid.main([str(g), "--threshold", "300", "--space", "room"]) == 2
+    bad = tmp_path / "bad.csv"
+    bad.write_text("x,y,value,space\n0,0,abc,R1\n", encoding="utf-8")
+    assert grid.main([str(bad), "--threshold", "1"]) == 2
+    assert "line 2" in capsys.readouterr().err
+
+
+def _carbon_bq_model(path: Path) -> Path:
+    """IFC2X3-style BaseQuantities with a quantity-level unit, a constituent set and a pump."""
+    api = ifcopenshell.api
+    m = ifcopenshell.file(schema="IFC4")
+    api.root.create_entity(m, ifc_class="IfcProject", name="P")
+    api.unit.assign_unit(m, length={"is_metric": True, "raw": "MILLIMETERS"})
+    concrete = api.material.add_material(m, name="Concrete")
+    paint = api.material.add_material(m, name="Paint")
+    cset = api.material.add_material_set(m, name="Coated", set_type="IfcMaterialConstituentSet")
+    for mat, frac in ((concrete, 0.9), (paint, 0.1)):
+        c = api.material.add_constituent(m, constituent_set=cset, material=mat)
+        c.Fraction = frac
+    wall = api.root.create_entity(m, ifc_class="IfcWall", name="W-1")
+    api.material.assign_material(m, products=[wall], type="IfcMaterialConstituentSet", material=cset)
+    q = api.pset.add_qto(m, product=wall, name="BaseQuantities")
+    m3 = m.createIfcSIUnit(None, "VOLUMEUNIT", None, "CUBIC_METRE")
+    m2 = m.createIfcSIUnit(None, "AREAUNIT", None, "SQUARE_METRE")
+    q.Quantities = [
+        m.createIfcQuantityVolume("NetVolume", None, m3, 2.0),
+        m.createIfcQuantityArea("NetSideArea", None, m2, 10.0),
+    ]
+    api.root.create_entity(m, ifc_class="IfcPump", name="P-1")  # no material
+    m.write(str(path))
+    return path
+
+
+def test_carbon_base_quantities_units_modules_and_scope(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = _carbon_bq_model(tmp_path / "bq.ifc")
+    factors = tmp_path / "f.csv"
+    factors.write_text(
+        "material,unit,factor,density,source,module,biogenic\n"
+        "Concrete,m3,300,,EPD,A1-A3,\nConcrete,m3,10,,est,A4,\nPaint,m2,2,,EPD,A1-A3,-1\n",
+        encoding="utf-8",
+    )
+    assert carbon.main([str(path), str(factors), "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    # 2 m3 x 0.9 = 1.8 m3 concrete (quantity Unit m3 wins over the mm project);
+    # paint m2 factor on 10 % of the 10 m2 area
+    assert r["by_module"] == {"A1-A3": pytest.approx(540 + 2.0), "A4": pytest.approx(18.0)}
+    assert r["biogenic_kgCO2e"] == pytest.approx(-1.0)
+    assert r["total_kgCO2e"] == pytest.approx(560.0)
+    assert r["findings"] == [] and r["not_assessed"][0]["detail"] == ["IfcPump P-1"]
+    assert carbon.main([str(path), str(factors), "--strict"]) == 1
+    capsys.readouterr()
+    assert carbon.main([str(path), str(factors), "--class", "IfcBeam"]) == 1
+    assert "no element matches" in capsys.readouterr().err
+    assert carbon.main([str(path), str(factors), "--class", "IfcNothing"]) == 2
+    factors.write_text("material,unit,factor,module\nConcrete,m3,1,A1\nConcrete,m3,2,A1\n", encoding="utf-8")
+    assert carbon.main([str(path), str(factors)]) == 2
+
+
+def test_gbxml_doors_dangling_zero_and_polygon(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    xml = """<?xml version="1.0"?>
+<gbXML xmlns="http://www.gbxml.org/schema" lengthUnit="Meters" areaUnit="SquareMeters">
+ <Campus id="c"><Building id="b"><Space id="sp1"/></Building>
+ <Surface id="s1" surfaceType="ExteriorWall"><AdjacentSpaceId spaceIdRef="sp1"/>
+  <RectangularGeometry><Azimuth>180</Azimuth><Width>10</Width><Height>3</Height></RectangularGeometry>
+  <Opening id="w" openingType="FixedWindow">
+   <RectangularGeometry><Width>3</Width><Height>2</Height></RectangularGeometry></Opening>
+  <Opening id="d" openingType="NonSlidingDoor">
+   <RectangularGeometry><Width>1</Width><Height>2.1</Height></RectangularGeometry></Opening>
+ </Surface>
+ <Surface id="s2" surfaceType="ExteriorWall"><AdjacentSpaceId spaceIdRef="spX"/>
+  <PlanarGeometry><PolyLoop>
+   <CartesianPoint><Coordinate>0</Coordinate><Coordinate>0</Coordinate><Coordinate>0</Coordinate></CartesianPoint>
+   <CartesianPoint><Coordinate>4</Coordinate><Coordinate>0</Coordinate><Coordinate>0</Coordinate></CartesianPoint>
+   <CartesianPoint><Coordinate>4</Coordinate><Coordinate>0</Coordinate><Coordinate>3</Coordinate></CartesianPoint>
+   <CartesianPoint><Coordinate>0</Coordinate><Coordinate>0</Coordinate><Coordinate>3</Coordinate></CartesianPoint>
+  </PolyLoop></PlanarGeometry>
+ </Surface>
+ <Surface id="s3" surfaceType="Shade"><AdjacentSpaceId spaceIdRef="sp1"/>
+  <RectangularGeometry><Width>0</Width><Height>2</Height></RectangularGeometry></Surface>
+ </Campus>
+</gbXML>
+"""
+    path = tmp_path / "t.xml"
+    path.write_text(xml, encoding="utf-8")
+    assert gbxml.main([str(path), "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    assert r["wwr"]["S"]["wwr"] == pytest.approx(0.2)  # 6 / 30, the door is not glazing
+    assert r["wwr"]["S"]["door_m2"] == pytest.approx(2.1)
+    assert r["wwr"]["?"]["wall_m2"] == pytest.approx(12.0)  # from the polygon
+    rules = {f["rule"]: f["detail"] for f in r["findings"]}
+    assert rules == {"dangling-space-ref": ["s2 -> spX"], "shade-with-space": ["s3"], "zero-area": ["s3"]}
+
+
+def test_voltage_drop_batch_resistance_per_row(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    rows = tmp_path / "c.csv"
+    rows.write_text(
+        "id,current,length,size,r_ohm_km\nA,32,50,6,3.08\nB,32,50,25,0.727\nC,32,50,25,\n", encoding="utf-8"
+    )
+    assert vdrop.main(["--batch", str(rows), "--format", "json"]) == 0
+    a, b, c = json.loads(capsys.readouterr().out)
+    expected_a = math.sqrt(3) * 32 * 50 * (3.08e-3 * 0.85 + 0.08e-3 * math.sqrt(1 - 0.85**2))
+    assert a["drop_v"] == pytest.approx(expected_a, abs=0.01)
+    assert b["drop_v"] < a["drop_v"] / 3
+    assert c["drop_v"] == pytest.approx(
+        vdrop.drop(32, 50, vdrop.resistance_ohm_m(25, "cu", "pvc"), 0.08e-3, 0.85, 3, 400)[0], abs=0.01
+    )
+    assert vdrop.main(["--batch", str(rows), "--r-ohm-km", "3.08"]) == 2
+    assert "r_ohm_km column" in capsys.readouterr().err
+    assert vdrop.main(["--current", "10", "--length", "10", "--r-ohm-km", "3"]) == 2
+
+
+def test_voltage_drop_annex_g_resistivity(capsys: pytest.CaptureFixture[str]) -> None:
+    base = [
+        "--current",
+        "63",
+        "--length",
+        "85",
+        "--size",
+        "16",
+        "--x-mohm-m",
+        "0",
+        "--pf",
+        "1",
+        "--format",
+        "json",
+    ]
+    vdrop.main(base)
+    temp = json.loads(capsys.readouterr().out)[0]["drop_v"]
+    vdrop.main([*base, "--rho", "iec-annex-g"])
+    annex = json.loads(capsys.readouterr().out)[0]["drop_v"]
+    assert annex == pytest.approx(math.sqrt(3) * 63 * 85 * 0.0225 / 16, abs=0.01)
+    assert annex / temp == pytest.approx(0.0225 / (0.017241 * (1 + 0.00393 * 50)), rel=1e-3)
+
+
+def _structural_model(path: Path, members: int) -> Path:
+    api = ifcopenshell.api
+    m = ifcopenshell.file(schema="IFC4")
+    api.root.create_entity(m, ifc_class="IfcProject", name="P")
+    api.root.create_entity(m, ifc_class="IfcStructuralAnalysisModel", name="AM")
+    for i in range(members):
+        api.root.create_entity(m, ifc_class="IfcStructuralCurveMember", name=f"B{i}")
+    api.root.create_entity(m, ifc_class="IfcStructuralPointConnection", name="S1")
+    lc = api.root.create_entity(m, ifc_class="IfcStructuralLoadCase", name="Dead")
+    lc.PredefinedType = "LOAD_CASE"
+    m.write(str(path))
+    return path
+
+
+def test_structural_counts_and_compare(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], sample_ifc: Path
+) -> None:
+    a = _structural_model(tmp_path / "a.ifc", 3)
+    b = _structural_model(tmp_path / "b.ifc", 2)
+    assert structural.main([str(a), "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["counts"]["IfcStructuralCurveMember"] == 3
+    assert r["counts"]["IfcStructuralLoadGroup.LOAD_CASE"] == 1
+    assert structural.main([str(a), str(a)]) == 0
+    capsys.readouterr()
+    assert structural.main([str(a), str(b), "--format", "json"]) == 1
+    d = json.loads(capsys.readouterr().out)
+    assert d["changed"] == {"IfcStructuralCurveMember": {"before": 3, "after": 2}}
+    assert d["members_only_before"] == ["B2"]
+    assert structural.main([str(sample_ifc)]) == 1
+    assert "no structural analysis entities" in capsys.readouterr().err
+    assert structural.main([str(tmp_path / "none.ifc")]) == 2
