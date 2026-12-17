@@ -162,18 +162,26 @@ def estimated_overflow(shape) -> bool:
 def check_deck(path: Path, template: Path | None) -> list[dict]:
     with tempfile.TemporaryDirectory() as tmp:
         prs, readable = open_presentation(path, tmp)
-        fonts = set(theme(readable).get("fonts", {}).values())
+        deck_fonts = theme(readable).get("fonts", {})
+        fonts = set(deck_fonts.values())
         layouts = None
         sample_titles: set[str] = set()
+        findings: list[dict] = []
         if template is not None:
             tpl, tpl_readable = open_presentation(template, tmp)
             layouts = {layout.name for master in tpl.slide_masters for layout in master.slide_layouts}
-            fonts |= set(theme(tpl_readable).get("fonts", {}).values())
+            # With a template only its theme fonts count: a deck whose theme was swapped
+            # must not pass because its own theme lists the new fonts.
+            fonts = set(theme(tpl_readable).get("fonts", {}).values())
+            for role, name in deck_fonts.items():
+                if fonts and name not in fonts:
+                    findings.append(
+                        {"rule": "theme-font-not-in-template", "slide": None, "detail": f"{role}: {name}"}
+                    )
             for slide in tpl.slides:
                 title = slide.shapes.title
                 if title is not None and title.has_text_frame and title.text_frame.text.strip():
                     sample_titles.add(title.text_frame.text.strip())
-        findings: list[dict] = []
 
         def add(rule: str, number: int, detail: str) -> None:
             findings.append({"rule": rule, "slide": number, "detail": detail})
@@ -224,7 +232,8 @@ def main_check(argv: list[str]) -> int:
         print(json.dumps({"file": str(args.deck), "findings": findings}, indent=2, ensure_ascii=False))
     else:
         for f in findings:
-            print(f"  [{f['rule']}] slide {f['slide']}: {f['detail']}")
+            where = f"slide {f['slide']}" if f["slide"] is not None else "theme"
+            print(f"  [{f['rule']}] {where}: {f['detail']}")
         print(f"{len(findings)} finding(s) in {args.deck}")
     return 1 if findings else 0
 

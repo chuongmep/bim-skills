@@ -76,7 +76,8 @@ Content rules:
 ## Step 4: check and hand over
 
 1. Run the check (exit 1 = findings): layouts not in the template, empty placeholders,
-   fonts outside the theme, sample slides left over, and text that probably overflows
+   fonts outside the theme (with `--template`, the template's theme, and a deck theme
+   whose fonts differ from it), sample slides left over, and text that probably overflows
    (a rough estimate, so confirm it on the rendered slide).
 
    ```bash
