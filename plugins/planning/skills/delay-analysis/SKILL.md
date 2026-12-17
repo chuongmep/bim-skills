@@ -30,7 +30,7 @@ and, if disputed, a tribunal. Say so in every output.
 | Instructions, RFIs and responses, drawing issue registers | When information was late or changed |
 | Correspondence, notices, meeting minutes | When events were raised and by whom |
 | Photos (dated), weather records, inspection and test records | Independent evidence of status |
-| Delay event register | One line per event; copy [templates/delay-event-register.csv](templates/delay-event-register.csv) |
+| Delay event register | One line per event; copy [assets/delay-event-register.csv](assets/delay-event-register.csv) |
 
 Start the register on day one; records made at the time weigh far more than ones built later.
 

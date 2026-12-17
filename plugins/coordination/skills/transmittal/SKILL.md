@@ -23,7 +23,7 @@ revision. It is the evidence when someone later says "we never received that".
 | Acknowledgement | Requested by date |
 
 Document numbers follow the project naming standard (`naming-convention`); do not
-invent fields on the transmittal. Start from [templates/transmittal.md](templates/transmittal.md).
+invent fields on the transmittal. Start from [assets/transmittal.md](assets/transmittal.md).
 
 ## 2. Document register
 
@@ -34,7 +34,7 @@ One register per project (or per package), updated with every issue:
 
 Columns per issue (date across, revision in the cell) show the history at a glance.
 Build it with `spreadsheet-builder` or export from the CDE. The minimal CSV form the
-check script reads is [templates/document-register.csv](templates/document-register.csv)
+check script reads is [assets/document-register.csv](assets/document-register.csv)
 (`document_number`, `revision`, optional `format` such as `pdf;dwg`).
 
 ## 3. Issue checks before sending

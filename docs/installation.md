@@ -1,7 +1,7 @@
 # Installation
 
 Every skill is a self-contained folder (`SKILL.md` plus optional `scripts/`,
-`references/`, `templates/`) in the open [Agent Skills](https://agentskills.io) format,
+`references/`, `assets/`) in the open [Agent Skills](https://agentskills.io) format,
 so the same folders work in Claude, Codex, Gemini CLI, GitHub Copilot, Cursor and
 OpenCode. Only the folder each tool reads differs.
 

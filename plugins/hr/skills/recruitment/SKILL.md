@@ -62,7 +62,7 @@ interview, not rejected for how they were written.
   questions, each mapped to one competency. Probe for situation, action, result.
 * Panel of 2-3 with assigned competencies; include someone outside the team where possible.
 * Each interviewer scores alone before discussion, then the panel calibrates. Record
-  scores in [templates/interview-scorecard.csv](templates/interview-scorecard.csv), one
+  scores in [assets/interview-scorecard.csv](assets/interview-scorecard.csv), one
   row per competency and question, with the evidence heard.
 
 | Score | Meaning |

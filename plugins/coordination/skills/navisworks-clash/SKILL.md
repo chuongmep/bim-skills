@@ -74,7 +74,7 @@ elements in other tools.
 by name (`exchange > batchtest > clashtests > clashtest > clashresults > clashresult`,
 `clashgroup`, `clashpoint/pos3f`, `clashobjects/clashobject` with `objectattribute`,
 `pathlink/node` and `smarttags/smarttag`) and tolerates missing elements.
-`templates/sample-clash-report.xml` is a **synthetic** example of that structure, not a
+`assets/sample-clash-report.xml` is a **synthetic** example of that structure, not a
 real export. If a real report converts with empty fields, compare its tags with the
 sample and adjust `parse_object()`.
 

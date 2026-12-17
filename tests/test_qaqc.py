@@ -9,9 +9,9 @@ import pytest
 from conftest import ROOT, load_script
 
 SKILLS = "plugins/coordination/skills"
-IDS_TEMPLATE = ROOT / SKILLS / "ids-validation/templates/sample-requirements.ids"
-NAMING_RULES = ROOT / SKILLS / "naming-convention-check/templates/naming-rules.json"
-REQUIREMENTS = ROOT / SKILLS / "parameter-completeness/templates/requirements.json"
+IDS_TEMPLATE = ROOT / SKILLS / "ids-validation/assets/sample-requirements.ids"
+NAMING_RULES = ROOT / SKILLS / "naming-convention-check/assets/naming-rules.json"
+REQUIREMENTS = ROOT / SKILLS / "parameter-completeness/assets/requirements.json"
 
 
 @pytest.fixture(scope="module")

@@ -22,8 +22,8 @@ An answer that changes scope, cost or time is a change, whatever the RFI says.
 
 ## 2. Structure
 
-Start from [templates/rfi.md](templates/rfi.md); log it in
-[templates/rfi-log.csv](templates/rfi-log.csv).
+Start from [assets/rfi.md](assets/rfi.md); log it in
+[assets/rfi-log.csv](assets/rfi-log.csv).
 
 | Field | Content |
 |---|---|

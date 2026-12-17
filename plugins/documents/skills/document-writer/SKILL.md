@@ -9,7 +9,7 @@ description: Plans, writes and checks Word documents (.docx) on an organisation'
 
 If the document goes to a client, a team or a management system, it must use that
 organisation's template. **Ask in one message** (full list in
-[templates/document-intake.md](templates/document-intake.md)):
+[assets/document-intake.md](assets/document-intake.md)):
 
 1. The Word template (`.dotx`/`.docx`), or a recent approved document of the same kind.
 2. Document control: number or file name, revision, status, author, reviewer, approver,

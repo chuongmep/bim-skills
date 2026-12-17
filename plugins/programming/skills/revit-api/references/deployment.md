@@ -39,7 +39,7 @@ WiX command-line tool (if needed): `dotnet tool install --global wix`.
 
 ## Inno Setup
 
-Template: [templates/RevitAddin.iss](../templates/RevitAddin.iss). It installs per user
+Template: [assets/RevitAddin.iss](../assets/RevitAddin.iss). It installs per user
 (no admin rights), copies each Revit version's build only when that Revit is installed,
 and uses Pascal Script to stop when `Revit.exe` is running (checked through WMI
 `Win32_Process`), so locked add-in files are never half-replaced.

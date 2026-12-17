@@ -44,7 +44,7 @@ asset tag) are the keys that join all other data.
 
 Score each platform against the use cases with weights agreed with the owner before
 the demos (scores 1-5, weighted sum; a "must" that fails rules the platform out). The
-matrix below is in [templates/platform-scoring.csv](templates/platform-scoring.csv), with
+matrix below is in [assets/platform-scoring.csv](assets/platform-scoring.csv), with
 a score column per platform:
 
 | Criterion | Weight (example) | What to check |

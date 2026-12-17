@@ -10,7 +10,7 @@ Vendor programmes, licence models and reporting tools change often: **check the 
 ## 1. Inventory
 
 One register (spreadsheet or SAM tool), one row per contract line. Copy
-[templates/licence-register.csv](templates/licence-register.csv):
+[assets/licence-register.csv](assets/licence-register.csv):
 
 | Field | Example content |
 |---|---|

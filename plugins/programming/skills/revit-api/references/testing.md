@@ -67,12 +67,12 @@ The package is compiled per Revit version; reference it with the version propert
   context; the inherited `Application` property gives the Revit `Application`.
 * `RevitApiUiTest`: also exposes `UiApplication` for UI-level tests (opening and activating documents).
 
-See [templates/WallTests.cs](../templates/WallTests.cs) for a complete example: create a
+See [assets/WallTests.cs](../assets/WallTests.cs) for a complete example: create a
 fresh document per test in `[Before(Test)]`, seed it in a transaction, assert, close it
 without saving in `[After(Test)]`.
 
 **Configure Revit** with assembly attributes from `Nice3point.Revit.Injector.Attributes`
-([templates/TestsConfiguration.cs](../templates/TestsConfiguration.cs)):
+([assets/TestsConfiguration.cs](../assets/TestsConfiguration.cs)):
 
 | Attribute | Default | Use |
 |---|---|---|

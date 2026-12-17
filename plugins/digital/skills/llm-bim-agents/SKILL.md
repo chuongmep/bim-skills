@@ -61,7 +61,7 @@ save tested code as a named tool once it proves useful.
 
 Build 20-50 questions with known answers on a fixed test model (counts, schedules,
 parameter values, a few edits with expected results, a few questions that cannot be
-answered). Start from [templates/eval-set.csv](templates/eval-set.csv): columns `id,
+answered). Start from [assets/eval-set.csv](assets/eval-set.csv): columns `id,
 question, model_file, expected_answer, answer_type (count, value, edit, unanswerable),
 tolerance`; its sample rows run on the repository's `examples/sample-model.ifc`. Run
 after each change to prompts, tools or model version; record pass rate,

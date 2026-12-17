@@ -31,7 +31,7 @@ model, use the `ids-validation` skill in the coordination plugin.
 
 ## JSON spec format
 
-See [templates/ids-spec.json](templates/ids-spec.json) for a full example.
+See [assets/ids-spec.json](assets/ids-spec.json) for a full example.
 
 ```json
 {

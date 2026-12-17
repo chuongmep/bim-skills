@@ -23,7 +23,7 @@ anything taken from memory or an older version as *Unverified*.
 ## 2. Credit tracker
 
 One table for the project, kept in the CDE (starter CSV:
-[templates/credit-tracker.csv](templates/credit-tracker.csv)):
+[assets/credit-tracker.csv](assets/credit-tracker.csv)):
 
 | Credit | Points targeted | Status | Owner | Evidence | Source of data | Due |
 |---|---|---|---|---|---|---|

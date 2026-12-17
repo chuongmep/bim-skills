@@ -16,7 +16,7 @@ IDS file, use `ids-validation` instead - IDS is the formal, exchangeable equival
 From this skill folder:
 
 ```bash
-uv run scripts/check_completeness.py model.ifc --requirements templates/requirements.json
+uv run scripts/check_completeness.py model.ifc --requirements assets/requirements.json
 uv run scripts/check_completeness.py model.ifc --requirements req.json --format json -o completeness.json
 uv run scripts/check_completeness.py model.ifc --requirements req.json --format issues -o completeness-issues.json
 uv run scripts/check_completeness.py model.ifc --requirements req.json --min-percent 95   # gate
@@ -29,7 +29,7 @@ checks fails even with `--min-percent`, so a typo cannot pass a QA gate.
 
 ## Requirements file
 
-Start from [templates/requirements.json](templates/requirements.json):
+Start from [assets/requirements.json](assets/requirements.json):
 
 ```json
 {

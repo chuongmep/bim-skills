@@ -14,7 +14,7 @@ and a tracker that carries actions to the next meeting.
 1. Run the clash matrix on the latest shared models (`clash-detection`, or Navisworks).
 2. Triage (`clash-triage`) and keep only groups that need a decision. Internal clashes
    go straight to the owning team; they do not need meeting time.
-3. Update the tracker (copy `templates/clash-tracker.csv` once, delete the example row):
+3. Update the tracker (copy `assets/clash-tracker.csv` once, delete the example row):
 
    ```bash
    uv run scripts/update_tracker.py clash-tracker.csv triaged.json --in-place
@@ -29,7 +29,7 @@ and a tracker that carries actions to the next meeting.
    `clash-tracker-history.csv` (`--no-history` to skip).
    `clash-triage` gives every issue a key; a group's key follows its anchor element, so
    use `--group-by none` when you want exactly one row per clash.
-4. Fill `templates/agenda.md`: one line per decision needed, owner, time box.
+4. Fill `assets/agenda.md`: one line per decision needed, owner, time box.
 5. Send the agenda, the tracker and the viewpoints/BCF at least one working day before.
 
 ## During
@@ -43,13 +43,13 @@ and a tracker that carries actions to the next meeting.
 
 ## After
 
-1. Write minutes from `templates/minutes.md` the same day. Decisions and actions only,
+1. Write minutes from `assets/minutes.md` the same day. Decisions and actions only,
    no transcript.
 2. Update the tracker statuses and due dates; publish the BCF/issue updates in the CDE.
 3. Report progress: counts by status and by responsible discipline, trend since last
    meeting (opened, closed, overdue).
 
-## Tracker columns (`templates/clash-tracker.csv`)
+## Tracker columns (`assets/clash-tracker.csv`)
 
 | Column | Content |
 |---|---|

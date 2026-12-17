@@ -13,7 +13,7 @@ rules file and checks a model against it.
 From this skill folder:
 
 ```bash
-uv run scripts/check_names.py model.ifc --rules templates/naming-rules.json
+uv run scripts/check_names.py model.ifc --rules assets/naming-rules.json
 uv run scripts/check_names.py model.ifc --rules rules.json --report-unmatched
 uv run scripts/check_names.py model.ifc --rules rules.json --format issues -o naming-issues.json
 ```
@@ -25,7 +25,7 @@ kind, rule class and GlobalId; for duplicates the shared name).
 
 ## Rules file
 
-Start from [templates/naming-rules.json](templates/naming-rules.json).
+Start from [assets/naming-rules.json](assets/naming-rules.json).
 
 ```json
 {

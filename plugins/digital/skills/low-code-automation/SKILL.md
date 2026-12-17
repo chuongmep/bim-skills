@@ -55,7 +55,7 @@ supports.
 
 Each flow has a named owner and a deputy, plus one page: purpose, trigger, systems
 touched, account used, data accessed, failure behaviour, how to turn it off. Keep one row
-per flow in [templates/flow-register.csv](templates/flow-register.csv). Review yearly;
+per flow in [assets/flow-register.csv](assets/flow-register.csv). Review yearly;
 retire flows nobody owns.
 
 ## Governance

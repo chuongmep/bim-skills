@@ -9,7 +9,7 @@ description: Plans and builds PowerPoint presentations (.pptx) on an organisatio
 
 If the deck is for an organisation, a client or a tender, it must look like that
 organisation's decks. **Ask in one message** (full list in
-[templates/brand-intake.md](templates/brand-intake.md)):
+[assets/brand-intake.md](assets/brand-intake.md)):
 
 1. The PowerPoint template (`.potx`/`.pptx`), or a recent approved deck.
 2. The brand guide, if the template does not cover it: colours, fonts, logo rules,

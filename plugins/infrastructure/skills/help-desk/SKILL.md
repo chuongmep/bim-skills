@@ -73,7 +73,7 @@ Escalate with notes, steps tried and logs; the ticket owner stays the single con
 
 ## 7. Knowledge base
 
-One article per issue, from [templates/kb-article.md](templates/kb-article.md): symptom (in the user's words), cause, fix steps, who may do it, last reviewed date. Write an article when a fix is used a second time; link articles from resolved tickets; review stale articles quarterly.
+One article per issue, from [assets/kb-article.md](assets/kb-article.md): symptom (in the user's words), cause, fix steps, who may do it, last reviewed date. Write an article when a fix is used a second time; link articles from resolved tickets; review stale articles quarterly.
 
 ## 8. Incident vs problem
 

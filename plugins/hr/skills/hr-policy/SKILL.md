@@ -83,4 +83,4 @@ Format and version the document with `document-writer`.
 
 Keep letters factual and neutral, signed by an authorised person, and filed in the
 personnel record. A warning letter to copy and fill in:
-[templates/warning-letter.md](templates/warning-letter.md). Use `email-writer` for the covering message.
+[assets/warning-letter.md](assets/warning-letter.md). Use `email-writer` for the covering message.

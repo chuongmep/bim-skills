@@ -74,7 +74,7 @@ can be lost.
   providers) may not work headless.
 * Pattern: open document, `doc.recompute()`, then call the IFC exporter on the Site
   object. A ready script written for FreeCAD 1.0 (`importers.exportIFC`; untested on 1.1,
-  released March 2026) is in [templates/export_ifc.py](templates/export_ifc.py): copy it
+  released March 2026) is in [assets/export_ifc.py](assets/export_ifc.py): copy it
   and run `FC_IN=house.FCStd FC_OUT=house.ifc freecadcmd export_ifc.py` (Windows forms
   are in the file). Older releases used the
   module `exportIFC`.

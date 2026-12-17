@@ -24,10 +24,10 @@ OIR  organizational information requirements   (why the organization needs infor
   lead appointed party to each of its appointed parties). It combines the relevant AIR
   and PIR with the commercial, management and technical rules for that appointment.
 
-Templates: [templates/oir-template.md](templates/oir-template.md),
-[templates/air-template.md](templates/air-template.md),
-[templates/pir-template.md](templates/pir-template.md),
-[templates/eir-template.md](templates/eir-template.md).
+Templates: [assets/oir-template.md](assets/oir-template.md),
+[assets/air-template.md](assets/air-template.md),
+[assets/pir-template.md](assets/pir-template.md),
+[assets/eir-template.md](assets/eir-template.md).
 
 ## Workflow: writing requirements
 

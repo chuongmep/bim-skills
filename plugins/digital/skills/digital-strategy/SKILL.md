@@ -66,7 +66,7 @@ competency levels and assessment are built with `training-program`.
 * KPIs: leading (training completion, projects on standard, adoption of tools) and
   lagging (rework hours, RFIs from coordination errors, delivery on time, margin).
   Set baseline and target; report quarterly, for example in `powerbi-bim`. Keep them in
-  [templates/kpi-register.csv](templates/kpi-register.csv) (goal, leading or lagging,
+  [assets/kpi-register.csv](assets/kpi-register.csv) (goal, leading or lagging,
   definition, baseline, target, source, owner, frequency).
 
 ## 7. Change management

@@ -13,8 +13,8 @@ are two versions:
 | Pre-appointment BEP | 5.3.2 | Tender response | Shows how the prospective delivery team would meet the EIR; used to evaluate the bid |
 | Post-appointment (delivery team's) BEP | 5.4.1 | After appointment, before mobilization | Confirms and details the approach; becomes part of the appointment |
 
-Templates: [templates/bep-pre-appointment.md](templates/bep-pre-appointment.md),
-[templates/bep-post-appointment.md](templates/bep-post-appointment.md).
+Templates: [assets/bep-pre-appointment.md](assets/bep-pre-appointment.md),
+[assets/bep-post-appointment.md](assets/bep-post-appointment.md).
 
 ## Workflow: drafting a BEP
 

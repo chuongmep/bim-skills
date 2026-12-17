@@ -21,12 +21,12 @@ of options loses the learner. Put each fact in one place and link to it.
 
 | Document | Must contain |
 |---|---|
-| README | What it is, who it is for, install, a minimal working example, where to go next, licence. Start from [templates/readme.md](templates/readme.md) |
+| README | What it is, who it is for, install, a minimal working example, where to go next, licence. Start from [assets/readme.md](assets/readme.md) |
 | Installation guide | Supported platforms and versions, prerequisites, steps, verify, uninstall, common errors |
 | User guide | Tasks in the order users meet them, screenshots only where the UI is unclear |
 | API / CLI reference | Every endpoint or command: purpose, syntax, parameters (type, default, required), example, output, errors, exit codes |
 | Architecture / design doc | Context, goals and non-goals, components and data flow (`diagrams`), interfaces, alternatives considered, risks, open questions |
-| ADR | Context, decision, options, consequences, status, date; one decision per record. Start from [templates/adr.md](templates/adr.md) |
+| ADR | Context, decision, options, consequences, status, date; one decision per record. Start from [assets/adr.md](assets/adr.md) |
 | Runbook | Trigger, impact, checks, step-by-step fix, rollback, escalation, verification |
 | Release notes | Per version: added, changed, fixed, removed, breaking changes with migration steps |
 

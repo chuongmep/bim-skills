@@ -68,7 +68,7 @@ The script keeps the number width already used for that prefix.
 
 ## Adapting to a project
 
-Copy [templates/naming-config.json](templates/naming-config.json), then:
+Copy [assets/naming-config.json](assets/naming-config.json), then:
 
 * set `pattern` for free fields (project, originator, volume, level);
 * replace `codes` lists with the project's agreed lists (an allowed list is stricter

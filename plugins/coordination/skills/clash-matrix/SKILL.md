@@ -21,7 +21,7 @@ A good matrix keeps reports small enough that teams actually fix the clashes.
    items, structural connections), see the tolerances reference.
 5. **Agree priorities**: which discipline moves when two collide (the less flexible
    system stays). Record them in the BEP so triage is not argued in every meeting.
-6. **Encode it** as `templates/clash-matrix.json` (runs directly with
+6. **Encode it** as `assets/clash-matrix.json` (runs directly with
    `ifc_clash.py --config`) or as a Navisworks test list (see the `navisworks-clash` skill).
    A test's `severity` is only the starting value: `clash-triage` recomputes severity
    from penetration depth (and its `critical_classes` rule).
@@ -30,7 +30,7 @@ A good matrix keeps reports small enough that teams actually fix the clashes.
 
 ## Config template
 
-`templates/clash-matrix.json` holds fourteen tests: STR x HVAC/PLU/ELE, ARC x STR, ARC x
+`assets/clash-matrix.json` holds fourteen tests: STR x HVAC/PLU/ELE, ARC x STR, ARC x
 MEP (ceilings only, so duct and pipe insulation does not clash with its host), MEP x MEP
 pairs, a clearance test under slabs and beams, a duplicate check, and four more clearance
 tests (11-14, disabled until the BEP asks for them). Every test
@@ -47,7 +47,7 @@ runs on every loaded file until you restrict it. To adapt it:
 
 ```bash
 uv run ../clash-detection/scripts/ifc_clash.py ARC.ifc STR.ifc MEP.ifc \
-  --config templates/clash-matrix.json --format issues --output clashes.json
+  --config assets/clash-matrix.json --format issues --output clashes.json
 ```
 
 ## Matrix as a table (for the BEP)

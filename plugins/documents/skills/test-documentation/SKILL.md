@@ -29,8 +29,8 @@ schedule, roles, tools, deliverables.
 
 ## 3. Test cases
 
-Start from [templates/test-cases.csv](templates/test-cases.csv) (one row per case) and
-list the requirements in [templates/traceability.csv](templates/traceability.csv).
+Start from [assets/test-cases.csv](assets/test-cases.csv) (one row per case) and
+list the requirements in [assets/traceability.csv](assets/traceability.csv).
 
 | Field | Rule |
 |---|---|

@@ -40,7 +40,7 @@ the IDS is invalid), 2 missing file or unreadable input. The script pins
 crashed (segmentation fault) in our runs.
 
 Try it on the sample model in the bim-skills repository (`examples/sample-model.ifc`):
-`uv run scripts/ids_validate.py templates/sample-requirements.ids <path>/sample-model.ifc`
+`uv run scripts/ids_validate.py assets/sample-requirements.ids <path>/sample-model.ifc`
 finds the wall without `Pset_WallCommon.FireRating`.
 
 ## Reading results

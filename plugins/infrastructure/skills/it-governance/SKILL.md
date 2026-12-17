@@ -39,7 +39,7 @@ owner, review date. Keep them short and acknowledged by staff (structure in
 
 ## 4. Risk register
 
-Copy [templates/risk-register.csv](templates/risk-register.csv). Rating = likelihood ×
+Copy [assets/risk-register.csv](assets/risk-register.csv). Rating = likelihood ×
 impact, each 1-5:
 
 | Score | Likelihood | Impact |

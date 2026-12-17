@@ -14,7 +14,7 @@ plugins/<group>/                    # one plugin per work area: modeling, design
 │   ├── SKILL.md                    # required
 │   ├── references/*.md             # optional, loaded on demand
 │   ├── scripts/*.py                # optional, runnable helpers
-│   └── templates/*                 # optional, files the agent copies and fills in
+│   └── assets/*                    # optional, templates and data files the agent copies or reads
 ├── commands/<command>.md           # optional slash commands
 └── agents/<agent>.md               # optional subagents
 ```

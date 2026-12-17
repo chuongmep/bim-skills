@@ -93,7 +93,7 @@ goes to stderr.
 
 `a`/`b` are either a selector string or `{"query", "models"}`. Per-test keys: `mode`,
 `tolerance`, `clearance`, `dup_tolerance`, `collision`, `severity`, `labels`, `enabled`. A ready-made
-matrix lives in the `clash-matrix` skill (`templates/clash-matrix.json`).
+matrix lives in the `clash-matrix` skill (`assets/clash-matrix.json`).
 
 ## Output
 

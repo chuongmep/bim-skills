@@ -15,7 +15,7 @@ The MIDP is a living register: update actual dates as containers are shared and 
 
 ## Template
 
-Copy [templates/tidp-template.csv](templates/tidp-template.csv), one file per task team.
+Copy [assets/tidp-template.csv](assets/tidp-template.csv), one file per task team.
 
 | Column | Required | Meaning |
 |---|---|---|

@@ -9,7 +9,7 @@ description: Secures the use of AI tools and AI agents in an organisation - inve
 
 * Inventory: tool, owner, users, data it can see, where data is stored, plan or tier,
   integrations (mail, drive, CDE, Revit, code repositories), review date. Copy
-  [templates/ai-tool-register.csv](templates/ai-tool-register.csv).
+  [assets/ai-tool-register.csv](assets/ai-tool-register.csv).
 * Find shadow AI: browser extensions, personal accounts, meeting bots, unapproved
   plugins. Offer an approved alternative before blocking.
 * Approval path: request → security and data review → pilot → approved list, with a

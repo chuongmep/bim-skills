@@ -72,4 +72,4 @@ Remove access the same day for involuntary leavers. Keep the offboarding checkli
 the date and person for each step.
 
 A copyable joiner and leaver checklist with owner and date columns:
-[templates/onboarding-checklist.md](templates/onboarding-checklist.md).
+[assets/onboarding-checklist.md](assets/onboarding-checklist.md).

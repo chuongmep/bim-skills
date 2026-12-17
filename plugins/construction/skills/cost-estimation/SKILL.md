@@ -53,7 +53,7 @@ uv run scripts/cost_from_qto.py qto.csv rates.csv --key type --compare estimate-
 
 `qto.csv` comes from `qto_from_ifc.py --csv` (quantity columns in SI with the unit in the
 name, such as `NetVolume_m3`). `rates.csv` (start from
-[templates/rates.csv](templates/rates.csv)) has `key,quantity,code,description,unit,rate,source,date`:
+[assets/rates.csv](assets/rates.csv)) has `key,quantity,code,description,unit,rate,source,date`:
 `key` is the value of the takeoff column given by `--key` (type name, classification or
 cost code), `quantity` the takeoff column to price. A key may have several rows (concrete
 per m³, formwork per m²). The script reports takeoff rows with no rate (`unmapped`), units

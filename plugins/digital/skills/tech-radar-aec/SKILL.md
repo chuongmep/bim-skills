@@ -67,7 +67,7 @@ case with `ai-in-aec` section 2. Move to Trial only with an owner and a pilot pl
     reads a CSV or Google Sheet with the columns `name,ring,quadrant,isNew,description`
     (rings and quadrants as text; `isNew` `TRUE`/`FALSE`; optional `status` = `New`,
     `Moved In`, `Moved Out` or `No Change` to show movement). Export the entry table to
-    that CSV each quarter; start from [templates/radar.csv](templates/radar.csv) (three
+    that CSV each quarter; start from [assets/radar.csv](assets/radar.csv) (three
     sample AEC entries).
   * [zalando/tech-radar](https://github.com/zalando/tech-radar) renders from a JSON
     list of entries (quadrant and ring as indexes, `moved` for movement); a static page

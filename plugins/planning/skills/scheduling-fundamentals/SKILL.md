@@ -80,7 +80,7 @@ define critical as "longest path", not "total float ≤ 0", in tools that offer 
 ## 6. Baseline and basis
 
 * Baseline the approved schedule, keep it unchanged, and compare every update against it.
-* Write a basis of schedule from [templates/basis-of-schedule.md](templates/basis-of-schedule.md):
+* Write a basis of schedule from [assets/basis-of-schedule.md](assets/basis-of-schedule.md):
   scope, assumptions, calendars, productivity, constraints, exclusions, risks, the
   critical path narrative and the quality-check results with their thresholds.
 * Check the network with `schedule-quality-check` before issue; update it with

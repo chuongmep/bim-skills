@@ -124,7 +124,7 @@ def test_bulk_edit_guards(sample_ifc_copy: Path) -> None:
 
 # --------------------------------------------------------------------------- ifc
 def test_from_spec_builds_valid_model(tmp_path: Path) -> None:
-    spec = ROOT / SKILLS / "ifc/templates/building-spec.json"
+    spec = ROOT / SKILLS / "ifc/assets/building-spec.json"
     out = tmp_path / "spec.ifc"
     assert from_spec.main([str(spec), "-o", str(out)]) == 0
     model = ifcopenshell.open(str(out))
@@ -149,7 +149,7 @@ def test_ids_from_spec_is_valid_and_finds_defects(sample_ifc: Path, tmp_path: Pa
     from ifctester import ids
 
     out = tmp_path / "req.ids"
-    assert ids_build.main([str(ROOT / SKILLS / "ids-authoring/templates/ids-spec.json"), "-o", str(out)]) == 0
+    assert ids_build.main([str(ROOT / SKILLS / "ids-authoring/assets/ids-spec.json"), "-o", str(out)]) == 0
     assert ids_build.main([str(out), "--check"]) == 0
     document = ids.open(str(out), validate=True)
     document.validate(ifcopenshell.open(str(sample_ifc)))

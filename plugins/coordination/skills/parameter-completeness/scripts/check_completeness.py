@@ -4,7 +4,7 @@
 # ///
 """Measure how complete the information in an IFC model is against a requirements file.
 
-Requirements file (JSON, see templates/requirements.json)::
+Requirements file (JSON, see assets/requirements.json)::
 
     {
       "name": "LOIN - Stage 4 Technical design",
@@ -35,7 +35,7 @@ nothing at all was checked the run fails: a QA gate must not pass on zero checks
 
 Usage::
 
-    uv run scripts/check_completeness.py model.ifc --requirements templates/requirements.json
+    uv run scripts/check_completeness.py model.ifc --requirements assets/requirements.json
     uv run scripts/check_completeness.py model.ifc --requirements req.json --format issues -o gaps.json
     uv run scripts/check_completeness.py model.ifc --requirements req.json --min-percent 95
 

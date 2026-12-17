@@ -63,7 +63,7 @@ References inherited from the element's type are reported too.
 
 ## Bulk-classify from a mapping
 
-1. Copy [templates/example-mapping.csv](templates/example-mapping.csv). Columns:
+1. Copy [assets/example-mapping.csv](assets/example-mapping.csv). Columns:
    `ifc_class, name_pattern, code, title, system`. `name_pattern` is a case-insensitive
    regex on the element Name; leave it blank to match any name. First matching row wins,
    so put specific rows first.

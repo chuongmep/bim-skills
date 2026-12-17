@@ -14,7 +14,7 @@ out/
 *.bcf
 *.bcfzip
 reports/
-!plugins/**/templates/**
+!plugins/**/assets/**
 
 # OS / editors
 .DS_Store

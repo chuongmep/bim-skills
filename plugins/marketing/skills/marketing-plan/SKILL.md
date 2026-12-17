@@ -54,7 +54,7 @@ Few channels done well beat many done thinly; match channel to funnel stage and 
 
 * 3-5 **pillars** (themes the audience cares about, where you have proof), each with formats.
 * **Campaign** = one goal, one audience, one offer, set dates, several channels, one KPI.
-* **Calendar**: copy [templates/content-calendar.csv](templates/content-calendar.csv)
+* **Calendar**: copy [assets/content-calendar.csv](assets/content-calendar.csv)
   (date, channel, pillar, campaign, format, owner, status, link, utm_campaign); build
   the workbook with `spreadsheet-builder`. Mix campaign peaks with always-on content.
 * Plan reuse: one big piece per month repurposed across channels (see `content-marketing`).

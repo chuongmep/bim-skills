@@ -67,7 +67,7 @@ jobs:
           # Exit 1 means the check ran and found issues; anything else (2, 139 segfault) fails.
           set +e
           uv run --no-project plugins/coordination/skills/ids-validation/scripts/ids_validate.py \
-            plugins/coordination/skills/ids-validation/templates/sample-requirements.ids \
+            plugins/coordination/skills/ids-validation/assets/sample-requirements.ids \
             examples/sample-model.ifc --html "$RUNNER_TEMP/ids.html" --bcf "$RUNNER_TEMP/ids.bcf"
           code=$?
           set -e

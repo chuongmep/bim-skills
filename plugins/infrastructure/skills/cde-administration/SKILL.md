@@ -67,7 +67,7 @@ Export activity logs (uploads, downloads, permission changes, deletions) on a sc
 4. Store in the firm's archive with retention per contract (`backup-security`).
 5. Remove external users; downgrade or close the project to release licences/storage per the platform's terms.
 
-Copy [templates/project-close-checklist.md](templates/project-close-checklist.md) to record each step and the export check.
+Copy [assets/project-close-checklist.md](assets/project-close-checklist.md) to record each step and the export check.
 
 ## Resources
 

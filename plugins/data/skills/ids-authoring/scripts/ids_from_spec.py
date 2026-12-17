@@ -5,11 +5,11 @@
 """Build a buildingSMART IDS 1.0 file from a compact JSON specification.
 
 Writing IDS XML by hand is error prone. Describe the requirements in JSON (see
-``templates/ids-spec.json``) and let this script produce a schema-valid ``.ids``.
+``assets/ids-spec.json``) and let this script produce a schema-valid ``.ids``.
 
 Examples::
 
-    uv run scripts/ids_from_spec.py templates/ids-spec.json -o requirements.ids
+    uv run scripts/ids_from_spec.py assets/ids-spec.json -o requirements.ids
     uv run scripts/ids_from_spec.py requirements.ids --check      # validate an existing IDS
 
 Value syntax (for attribute, property, classification, material, predefined type):

@@ -41,7 +41,7 @@ A copy is a fork: link to the home instead of pasting content into another page 
 * Turn repeated lessons into changes to the standard, template or training; a lesson
   that changes nothing is only a story.
 * Review the register quarterly with the digital team. Copy
-  [templates/lessons-register.csv](templates/lessons-register.csv) (id, project, stage,
+  [assets/lessons-register.csv](assets/lessons-register.csv) (id, project, stage,
   what happened, impact, cause, action, owner, standard changed, status).
 
 ## 5. Communities of practice
