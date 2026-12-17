@@ -41,8 +41,8 @@ uv run scripts/warnings_summary.py after.html --baseline before.html
 It counts warnings by message, lists the top 20 with their element ids, works out warnings
 per 1000 elements, and with `--baseline` shows what was fixed and what is new. Exit code 1
 means a threshold was exceeded or the count went up. It finds the table by its
-*Error message* header; if a Revit version writes a different layout, it stops with an
-error instead of guessing.
+*Error message* header; for a localized Revit pass the header text of its export with
+`--header-text`. If no header matches, it stops with an error instead of guessing.
 
 Typical priorities:
 

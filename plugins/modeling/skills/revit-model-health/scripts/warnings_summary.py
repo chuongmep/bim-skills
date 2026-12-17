@@ -12,14 +12,16 @@ Flags:
   increase         more warnings than in the --baseline export
 
 Without a threshold or a baseline, any warning is a finding. Standard library only. The
-parser looks for the table row whose first cell is "Error message", then reads one warning
-per row: the message in the first cell, element ids ("id 123456") in the other cells.
+parser looks for the table row whose first cell is "Error message" (set another text with
+--header-text for a localized Revit), then reads one warning per row: the message in the
+first cell, element ids ("id 123456") in the other cells.
 
 Examples::
 
     uv run scripts/warnings_summary.py "Model_Error Report.html"
     uv run scripts/warnings_summary.py after.html --baseline before.html --top 10
     uv run scripts/warnings_summary.py model.html --elements 48000 --max-per-1000 20 --format json
+    uv run scripts/warnings_summary.py de.html --header-text "Fehlermeldung"
 
 Exit codes: 0 no findings, 1 findings, 2 usage or read error.
 """
@@ -93,15 +95,22 @@ def read_html(path: Path) -> str:
         return raw.decode("cp1252", errors="replace")
 
 
-def parse(path: Path) -> dict:
+HEADER = "Error message"
+
+
+def parse(path: Path, header: str = HEADER) -> dict:
     parser = _Rows()
     parser.feed(read_html(path))
     parser.close()
     parser._close_cell()
     rows = [[" ".join(c.split()) if i == 0 else c for i, c in enumerate(r)] for r in parser.rows if r]
-    start = next((i for i, r in enumerate(rows) if r[0].casefold().startswith("error message")), None)
+    key = " ".join(header.split()).casefold()
+    start = next((i for i, r in enumerate(rows) if r[0].casefold().startswith(key)), None)
     if start is None:
-        raise ValueError("no 'Error message' table: is this a Revit warnings export?")
+        raise ValueError(
+            f"no '{header}' table: is this a Revit warnings export? For a localized Revit, "
+            "pass the first header cell of the table with --header-text"
+        )
     warnings = []
     for row in rows[start + 1 :]:
         message = row[0]
@@ -124,12 +133,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--elements", type=int, help="model element count, for warnings per 1000")
     parser.add_argument("--max-warnings", type=int, help="finding if the total is above this")
     parser.add_argument("--max-per-1000", type=float, help="finding if warnings per 1000 elements is above")
+    parser.add_argument(
+        "--header-text",
+        default=HEADER,
+        help=f"first header cell of the warnings table (default '{HEADER}'; set it for a localized Revit)",
+    )
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if args.max_per_1000 is not None and not args.elements:
         print("error: --max-per-1000 needs --elements", file=sys.stderr)
+        return 2
+    if not args.header_text.strip():
+        print("error: --header-text must not be empty", file=sys.stderr)
         return 2
     if args.elements is not None and args.elements <= 0:
         print("error: --elements must be a positive count", file=sys.stderr)
@@ -139,8 +156,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {path} not found", file=sys.stderr)
             return 2
     try:
-        current = parse(args.export)
-        baseline = parse(args.baseline) if args.baseline else None
+        current = parse(args.export, args.header_text)
+        baseline = parse(args.baseline, args.header_text) if args.baseline else None
     except (OSError, ValueError, UnicodeDecodeError) as exc:
         print(f"error: cannot read the export: {exc}", file=sys.stderr)
         return 2

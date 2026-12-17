@@ -41,7 +41,8 @@ def children(node: ET.Element, name: str) -> list[ET.Element]:
 
 
 def summarise(path: Path) -> dict:
-    """Stream the file (iterparse) so large surfaces do not have to fit in memory."""
+    """Stream the file (iterparse). Surface points and faces are dropped from their parent
+    as soon as they are counted, so memory does not grow with the surface size."""
     version = None
     units: dict = {}
     crs_info: dict | None = None
@@ -52,8 +53,13 @@ def summarise(path: Path) -> dict:
     zs: list[float] = []
     network: dict | None = None
     first = True
+    stack: list[ET.Element] = []
     for event, elem in ET.iterparse(path, events=("start", "end")):
         tag = local(elem.tag)
+        if event == "start":
+            stack.append(elem)
+        else:
+            stack.pop()
         if first:
             first = False
             if tag != "LandXML":
@@ -79,10 +85,12 @@ def summarise(path: Path) -> dict:
             parts = (elem.text or "").split()
             if len(parts) >= 3:
                 zs.append(float(parts[2]))
-            elem.clear()
+            if stack:
+                del stack[-1][:]  # drop the counted point from Pnts
         elif surface is not None and tag == "F":
             surface["faces"] += 1
-            elem.clear()
+            if stack:
+                del stack[-1][:]  # drop the counted face from Faces
         elif tag == "Surface" and surface is not None:
             surface["z_range"] = [min(zs), max(zs)] if zs else None
             surfaces.append(surface)

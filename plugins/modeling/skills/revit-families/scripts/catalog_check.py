@@ -49,6 +49,8 @@ UNITS = {
     },
     "ANGLE": {"DEGREES", "RADIANS"},
 }
+# MASS is not a documented type-catalogue type; it is kept so a catalogue that uses it is
+# still checked for numeric values instead of being rejected.
 NUMERIC = set(UNITS) | {"NUMBER", "INTEGER", "SLOPE", "CURRENCY", "MASS"}
 
 
