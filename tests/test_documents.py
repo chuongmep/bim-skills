@@ -374,3 +374,53 @@ def test_mermaid_check_render_without_mmdc_and_bad_input(tmp_path: Path, capsys,
     assert mermaid.main([str(empty)]) == 0
     assert "no Mermaid diagrams" in capsys.readouterr().err
     assert mermaid.main([str(tmp_path / "missing.md")]) == 2
+
+
+# --- meeting-notes: action_log -------------------------------------------------------
+
+actions = load_script("plugins/documents/skills/meeting-notes/scripts/action_log.py")
+
+
+def test_action_log_checks_and_merges(tmp_path: Path, capsys) -> None:
+    log = tmp_path / "actions.csv"
+    log.write_text(
+        "id,action,owner,due,status,notes\n"
+        "M07-A1,Send proposal,Anna Lee,2027-03-01,open,\n"
+        "M07-A2,Check budget,the design team,2027-04-01,open,\n"
+        "M07-A3,Book room,,next week,,\n"
+        "M07-A4,Old item,Ben Ode,2027-01-01,done,\n"
+        "M07-A5,Review,Ben Ode,2027-05-01,parked,\n",
+        encoding="utf-8",
+    )
+    args = [str(log), "--today", "2027-03-10", "--format", "json"]
+    assert actions.main(args) == 1
+    found = {(f["rule"], f["id"]) for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert found == {
+        ("overdue", "M07-A1"),
+        ("team-owner", "M07-A2"),
+        ("no-owner", "M07-A3"),
+        ("no-due-date", "M07-A3"),
+        ("unknown-status", "M07-A5"),
+    }
+    update = tmp_path / "m08.csv"  # Excel in a European locale: ';' and cp1252
+    update.write_bytes(
+        "id;action;owner;due;status\nM07-A1;;;;done\nM08-A1;Prüfen;Zoë Ng;2027-04-02;open\n".encode("cp1252")
+    )
+    merged = tmp_path / "merged.csv"
+    args = [str(log), str(update), "--today", "2027-03-10", "--output", str(merged), "--format", "json"]
+    assert actions.main(args) == 1
+    found = {(f["rule"], f["id"]) for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert ("overdue", "M07-A1") not in found
+    rows = merged.read_text(encoding="utf-8").splitlines()
+    assert rows[0] == "id,action,owner,due,status,notes"
+    assert rows[1] == "M07-A1,Send proposal,Anna Lee,2027-03-01,done,"
+    assert rows[-1] == "M08-A1,Prüfen,Zoë Ng,2027-04-02,open,"
+
+
+def test_action_log_bad_input(tmp_path: Path, capsys) -> None:
+    bad = tmp_path / "bad.csv"
+    bad.write_text("id,task\nA1,x\n", encoding="utf-8")
+    assert actions.main([str(bad)]) == 2
+    assert "missing column(s)" in capsys.readouterr().err
+    assert actions.main([str(tmp_path / "none.csv")]) == 2
+    assert actions.main([str(bad), "--today", "10/03/2027"]) == 2

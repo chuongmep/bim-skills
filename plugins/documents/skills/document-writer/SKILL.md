@@ -1,6 +1,6 @@
 ---
 name: document-writer
-description: "Plans, writes and checks Word documents (.docx) on an organisation's own template - reports, proposals, procedures and SOPs, policies and manuals, memos and specifications - with document control, consistent styles and headings, plain clear writing, and a final check for styles outside the template, fake headings and leftover placeholders. Use when the user asks to write, draft, restructure or review a document, report, manual, procedure, memo or proposal, especially for a company or client. Not for slides (presentation-deck), meeting minutes (meeting-notes), software and system documentation (technical-writing) or test plans and reports (test-documentation)."
+description: "Plans, writes and checks Word documents (.docx) on an organisation's own template - reports, proposals, procedures and SOPs, policies and manuals, memos and specifications - with document control, consistent styles and headings, plain clear writing, accessibility, and checks for styles outside the template, fake headings, leftover placeholders, tracked changes, comments and personal metadata before release. Use when the user asks to write, draft, restructure or review a document, report, manual, procedure, memo or proposal, especially for a company or client. Not for slides (presentation-deck), meeting minutes (meeting-notes), software and system documentation (technical-writing) or test plans and reports (test-documentation), emails (email-writer) or translation (translation-glossary)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -57,16 +57,40 @@ Without that skill, use python-docx on `base.docx`:
 `doc.add_paragraph(text, style="Heading 1")` with the template's style names. Then fill
 the placeholders and delete the sample text.
 
+* **Numbering:** numbered headings and lists come from the template's multilevel list
+  linked to the heading and list styles. Never type numbers. python-docx cannot create
+  numbering definitions, so reuse the template's list styles.
+* **Sections:** landscape pages and a different header need a section break. Unlink a
+  section's header from the previous one only when it really differs.
+* **Fields:** python-docx cannot refresh fields. Set `<w:updateFields w:val="true"/>` in
+  `word/settings.xml`, so Word offers to update contents and cross-references when the
+  file is opened, and say so in the handover.
+* **Accessibility:** every picture has alt text (or is marked decorative), tables have
+  a header row set to repeat, heading levels are not skipped, the document language is
+  set, and colour is never the only carrier of meaning. Export PDFs with document
+  structure tags (Word: Save as PDF, Options, "Document structure tags for
+  accessibility"). Text contrast at least 4.5:1, 3:1 for large text (18 pt, or 14 pt
+  bold), as in WCAG 2.2 SC 1.4.3. Last verified: 2026-12-17 (w3.org/TR/WCAG22).
+
 ## Step 4: check and hand over
 
 ```bash
 uv run scripts/docx_template.py check report.docx --template template.dotx   # exit 1 = findings
+uv run scripts/docx_template.py release-check report.docx                      # before it leaves the company
 ```
 
-The check reports styles not in the template, bold body text used as headings, skipped
-or empty headings, leftover placeholders and an empty Title property. Fix them. Then:
+`check` reports styles not in the template, bold body text used as headings, skipped or
+empty headings (also custom heading styles with an outline level, and headings inside
+tables), leftover placeholders and an empty Title property. Fix them.
 
-1. Update the fields: contents, cross-references, page numbers.
+`release-check` lists what the reader must not see: tracked changes, comments, hidden
+text, personal metadata (author, last modified by, company, manager), pictures without
+alt text, tables without a repeating header row, no proofing language, direct formatting
+on body text, and fields that will not refresh. Accept or reject tracked changes only
+with the user's decision. `--allow-metadata` skips the metadata the user wants to keep.
+Then:
+
+1. Update the fields: contents, cross-references, page numbers (Word: Ctrl+A, F9).
 2. Read the first page as the audience would.
 3. Confirm that document control matches Step 0.
 4. Hand over the file path, the template used, the assumptions to confirm and the open
@@ -75,14 +99,21 @@ or empty headings, leftover placeholders and an empty Title property. Fix them. 
 ## Pitfalls
 
 * python-docx cannot open a `.dotx`; run `convert` first and build on `base.docx`.
-* python-docx does not update fields: contents, cross-references and page numbers stay
-  stale until they are updated in Word (or LibreOffice).
 * Bold body paragraphs used as headings are missing from the contents and the navigation
   pane; apply the template's heading styles.
 * Template sample text and empty placeholders left behind; the check flags them, so fix
   every finding before handover.
 * Accepting or rejecting reviewers' tracked changes without the user's say-so.
 
-## Resources
+## Limits
 
-Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
+* python-docx does not render, paginate or calculate fields, and cannot open `.doc` or
+  run `.docm` macros. Page breaks, widows and the contents page are only right after
+  Word (or LibreOffice) has laid the document out: open it and look.
+* `check` reads the main body only for headings and styles; headers, footers and text
+  boxes are read for placeholders. Heading levels in text boxes are not checked.
+* `release-check` reads the package XML: it cannot see text that is white on white,
+  covered by a shape, or inside embedded objects (an embedded workbook keeps its own
+  data and metadata).
+* The fake-heading rule is a heuristic (short, all bold, no final full stop, body style);
+  bold one-line paragraphs on purpose are also reported.

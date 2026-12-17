@@ -8,6 +8,9 @@ license: MIT
 
 ## 1. Pick the type
 
+The four types follow Diátaxis (https://diataxis.fr), which the reader can consult for
+more.
+
 | Type | Reader's need | Shape |
 |---|---|---|
 | Tutorial | Learn by doing, first time | One path, every step, a working result |
@@ -25,22 +28,26 @@ of options loses the learner. Put each fact in one place and link to it.
 | README | What it is, who it is for, install, a minimal working example, where to go next, licence. Start from [assets/readme.md](assets/readme.md) |
 | Installation guide | Supported platforms and versions, prerequisites, steps, verify, uninstall, common errors |
 | User guide | Tasks in the order users meet them, screenshots only where the UI is unclear |
-| API / CLI reference | Every endpoint or command: purpose, syntax, parameters (type, default, required), example, output, errors, exit codes |
+| API / CLI reference | Every endpoint or command: purpose, syntax, parameters (type, default, required), example, output, errors, exit codes. Generate it from the source of truth (OpenAPI spec, docstrings, `--help`) and write only the overview and examples by hand: hand-written parameter tables drift |
 | Architecture / design doc | Context, goals and non-goals, components and data flow (`diagrams`), interfaces, alternatives considered, risks, open questions |
-| ADR | Context, decision, options, consequences, status, date; one decision per record. Start from [assets/adr.md](assets/adr.md) |
-| Runbook | Trigger, impact, checks, step-by-step fix, rollback, escalation, verification |
-| Release notes | Per version: added, changed, fixed, removed, breaking changes with migration steps |
+| ADR | Context, decision drivers, options, decision, consequences, confirmation (how compliance is checked), status, date; one decision per record. Start from [assets/adr.md](assets/adr.md) (MADR 4.0.0 sections) |
+| Runbook | Trigger, impact, who may run it (permissions), expected duration, checks, step-by-step fix with the steps that cannot be undone marked, rollback, escalation, verification, date last tested. An untested runbook is a guess |
+| Release notes | Per version, grouped as Added, Changed, Deprecated, Removed, Fixed, Security (Keep a Changelog 1.1.0); breaking changes first, with migration steps and the version that deprecated the feature, following the project's versioning (e.g. SemVer major) |
+
+Last verified: 2026-12-17 (keepachangelog.com 1.1.0; adr.github.io/madr 4.0.0).
 
 ## 3. Write
 
+General language rules (terms, abbreviations, numbers, dates) are in the
+`document-writer` skill's writing-style reference. Specific to technical documents:
+
 * Start from the reader: role, prior knowledge, goal. State prerequisites up front.
-* Titles say the task: "Export a schedule to Excel", not "Export functionality".
+* Titles say the task: "Export a report to Excel", not "Export functionality".
 * One action per numbered step; put the expected result after the step that produces it.
 * Exact names in code format: commands, files, settings, UI labels as they appear.
 * Code examples are complete, minimal and tested; show the output; no `...` in commands
   the reader must run. Mark placeholders clearly (`YOUR_PROJECT_ID`).
-* Warnings before the step they apply to, not after.
-* Present tense, active voice, second person; short sentences; define each acronym once.
+* Warnings before the step they apply to, not after. Present tense, second person.
 * Diagrams for structure and flow (`diagrams`); tables for comparisons and parameters.
 
 ## 4. Docs as code
@@ -48,7 +55,8 @@ of options loses the learner. Put each fact in one place and link to it.
 * Markdown next to the code, reviewed in the same pull request as the change.
 * Version docs with the product; mark features with the version they appeared in.
 * Check links and run code samples in CI where possible; keep a style guide and glossary
-  (`translation-glossary` for multilingual docs).
+  (`translation-glossary` for multilingual docs). A prose linter such as Vale, fed with
+  the team's word list, catches terminology drift that markdownlint does not.
 
 ## 5. Review before publishing
 
@@ -76,6 +84,16 @@ lychee --offline docs/ README.md                      # internal links; drop --o
 * Release notes that list commits: write user-facing changes, and give migration steps for
   every breaking change.
 
+## Limits
+
+* The agent can run commands only on the platform it runs on. Write down which
+  platforms and versions each procedure was tested on; mark the others untested.
+* Do not describe product behaviour inferred from code alone: run it, or mark the
+  statement as unverified for the owner to confirm.
+* Lint and link checks prove form, not truth: only a run on the current version proves a
+  procedure.
+
 ## Resources
 
-Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
+When the docs need a site generator (Markdown site, or .NET API pages generated from
+code), read [references/resources.md](references/resources.md).

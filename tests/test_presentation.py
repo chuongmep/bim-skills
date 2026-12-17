@@ -172,3 +172,37 @@ def test_check_colour_size_alt_text_and_titles(template_pptx: Path, tmp_path: Pa
     assert inspect.main([*args, "--external"]) == 1
     rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
     assert {"hidden-slide", "notes-present"} <= rules
+
+
+render = load_script("plugins/documents/skills/presentation-deck/scripts/deck_render.py")
+
+
+def test_deck_render_contact_sheet_and_fonts(tmp_path: Path, monkeypatch) -> None:
+    from PIL import Image
+
+    images = []
+    for i in range(5):
+        path = tmp_path / f"slide-{i + 1}.png"
+        Image.new("RGB", (960, 540), (i * 40, 100, 100)).save(path)
+        images.append(path)
+    sheet = render.contact_sheet(images, tmp_path / "sheet.png", columns=2, width=200)
+    with Image.open(sheet) as im:
+        assert im.width == 2 * 208 + 8 and im.height > 3 * 113  # 3 rows of 2
+
+    out = (
+        "name                                 type              encoding         emb sub uni object ID\n"
+        "------------------------------------ ----------------- ---------------- --- --- --- ---------\n"
+        "AAAAAA+DejaVuSans                    CID TrueType      Identity-H       yes yes yes     12  0\n"
+        "CorporateSans                        TrueType          WinAnsi          no  no  no      14  0\n"
+    )
+    monkeypatch.setattr(render.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": out})())
+    assert render.not_embedded(tmp_path / "x.pdf", "pdffonts") == ["CorporateSans"]
+
+
+def test_deck_render_needs_tools(tmp_path: Path, monkeypatch, capsys) -> None:
+    deck = tmp_path / "deck.pptx"
+    Presentation().save(deck)
+    monkeypatch.setattr(render.shutil, "which", lambda name: None)
+    assert render.main([str(deck), "--out", str(tmp_path / "out")]) == 2
+    assert "soffice (LibreOffice), pdftoppm (poppler) not found" in capsys.readouterr().err
+    assert render.main([str(tmp_path / "missing.pptx"), "--out", str(tmp_path)]) == 2

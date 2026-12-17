@@ -2,11 +2,13 @@
 
 The organisation's style guide wins. Where it says nothing, use these defaults.
 
+Other skills (technical-writing, test-documentation) point here: this file is the one
+home for these conventions.
+
 ## Language
 
-* Short sentences in the active voice, with the actor named: "The supplier delivers within
-  5 days", not "Delivery is to be made".
-* One idea per paragraph. Put the conclusion first, then the evidence.
+* Name the actor: "The supplier delivers within 5 days", not "Delivery is to be made".
+  Put the conclusion first, then the evidence.
 * Use one term for each concept throughout. Define each abbreviation at its first use.
 * Requirement words: **shall** means mandatory, **should** means recommended, **may**
   means allowed. Do not use "must" or "will" for requirements.
