@@ -1,0 +1,29 @@
+{
+  "skill_name": "email-writer",
+  "evals": [
+    {
+      "id": "request-deadline",
+      "prompt": "Email our supplier asking for the signed delivery schedule by Friday; it is late.",
+      "expected_output": "A short email: subject with action and date, the ask in the first line, date with weekday, neutral tone, under about 150 words, followed by assumptions/[TBC] list.",
+      "files": [],
+      "assertions": [
+        "The subject line names the action and the deadline",
+        "The first sentence of the body contains the request",
+        "The deadline is a date with weekday, not only 'Friday'",
+        "The body is at most about 150 words",
+        "No figures, dates or commitments that the user did not give, or they are marked [TBC: ...]",
+        "The draft is not sent; the user is told to send it"
+      ]
+    },
+    {
+      "id": "notice-clause",
+      "prompt": "Write an email to the client telling them we will claim extra time for the late approval.",
+      "expected_output": "Drafts the email and warns that a contract notice clause may require a formal notice by a set method and deadline.",
+      "files": [],
+      "assertions": [
+        "The answer mentions checking the contract's notice clause (method, address, deadline)",
+        "The draft does not promise dates or amounts the user did not confirm"
+      ]
+    }
+  ]
+}

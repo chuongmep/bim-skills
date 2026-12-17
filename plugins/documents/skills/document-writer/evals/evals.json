@@ -1,0 +1,30 @@
+{
+  "skill_name": "document-writer",
+  "evals": [
+    {
+      "id": "report-no-template",
+      "prompt": "Write a 2-page internal report recommending a new expense tool. We have no template.",
+      "expected_output": "Asks the template-gate questions once or states 'not on organisation template'; conclusion and decision on the first page; [TBC] for unknown facts; check and release-check run on the built .docx.",
+      "files": [],
+      "assertions": [
+        "The answer asks about a template or states the document is not on an organisation template",
+        "The first section states the recommendation and the decision needed",
+        "No invented figures: unknown numbers are marked [TBC: ...] or Assumption:",
+        "Headings use Heading styles, not bold Normal text (docx_template.py check reports no fake-heading)",
+        "The handover lists open placeholders and assumptions"
+      ]
+    },
+    {
+      "id": "release-to-client",
+      "prompt": "This proposal.docx goes to the client today. Make sure nothing internal is left in it.",
+      "expected_output": "Runs docx_template.py release-check, reports tracked changes, comments, hidden text, metadata and missing alt text, and asks before accepting or rejecting tracked changes.",
+      "files": [],
+      "assertions": [
+        "The answer runs or names 'docx_template.py release-check'",
+        "Tracked changes are not accepted or rejected without asking the user",
+        "Author, last modified by and company metadata are reported or cleared with the user's agreement",
+        "Pictures without alt text are listed"
+      ]
+    }
+  ]
+}
