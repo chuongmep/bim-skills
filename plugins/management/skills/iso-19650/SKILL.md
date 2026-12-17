@@ -1,6 +1,6 @@
 ---
 name: iso-19650
-description: Explains and applies the ISO 19650 series (parts 1-6) for information management using BIM - the delivery and operational processes, roles (appointing party, lead appointed party, appointed party, task team), information requirements, common data environment (CDE) states WIP/Shared/Published/Archived and UK National Annex status codes. Use when the user asks about ISO 19650, BS EN ISO 19650, TCVN 14177, CDE workflow, information containers, suitability or status codes, project or asset information models (PIM/AIM), or how to set up a project to be ISO 19650 compliant. Not for setting up a CDE platform (see cde-administration), container names (see naming-convention) or issuing a transmittal (see transmittal).
+description: Explains and applies the ISO 19650 series (parts 1-6) for information management using BIM - the delivery and operational processes, roles (appointing party, lead appointed party, appointed party, task team), information requirements, common data environment (CDE) states WIP/Shared/Published/Archived and UK National Annex status codes. Use when the user asks about ISO 19650, BS EN ISO 19650, CDE workflow, information containers, suitability or status codes, project or asset information models (PIM/AIM), or how to set up a project to be ISO 19650 compliant. Not for setting up a CDE platform (see cde-administration), container names (see naming-convention) or issuing a transmittal (see transmittal).
 ---
 
 # ISO 19650 information management
@@ -16,8 +16,8 @@ concrete project actions (who does what, which document, which CDE state).
   naming fields or status codes. Those come from a **national annex** (for example the
   UK National Annex to BS EN ISO 19650-2) or from the project's **information standard**.
   Always say which layer a rule comes from.
-* Vietnam has adopted parts 1 and 2 as TCVN 14177-1:2024 and TCVN 14177-2:2024. For
-  Vietnamese projects, also use the `vietnam-bim` skill.
+* National adoptions (BS EN ISO, DIN EN ISO, ...) may carry national annexes. Ask which
+  adoption and annex the appointment names.
 * If the user's contract or employer's documents set different rules, those win. Ask
   for them before advising on a live project.
 
@@ -34,7 +34,17 @@ concrete project actions (who does what, which document, which CDE state).
 
 Details: [references/parts-overview.md](references/parts-overview.md).
 
+**Status (Dec 2026):** parts 1-3 are under revision (ISO/DIS 19650-1 and prEN ISO 19650-2
+in progress). The draft merges the delivery process (part 2) and the operational process
+(part 3) into one whole-life process in part 2 and turns part 3 into implementation
+guidance. Publication is expected in 2027 (unverified). Until then the 2018/2020 editions
+apply; check which edition the contract names.
+
 ## How to answer common requests
+
+**"Which edition or annex applies?"** Ask for the edition and national annex named in the
+appointment documents. If none is named, default to the published edition (see the status
+note above) and say so.
 
 **"What do we need to do on this project?"** Identify the user's role first (appointing
 party, lead appointed party or appointed party), then walk the delivery activities in
