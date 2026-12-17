@@ -27,6 +27,14 @@ KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SEMVER = re.compile(r"^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 MAX_SKILL_LINES = 200
+# National law and codes go stale fast and are noise for most users: skills stay country-neutral.
+COUNTRY_SPECIFIC = re.compile(
+    r"\bViet ?nam\b|Việt Nam|\bQCVN\b|\bTCVN\b|Nghị định|Thông tư|Bộ Xây dựng|thuvienphapluat",
+    re.IGNORECASE,
+)
+# Skills whose job needs the terms (multilingual attack patterns).
+COUNTRY_ALLOWED = {"prompt-injection-scan"}
+TEXT_SUFFIXES = {".md", ".py", ".json", ".csv", ".yaml", ".yml", ".txt", ".xml", ".html"}
 
 
 class Report:
@@ -196,6 +204,20 @@ def check_freshness(skills: dict[str, Path], report: Report, today: date | None 
                     report.warn(md, f"last verified {match.group(1)}-{match.group(2)}; check the facts again")
 
 
+def check_country_neutral(skills: dict[str, Path], report: Report) -> None:
+    """Skills carry no national law, decree or code references (see COUNTRY_SPECIFIC)."""
+    for name, skill_dir in skills.items():
+        if name in COUNTRY_ALLOWED:
+            continue
+        for path in sorted(skill_dir.rglob("*")):
+            if path.suffix not in TEXT_SUFFIXES or not path.is_file():
+                continue
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                match = COUNTRY_SPECIFIC.search(line)
+                if match:
+                    report.error(path, f"line {number}: country-specific content {match.group(0)!r}")
+
+
 def main(argv: list[str] | None = None) -> int:
     del argv
     report = Report()
@@ -258,6 +280,7 @@ def main(argv: list[str] | None = None) -> int:
 
     check_cross_references(skill_names, seen_plugins, report)
     check_freshness(skill_names, report)
+    check_country_neutral(skill_names, report)
 
     for plugin_dir in sorted((ROOT / "plugins").iterdir()):
         if plugin_dir.is_dir() and plugin_dir.resolve() not in listed:

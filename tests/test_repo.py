@@ -84,3 +84,16 @@ def test_stale_last_verified_warns(tmp_path: Path, monkeypatch) -> None:
     assert report.warnings == []
     validate.check_freshness({"a": skill}, report, today=date(2026, 6, 1))
     assert len(report.warnings) == 1 and "2025-06" in report.warnings[0]
+
+
+def test_country_specific_content_is_an_error(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(validate, "ROOT", tmp_path)
+    skill = tmp_path / "plugins" / "p" / "skills" / "a"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("Grids such as OSGB36 or VN-2000.\nSee QCVN 06.\n", encoding="utf-8")
+    report = validate.Report()
+    validate.check_country_neutral({"a": skill}, report)
+    assert len(report.errors) == 1 and "line 2" in report.errors[0]
+    report = validate.Report()
+    validate.check_country_neutral({"prompt-injection-scan": skill}, report)
+    assert report.errors == []
