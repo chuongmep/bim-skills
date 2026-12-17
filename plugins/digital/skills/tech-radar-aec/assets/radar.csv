@@ -1,4 +1,8 @@
 name,ring,quadrant,isNew,status,description
-IDS 1.0,Adopt,Standards,TRUE,New,"buildingSMART Information Delivery Specification: machine-checkable information requirements; use for EIR checks with IfcTester."
-IFC 4.3,Trial,Standards,TRUE,New,"ISO 16739-1:2024; adds infrastructure (alignment, road, rail, bridge). Trial on infrastructure projects; check authoring-tool export support."
-BCF 3.0,Assess,Standards,FALSE,No Change,"BIM Collaboration Format with an updated API; assess tool support before switching from BCF 2.1."
+IDS 1.0,Adopt,Standards,FALSE,Moved In,buildingSMART Information Delivery Specification: machine-checkable information requirements; use for EIR checks with IfcTester.
+IFC 4.3,Trial,Standards,FALSE,Moved In,"ISO 16739-1:2024; adds infrastructure (alignment, road, rail, bridge). Ring set by export support in the tools we use, not by the standard's publication date."
+Cloud CDE with model viewer,Adopt,Platforms,TRUE,New,One CDE for all new projects; folder and naming template in the firm standard.
+Model checking in the CDE,Trial,Tools,FALSE,Moved In,Rule-based model checks run on upload; pilot on two live projects.
+AI drawing takeoff,Assess,Tools,TRUE,New,Takeoff from vector PDFs; recall on scanned sheets not yet measured.
+Low-code flows for transmittals,Trial,Techniques,FALSE,Moved In,Transmittal notices and registers with a service account; see low-code-automation.
+Desktop file-share collaboration,Hold,Techniques,FALSE,Moved Out,No new projects on shared network drives; existing projects finish there.

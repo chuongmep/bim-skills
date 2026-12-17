@@ -7,7 +7,7 @@ maintained and matches your software version and license needs before depending 
 
 | Repository | Use |
 |---|---|
-| [aminshabani/house_diffusion](https://github.com/aminshabani/house_diffusion) | Diffusion model for vector floorplan generation (CVPR 2023) |
+| [aminshabani/house_diffusion](https://github.com/aminshabani/house_diffusion) | Diffusion model for vector floorplan generation (CVPR 2023). Licence: no commercial use of code or weights; research use under GPL-3.0 (checked 2026-12-17) |
 | [kdmayer/SYNBUILD-3D](https://github.com/kdmayer/SYNBUILD-3D) | Large synthetic semantic 3D building dataset |
 
 ## New projects (2026)
@@ -28,5 +28,5 @@ supported versions, activity in the last six months).
 
 | Repository | Use | Created |
 |---|---|---|
-| [Yytsi/floorplan-to-3d](https://github.com/Yytsi/floorplan-to-3d) | Floor plan segmentation (CubiCasa5K) extruded to 3D | 2026-05 |
+| [Yytsi/floorplan-to-3d](https://github.com/Yytsi/floorplan-to-3d) | Floor plan segmentation (CubiCasa5K) extruded to 3D; MIT code, but check the dataset licence before commercial use | 2026-05 |
 | [constructelligence-lab/construction-agent-skills](https://github.com/constructelligence-lab/construction-agent-skills) | 46 agent skills for estimating, scheduling, site, safety | 2026-09 |

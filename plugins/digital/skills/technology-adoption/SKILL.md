@@ -1,6 +1,6 @@
 ---
 name: technology-adoption
-description: "Rolls out a chosen tool, platform or standard across a firm so people actually use it - readiness check, pilot to rollout stages, champions network, communication plan, training and support at go-live, integrating with templates and IT deployment, retiring the old way, adoption metrics and feedback, and handling resistance. Use when the user plans the rollout of new software (a CDE, a renderer, an AI tool, a new Revit template), wants better adoption of a tool the firm already bought, or plans a switch from one tool to another. Not for deciding whether to adopt (innovation-proposal, tech-radar-aec) or the training curriculum itself (training-program)."
+description: "Rolls out a chosen tool, platform or standard across a firm so people actually use it - readiness check, pilot to rollout stages, champions network, communication plan, training and support at go-live, integrating with templates and IT deployment, retiring the old tool (read-only access that still needs a licence or viewer, what data migrates, dual-running cost), adoption metrics and feedback, and handling resistance. Use when the user plans the rollout of new software (a CDE, a renderer, an AI tool, a new Revit template), wants better adoption of a tool the firm already bought, or plans a switch from one tool to another. Not for deciding whether to adopt (innovation-proposal, tech-radar-aec) or the training curriculum itself (training-program)."
 license: MIT
 ---
 
@@ -19,7 +19,8 @@ license: MIT
 
 ## 2. Stages and gates
 
-Set the thresholds with the sponsor before go-live; the defaults below are a starting point.
+Set the thresholds with the sponsor before go-live. The 70% and 50% weekly-active figures
+below are starting assumptions, not industry benchmarks.
 
 | Stage | Who | Move on when |
 |---|---|---|
@@ -32,12 +33,24 @@ Set the thresholds with the sponsor before go-live; the defaults below are a sta
 Do not switch tools mid-stage on live projects unless the benefit is clear and agreed;
 those projects finish on the old tool, read-only access stays as long as they need it.
 
-## 3. Champions
+## 3. Retiring the old tool: data and cost
+
+* **Read-only is not free.** Many vendors need an active subscription even to open
+  files. Confirm a free viewer exists, or export everything to an open or archive format
+  (PDF, IFC, BCF, CSV) before licences lapse, and keep the export with the project
+  record.
+* **Plan the migration explicitly.** Markups, issues, comments, approvals and history
+  often do not move between tools (markup tools, issue trackers, CDEs). List what is
+  migrated, what is archived and what is lost, and tell users before D0.
+* **Budget dual running** from D0 to D+90: both licences, both support routes and
+  double training. Leave it out and the business case looks better than it is.
+
+## 4. Champions
 
 One per team or office, trained first, with time allowed in their week (for example
 2 hours), meeting the digital team every two weeks during rollout.
 
-## 4. Communication plan
+## 5. Communication plan
 
 | Day | Channel | Message |
 |---|---|---|
@@ -49,12 +62,14 @@ One per team or office, trained first, with time allowed in their week (for exam
 | D+60 | Email | Reminder: old tool read-only from D+90 |
 | D+90 | Email, IT change | Old tool read-only; where old files are |
 
-## 5. Measure adoption
+## 6. Measure adoption
 
 * Leading: licences activated, weekly active users, projects set up on the new
   standard, help-desk tickets by topic (`help-desk`). Where the numbers come from:
   * Vendor desktop and cloud tools: the vendor's usage report in its admin portal
-    (Autodesk, Bentley and others; see `license-management` §2).
+    (Autodesk, Bentley and others; see `license-management` §2). These show sign-ins
+    or days of use for named-user products, not depth of use; pair them with the
+    outcome metric.
   * Microsoft 365 and Teams apps: Microsoft 365 admin center usage reports.
   * Network-licensed tools: licence server logs (`license-management`).
   * In-house add-ins and scripts: a usage log written by the tool itself (with staff
@@ -63,14 +78,18 @@ One per team or office, trained first, with time allowed in their week (for exam
 * Slow waves need support, not reminders; ask why (missing training, a real workflow
   gap, too much at once, no visible benefit) and fix the cause.
 
+## Limits
+
+* The skill plans the rollout; it cannot make a poor tool succeed. If the pilot's outcome
+  metric does not hold at scale, stop or go back to `innovation-proposal`.
+* Usage data depends on what each vendor reports; desktop tools without usage reports
+  need licence-server logs or self-reporting.
+* Gates and dates (D+90, 4 weeks) are defaults to agree with the sponsor.
+
 ## Pitfalls
 
 * **The old way never retired.** Without a read-only date (D+90) and licence removal at
   renewal, both tools run for years and the new one stays optional.
-* **Switching live projects.** Projects mid-stage finish on the old tool unless the
-  benefit is clear and agreed.
-* **Gates set after go-live.** Agree the weekly-active and ticket thresholds with the
-  sponsor before the first wave.
 * **Activations as adoption.** An activated licence is not use; track weekly active
   users and the outcome metric from the pilot.
 * **Reminders for slow waves.** Ask why (training, workflow gap, too much at once) and

@@ -1,0 +1,8 @@
+name,quadrant,ring,previous_ring,ring_date,owner,next_review,pilot_report,evidence,description,maturity,fit,security,cost,skills,lock_in
+IDS 1.0,Standards,Adopt,Trial,2026-Q2,BIM manager,2027-06-30,https://intranet.example/pilots/ids-eir-checks,Pilot on 3 projects 2026-Q1,"buildingSMART Information Delivery Specification: machine-checkable information requirements; use for EIR checks with IfcTester.",4,5,5,5,3,5
+IFC 4.3,Standards,Trial,Assess,2026-Q3,Infrastructure BIM lead,2027-03-31,,Export tests from two authoring tools 2026-08,"ISO 16739-1:2024; adds infrastructure (alignment, road, rail, bridge). Ring set by export support in the tools we use, not by the standard's publication date.",3,3,5,5,3,5
+Cloud CDE with model viewer,Platforms,Adopt,,2025-Q4,Digital lead,2027-03-31,https://intranet.example/pilots/cde,Firm default since 2025-Q4,"One CDE for all new projects; folder and naming template in the firm standard.",5,4,4,3,4,2
+Model checking in the CDE,Tools,Trial,Assess,2026-Q4,BIM coordinator,2027-04-30,,Pilot plan approved 2026-11,"Rule-based model checks run on upload; pilot on two live projects.",3,4,4,3,3,3
+AI drawing takeoff,Tools,Assess,,2026-Q4,Estimating lead,2027-02-28,,Vendor demo on our drawings 2026-10,"Takeoff from vector PDFs; recall on scanned sheets not yet measured.",2,3,2,3,4,2
+Low-code flows for transmittals,Techniques,Trial,Assess,2026-Q3,Document controller,2027-03-31,,Flow register entry and test log,"Transmittal notices and registers with a service account; see low-code-automation.",4,4,4,4,4,3
+Desktop file-share collaboration,Techniques,Hold,Adopt,2026-Q1,IT manager,2027-01-31,,Replaced by the cloud CDE,"No new projects on shared network drives; existing projects finish there.",5,2,3,4,5,4

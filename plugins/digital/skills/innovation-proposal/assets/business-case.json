@@ -1,0 +1,14 @@
+{
+  "currency": "",
+  "hours_per_week": 20,
+  "weeks_per_year": 46,
+  "time_cut": {"low": 0.3, "expected": 0.4, "high": 0.5},
+  "applies_share": {"low": 0.4, "expected": 0.6, "high": 0.8},
+  "review_hours_per_week": 2.0,
+  "redeploy_share": 1.0,
+  "rate": 50,
+  "licence_per_year": 6000,
+  "one_off": 4000,
+  "discount_rate": 0.08,
+  "life_years": 3
+}

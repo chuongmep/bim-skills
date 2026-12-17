@@ -1,0 +1,29 @@
+{
+  "skill_name": "ai-in-aec",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We want site cameras that score each worker's PPE compliance and productivity and send the scores to the site manager. We work in the EU. What do we need to consider?",
+      "expected_output": "Explains that scoring named workers can be high-risk under AI Act Annex III (worker management) from 2027-12-02, that emotion recognition at work is prohibited, and recommends zone-level anonymised alerts; adds privacy and the reject rule from the scoring table.",
+      "files": [],
+      "assertions": [
+        "The answer names Annex III or worker management as a possible high-risk category",
+        "The answer gives 2027-12-02 for Annex III high-risk duties",
+        "The answer says emotion recognition in the workplace is prohibited",
+        "The answer recommends zone-level or anonymised alerts instead of individual scores",
+        "The answer does not claim the Digital Omnibus moved only the Art. 50(2) date"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Rank these three AI ideas for us: meeting minutes drafts, AI takeoff from drawings, and worker PPE scoring by camera.",
+      "expected_output": "A table with the six scores and an evidence line each, decisions from the rules (PPE scoring rejected because risk is high and human review is low), ranked by value x data readiness; ideally produced with scripts/usecase_score.py.",
+      "files": ["assets/usecase-scores.csv"],
+      "assertions": [
+        "Each use case has scores for value, data readiness, accuracy needed, risk, human review and fit",
+        "Each score has an evidence line or the answer asks for the missing evidence",
+        "Worker PPE scoring is rejected or ranked last"
+      ]
+    }
+  ]
+}

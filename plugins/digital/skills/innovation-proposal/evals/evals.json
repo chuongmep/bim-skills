@@ -1,0 +1,30 @@
+{
+  "skill_name": "innovation-proposal",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write the cost-benefit section for a pilot of an AI takeoff tool. Two estimators spend 10 hours a week each on takeoff; the vendor says 40% faster; we think it fits 60% of jobs; review adds 2 hours a week; licence 6,000 a year; setup 4,000; rate 50 per hour; 46 working weeks.",
+      "expected_output": "A low/expected/high table where the expected case gives 4.8 gross hours a week, about 129 net hours a year, 440 net per year and a payback of about 9 years, with the conclusion that the case depends on the share of jobs where it applies.",
+      "files": [],
+      "assertions": [
+        "The expected case shows 4.8 gross hours saved per week",
+        "The expected net per year is 440 (within 1)",
+        "The expected simple payback is stated as about 9 years",
+        "The answer shows a low and a high case, not one number",
+        "The answer says saved hours count as money only if they are redeployed, or asks whether they will be"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The vendor offers a free 3-month trial of their AI document tool if we upload our last five projects. Draft the pilot terms we should ask for.",
+      "expected_output": "Terms covering no training on firm data, deletion at the end with confirmation, export format for results, post-pilot price, and vendor due diligence (certification, hosting region, sub-processors).",
+      "files": [],
+      "assertions": [
+        "The terms forbid the vendor training on the firm's data",
+        "The terms require deletion of the data at the end of the pilot with confirmation",
+        "The terms fix the price after the pilot or state it must be agreed before starting",
+        "The answer checks client contract limits before uploading project data"
+      ]
+    }
+  ]
+}
