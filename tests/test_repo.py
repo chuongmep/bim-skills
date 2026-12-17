@@ -97,3 +97,31 @@ def test_country_specific_content_is_an_error(tmp_path: Path, monkeypatch) -> No
     report = validate.Report()
     validate.check_country_neutral({"prompt-injection-scan": skill}, report)
     assert report.errors == []
+
+
+def test_directory_listing_needs_a_square_png_icon(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(validate, "ROOT", tmp_path)
+    plugin = tmp_path / "plugins" / "p"
+    (plugin / ".claude-plugin").mkdir(parents=True)
+    (plugin / "README.md").write_text("word " * 40, encoding="utf-8")
+    report = validate.Report()
+    validate.check_directory_listing(plugin, {}, report)
+    assert len(report.errors) == 1 and "icon" in report.errors[0]
+
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\x0dIHDR" + (600).to_bytes(4, "big") + (400).to_bytes(4, "big")
+    (plugin / ".claude-plugin" / "icon.png").write_bytes(png)
+    report = validate.Report()
+    validate.check_directory_listing(plugin, {"icon": "./.claude-plugin/icon.png"}, report)
+    assert len(report.errors) == 1 and "square" in report.errors[0]
+
+
+def test_directory_listing_limits_text_file_size(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(validate, "ROOT", tmp_path)
+    plugin = tmp_path / "plugins" / "p"
+    (plugin / ".claude-plugin").mkdir(parents=True)
+    (plugin / "README.md").write_text("too short", encoding="utf-8")
+    (plugin / "big.md").write_text("x" * (257 * 1024), encoding="utf-8")
+    report = validate.Report()
+    validate.check_directory_listing(plugin, {}, report)
+    text = "\n".join(report.errors)
+    assert "40 words" in text and "256 KiB" in text

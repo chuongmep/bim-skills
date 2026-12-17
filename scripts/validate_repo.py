@@ -34,6 +34,7 @@ COUNTRY_SPECIFIC = re.compile(
 )
 # Skills whose job needs the terms (multilingual attack patterns).
 COUNTRY_ALLOWED = {"prompt-injection-scan"}
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 TEXT_SUFFIXES = {".md", ".py", ".json", ".csv", ".yaml", ".yml", ".txt", ".xml", ".html"}
 
 
@@ -218,6 +219,31 @@ def check_country_neutral(skills: dict[str, Path], report: Report) -> None:
                     report.error(path, f"line {number}: country-specific content {match.group(0)!r}")
 
 
+def check_directory_listing(source: Path, manifest: dict, report: Report) -> None:
+    """Rules of the Claude plugin directory that the repo can check (claude.com pre-submission checklist)."""
+    manifest_path = source / ".claude-plugin" / "plugin.json"
+    icon = manifest.get("icon")
+    icon_path = (source / icon).resolve() if isinstance(icon, str) else None
+    if not icon_path or not icon_path.is_file():
+        report.error(manifest_path, "set 'icon' to a square PNG in the plugin (./.claude-plugin/icon.png)")
+    else:
+        head = icon_path.read_bytes()[:24]
+        width, height = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+        if head[:8] != b"\x89PNG\r\n\x1a\n" or width != height or not 512 <= width <= 2048:
+            report.error(icon_path, "icon must be a square PNG of 512-2048 px")
+        elif icon_path.stat().st_size >= 2 * 1024 * 1024:
+            report.error(icon_path, "icon must be under 2 MB")
+    readme = source / "README.md"
+    if readme.is_file() and len(readme.read_text(encoding="utf-8").split()) < 40:
+        report.error(readme, "the directory needs a README of at least 40 words")
+    files = [f for f in source.rglob("*") if f.is_file() and "__pycache__" not in f.parts]
+    if len(files) > 512:
+        report.error(source, f"{len(files)} files; the directory holds plugins over 512 files")
+    for f in files:
+        if f.suffix.lower() not in IMAGE_SUFFIXES and f.stat().st_size > 256 * 1024:
+            report.error(f, "files other than images must stay under 256 KiB for the directory")
+
+
 def main(argv: list[str] | None = None) -> int:
     del argv
     report = Report()
@@ -258,6 +284,7 @@ def main(argv: list[str] | None = None) -> int:
             report.error(manifest_path, "version must be semantic (MAJOR.MINOR.PATCH)")
         if not manifest.get("description"):
             report.error(manifest_path, "description is required")
+        check_directory_listing(source, manifest, report)
         readme = source / "README.md"
         if not readme.is_file():
             report.error(source, "plugin README.md is missing")
