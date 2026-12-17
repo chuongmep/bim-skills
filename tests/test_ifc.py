@@ -471,3 +471,38 @@ def test_query_si_converts_quantities_by_kind(tmp_path: Path, capsys: pytest.Cap
     (row,) = json.loads(capsys.readouterr().out)
     assert row["Qto_SlabBaseQuantities.Width"] == pytest.approx(0.25)
     assert row["Qto_SlabBaseQuantities.NetVolume"] == pytest.approx(7.5)  # m3, not 7.5e-9
+
+
+def test_query_typo_class_is_an_error(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert query.main([str(sample_ifc), "IfcWal", "--count"]) == 2
+    assert "unknown IFC class 'IfcWal'" in capsys.readouterr().err
+    # classes after "!" and "+" are checked too; real ones still work
+    assert query.main([str(sample_ifc), "IfcElement, ! IfcWal"]) == 2
+    assert query.main([str(sample_ifc), "IfcWall + IfcColumn", "--count"]) == 0
+
+
+def test_summary_counts_type_property_sets(sample_ifc_mm: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert summary.main([str(sample_ifc_mm), "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["property_sets"].get("Pset_WallCommon (type)") == 1
+
+
+def test_summary_sorts_storeys_by_elevation(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import ifcopenshell.api.aggregate
+    import ifcopenshell.api.root
+    import ifcopenshell.api.unit
+
+    model = ifcopenshell.api.project.create_file(version="IFC4")
+    project = ifcopenshell.api.root.create_entity(model, ifc_class="IfcProject", name="P")
+    ifcopenshell.api.unit.assign_unit(model)
+    building = ifcopenshell.api.root.create_entity(model, ifc_class="IfcBuilding", name="B")
+    ifcopenshell.api.aggregate.assign_object(model, products=[building], relating_object=project)
+    for name, elevation in (("Level 2", 3.0), ("Level 1", 0.0)):
+        storey = ifcopenshell.api.root.create_entity(model, ifc_class="IfcBuildingStorey", name=name)
+        storey.Elevation = elevation
+        ifcopenshell.api.aggregate.assign_object(model, products=[storey], relating_object=building)
+    path = tmp_path / "storeys.ifc"
+    model.write(str(path))
+    assert summary.main([str(path), "--format", "json"]) == 0
+    tree = json.loads(capsys.readouterr().out)["spatial_structure"][0]["children"][0]["children"]
+    assert [s["name"] for s in tree] == ["Level 1", "Level 2"]

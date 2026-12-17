@@ -18,15 +18,22 @@ Run the summary ([query.md](query.md)) on the exported file and look for:
 | GlobalIds change between exports | Revit derives the GUID from the element's UniqueId, so changes usually come from: elements deleted and redrawn (or copied in from another model), *Split walls, columns, ducts by level* (each part gets a new GUID), a different exporter version or settings between issues, and parts/assemblies being rebuilt (unverified per exporter version). "Store the IFC GUID in an element parameter after export" helps trace GUIDs. Test with one element you know did not change |
 | Huge file | export of linked files, detailed MEP fittings, or Design Transfer View when Reference View was enough |
 
-## Revit (Autodesk IFC exporter, Revit 2024-2026)
+## Revit (Autodesk IFC exporter, Revit 2024-2027)
 
 1. **File > Export > IFC > Modify setup**. Start from `IFC4 Reference View` for coordination
    and handover, `IFC4 Design Transfer View` only when the recipient must edit geometry,
    `IFC 2x3 Coordination View 2.0` only when required.
 2. **Property Sets tab**: enable *Export IFC common property sets* and *Export base
-   quantities*. Enable *Export user defined property sets* and point it to a mapping file
-   (template: [templates/revit-user-defined-psets.txt](../templates/revit-user-defined-psets.txt)).
-   Turn *Export Revit property sets* off for deliverables unless the EIR wants them.
+   quantities*. Turn *Export Revit property sets* off for deliverables unless the EIR
+   wants them. Map parameters to property sets:
+   * **Revit 2027**: use the *Property Mapping* drop-down in *Modify Setup*; the "..."
+     button creates, edits, imports and exports mapping configurations (built-in sets or
+     your own user-defined sets) without editing a text file. Export the configuration with
+     the setup so the team shares it.
+     ([What's New in Revit 2027](https://help.autodesk.com/cloudhelp/2027/ENU/Revit-WhatsNew/files/GUID-C057D715-1571-4D11-8F02-417F3B385577.htm), last verified: 2026-12)
+   * **Revit 2024-2026** (and 2027 if the team keeps text files; whether 2027 still reads
+     them is unverified): enable *Export user defined property sets* and point it to a
+     mapping file (template: [templates/revit-user-defined-psets.txt](../templates/revit-user-defined-psets.txt)).
 3. **Category mapping**: *File > Export > Options > IFC Options* (Export category
    mapping in recent versions). Map every category used in the model; save the mapping
    with the template.
@@ -74,10 +81,16 @@ omitted, a parameter with the IFC property name is used.
   zones as `IfcSpace`), *Units*, and *Project origin* for georeferencing.
 * IFC Manager (*File > Interoperability > IFC > IFC Manager*) shows what each element will export.
 
-## Tekla Structures (2024-2025)
+## Tekla Structures (2024-2026)
 
-* *File > Export > IFC*: choose *IFC4 Reference View* (or IFC2x3 CV2.0), export type
-  *Surface geometry* for coordination, *Steel fabrication* view for fabricators.
+* *File > Export > IFC*: Tekla 2026 has one *Export IFC* dialog; pick the version first
+  (IFC2x3, IFC4 or IFC4.3, which follows IFC 4.3.2 and covers the Building and Bridge
+  domains), and the dialog shows the settings for that version. Tekla 2024-2025 have
+  separate IFC2x3 and IFC4 dialogs. Choose *Reference View* for coordination (IFC2x3
+  CV2.0 only when required), export type *Surface geometry* for coordination, *Steel
+  fabrication* view for fabricators. Tekla 2026 also exports `IfcCovering`,
+  `IfcCurtainWall`, `IfcRampFlight` and `IfcStairFlight`
+  ([Tekla 2026 IFC changes](https://help.trimble.com/doc/tekla-structures/2026/rel_int_enhanced_ifc_interoperability), last verified: 2026-12).
 * Entity mapping per part: *Part properties > IFC export* (IFC entity and predefined
   type), so a plate does not become `IfcBuildingElementProxy`.
 * Properties: *Advanced > Property sets* uses property set definitions in

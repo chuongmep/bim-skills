@@ -36,6 +36,10 @@ uv run scripts/ifc_bulk_edit.py arch.ifc "IfcFurniture + IfcFurnishingElement" -
 numbers become numbers; values with a leading zero (`007`, `0042`) stay text, and a
 `str:` prefix forces text (`ACME_Asset.Code=str:12`).
 
+Quantity values are written as given, in the **file's** unit, not in SI: on a Revit
+export in millimetres, `--set-property Qto_WallBaseQuantities.Length=12000` means 12 m.
+Read the units first (`ifc_summary.py` prints them) and convert from SI yourself.
+
 ## Edits that need Python
 
 Use `ifcopenshell.api` modules (0.8 style: call the function directly).
@@ -80,9 +84,14 @@ mapping and re-exporting (see [export-mapping.md](export-mapping.md)). If you mu
 
 ```python
 import ifcopenshell.api.root
-for proxy in S.filter_elements(model, "IfcBuildingElementProxy, Name=/.*Bollard.*/"):
-    ifcopenshell.api.root.reassign_class(model, product=proxy, ifc_class="IfcBollard" if model.schema == "IFC4X3" else "IfcFurniture")
+for proxy in S.filter_elements(model, "IfcBuildingElementProxy, Name=/.*Door.*/"):
+    ifcopenshell.api.root.reassign_class(model, product=proxy, ifc_class="IfcDoor")
 ```
+
+Check the target class exists in the file's schema before reassigning
+(`ifcopenshell.ifcopenshell_wrapper.schema_by_name(model.schema).declaration_by_name("IfcDoor")`
+raises for an unknown name). Classes differ between schemas: a port bollard is
+`IfcMooringDevice` with `PredefinedType=BOLLARD` in IFC4X3 only; there is no `IfcBollard`.
 
 ## Verify after every edit
 
