@@ -1,6 +1,6 @@
 ---
 name: maintenance-planning
-description: Plans building maintenance with asset data - maintenance strategies (reactive, planned preventive, condition-based, predictive, reliability-centred), criticality and risk ranking, task libraries and frequencies (manufacturer data, SFG20, statutory inspections), building the planned maintenance schedule in a CMMS, spare parts, lifecycle and replacement forecasting with a cost-per-year script, KPIs (PPM compliance, MTBF, MTTR, backlog), the standards behind them (ISO 15686, EN 13306, EN 15341) and Vietnamese maintenance and statutory inspection rules. Use when the user sets up planned maintenance from an asset register, chooses maintenance strategies, forecasts lifecycle replacement costs, or defines FM KPIs. Not for collecting the asset data (fm-asset-data) or sensor data pipelines (iot-integration).
+description: Plans building maintenance with asset data - maintenance strategies (reactive, planned preventive, condition-based, predictive, reliability-centred), criticality and risk ranking, task libraries and frequencies (manufacturer data, SFG20, statutory inspections), building the planned maintenance schedule in a CMMS, spare parts, lifecycle and replacement forecasting with a cost-per-year script, KPIs (PPM compliance, MTBF, MTTR, backlog), the standards behind them (ISO 15686, EN 13306, EN 15341). Use when the user sets up planned maintenance from an asset register, chooses maintenance strategies, forecasts lifecycle replacement costs, or defines FM KPIs. Not for collecting the asset data (fm-asset-data) or sensor data pipelines (iot-integration).
 ---
 
 # Maintenance planning
@@ -25,7 +25,11 @@ cost) and failure behaviour, not by habit.
   and **statutory requirements** (fire systems, lifts, pressure vessels, electrical
   testing) from local regulations.
 * Statutory tasks are never optional and their frequency comes from the regulation, not
-  from cost optimisation. Cite the regulation for each.
+  from cost optimisation. Cite the regulation for each. Where the law requires a
+  maintenance procedure for the building or periodic inspection of equipment with strict
+  safety requirements (lifts, escalators, pressure vessels, boilers, cranes) by an
+  accredited body, put each item in the task library as a statutory task and keep the
+  certificates with the asset.
 * Use EN 13306 terms (preventive, corrective, condition-based, failure, availability) in
   the strategy and the CMMS, so contracts and KPIs mean the same thing to everyone.
 * Group tasks into routes (by location and trade) to reduce travel time.
@@ -49,13 +53,17 @@ cost) and failure behaviour, not by habit.
 
   ```bash
   uv run scripts/replacement_forecast.py assets.csv --start-year 2027 --years 30 \
-      --escalation 0.03 --detail events.csv
+      --escalation 0.03 --discount 0.05 --detail events.csv
   ```
 
   The CSV needs `asset`, `install_date` (date or year), `expected_life` (years or `P20Y`)
   and `replacement_cost` (rename with `--*-column`; the `fm-asset-data` register or the
   COBie Type sheet ExpectedLife and ReplacementCost give them). Assets past their life are
-  counted in the first year; rows with missing data are listed (exit code 1).
+  counted in the first year; rows with missing data are listed (exit code 1). An event
+  falls in the calendar year of install date + life (the install month counts).
+* For life-cycle costing (**ISO 15686-5**) give `--discount`: each event gets a present
+  value at the start year and the forecast an NPV. Pair a nominal discount rate with
+  nominal escalation, or a real rate with `--escalation 0`.
 * Review the forecast yearly with condition data; it is a plan, not a commitment.
 
 ## 5. KPIs
@@ -78,16 +86,3 @@ types between strategies.
   technicians can locate assets in the model and see history by location.
 * Condition and sensor data (`iot-integration`) feed condition-based and predictive
   tasks.
-
-## 7. Vietnam
-
-* Every construction work needs a **maintenance procedure** (quy trình bảo trì) from the
-  designer or contractor, approved by the owner, and a maintenance plan and records kept
-  by the owner or operator. The rules were in Decree 06/2021/ND-CP (amended by Decree
-  187/2025/ND-CP); that decree is listed as expiring on 1 July 2026, so check which decree
-  under the 2025 Construction Law now governs maintenance before you cite it (unverified).
-* Machines and equipment with **strict occupational safety requirements** (lifts,
-  escalators, pressure vessels, boilers, cranes and hoists...) need periodic statutory
-  inspection (kiểm định) by an accredited body. The list is a circular of the labour
-  ministry (Circular 36/2019/TT-BLĐTBXH, in force from 1 March 2020; a revision was
-  proposed in 2025, so check for amendments); put each item in the task library as a statutory task.
