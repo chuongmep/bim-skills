@@ -325,3 +325,51 @@ def test_excel_diff_reports_changes_and_problems(tmp_path: Path, capsys) -> None
     assert excel_diff.main([str(exported), str(exported)]) == 0
     assert excel_diff.main([str(exported), str(tmp_path / "missing.xlsx")]) == 2
     assert excel_diff.main([str(exported), str(edited), "--key", "GUID"]) == 2
+
+
+def test_excel_diff_read_only_matches_header_with_unit(tmp_path: Path, capsys) -> None:
+    import json
+
+    header = ["UniqueId", "Mark", "Area [m2]"]
+    exported = _workbook(tmp_path / "a.xlsx", [header, ["u1", "D01", 10]])
+    edited = _workbook(tmp_path / "b.xlsx", [header, ["u1", "D01", 11]])
+    assert excel_diff.main([str(exported), str(edited), "--read-only", "Area", "--format", "json"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["changes"] == []
+    assert out["problems"][0]["parameter"] == "Area [m2]"
+    assert out["problems"][0]["problem"].startswith("read-only edited")
+
+
+def test_excel_diff_csv_refused_while_problems_remain(tmp_path: Path, capsys) -> None:
+    header = ["UniqueId", "Mark"]
+    exported = _workbook(tmp_path / "a.xlsx", [header, ["u1", "D01"], ["u2", "D02"]])
+    edited = _workbook(tmp_path / "b.xlsx", [header, ["u1", "D01x"]])  # u2 deleted
+    assert excel_diff.main([str(exported), str(edited), "--format", "csv"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "no CSV written" in captured.err
+    clean = _workbook(tmp_path / "c.xlsx", [header, ["u1", "D01x"], ["u2", "D02"]])
+    assert excel_diff.main([str(exported), str(clean), "--format", "csv"]) == 1
+    assert "u1,Mark,D01,D01x" in capsys.readouterr().out
+
+
+def test_excel_diff_skips_sheets_without_key(tmp_path: Path, capsys) -> None:
+    from openpyxl import Workbook
+
+    def book(path: Path, mark: str) -> Path:
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Doors"
+        ws.append(["UniqueId", "Mark"])
+        ws.append(["u1", mark])
+        ids = wb.create_sheet("Parameters")
+        ids.append(["Column", "BuiltInParameter"])
+        ids.append(["Mark", "ALL_MODEL_MARK"])
+        wb.save(path)
+        return path
+
+    a, b = book(tmp_path / "a.xlsx", "D01"), book(tmp_path / "b.xlsx", "D02")
+    assert excel_diff.main([str(a), str(b), "--format", "csv"]) == 1
+    captured = capsys.readouterr()
+    assert "sheet skipped" in captured.err
+    assert "u1,Mark,D01,D02" in captured.out
