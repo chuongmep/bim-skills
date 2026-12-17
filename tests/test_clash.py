@@ -330,8 +330,49 @@ def test_duplicates_are_geometry_issues(clash, sample_ifc, tmp_path):
 
 def test_unmatched_model_glob_is_logged_as_skipped(clash, sample_ifc, tmp_path, capsys):
     code = clash.main([str(sample_ifc), "--a", "IfcBeam", "--a-models", "*STR*", "--format", "json"])
-    assert code == 0
-    assert "skipped" in capsys.readouterr().err
+    assert code == 1  # every test skipped: nothing was checked, so it must not pass
+    err = capsys.readouterr().err
+    assert "skipped" in err and "nothing was checked" in err
+
+
+def test_typo_class_is_an_input_error(clash, sample_ifc, capsys):
+    assert clash.main([str(sample_ifc), "--a", "IfcWal", "--b", "IfcSlab"]) == 2
+    assert "unknown IFC class 'IfcWal'" in capsys.readouterr().err
+
+
+def test_overlap_sharing_faces_is_a_collision(clash, sample_ifc_mm, tmp_path):
+    # wall 0..10 x 0..0.2 x 0..3 m stands in slab 0..10 x 0..6 x 0..0.2 m: 0.2 m overlap, coplanar faces
+    code, doc = _run_json(
+        clash,
+        [str(sample_ifc_mm), "--a", "IfcWall", "--b", "IfcSlab", "--format", "issues"],
+        tmp_path / "ws.json",
+    )
+    assert code == 1
+    assert len(doc["issues"]) == 1
+    data = doc["issues"][0]["data"]
+    assert data["clash_type"] == "collision" and data["key"]
+    assert data["distance"] == pytest.approx(0.2, abs=0.01)
+    # --no-collision restores the plain intersection engine, which misses it
+    code, results = _run_json(
+        clash,
+        [str(sample_ifc_mm), "--a", "IfcWall", "--b", "IfcSlab", "--no-collision", "--format", "json"],
+        tmp_path / "nc.json",
+    )
+    assert code == 0 and results == []
+
+
+def test_clearance_reports_overlap_as_collision(clash, sample_ifc_mm, tmp_path):
+    code, results = _run_json(
+        clash,
+        [
+            str(sample_ifc_mm),
+            *("--mode", "clearance", "--clearance", "0.5", "--a", "IfcWall", "--b", "IfcSlab"),
+            *("--format", "json"),
+        ],
+        tmp_path / "cl.json",
+    )
+    assert code == 1
+    assert [(r["clash_type"], r["distance"]) for r in results] == [("collision", 0.0)]
 
 
 # --------------------------------------------------------------------------- triage keywords and keys
