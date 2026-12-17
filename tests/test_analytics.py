@@ -373,3 +373,20 @@ def test_excel_diff_skips_sheets_without_key(tmp_path: Path, capsys) -> None:
     captured = capsys.readouterr()
     assert "sheet skipped" in captured.err
     assert "u1,Mark,D01,D02" in captured.out
+
+
+def test_duplicate_globalid_exported_once_with_warning(sample_ifc_copy: Path, tmp_path: Path, capsys) -> None:
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    walls = model.by_type("IfcWall")
+    walls[1].GlobalId = walls[0].GlobalId
+    model.write(str(sample_ifc_copy))
+    db = tmp_path / "dup.sqlite"
+    assert tool.main([str(sample_ifc_copy), "-o", str(db)]) == 0
+    assert "reuse a GlobalId" in capsys.readouterr().err
+    con = sqlite3.connect(db)
+    guid = walls[0].GlobalId
+    assert con.execute("SELECT COUNT(*) FROM elements WHERE guid=?", (guid,)).fetchone()[0] == 1
+    rows = con.execute(
+        "SELECT COUNT(*) FROM properties WHERE guid=? GROUP BY pset, name HAVING COUNT(*) > 1", (guid,)
+    ).fetchall()
+    assert rows == []

@@ -69,7 +69,12 @@ SELECT 'added', guid, ifc_class, name FROM v2.elements
 ```
 
 Changes are tracked by GlobalId. Authoring tools that regenerate GUIDs on export make
-every element look new, so check this with a known unchanged element first.
+every element look new, so check this with a known unchanged element first. This query
+only lists added and removed elements; the method for reviewing a revised model
+(attribute, property, placement and shape changes) is `model-diff`.
+
+Elements that reuse a GlobalId are exported once, with a warning on stderr: fix the
+model first (`model-health-check` H03).
 
 ## 3. Rules
 
