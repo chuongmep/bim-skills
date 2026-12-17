@@ -455,8 +455,6 @@ def test_legal_references_carry_a_recent_last_verified_date() -> None:
     from datetime import date
 
     required = [
-        "vietnam-bim/references/legal-framework.md",
-        "vietnam-bim/SKILL.md",
         "iso-19650/references/process-and-cde.md",
     ]
     today = date.today()
