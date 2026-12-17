@@ -1,6 +1,6 @@
 ---
 name: bricscad-bim
-description: Models buildings in BricsCAD BIM in a DWG-native workflow - set-up for AutoCAD users, direct modelling with 3D solids, BIMIFY automatic classification, manual classification, building materials and compositions, spatial locations (buildings and storeys), spaces, propagating details, generating plans, sections and sheets from the model, property sets and IFC export. Use when the user models or documents a building in BricsCAD BIM, converts massing or AutoCAD solids into a BIM model, or exports BricsCAD to IFC. Not for AutoCAD drafting standards (autocad), Revit (revit-modeling) or IFC checks after export (data and coordination plugins).
+description: Models buildings in BricsCAD BIM in a DWG-native workflow - set-up for AutoCAD users, direct modelling with 3D solids, BIMIFY automatic classification, manual classification, building materials and compositions, spatial locations (buildings and storeys), spaces, propagating details, generating plans, sections and sheets from the model, property sets and IFC export. Use when the user models or documents a building in BricsCAD BIM, converts massing or AutoCAD solids into a BIM model, or exports BricsCAD to IFC. Not for AutoCAD drafting standards (autocad), Revit (revit-modeling) or IFC checks after export (model-health-check, ids-validation).
 ---
 
 # BricsCAD BIM
@@ -66,10 +66,14 @@ reference; check the others named below in the reference for your release.
 3. Export IFC with `IFCEXPORT` (IFC2x3 or IFC4, as agreed) with the spatial structure and
    georeference.
 4. Import received IFC as a reference or as solids depending on whether you must edit.
-5. Check the file with the data and coordination plugins before sharing.
+5. Before sharing, check the file with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
 
 ## Units
 
 * Like AutoCAD, set `INSUNITS` and drawing units in the template; check them before
   inserting blocks or attaching xrefs.
 * General unit checks: `cad-interop`.
+
+## Resources
+
+Developer references and SDKs: [references/resources.md](references/resources.md).

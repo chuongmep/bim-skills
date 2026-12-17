@@ -20,8 +20,11 @@
 
 * Columns and beams are placed level to level. Use **structural** families (structural
   usage and material set), not architectural columns.
-* The analytical model is enabled and connected where the analysis team needs it. Check
-  analytical alignment before exporting to analysis software.
+* **Analytical model (Revit 2023+):** analytical members and panels are independent
+  elements. Revit no longer creates them from the physical model, and they are not
+  deleted with it. Create them by hand or with *Analytical Automation* (Dynamo), keep
+  them associated with their physical elements, and check nodes, links and supports
+  before exporting to analysis software (`structural-analysis-exchange`).
 * Use foundations, slabs and walls with structural usage. Model openings with the
   opening tool, or as shafts across levels.
 * Rebar: only when the LOD requires it. It increases file size heavily, so use a

@@ -3,12 +3,13 @@
 Copy this file, then run it with FreeCAD's command-line interpreter:
 
     FC_IN=house.FCStd FC_OUT=house.ifc freecadcmd export_ifc.py        (Linux, macOS)
-    set FC_IN=house.FCStd & set FC_OUT=house.ifc & FreeCADCmd.exe export_ifc.py   (Windows cmd)
+    set "FC_IN=house.FCStd" & set "FC_OUT=house.ifc" & FreeCADCmd.exe export_ifc.py   (cmd)
+    $env:FC_IN='house.FCStd'; $env:FC_OUT='house.ifc'; FreeCADCmd.exe export_ifc.py   (PowerShell)
 
 Paths come from environment variables because freecadcmd treats extra arguments as files
-to open. Written for FreeCAD 1.0 (BIM workbench, module ``importers.exportIFC``); not run
-in this repository's tests, so try it on a copy first. IFC preferences (schema, base
-quantities) come from the user's FreeCAD settings.
+to open. Written for FreeCAD 1.0 (BIM workbench, module ``importers.exportIFC``); untested
+on FreeCAD 1.1 and not run in this repository's tests, so try it on a copy first. IFC
+preferences (schema, base quantities) come from the user's FreeCAD settings.
 """
 
 import os

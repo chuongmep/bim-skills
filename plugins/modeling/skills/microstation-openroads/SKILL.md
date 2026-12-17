@@ -64,7 +64,7 @@ current version and the organisation's WorkSpace before applying the details bel
 2. Map item types and datagroup properties to property sets; set the georeferencing.
 3. Import received IFC as a **reference**, not as converted elements, unless you need
    to edit them.
-4. Check the exported IFC with the data and coordination plugins before sharing.
+4. Before sharing, check the exported IFC with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
 
 ## Units
 
