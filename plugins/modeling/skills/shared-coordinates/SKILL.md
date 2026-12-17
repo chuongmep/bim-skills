@@ -14,7 +14,8 @@ license: MIT
 | Height datum | National datum (for example NAVD88 or EVRF2019), with the site benchmark value |
 | Survey point | Easting, northing, elevation of a named control point |
 | Project base point | The grid intersection A/1 at the ground floor level, with its survey coordinates |
-| Angle to true north | Degrees, measured from project north |
+| Angle to true north | Degrees from project north. For a projected CRS this is the angle to **grid north** (map north), from the surveyor's grid bearings: grid and geodetic true north differ by the meridian convergence, which can exceed 1° far from the central meridian |
+| Grid or ground distances | Which one the models use. Revit shared coordinates are a rigid move plus one rotation, with **no scale factor**, so the combined scale factor cannot be stored in Revit; agree it with the surveyor and write it here |
 | Units | Metres for site and civil, millimetres for buildings, both stated |
 | Model origin policy | Building models stay near the internal origin. Real coordinates are set through shared coordinates, never by moving geometry kilometres away |
 
@@ -35,7 +36,7 @@ after every change of position.
 | Revit | Internal origin, project base point, survey point, *Shared Sites* | Acquire coordinates from the site or marker model, or *Specify Coordinates at Point*. Link with *By Shared Coordinates*. IFC export: *Coordinate Base = Shared Coordinates*, and in recent exporters fill the EPSG code on the *Geographic Reference* tab so `IfcMapConversion` is written (IFC4) |
 | AutoCAD / Civil 3D | World coordinates in the drawing, plus an assigned coordinate system | Civil 3D and Map 3D: `MAPCSASSIGN` or *Drawing Settings*. Plain AutoCAD: `GEOGRAPHICLOCATION`. Keep the site drawings in real coordinates |
 | Navisworks | Each appended file's units and transform | Append by shared coordinates. Fix them with *Units and Transform*, not by moving the models |
-| Archicad | Project origin, survey point, geo-location | Set the survey point; in the IFC translator export the georeferencing (`IfcMapConversion`) from the survey point |
+| Archicad | Project origin, survey point, geo-location | Set the survey point; in the IFC translator export the georeferencing (`IfcMapConversion`) from the survey point. Archicad 29 IFC 4.3 export bug: see `archicad` |
 | Tekla | Base points in the project properties | Set the base point. IFC export: *Location by* = that base point, the same for every export |
 | SketchUp / Rhino | Model origin and geo-location, or an EarthAnchorPoint | Keep the model near the origin and record the offset |
 | IFC (4 and later) | `IfcMapConversion` + `IfcProjectedCRS` (IFC2x3: `ePSet_MapConversion`) | The exporter settings above; full exporter options: `ifc`, references/export-mapping.md |
@@ -52,6 +53,11 @@ after every change of position.
   the strategy values.
 * Record the check result with the date. Re-check after any change of site, link or
   export settings.
+
+**Coordinate check record** (one row per model and check):
+
+| Date | Model and version | Format checked | Marker | Expected E / N / H (m) | Found E / N / H (m) | Deviation (mm) | Tolerance (mm) | EPSG in file | Result | Checked by |
+|---|---|---|---|---|---|---|---|---|---|---|
 
 ## Pitfalls
 
@@ -70,6 +76,24 @@ after every change of position.
   coordinates or *Units and Transform* instead.
 * **A different IFC base per export:** internal origin one week, shared coordinates (or
   another Tekla *Location by*) the next, shifts the model; save it in the export setup.
+
+* **Levels reading the wrong height:** a level type's *Elevation Base* (*Project Base
+  Point* or *Survey Point*) decides which height the level shows. The survey point
+  elevation and the height datum are separate from the project base point elevation; set
+  the elevation base in the level type on purpose.
+
+## Limits
+
+* Revit stores no scale factor and no CRS definition in shared coordinates: only an
+  offset, an elevation and one rotation. The EPSG code reaches the IFC only through the
+  exporter's *Geographic Reference* settings.
+* IFC2x3 has no `IfcMapConversion`; the `ePSet_MapConversion` workaround is not read by
+  every tool.
+* Whether Navisworks places IFC models by `IfcMapConversion` is unverified (last
+  verified: 2026-12-17); align by the marker model and *Units and Transform*.
+* A wrong survey value typed once is copied consistently into every model; the marker
+  check proves the models agree with each other, not with the ground. Only the
+  surveyor's control points prove that.
 
 ## Units
 

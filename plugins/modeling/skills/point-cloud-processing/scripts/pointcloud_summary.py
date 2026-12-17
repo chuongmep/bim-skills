@@ -12,6 +12,17 @@ Flags:
   large-coordinates   coordinates more than 10 000 units from the origin: link with a
                       stated offset or by shared coordinates, never at the origin
   no-points           the header says the file has no points
+  coarse-scale        a scale factor above --max-scale metres (default 0.001): a scale of
+                      0.01 quantises every point to 1 cm, coarser than LOA40/LOA50
+  offset-far-from-data the stored integers use more than half of the signed 32-bit range
+                      (offset far from the data): re-processing at a finer scale or adding
+                      points further out overflows; rewrite with an offset near the data
+  geotiff-in-pdrf6+   point format 6-10 with GeoTIFF keys and no WKT: LAS 1.4 requires WKT
+                      for these formats and some readers ignore the GeoTIFF keys
+
+Density is points_per_m2: the point count over the bounding-box plan area in m² (CRS unit
+converted; metres assumed when the unit is unknown). It is a mean over the bbox, not the
+point spacing on a surface.
 
 Standard library only: it reads the header, the variable length records and (LAS 1.4) the
 extended VLRs at the end of the file, which LAZ keeps uncompressed. In a compound WKT the
@@ -22,6 +33,7 @@ Examples::
 
     uv run scripts/pointcloud_summary.py level2.las
     uv run scripts/pointcloud_summary.py site.laz --format json
+    uv run scripts/pointcloud_summary.py airborne.laz --max-scale 0.01 --format issues
 
 Exit codes: 0 no findings, 1 findings, 2 usage or read error.
 """
@@ -29,14 +41,18 @@ Exit codes: 0 no findings, 1 findings, 2 usage or read error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import struct
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 FAR = 10_000.0
+INT32 = 2**31 - 1
 LINEAR_UNITS = {9001: "metre", 9002: "foot", 9003: "US survey foot"}
+UNIT_METRES = {"metre": 1.0, "foot": 0.3048, "US survey foot": 1200 / 3937}
 # ASPRS standard classes, LAS 1.4 R15 (8 and 12 are reserved since LAS 1.4)
 CLASS_NAMES = {
     0: "never classified",
@@ -124,6 +140,7 @@ def wkt_linear_unit(wkt: str) -> str | None:
 
 def _projection_record(crs: dict, record: int, data: bytes) -> None:
     if record == 34735:
+        crs["geotiff_keys"] = True
         keys = _geokeys(data)
         code = keys.get(3072, keys.get(2048))
         if code and code != 32767:  # 32767 = user-defined, no EPSG code
@@ -216,8 +233,12 @@ def count_classes(path: Path, info: dict) -> dict[str, int]:
     return {f"{code} {CLASS_NAMES.get(code, '')}".strip(): n for code, n in sorted(counts.items())}
 
 
-def summarise(path: Path, classes: bool) -> dict:
+def summarise(path: Path, classes: bool, max_scale: float = 0.001) -> dict:
     info = read_header(path)
+    geotiff = bool(info["crs"] and info["crs"].pop("geotiff_keys", False))
+    info["crs_records"] = [
+        r for r, has in (("geotiff", geotiff), ("wkt", "wkt" in (info["crs"] or {}))) if has
+    ]
     if classes and not info["compressed"] and info["points"]:
         info["classes"] = count_classes(path, info)
     findings = []
@@ -245,20 +266,95 @@ def summarise(path: Path, classes: bool) -> dict:
             findings.append(
                 {"rule": "large-coordinates", "detail": f"extents reach {reach:,.0f} units from the origin"}
             )
+    crs = info["crs"] or {}
+    to_m = UNIT_METRES.get(crs.get("linear_unit") or "metre", 1.0)
+    scale_m = max(info["scale"]) * to_m
+    if scale_m > max_scale * (1 + 1e-9):
+        findings.append(
+            {
+                "rule": "coarse-scale",
+                "detail": f"scale {max(info['scale'])} ({scale_m * 1000:g} mm) > {max_scale * 1000:g} mm: "
+                "every point is quantised to it; ask for 0.001 m for building scans",
+            }
+        )
+    if info["points"] and all(info["scale"]):
+        used = max(
+            abs(v - o) / sc
+            for lo, hi, o, sc in zip(
+                info["bbox"]["min"], info["bbox"]["max"], info["offset"], info["scale"], strict=True
+            )
+            for v in (lo, hi)
+        )
+        if used > INT32 / 2:
+            findings.append(
+                {
+                    "rule": "offset-far-from-data",
+                    "detail": f"offset {info['offset']} uses {used / INT32:.0%} of the 32-bit range; "
+                    "rewrite with an offset near the data (e.g. PDAL writers.las offset_x=auto)",
+                }
+            )
+    if info["point_format"] >= 6 and info["crs_records"] == ["geotiff"]:
+        findings.append(
+            {
+                "rule": "geotiff-in-pdrf6+",
+                "detail": f"point format {info['point_format']} stores the CRS as GeoTIFF keys; "
+                "LAS 1.4 requires WKT for formats 6-10",
+            }
+        )
     size = [hi - lo for hi, lo in zip(info["bbox"]["max"], info["bbox"]["min"], strict=True)]
-    area = size[0] * size[1]
+    area_m2 = size[0] * size[1] * to_m**2
     info["size"] = size
-    info["points_per_area_unit"] = round(info["points"] / area, 2) if area > 0 else None
+    info["size_m"] = [v * to_m for v in size]
+    info["points_per_m2"] = float(f"{info['points'] / area_m2:.4g}") if area_m2 > 0 else None
     info["file"] = str(path)
     info["findings"] = findings
     return info
+
+
+def key(*parts: object) -> str:
+    """Stable identity of a finding across runs (conventions: issues data.key)."""
+    return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
+
+
+def to_issues(info: dict) -> dict:
+    name = Path(info["file"]).name
+    minor = {"large-coordinates", "offset-far-from-data"}
+    issues = [
+        {
+            "id": f"PC-{n:04d}",
+            "title": f"{f['rule']}: {f['detail']}"[:120],
+            "description": f["detail"],
+            "category": "data",
+            "severity": "minor" if f["rule"] in minor else "major",
+            "status": "open",
+            "location": None,
+            "elements": [],
+            "labels": ["point-cloud"],
+            "assigned_to": None,
+            "data": {"rule": f["rule"], "key": key("pointcloud_summary", name, f["rule"])},
+        }
+        for n, f in enumerate(info["findings"], start=1)
+    ]
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": "modeling/point-cloud-processing",
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "models": [name],
+        "issues": issues,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cloud", type=Path, help=".las or .laz file")
     parser.add_argument("--no-classes", action="store_true", help="skip the per-class count (faster)")
-    parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument(
+        "--max-scale",
+        type=float,
+        default=0.001,
+        help="coarse-scale finding above this scale in metres (default 0.001; 0.01 for airborne)",
+    )
+    parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -266,12 +362,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {args.cloud} not found", file=sys.stderr)
         return 2
     try:
-        info = summarise(args.cloud, classes=not args.no_classes)
+        info = summarise(args.cloud, classes=not args.no_classes, max_scale=args.max_scale)
     except (OSError, ValueError, struct.error) as exc:
         print(f"error: cannot read {args.cloud}: {exc}", file=sys.stderr)
         return 2
     if args.format == "json":
         print(json.dumps(info, indent=2))
+    elif args.format == "issues":
+        print(json.dumps(to_issues(info), indent=2, ensure_ascii=False))
     else:
         crs = info["crs"] or {}
         print(
@@ -281,7 +379,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  CRS: EPSG {crs.get('epsg', '-')} {crs.get('name', '')}, unit {crs.get('linear_unit', '-')}")
         print(f"  bbox min {info['bbox']['min']}, max {info['bbox']['max']}")
         print(
-            f"  size {[round(s, 3) for s in info['size']]}, {info['points_per_area_unit']} points per unit²"
+            f"  size {[round(s, 3) for s in info['size_m']]} m, {info['points_per_m2']} points per m² "
+            "(mean over the bbox)"
         )
         for name, n in info.get("classes", {}).items():
             print(f"  class {name}: {n:,}")

@@ -36,11 +36,18 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 * Formulas use the parameter names exactly (case-sensitive). Examples:
   `if(Width < 900 mm, 1, 2)`, `Height * 0.5`. Use `not()`, `and()` and `or()` for
   Yes/No parameters.
+* A **type** parameter's formula cannot use an **instance** parameter (Revit refuses it).
+  **Reporting** parameters read a dimension (for example a host wall's thickness) but
+  cannot drive geometry; use them only for formulas and schedules.
 * Use type catalogues for families with many sizes, so projects load only the sizes
   they need. Rules: the `.txt` has the same name as the `.rfa` and sits in the same
   folder; the first header cell is empty; each other header is
   `Name##TYPE##UNIT`, for example `,Width##LENGTH##MILLIMETERS,Height##LENGTH##MILLIMETERS`;
-  save it as ANSI or UTF-16 ("Unicode") when names have non-ASCII characters.
+  comma-separated with a decimal point (Excel in a European locale saves `;` and `2,5`);
+  save it as ANSI or UTF-16 ("Unicode") when names have non-ASCII characters. Autodesk
+  help does not state the encodings; UTF-8 with a BOM is reported to work, unverified
+  (last verified: 2026-12-17). A column only sets a parameter that already exists in the
+  family with that name and type; other columns are ignored without a warning.
   Check it before publishing:
 
   ```bash
@@ -48,8 +55,10 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
   ```
 
   It flags bad headers, unknown units for length/area/volume/angle, duplicate
-  parameter or type names, rows with the wrong number of columns, non-numeric values in
-  numeric columns and a missing `.rfa` next to the file. Exit code 1 means findings.
+  parameter or type names, rows with the wrong number of columns (text with a comma needs
+  double quotes), semicolon delimiters, decimal commas, non-numeric values in numeric
+  columns and a missing `.rfa` next to the file. Exit code 1 means findings;
+  `--format issues` writes issues@1 for `qaqc-report`.
 * **IFC class:** set the built-in *Export Type to IFC As* and *Type IFC Predefined Type*
   on the type (instance overrides: *Export to IFC As*, *IFC Predefined Type*). Older
   libraries use the shared parameters `IfcExportAs` / `IfcExportType`; check which ones
@@ -67,17 +76,18 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 * Subcategories (for example `Frame`, `Panel`, `Clearance`), with materials given by
   parameter, so projects can control them.
 * Nested families: make them **shared** only if the project must schedule or tag them
-  separately.
+  separately. Only shared nested families appear in project schedules and tags and can
+  carry their own IFC class; non-shared ones export as part of the parent.
+* Set a target file size per category in the library standard (for example, a door
+  under about 1 MB; an example, not a published norm) and check it in the publish list.
 * Keep the family light: no imported CAD, no unused nested families or materials, and
   purge before saving. Use as few voids and arrays as possible.
 
 ## Units
 
 * Give each dimension parameter the right data type (Length, Area, Angle), not Number;
-  Number has no unit and does not convert.
-* A missing or wrong unit in a type catalogue header gives wrong sizes silently; run
-  `catalog_check.py`.
-* Test the family in a metric and an imperial project if it will be shared.
+  Number has no unit and does not convert. Test a shared family in a metric and an
+  imperial project. General unit checks: `cad-interop`.
 
 ## 5. Publish checklist
 
@@ -92,18 +102,26 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 
 ## Pitfalls
 
-* **Wrong category:** the category drives schedules, tags, IFC and clash rules and is hard
-  to change later; start from the template of the real category.
 * **Geometry locked to geometry:** flexing then breaks or moves the wrong face; lock solids
   to named reference planes.
 * **Formulas at their limits** fail at zero or at the extremes (division, negative
   lengths); flex each parameter to its minimum, maximum and zero.
 * **Project parameters for data that tags:** only shared parameters can be tagged and
   scheduled across families.
-* **Catalogue encoding:** a type catalogue saved as UTF-8 garbles non-ASCII names; save it
-  as ANSI or UTF-16 and run `catalog_check.py`.
-* **Saved in a newer Revit:** families cannot be opened in older versions; save in the
-  library's version.
+* **Garbled or missing types after loading a catalogue:** encoding, `;` delimiter or a
+  decimal comma; run `catalog_check.py`.
+* **Catalogue values that do nothing:** the column name or type does not match a family
+  parameter exactly, and Revit ignores it silently.
+
+## Limits
+
+* The hosting (wall, face, ceiling, unhosted) is fixed by the template; changing it means
+  rebuilding the family. *Family Category and Parameters* only offers categories that fit.
+* A face-based instance whose host face in a link is deleted keeps its place but loses
+  its host; Revit warns, and it must be re-hosted (*Pick New Host*).
+* Families saved in a newer Revit never open in an older one; there is no save-back.
+* `catalog_check.py` reads the `.txt` only. It cannot open the `.rfa`, so it cannot tell
+  whether a column matches a real family parameter, or whether formulas fail.
 
 ## Resources
 

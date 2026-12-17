@@ -7,10 +7,11 @@ compatibility: "Needs Autodesk FormIt for Windows."
 
 # FormIt
 
-**Status (Autodesk notices of 2024-2025; check the FormIt product page for changes):** Autodesk put FormIt in maintenance mode: FormIt Pro
-has not been sold or renewed since April 2024, FormIt for iPad was withdrawn after
-31 August 2024 (the web version was withdrawn in 2024 too: unverified), and FormIt for
-Windows is maintained, with critical fixes only, until 2027. Autodesk moved the concept
+**Status (last verified: 2026-12-17, Autodesk FormIt product page and Autodesk forum
+announcement):** Autodesk put FormIt in maintenance mode: FormIt Pro has not been sold or
+renewed since April 2024, FormIt for iPad and FormIt Web were withdrawn after 31 August
+2024, and FormIt for Windows is maintained, with critical fixes only, until 2027 (no
+exact end date announced). Autodesk moved the concept
 modelling capabilities into **Autodesk Forma**. Tell the user this before planning work:
 
 * **New projects:** use Forma (or another supported concept tool such as SketchUp,
@@ -92,6 +93,13 @@ design in both tools.
   another year does not load.
 * **Masses as the final building:** remodel with native or by-face elements in Revit, and
   do not keep the design in both tools.
+
+## Limits
+
+* Maintenance mode: no new features, critical fixes only, Windows only, until 2027.
+* Cloud-based analyses may stop working without notice; do not plan deliverables on them.
+* The Revit conversion brings masses or generic geometry, not walls, floors or rooms.
+* No worksharing: one person per file.
 
 ## Resources
 

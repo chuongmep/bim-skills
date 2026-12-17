@@ -12,6 +12,13 @@ Flags:
   empty-surface          a surface without points or faces
   alignment-no-profile   an alignment without a design profile (ProfAlign)
   zero-length            an alignment with length 0
+  ambiguous-foot         linearUnit="foot": international (0.3048 m) or US survey foot
+                         (1200/3937 m)? LandXML has "USSurveyFoot" for the latter; SI
+                         values below assume the international foot
+  unknown-unit           a linearUnit this script does not know (SI values are null)
+
+Lengths and elevations are reported in the file's unit (length, z_range) and in metres
+(length_m, z_range_m).
 
 Standard library only. Works with LandXML 1.0, 1.1 and 1.2.
 
@@ -19,6 +26,7 @@ Examples::
 
     uv run scripts/landxml_summary.py corridor.xml
     uv run scripts/landxml_summary.py site.xml --format json
+    uv run scripts/landxml_summary.py site.xml --format issues > site-issues.json
 
 Exit codes: 0 no findings, 1 findings, 2 usage or read error.
 """
@@ -26,10 +34,24 @@ Exit codes: 0 no findings, 1 findings, 2 usage or read error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from xml.etree import ElementTree as ET
+
+# LandXML 1.2 linearUnit values -> metres
+METRES = {
+    "millimeter": 0.001,
+    "centimeter": 0.01,
+    "meter": 1.0,
+    "kilometer": 1000.0,
+    "foot": 0.3048,
+    "USSurveyFoot": 1200 / 3937,
+    "inch": 0.0254,
+    "mile": 1609.344,
+}
 
 
 def local(tag: str) -> str:
@@ -42,7 +64,8 @@ def children(node: ET.Element, name: str) -> list[ET.Element]:
 
 def summarise(path: Path) -> dict:
     """Stream the file (iterparse). Surface points and faces are dropped from their parent
-    as soon as they are counted, so memory does not grow with the surface size."""
+    as soon as they are counted and only the lowest and highest Z are kept, so memory does
+    not grow with the surface size."""
     version = None
     units: dict = {}
     crs_info: dict | None = None
@@ -50,7 +73,7 @@ def summarise(path: Path) -> dict:
     alignments: list[dict] = []
     networks: list[dict] = []
     surface: dict | None = None
-    zs: list[float] = []
+    z_lo = z_hi = None
     network: dict | None = None
     first = True
     stack: list[ET.Element] = []
@@ -68,7 +91,7 @@ def summarise(path: Path) -> dict:
             continue
         if event == "start":
             if tag == "Surface":
-                surface, zs = {"name": elem.get("name"), "points": 0, "faces": 0}, []
+                surface, z_lo, z_hi = {"name": elem.get("name"), "points": 0, "faces": 0}, None, None
             elif tag == "PipeNetwork":
                 network = {"name": elem.get("name"), "pipes": 0, "structures": 0}
             continue
@@ -84,7 +107,9 @@ def summarise(path: Path) -> dict:
             surface["points"] += 1
             parts = (elem.text or "").split()
             if len(parts) >= 3:
-                zs.append(float(parts[2]))
+                z = float(parts[2])
+                z_lo = z if z_lo is None or z < z_lo else z_lo
+                z_hi = z if z_hi is None or z > z_hi else z_hi
             if stack:
                 del stack[-1][:]  # drop the counted point from Pnts
         elif surface is not None and tag == "F":
@@ -92,7 +117,7 @@ def summarise(path: Path) -> dict:
             if stack:
                 del stack[-1][:]  # drop the counted face from Faces
         elif tag == "Surface" and surface is not None:
-            surface["z_range"] = [min(zs), max(zs)] if zs else None
+            surface["z_range"] = [z_lo, z_hi] if z_lo is not None else None
             surfaces.append(surface)
             surface = None
             elem.clear()
@@ -122,6 +147,24 @@ def summarise(path: Path) -> dict:
     crs_keys = ("epsgCode", "ogcWktCode", "horizontalCoordinateSystemName", "name")
 
     findings = []
+    linear = units.get("linearUnit")
+    factor = METRES.get(linear) if linear else 1.0
+    if linear is None:
+        print("warning: no Units/linearUnit; metres assumed", file=sys.stderr)
+    elif linear == "foot":
+        findings.append(
+            {
+                "rule": "ambiguous-foot",
+                "detail": 'linearUnit="foot": confirm international or US survey foot '
+                '(use "USSurveyFoot" for survey feet); metres assume 0.3048',
+            }
+        )
+    elif factor is None:
+        findings.append({"rule": "unknown-unit", "detail": f"linearUnit {linear!r}"})
+    for s in surfaces:
+        s["z_range_m"] = [z * factor for z in s["z_range"]] if factor and s["z_range"] else None
+    for a in alignments:
+        a["length_m"] = a["length"] * factor if factor else None
     if not crs:
         findings.append({"rule": "no-coordinate-system", "detail": "add the CRS (EPSG code) before export"})
     elif not any((crs_info or {}).get(k, "").strip() for k in crs_keys):
@@ -155,10 +198,43 @@ def summarise(path: Path) -> dict:
     }
 
 
+def key(*parts: object) -> str:
+    """Stable identity of a finding across runs (conventions: issues data.key)."""
+    return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
+
+
+def to_issues(info: dict) -> dict:
+    name = Path(info["file"]).name
+    major = {"no-coordinate-system", "ambiguous-foot", "unknown-unit", "empty-surface"}
+    issues = [
+        {
+            "id": f"LX-{n:04d}",
+            "title": f"{f['rule']}: {f['detail']}"[:120],
+            "description": f["detail"],
+            "category": "data",
+            "severity": "major" if f["rule"] in major else "minor",
+            "status": "open",
+            "location": None,
+            "elements": [],
+            "labels": ["landxml"],
+            "assigned_to": None,
+            "data": {"rule": f["rule"], "key": key("landxml_summary", name, f["rule"], f["detail"])},
+        }
+        for n, f in enumerate(info["findings"], start=1)
+    ]
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": "modeling/civil3d",
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "models": [name],
+        "issues": issues,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("landxml", type=Path)
-    parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -172,6 +248,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.format == "json":
         print(json.dumps(info, indent=2))
+    elif args.format == "issues":
+        print(json.dumps(to_issues(info), indent=2, ensure_ascii=False))
     else:
         print(
             f"{info['file']}: LandXML {info['version']}, units {info['units']}, "

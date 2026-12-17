@@ -34,7 +34,12 @@ Agree on the standard before drawing or checking:
 1. `RECOVER` if the drawing will not open cleanly, then `AUDIT` (fix errors: Yes).
 2. `-PURGE`: purge all, nested, including registered applications (`-PURGE` → `R`)
    and zero-length geometry or empty text.
-3. `OVERKILL` to remove duplicate and overlapping objects.
+3. `OVERKILL` to remove duplicate and overlapping objects. It changes geometry (merges
+   collinear lines, deletes overlaps), so run it on a copy and compare entity counts.
+   **Bloat:** a small drawing that is slow or many MB usually carries thousands of
+   registered applications (`-PURGE` → `R`), DGN linetype data (*PURGE > Purge orphaned
+   data* in recent versions; unverified per release) or hundreds of annotation scales
+   (`-SCALELISTEDIT` → `R` to reset, after removing unused scales from objects).
 4. Check the units and move the geometry to the agreed origin or coordinates (see
    `shared-coordinates`). Never scale the geometry to fix units without checking.
 5. Map the layers to your standard (`LAYTRANS`), and set the object properties back to
@@ -53,20 +58,27 @@ Converter, or with `DXFOUT` in AutoCAD. It reports the version, units, extents, 
 blocks, xrefs and layouts, and it flags:
 
 * units that are not set;
-* objects on layer `0`;
+* objects on layer `0`, and model-space objects not ByLayer (`bylayer-overrides`);
 * layer names that break the pattern;
 * unused layers and blocks;
 * missing xrefs;
 * proxy objects;
-* geometry more than 10 km from the origin;
+* geometry more than 10 km from the origin (for a unitless drawing: raw coordinates above
+  10 000 000, which is 10 km even in mm);
+* more than 100 registered applications or 50 annotation scales (`--max-regapps`,
+  `--max-scales`);
+* zero-length lines;
 * audit errors.
 
-Exit code 1 means there are findings.
+Extents come in drawing units and in metres (`extents_m`). Exit code 1 means there are
+findings; `--format issues` writes issues@1 for `qaqc-report`.
 
 ## Automate
 
 * **Script files** (`.scr`): command sequences for batch work across many drawings.
-  Run them headless with `accoreconsole.exe /i drawing.dwg /s job.scr`.
+  Run them headless with `accoreconsole.exe /i drawing.dwg /s job.scr`. The console loads
+  no user interface, menus or modules that need the editor: LISP with `(command ...)`
+  works, dialogs do not, and ActiveX (`vla-`) calls may fail (unverified per release).
 * **AutoLISP:** for custom commands. Since AutoCAD LT 2024, AutoLISP runs in LT too.
 * For data extraction and checks without AutoCAD, use **ezdxf** in Python on DXF files.
   For the .NET API, see the programming plugin.
@@ -83,13 +95,21 @@ Always work on copies when you batch-edit, and keep a log of the files changed.
 
 * **Rescaling to fix units:** scaling geometry without setting `INSUNITS` makes blocks and
   xrefs insert at the wrong scale again; set `INSUNITS`, then scale once against a known dimension.
-* **Overrides instead of ByLayer:** a drawing with object colour or lineweight overrides
-  looks right on screen and plots wrong under the CTB/STB; run `SETBYLAYER`.
+* **Plots wrong but looks right on screen:** object overrides instead of ByLayer under
+  the CTB/STB; run `SETBYLAYER`.
 * **Absolute xref paths** break as soon as the folder is moved or sent; use relative paths
   and eTransmit for issue.
 * **Dialogs in headless runs:** `accoreconsole` shows no dialogs, so `.scr` files must use
   the command-line forms (`-PURGE`, `-LAYER`, `-INSERT`) and set `FILEDIA 0`.
-* **DWG into the audit script:** `dxf_audit.py` reads DXF only; convert first.
+
+## Limits
+
+* `dxf_audit.py` reads DXF only (convert DWG with the ODA File Converter, a separate
+  install). It does not check plot styles, annotation scale use per object, text styles,
+  dimension styles or what sits in paper space.
+* `bylayer-overrides` counts model-space objects only, not objects inside blocks.
+* Proxy objects can be counted but not read; their data needs the vertical product.
+* `AUDIT` and `RECOVER` repair the structure, not wrong content (units, layers, overlaps).
 
 ## Resources
 

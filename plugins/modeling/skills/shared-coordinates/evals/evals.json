@@ -1,0 +1,19 @@
+{
+  "skill_name": "shared-coordinates",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Set up shared coordinates for a building 3 km from the survey control in a UTM zone, Revit architecture and structure.",
+      "expected_output": "Writes the strategy: CRS, height datum, survey point, PBP, grid north angle; keeps geometry near origin; acquire/specify coordinates; pins; marker model; check record; notes no scale factor in Revit.",
+      "files": [],
+      "assertions": [
+        "Says to keep geometry near the internal origin and not move it 3 km",
+        "Uses Acquire or Specify Coordinates",
+        "Says to pin the base points",
+        "Proposes a coordination marker model",
+        "Says Revit stores no scale factor (grid vs ground agreed with the surveyor)",
+        "Asks for the angle to grid north, not geodetic north"
+      ]
+    }
+  ]
+}

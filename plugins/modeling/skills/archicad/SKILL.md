@@ -29,7 +29,9 @@ compatibility: "Needs Graphisoft Archicad."
   Curtain Wall, Stair, Railing). Morph and objects are only for what the tools cannot
   model, and they must be classified.
 * **Teamwork (BIMcloud):** reserve only what you edit, send and receive often, and
-  release everything before you leave.
+  release everything before you leave. Reservations cover elements and attributes
+  (layers, pens, building materials...) separately; a held attribute blocks more people
+  than a held element, so release attributes first.
 * **Renovation:** set the status (Existing, To be demolished, New) and use renovation
   filters per view, not separate models.
 * **Design Options (Archicad 27+):** keep open alternatives in design option sets and
@@ -68,7 +70,11 @@ compatibility: "Needs Graphisoft Archicad."
    property sets (*Property Mapping for Export*; custom IFC properties in *IFC Scheme
    Setup*). Details: `ifc`, references/export-mapping.md.
 3. Georeferencing: set the survey point and export it as `IfcMapConversion` from the
-   translator (Archicad 26 and later; `shared-coordinates`).
+   translator (Archicad 26 and later; `shared-coordinates`). **Archicad 29 IFC 4.3
+   export drops `IfcMapConversion` and `IfcProjectedCRS`** (reproduced by Graphisoft staff
+   on the community forum, logged as a bug for a hotfix; whether the hotfix shipped is
+   unverified, last verified: 2026-12-17). Export IFC4 for georeferenced exchange, or
+   check every 4.3 file with `georef_check.py` (`gis-bim`).
 4. Export only the elements needed (layer combination or filter), and check the file
    with `model-health-check` and, when the project has an IDS,
    `ids-validation` (coordination plugin) before you share it.
@@ -115,14 +121,23 @@ compatibility: "Needs Graphisoft Archicad."
 
 ## Pitfalls
 
-* **Attributes from another project:** copying elements or mixing templates brings
-  duplicate layers, pens and building materials; transfer them with the *Attribute Manager*.
 * **Unclassified elements** (Morph and objects most often) export as
   `IfcBuildingElementProxy` whatever they look like; classify before export.
 * **One translator for everything:** the default translator is not set up for coordination
   or handover; keep one translator per purpose, with its own units checked.
-* **Design options left in** at the final IFC duplicate elements in quantities and clash
-  runs; keep the chosen option in the main model and remove the rest.
+* **Duplicate layers, pens or materials after a paste:** copied from another project's
+  attributes; clean up with the *Attribute Manager*.
+
+## Limits
+
+* IFC 4.3 export (29+) uses IFC4 type mapping: no `IfcBridge`, `IfcTunnel` or other
+  infrastructure entities; and the Archicad 29 georeferencing bug above.
+* Graphisoft's own JSON API covers mostly queries and a limited set of changes; Tapir
+  adds many write commands. Not every element type can be created through either
+  (unverified per version: check the command list).
+* The JSON API needs a running Archicad with the project open; there is no headless mode.
+* Teamwork needs BIMcloud (or BIMcloud Basic); a project file on a shared drive is not
+  Teamwork.
 * **API writes without a dry run:** Tapir commands that delete or change act at once; run
   them with `"dryRun": true` first, on a copy.
 

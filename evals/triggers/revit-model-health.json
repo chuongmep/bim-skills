@@ -2,7 +2,7 @@
   "skill": "revit-model-health",
   "should_trigger": [
     "Our Revit model is 900 MB and slow to sync, audit it",
-    "Summarise this warnings export: uv run scripts/warnings_summary.py \"Model_Error Report.html\"",
+    "Here is the Model_Error Report.html Revit exported from the warnings dialog, which warning types should we fix first?",
     "Compare Revit warnings before and after cleanup with a baseline",
     "Find imported CAD and in-place families in the Revit model",
     "Health check score for the Revit model before stage 4",

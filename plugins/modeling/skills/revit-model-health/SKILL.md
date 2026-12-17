@@ -11,6 +11,7 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 
 | Metric | Where to get it | Why it matters |
 |---|---|---|
+| Open time, sync-with-central time, central file size | Revit journal files (`%LOCALAPPDATA%\Autodesk\Revit\Autodesk Revit 20xx\Journals`, time stamps around open and sync) or the Worksharing Monitor; record them at every milestone | The numbers users feel. A model is "slow" only against these, measured the same way each time |
 | Warnings, by type | *Manage > Warnings > Export* (HTML), then `warnings_summary.py` | Duplicates, overlaps and joins slow the model and hide errors |
 | File size and its growth per week | The central file on disk or in ACC | Sudden growth points to imports, images or groups |
 | Imported CAD (not linked) | *Manage > Object Styles > Imported Objects* tab (imported and linked CAD); tell imports from links with the API (`ImportInstance.IsLinked`) or *Insert > Manage Links > CAD Formats* (whether imports are listed there: unverified per version) | Heavy, and it pollutes line patterns and layers |
@@ -40,11 +41,36 @@ uv run scripts/warnings_summary.py "Model_Error Report.html" --elements 48000 --
 uv run scripts/warnings_summary.py after.html --baseline before.html
 ```
 
-It counts warnings by message, lists the top 20 with their element ids, works out warnings
-per 1000 elements, and with `--baseline` shows what was fixed and what is new. Exit code 1
-means a threshold was exceeded or the count went up. It finds the table by its
-*Error message* header; for a localized Revit pass the header text of its export with
-`--header-text`. If no header matches, it stops with an error instead of guessing.
+It counts warnings by message, rates each message (below), lists the top 20 with their
+element ids, works out warnings per 1000 elements, and with `--baseline` shows what was
+fixed and what is new. Exit code 1 means a finding:
+
+* `over-threshold`: above `--max-warnings` or `--max-per-1000` (needs `--elements`, the
+  model's element count, which the export does not hold). With no threshold and no
+  baseline, **every warning is a finding**: pass a threshold to use it as a gate.
+* `increase`: the total went up against `--baseline`.
+* `new-type` / `type-increase`: a message that is new, or occurs more often, even when the
+  total stayed the same (a clean-up in one place can hide a regression in another).
+  `--totals-only` turns these off.
+
+`--format issues` writes bim-skills issues@1 (one issue per warning row, `category:
+model-health`, stable `data.key` from message and element ids) for `qaqc-report` or
+`bcf-workflow`. It finds the table by its *Error message* header; for a localized Revit
+pass the header text of its export with `--header-text`. If no header matches, it stops
+with an error instead of guessing.
+
+**Not all warnings cost the same.** The script rates these major by default, because they
+distort quantities, rooms and tags; most join and attach warnings are cosmetic (minor):
+
+| Warning (message starts with) | Effect |
+|---|---|
+| *There are identical instances in the same place* | Double counts in schedules and quantities |
+| *Highlighted walls overlap* | Wrong room boundaries and areas, double wall quantities |
+| *Room is not in a properly enclosed region* | Room has no area; room data and schedules are wrong |
+| *Elements have duplicate "Mark" values* | Tags and schedules point at the wrong element |
+
+Override or extend the ratings with `--severity-map rules.json`
+(`{"message substring": "critical|major|minor|info"}`).
 
 Typical priorities:
 
@@ -65,7 +91,9 @@ Typical priorities:
 * **Warnings:** remove duplicate instances, fix wall and room overlaps, and join or
   unjoin by rule.
 * **Central model:** open it with *Audit*, then save with *Compact* periodically.
-  Create new local copies afterwards.
+  Create new local copies afterwards. *Compact* only rewrites the file to reclaim free
+  space; it removes no content. A central that keeps growing after purging usually holds
+  raster images, CAD imported inside families, or copies of large nested groups.
 
 ## 4. Report
 
@@ -87,15 +115,27 @@ Keep the results to show the trend from one milestone to the next.
 
 * **Purging too much:** *Purge Unused* also removes template families and types the
   project needs later; check the list before purging.
-* **Fixing warnings one at a time:** they come in hundreds of the same type; fix by type.
 * **Old local copies** after an audit and compact of the central model keep old data; make
   new locals.
-* **Imports that look like links:** Object Styles lists imported and linked CAD together;
-  tell them apart with `ImportInstance.IsLinked` or *Manage Links*.
 * **Indicative thresholds as rules:** the values in references/thresholds.md are a
   starting point; agree the project's own in the BEP.
-* **Localized warnings exports** fail to parse; pass the export's header text with
-  `--header-text`.
+* **Comparing totals only:** the same total can hide a new, worse warning type; keep the
+  default per-type comparison.
+* **Judging speed by feel:** without journal times from the same machine and network,
+  "faster after clean-up" is not evidence.
+
+## Limits
+
+* The warnings export holds message and element ids only: no category, level, workset or
+  owner. Elements in linked models are not listed with their own ids.
+* The export has no element count, so warnings per 1000 elements needs `--elements` from
+  a schedule or the API.
+* The script reads the HTML export only; it cannot see the model, run *Audit* or tell
+  why a warning exists. Severity is by message text, not by impact on this model.
+* Message texts change between Revit versions and languages; a baseline from another
+  version or language shows every message as new.
+* Open and sync times depend on hardware, network and the number of users on the
+  central; compare them only under the same conditions.
 
 ## Resources
 

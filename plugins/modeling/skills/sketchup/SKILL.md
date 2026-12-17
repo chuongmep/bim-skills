@@ -40,8 +40,13 @@ compatibility: "Needs SketchUp (LayOut comes with SketchUp Pro)."
 * **Classify** groups and components (*Classifier*, with the IFC classification
   loaded), so they export as IfcWall, IfcSlab and so on, not as proxies. Fill in the IFC
   property sets the project needs.
-* **Export IFC** (SketchUp Pro; the IFC version depends on the SketchUp version), and
-  check the result with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
+* **Export IFC** (SketchUp Pro): IFC4 (default) or IFC2x3, no IFC 4.3. In SketchUp 2025 and
+  older, IFC2x3 export is Windows only (macOS writes IFC4); SketchUp 2026 offers both on
+  both (last verified: 2026-12-17, help.sketchup.com). Only classified groups and
+  components carry an IFC class; materials and tags are reported to export as
+  presentation only, not as `IfcMaterialLayerSet` (unverified). Check the result with
+  `model-health-check` and, when the project has an IDS, `ids-validation` (coordination
+  plugin).
 * For other tools, use DWG/DXF (2D or 3D), FBX/OBJ for visualisation, and
   `.skp` import in Revit, Archicad, Rhino and 3ds Max.
 
@@ -72,6 +77,17 @@ Do these steps in order:
 * **Far from the origin:** imported CAD or survey data at real coordinates makes the camera
   clip and edges jitter; keep the model near the origin and record the offset.
 * **Exploded components** lose instancing and grow the file; edit the definition instead.
+* **Small faces that will not form:** SketchUp merges vertices closer than a tiny
+  tolerance (about 0.001 inch per community reports; not in official help) and does not
+  create very small faces. Model fine details in a copy scaled ×100, then scale back.
+
+## Limits
+
+* No parametric building elements: walls and slabs are faces in groups, so IFC data is
+  only what the Classifier adds.
+* No IFC 4.3, and IFC export needs SketchUp Pro.
+* Single-user files; Trimble Connect shares files, not simultaneous editing.
+* Very large or survey-coordinate models clip and jitter; keep near the origin.
 
 ## Resources
 

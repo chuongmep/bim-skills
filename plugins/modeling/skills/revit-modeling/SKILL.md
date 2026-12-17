@@ -15,11 +15,15 @@ compatibility: "Needs Autodesk Revit."
    model anything (see `shared-coordinates`). Link the coordination marker model
    (`shared-coordinates` section 2) and confirm it lands on the markers before modelling.
 3. **Levels and grids:** one discipline owns them, usually architecture. Others use
-   **Copy/Monitor** so that changes are reported. Use names from the project naming
-   standard, and keep levels to real floors and key structural planes.
+   **Copy/Monitor** so that changes are reported. Copy/Monitor works on a directly
+   loaded link only (not nested links); changes show on open or reload, and someone must
+   run *Coordination Review* on purpose. Use names from the project naming standard, and
+   keep levels to real floors and key structural planes.
 4. **Links:** link other disciplines' models (Origin to Origin or By Shared Coordinates)
    and pin them. Link CAD files with *Current view only* when they are references.
-   **Never import** CAD into a project model.
+   **Never import** CAD into a project model. To place rooms against a linked
+   architecture, tick *Room Bounding* in the link's type properties first; linked walls
+   do not bound host rooms otherwise.
 5. **Worksharing:** create the central model on a server, or in the cloud with Revit
    Cloud Worksharing (Autodesk Docs, BIM Collaborate Pro), and work in local copies.
 
@@ -31,19 +35,25 @@ compatibility: "Needs Autodesk Revit."
   link, *Manage Links > Unload for me* also unloads it for the current user only.
 * Before you sync, relinquish everything you do not need. Sync often (about every
   hour) and always before you close.
+* Ownership is per element. Borrowing (editing an element and getting it on the fly) is
+  the normal mode; make a whole workset *Editable* only for set-up work, because it
+  blocks the team from every element on it.
 * If someone else owns an element, request it. Never detach and overwrite the central
   model to get round ownership.
 * **Upgrading to a new Revit year:** the whole team and every linked model move together.
   Upgrade the template first (`template-setup`), then each linked model, then the host.
   For a workshared model: everyone syncs and closes, open the central with *Detach and
-  preserve worksets*, save it as the new central (or upgrade it in the cloud), and everyone makes new local
-  copies. Check warnings and links after the upgrade (`revit-model-health`).
+  preserve worksets*, save it as the new central (or upgrade it in the cloud), and everyone
+  makes new local copies. Check warnings and links after the upgrade (`revit-model-health`).
+  Upgrading is one way: a file saved in year N never opens in year N-1. Keep the
+  pre-upgrade copy until every party has moved.
 
 ## Phases and design options
 
 * **Phases:** use them for renovation (Existing, Demolition, New construction). Set the
   phase and phase filter on each view. Do not use phases for construction sequencing;
-  use 4D tools for that.
+  use 4D tools for that. Linked models show the right phase only when *Phase Mapping* in
+  the link type maps their phases to the host's.
 * **Design options:** use them for alternatives that are still open. Before the final
   model issue (IFC, handover), *Accept Primary* and delete the secondary options, unless
   the BEP asks for options to be issued. Options left in the model skew schedules and
@@ -71,6 +81,15 @@ Discipline rules (architecture, structure, MEP) are in
 * Project units: `template-setup`; internal units in code: `revit-api`; unit checks
   after an exchange: `cad-interop`.
 
+## Project set-up record
+
+Hand the BIM manager a one-page record to sign before modelling starts: template name and
+version; Revit version and build; survey point and project base point values and how the
+coordinates were acquired (`shared-coordinates`); levels and grids owner and pinned
+status; link list (file, positioning, workset, pinned); workset list; phases and design
+options in use. With a Revit MCP server or add-in, read these through the API
+(`revit-api`) instead of by hand.
+
 ## Before sharing the model
 
 1. Purge, review warnings, check that links resolve (`revit-model-health`).
@@ -81,11 +100,20 @@ Discipline rules (architecture, structure, MEP) are in
 
 ## Pitfalls
 
-* **Imported CAD:** an import cannot be reloaded and fills the project with line patterns
-  and layers; link instead.
-* **Detaching to get round ownership** overwrites the team's work; request the element.
-* **Unconnected wall heights** do not follow level changes; constrain the top to a level.
-* **Phases as a construction sequence:** phases are for renovation states; use 4D tools.
-* **Design options left in** at issue skew schedules and clash results.
-* **Upgrading out of order:** a link in an older Revit year is upgraded in memory on every
-  open, which slows the model; upgrade the template, then the links, then the host.
+| Symptom | Usual cause |
+|---|---|
+| Hundreds of odd line patterns and layers appear | CAD imported instead of linked |
+| A teammate's work vanished after a sync | Someone detached and saved over the central to get round ownership |
+| Walls stop short or poke through after a level moves | Unconnected heights instead of a top constraint |
+| Schedules count twice, clashes on phantom elements | Secondary design options left in at issue |
+| Opening the host is slow every time | A link is in an older Revit year and upgrades in memory on each open |
+| Rooms ignore linked walls | *Room Bounding* not ticked on the link type |
+| Linked elements missing in a renovation view | Phases of the link not mapped (*Phase Mapping*) |
+
+## Limits
+
+* Two people can never edit the same element at once; ownership is per element.
+* A link cannot be edited in place; open its own model.
+* Copy/Monitor does not reach nested links and reports changes, it does not apply them.
+* Upgrades are one way; no Revit saves back to an older year.
+* Phases do not carry through links without phase mapping.

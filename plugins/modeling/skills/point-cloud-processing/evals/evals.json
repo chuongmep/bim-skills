@@ -1,0 +1,28 @@
+{
+  "skill_name": "point-cloud-processing",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The scanner contractor delivered LAS 1.4 format 6 with scale 0.01 and offset 0, coordinates in UTM. We need LOA40 for the as-built. Accept?",
+      "expected_output": "Rejects: 0.01 scale quantises to 1 cm, too coarse for LOA40; offset far from data; format 6 needs WKT CRS; asks for re-export at 0.001 with offset near data.",
+      "files": [],
+      "assertions": [
+        "Says scale 0.01 quantises to 1 cm and is too coarse for LOA40",
+        "Asks for scale 0.001",
+        "Flags offset 0 with UTM coordinates",
+        "Says formats 6-10 need the CRS as WKT",
+        "Mentions pointcloud_summary.py"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Can I register our 120 TLS scans in free ReCap?",
+      "expected_output": "No: registration is ReCap Pro (or Cyclone, RealWorks, Scene).",
+      "files": [],
+      "assertions": [
+        "Says free ReCap does not register",
+        "Names ReCap Pro or another registration tool"
+      ]
+    }
+  ]
+}
