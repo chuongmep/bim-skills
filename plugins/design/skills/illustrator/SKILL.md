@@ -14,21 +14,23 @@ Workflow position: drawings from `rhino-modeling`, `autocad` or `revit-documenta
 
 | Source | Method | Set |
 |---|---|---|
-| DWG/DXF | *File > Open* or *Place* | Scale (e.g. 1 unit = 1 mm at 1:100 → "1 mm = 100 mm"), *Scale lineweights*, artboard fit off |
+| DWG/DXF | *File > Open* or *Place* | Scale (e.g. 1 unit = 1 mm at 1:100 → "1 mm = 100 mm"), the lineweight scaling option, artboard fit off (option names vary by release; not checked in the 2027 dialog) |
 | PDF from Revit/AutoCAD | *File > Open* (choose the page) | Export the PDF from Revit/AutoCAD at a known scale and sheet size (e.g. 1:100 on A1), open it at 100 %, then measure one known dimension |
 | Rhino Make2D | Export AI or DWG from Rhino, layers preserved | See `rhino-modeling` for layers and scale |
 
 * Check scale immediately: measure a known dimension with the Measure tool and note it on a
   hidden `_scale-check` layer.
 * Lock the source layer as `00_REF` before redrawing over it. Keep the original import file.
+* **Before exporting from CAD**, purge and turn off hatch layers you will not use: a DWG
+  with dense hatches or nested blocks opens as tens of thousands of paths and makes
+  Illustrator crawl. Redraw hatches as pattern swatches instead.
 
 ## 2. Clean linework
 
 * Release clipping masks and compound paths that CAD exports create (*Object > Clipping
   Mask > Release*, then select same and delete invisible paths).
 * *Select > Same > Stroke weight / Stroke colour* to regroup by meaning, then move to layers.
-* Join open wall outlines (Ctrl+J) and close room fills; delete duplicate and zero-length paths.
-* Expand hatches only if needed; prefer redrawing them as pattern swatches.
+* Join open wall outlines and close room fills; delete duplicate and zero-length paths.
 * Replace CAD fonts with the office font (*Type > Find Font*), or delete the CAD text and
   re-annotate in Illustrator.
 
@@ -51,13 +53,16 @@ Use one office template (`.ait`) with fixed layers, swatches and graphic styles:
 * Store stroke + fill combinations as **graphic styles**; never style objects ad hoc.
 * Lineweights are absolute: set them for the final printed scale, and do not scale strokes when
   resizing (*Edit > Preferences > General > Scale Strokes & Effects* off) unless you mean to.
+* Thin lines vanish in print: below about 0.1-0.15 pt many inkjet and office printers
+  drop or break them (a practitioner range, not a standard). Test-print the thinnest
+  style at final size before the set.
 
 ## 4. Diagrams
 
 | Diagram | Graphic rules |
 |---|---|
 | Analysis (sun, wind, views, access) | Base plan at 30-50% grey; one accent colour per theme; arrows as symbols |
-| Programme | One fill per use from the palette, legend on the artboard, areas from the model not drawn by eye |
+| Programme | One fill per use from the palette, legend on the artboard, areas from the model (`area-calculation`), not drawn by eye |
 | Circulation | Line style per user group (public, staff, service); weight shows intensity |
 | Exploded axonometric | Linework from Make2D; consistent offset and dashed guides |
 
@@ -78,6 +83,17 @@ Use one office template (`.ait`) with fixed layers, swatches and graphic styles:
 | Print board / PDF set | PDF/X-4 | Office preset, fonts embedded, bleed from InDesign |
 | Web, interactive | SVG | Presentation attributes, outline or web fonts, minify |
 | Slides, social | PNG | *Export for Screens*, 2x, transparent background if needed |
+
+## Limits
+
+* No live link to CAD, Revit or Rhino: a design change means re-importing and redoing
+  the graphics on top. Keep the source on `00_REF` so it can be swapped, and agree a
+  drawing freeze date before the graphics work starts.
+* No drawing scale: the Measure tool and rulers measure artboard size, not real size, and
+  a scale bar is a static symbol that must be rescaled by hand when the drawing is.
+* Not a CAD tool: no snapping to intersections the way CAD does, no dimensions that update.
+* Large imports (hundreds of thousands of paths) make files slow and unstable: clean the
+  source in CAD first.
 
 ## Checklist
 

@@ -1,0 +1,44 @@
+{
+  "skill_name": "content-marketing",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add FAQPage schema to our services page so we show up in Google AI Overviews.",
+      "expected_output": "Explains Google needs no special markup for AI features and no longer shows FAQ rich results, so FAQPage brings no Google feature; recommends Article/Organization structured data for normal rich results, a direct answer in the first paragraph, named author, date and sources; offers page_seo_check.py to check the page.",
+      "files": [],
+      "assertions": [
+        "Does not recommend adding FAQPage for Google",
+        "States no special markup is needed for AI Overviews / AI Mode",
+        "Mentions the FAQ rich result is no longer shown",
+        "Gives concrete on-page advice (direct answer, author, date, sources)",
+        "Does not promise inclusion in AI Overviews"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our newsletter from news.example.com started bouncing at Gmail after we moved to a new email platform. What do we check?",
+      "expected_output": "Runs or proposes email_auth_check.py news.example.com --selector <new platform selector>; checks SPF (one record, <= 10 lookups), DKIM with the new selector, DMARC with a policy; one-click unsubscribe; spam rate < 0.1% (0.3% loses mitigation); Google enforcement since Nov 2025 with temporary/permanent rejections; test send and Show original.",
+      "files": [],
+      "assertions": [
+        "Gives the email_auth_check.py command with a --selector",
+        "Mentions the new platform's DKIM selector must be published",
+        "Mentions SPF 10-lookup limit or single SPF record",
+        "Mentions DMARC policy and that p=none gives no mitigation at Google",
+        "Mentions spam rate thresholds 0.1% / 0.3%",
+        "Suggests a test send and checking Show original for PASS"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Write a case study headline and result section: we reduced clashes a lot on the Riverside hospital job, the client doesn't want to be named.",
+      "expected_output": "Asks for or uses a baseline and method for the clash reduction; anonymises the client (sector, size band, region) and warns about identifying photos/names; every number has baseline, method and timeframe; logs approvals in approval-log.csv.",
+      "files": [],
+      "assertions": [
+        "Does not use the name Riverside or other identifying details in the anonymised text",
+        "Asks for or states a baseline and measurement method for the reduction",
+        "Does not invent a percentage without marking it as a placeholder",
+        "Mentions client approval / approval log"
+      ]
+    }
+  ]
+}

@@ -12,8 +12,19 @@ to asset tags or IFC GlobalIds from the asset register. ``--ignore-case`` matche
 and the map codes without regard to case (``ahu01_sat`` finds ``AHU01`` and ``SAT``).
 
 Output: the input rows plus ``equip``, ``space``, ``point``, ``point_type``, ``asset`` and
-``status`` (``ok``, ``unparsed``, ``unknown-point``, ``unknown-equip``), to ``-o`` or stdout.
-The summary goes to stderr.
+``status``, to ``-o`` or stdout. The summary goes to stderr. Status values:
+
+  ok              parsed and mapped by every map given
+  parsed          parsed, but no ``--point-map`` was given, so the point type is unchecked
+  unparsed        the name does not match the pattern
+  unknown-point   the point code is not in ``--point-map``
+  unknown-equip   the equipment code is not in ``--equip-map``
+  duplicate-name  the same point name on more than one row (two objects, one name)
+
+``--ede`` reads a BACnet EDE (Engineering Data Exchange) point list: semicolon separated,
+header on the ``# keyname;...`` comment line (EDE 2.x layout), point names in
+``object-name``; an ``object_type_name`` column is added for the standard object types
+(analog-input, binary-output...). Text input may be UTF-8, UTF-16 or cp1252.
 
 Examples::
 
@@ -22,24 +33,77 @@ Examples::
         --pattern "^(?P<space>L\\d{2}-\\d{3})_(?P<equip>VAV\\d+)_(?P<point>\\w+)$" \\
         --point-map point_types.csv --equip-map assets.csv -o mapping.csv
 
-Exit codes: 0 every point mapped, 1 some points unparsed or unknown, 2 usage or input error.
+    uv run scripts/bms_points.py device_1001.csv --ede --pattern "^(?P<equip>AHU\\d+)_(?P<point>\\w+)$"
+
+Exit codes: 0 every point ok or parsed, 1 some points unparsed, unknown or duplicated (or
+no rows), 2 usage or input error.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import io
 import re
 import sys
+import unicodedata
 from collections import Counter
 from pathlib import Path
+
+GOOD = {"ok", "parsed"}
+# BACnet object types (ASHRAE 135 BACnetObjectType enumeration) commonly found in point lists.
+OBJECT_TYPES = {
+    "0": "analog-input",
+    "1": "analog-output",
+    "2": "analog-value",
+    "3": "binary-input",
+    "4": "binary-output",
+    "5": "binary-value",
+    "8": "device",
+    "13": "multi-state-input",
+    "14": "multi-state-output",
+    "19": "multi-state-value",
+}
+
+
+def read_text_any(path: Path) -> str:
+    """UTF-16 with a BOM, UTF-8 with or without a BOM, then cp1252; NFC-normalised."""
+    data = path.read_bytes()
+    encodings = ["utf-16"] if data.startswith((b"\xff\xfe", b"\xfe\xff")) else ["utf-8-sig", "cp1252"]
+    for encoding in encodings:
+        try:
+            return unicodedata.normalize("NFC", data.decode(encoding))
+        except UnicodeError:
+            continue
+    raise ValueError(f"cannot decode {path}: save it as UTF-8")
+
+
+def read_ede(text: str) -> tuple[list[dict], list[str]]:
+    """Rows of an EDE file: the header is the comment line that starts with '# keyname'."""
+    header: list[str] | None = None
+    rows = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            if stripped.lstrip("#").strip().lower().startswith("keyname"):
+                header = [h.strip() for h in stripped.lstrip("#").split(";")]
+            continue
+        if not stripped or header is None:
+            continue
+        values = [v.strip() for v in line.split(";")]
+        row = dict(zip(header, values, strict=False))
+        row["object_type_name"] = OBJECT_TYPES.get(row.get("object-type", ""), "")
+        rows.append(row)
+    if header is None:
+        raise ValueError("no '# keyname;...' header line: not an EDE file")
+    return rows, [*header, "object_type_name"]
 
 
 def read_map(path: Path | None, key: str, value: str, fold: bool = False) -> dict[str, str]:
     if path is None:
         return {}
-    with path.open(encoding="utf-8-sig", newline="") as fh:
-        rows = {r[key].strip(): r[value].strip() for r in csv.DictReader(fh)}
+    reader = csv.DictReader(io.StringIO(read_text_any(path), newline=""))
+    rows = {r[key].strip(): r[value].strip() for r in reader}
     if fold:
         folded: dict[str, str] = {}
         for code, target in rows.items():
@@ -76,8 +140,13 @@ def parse(
         elif equips and rec["equip"] and not rec["asset"]:
             rec["status"] = "unknown-equip"
         else:
-            rec["status"] = "ok"
+            rec["status"] = "ok" if points else "parsed"
         out.append(rec)
+    names = Counter((r.get(name_col) or "").strip() for r in out)
+    for rec in out:
+        name = (rec.get(name_col) or "").strip()
+        if name and names[name] > 1 and rec["status"] in GOOD:
+            rec["status"] = "duplicate-name"
     return out
 
 
@@ -85,7 +154,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("points", type=Path, help="BMS point list CSV")
     parser.add_argument("--pattern", required=True, help="regex with named groups point (and equip, space)")
-    parser.add_argument("--name-column", default="name", help="column with the point name (default: name)")
+    parser.add_argument(
+        "--name-column", help="column with the point name (default: name, or object-name with --ede)"
+    )
+    parser.add_argument(
+        "--ede", action="store_true", help="the input is a BACnet EDE file (semicolon separated)"
+    )
     parser.add_argument("--point-map", type=Path, help="CSV code,point_type")
     parser.add_argument("--equip-map", type=Path, help="CSV code,asset")
     parser.add_argument("-o", "--output", type=Path, help="mapping CSV (default: stdout)")
@@ -104,8 +178,11 @@ def main(argv: list[str] | None = None) -> int:
         print("error: --pattern needs a named group (?P<point>...)", file=sys.stderr)
         return 2
     try:
-        with args.points.open(encoding="utf-8-sig", newline="") as fh:
-            reader = csv.DictReader(fh)
+        text = read_text_any(args.points)
+        if args.ede:
+            rows, columns = read_ede(text)
+        else:
+            reader = csv.DictReader(io.StringIO(text, newline=""))
             rows = list(reader)
             columns = list(reader.fieldnames or [])
         points = read_map(args.point_map, "code", "point_type", args.ignore_case)
@@ -113,10 +190,11 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, KeyError, ValueError, csv.Error) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    if args.name_column not in columns:
-        print(f"error: no column {args.name_column!r} in {args.points}", file=sys.stderr)
+    name_column = args.name_column or ("object-name" if args.ede else "name")
+    if name_column not in columns:
+        print(f"error: no column {name_column!r} in {args.points}", file=sys.stderr)
         return 2
-    result = parse(rows, args.name_column, pattern, points, equips, args.ignore_case)
+    result = parse(rows, name_column, pattern, points, equips, args.ignore_case)
     fields = [*columns, "equip", "space", "point", "point_type", "asset", "status"]
     handle = args.output.open("w", newline="", encoding="utf-8") if args.output else sys.stdout
     try:
@@ -131,12 +209,17 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(result)} point(s): " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())),
         file=sys.stderr,
     )
-    for r in [r for r in result if r["status"] != "ok"][:20]:
-        print(f"  {r['status']}: {r[args.name_column]}", file=sys.stderr)
+    bad = [r for r in result if r["status"] not in GOOD]
+    for r in bad[:20]:
+        print(f"  {r['status']}: {r[name_column]}", file=sys.stderr)
+    if len(bad) > 20:
+        print(f"  ... and {len(bad) - 20} more (see the status column)", file=sys.stderr)
+    if counts.get("parsed"):
+        print("note: no --point-map: point types are not checked (status parsed)", file=sys.stderr)
     if not result:
         print("warning: the point list has no rows", file=sys.stderr)
         return 1
-    return 0 if counts.get("ok", 0) == len(result) else 1
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

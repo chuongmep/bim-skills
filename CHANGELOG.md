@@ -5,6 +5,56 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-17
+
+Fixes from the expert review of v0.9.1 (one report per plugin: 55 critical, 198 major,
+91 minor findings), most severe first. All 16 plugins move to 0.10.0. Every skill now has a
+`## Limits` section, and most skills ship output-quality evals in `skills/<skill>/evals/evals.json`.
+
+### Fixed
+
+* Scripts that exited 0 with wrong results, each with a regression test written first:
+  `cost_from_qto.py` and `replacement_forecast.py` misread thousands and decimal separators
+  (now refused as ambiguous unless `--decimal-comma` / `--thousands-comma`);
+  `schedule_check.py` BEI used P6 planned dates on XER files and printed a ratio as a percent
+  (now needs `--baseline`); `xlsx_check.py` passed workbooks with no cached values;
+  `warnings_summary.py` hid new warning types when the total was unchanged;
+  `cobie_extract.py` copied type properties onto components; `ids_from_spec.py` wrote IDS
+  with misspelled entities and properties (new `--lint`); `area_check.py` gave 0 m² on the
+  sample model; `ifc_summary.py` reported storey elevation in model units;
+  `ifc_alignment_info.py` missed ALB004 and other alignment rules; the QA/QC score reached 0
+  on real models (new `--score-mode`); `carbon_from_ifc.py` overwrote the source per module;
+  `glossary_check.py` failed on CJK and Thai terms; `render_batch.py` wrote invalid JSON.
+* `prompt-injection-scan` caught 18 of 46 known attack phrasings; it now catches 46 with no
+  false positives on a 50-sentence AEC corpus.
+* `ids_validate.py --html/--bcf` crashed on IfcTester 0.9 because the model was freed before
+  the reports were written; the model is now kept alive. `element.wrapped_data.file` replaced
+  by `element.file`. `docs/conventions.md` gives the real reasons for the `<0.9` pin.
+* Wrong or outdated facts corrected and dated "last verified: 2026-12-17", among them:
+  FIDIC Yellow Book 1.9, Navisworks 2027 Clash Detective UI, Rhino 9 / Grasshopper 2,
+  Tekla 2026 IFC 4.3.2, Civil 3D `GetAlignmentIds`, all-users add-in folders for Revit 2027
+  and AutoCAD 2026, APS Free/Paid tiers and Developer Hub, GDPR legal basis for employee
+  data, EU AI Act dates after Regulation (EU) 2026/1744, Sora shutdown, FAQPage advice,
+  LEED v5, EN 15978:2026, ICE v4.1, Brick 1.5, UK National Annex 2021 naming (new
+  `--edition 2021`), MCP 2026-07-28, BOMA Z65.1-2024 and withdrawn ISO 9836, TimeLiner data
+  sources, MS Project MPX, Project Online retirement, Autodesk Construction Cloud renamed
+  Autodesk Forma (March 2026).
+
+### Added
+
+* planning: new skill `schedule-risk-analysis` (Monte Carlo QSRA, P50/P80, criticality)
+  with `qsra.py`. 144 skills in total.
+* 66 new scripts (64 to 130), each with tests on synthetic data, for example
+  `cpm_calc.py`, `update_trend.py`, `windows_analysis.py`, `xer_summary.py` (planning);
+  `cobie_check.py`, `ppm_schedule.py`, `brick_validate.py` (operations); `crs_probe.py`,
+  `mass_haul.py`, `alignment_compare.py` (civil); `federation_check.py`, `rfi_log_stats.py`
+  (coordination); `revit_compat_scan.py`, `addin_manifest_check.py`, `dyn_inspect.py`
+  (programming); `check_media.py`, `subtitle_check.py`, `email_auth_check.py` (marketing);
+  `scorecard_summary.py`, `review_comment_lint.py` (hr); `egress_calc.py`, `pdf_preflight.py`
+  (design); `mermaid_check.py`, `deck_render.py` (documents); `speckle_inventory.py` (data).
+* `--format issues` (issues@1) on many more checkers; `documents` office checks are exempt.
+* `templates/skill-template` has a `## Limits` section; `pyproj` added to the dev group.
+
 ## [0.9.1] - 2026-12-17
 
 modeling and data at 0.9.1; other plugins stay at 0.9.0.

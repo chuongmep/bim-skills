@@ -1,0 +1,27 @@
+{
+  "skill_name": "naming-convention-check",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check room names in our IFC: Revit puts the room name in LongName.",
+      "expected_output": "Writes an IfcSpace rule with \"attribute\": \"LongName\" and runs check_names.py.",
+      "files": [
+        "examples/sample-model.ifc"
+      ],
+      "assertions": [
+        "Uses the attribute key with LongName",
+        "Runs scripts/check_names.py with a rules file"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Run the naming check on our real model with the shipped template.",
+      "expected_output": "Warns that the template encodes sample names, so every element of a real model fails; asks for or drafts project rules first.",
+      "files": [],
+      "assertions": [
+        "Warns that the template is a sample, not project rules",
+        "Does not present a template run as the model's naming score"
+      ]
+    }
+  ]
+}

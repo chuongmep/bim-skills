@@ -1,31 +1,35 @@
 ---
 name: grasshopper
-description: "Designs, cleans up and reviews Grasshopper definitions - layout and naming conventions, data trees (graft, flatten, path mapping), clusters, script components (Python 3 and C# in Rhino 8), performance, plug-in dependencies, versioning .gh files, and running definitions as services with Hops, ghhops-server (Python) and Rhino.Compute. Use when the user builds or debugs a Grasshopper definition, has data tree problems, wants to share a definition with a team, or wants to call Python or a remote Grasshopper from Grasshopper. Not for Revit components (rhino-inside-revit) or design method choices (computational-design)."
+description: "Designs, cleans up and reviews Grasshopper definitions in Rhino 8 and Rhino 9 (Grasshopper 1 and Grasshopper 2, GH2) - layout and naming, data trees (graft, flatten, path mapping), clusters, script components (Python 3 and C# in the ScriptEditor), performance ceilings, plug-in and package dependencies (gh_deps.py checks a .ghx), versioning .gh and .ghx files, and running definitions as services with Hops, ghhops-server (Python) and Rhino.Compute. Use when the user builds or debugs a Grasshopper definition, has data tree problems, shares a definition with a team, moves to GH2, or calls Python or a remote Grasshopper with Hops. Not for Revit components (rhino-inside-revit) or design method choices (computational-design)."
 license: MIT
-compatibility: "Needs Rhino 8 with Grasshopper."
+compatibility: "Needs Rhino 8 or 9 with Grasshopper; gh_deps.py needs uv and Python 3.10+."
 ---
 
 # Grasshopper
 
+## Which Grasshopper (last verified: 2026-12-17)
+
+Rhino 9 (released October 2026; Service Release 1, 9.1, on 2026-12-04) ships
+**Grasshopper 2**, a ground-up rewrite, alongside Grasshopper 1; McNeel says a GH1
+component dropped on the GH2 canvas runs. Rhino 9 also brings a unified ScriptEditor
+(Python 3 with CPython 3.13, and C#) and .NET 10 (rhino3d.com/9/new, McNeel forum).
+
+* **Running projects:** stay on the Rhino and GH version the definition was built in
+  until the team has tested it; note the version in the definition.
+* **New projects:** GH1 in Rhino 8 or 9 is the safe choice while your plug-ins (solvers,
+  Ladybug Tools, Rhino.Inside.Revit) have not confirmed GH2 support. Whether a given GH1
+  plug-in works inside GH2 is **not verified** here: test it on a copy.
+* `gh_deps.py` covers GH1 `.ghx` files only; the GH2 file format was not checked here.
+
 ## A definition others can use
 
-Lay the canvas out **left to right**, in groups:
-
-**Inputs → Processing → Outputs/Bake.**
-
-* **Inputs:** sliders, panels and parameters, named and grouped in one place, with
-  units in the names (`Floor height [m]`). Use Number sliders with sensible bounds.
-  Do not leave hidden values in component inputs.
-* **Groups:** colour each group and title it with what it does. Use one colour per
-  stage, kept the same across the team's files.
-* **Clusters:** use them for logic you repeat. Give each one named inputs and outputs
-  and a description.
-* **Outputs:** make one clearly marked output group. Bake with a named layer and user
-  text, or send the result to Rhino.Inside.Revit or Speckle.
-* **Wires:** keep them tidy. Use relays for long jumps and hidden wires only for
-  global inputs.
-* **Notes:** add a scribble or panel at the top with the purpose, author, date,
-  required plug-ins and Rhino version.
+Lay the canvas out left to right, **Inputs → Processing → Outputs/Bake**, in coloured,
+titled groups (one colour per stage, the same across the team). Inputs carry units in
+their names (`Floor height [m]`) and sensible slider bounds; leave no hidden values in
+component inputs. Clusters get named inputs, outputs and a description. Bake with a named
+layer and user text, or send to Rhino.Inside.Revit or Speckle. Put a note (Panel or
+Scribble) at the top with purpose, author, date, Rhino and GH version, plug-ins with
+versions, script packages and Hops URLs.
 
 ## Data trees
 
@@ -39,108 +43,99 @@ Lay the canvas out **left to right**, in groups:
 Rule: know the expected tree before you wire, and check it with the Param Viewer after
 each stage.
 
-## Script components (Rhino 8)
+## Script components
 
-* Use the Python 3 or C# script component. Declare inputs with types and access mode
-  (item, list or tree) instead of converting inside the code.
-* Write geometry rules as in the `rhino-api` skill: use the document tolerance and
-  check for null results.
+* Rhino 8 and 9: use the Python 3 or C# script component (ScriptEditor). Declare inputs
+  with types and access mode (item, list or tree) instead of converting inside the code.
+* Pip packages are declared with `# r: package==version` lines (Python 3); C# uses
+  `#r "nuget: Package, version"`. Both must be listed in the note: they are not part of
+  the plug-in list a colleague sees as missing.
+* Write geometry rules as in the `rhino-api` skill: document tolerance, null checks.
 * Keep scripts short. Logic that grows belongs in a cluster, a plug-in or a Hops service.
 
 ## Performance
 
-* Find slow components with the Profiler widget, which shows time per component.
-* Disable preview of heavy geometry. Use Data Dam or Trigger for expensive stages, and
+* Find slow components with the Profiler widget (time per component).
+* Disable preview of heavy geometry; use Data Dam or a Trigger before expensive stages;
   internalise static geometry.
-* Avoid Brep booleans on hundreds of objects: use meshes, or do the boolean once at
-  the end.
+* Avoid Brep booleans on hundreds of objects: use meshes, or one boolean at the end.
+* **Ceilings (rules of thumb, not measured limits):** trees of more than about 10⁵
+  branches make the canvas visibly slow; previews above about 10⁶ mesh faces should be
+  off. Measure with the Profiler on your machine before you redesign.
 
 ## Sharing and versioning
 
-* List plug-in dependencies with versions (Package Manager names) in the note. Unknown
-  plug-ins load as missing components.
-* List script dependencies there too: the `# r: package==version` lines of Rhino 8
-  Python 3 script components (pip packages) and the packages and URL of every Hops
-  server (see Pitfalls).
-* Save `.gh` (binary) for use, and keep a `.ghx` (XML) copy if you want readable diffs
-  in Git.
-* Internalise reference geometry only when it is small. Otherwise reference a `.3dm`
+* Check dependencies before you share. Save a `.ghx` copy and run:
+
+  ```bash
+  uv run scripts/gh_deps.py facade.ghx                 # libraries, packages, URLs, findings
+  uv run scripts/gh_deps.py facade.ghx --format json --ignore Kangaroo2
+  ```
+
+  It lists plug-in libraries (name, version), `# r:` and `#r "nuget:"` packages and
+  Hops/remote URLs, and exits 1 when one is not named in a Panel or Scribble note. It
+  reads GH1 `.ghx` only (binary `.gh` needs Rhino) and cannot see dependencies loaded at
+  run time by scripts.
+* Save `.gh` (binary) for use; keep a `.ghx` (XML) copy in Git for diffs.
+* Internalise reference geometry only when it is small; otherwise reference a `.3dm`
   stored next to the definition.
 
 ## Hops and Rhino.Compute
 
-**Hops** is a Grasshopper component (installed from the Package Manager) that calls a
-function over HTTP. The function can be:
+**Hops** (Package Manager) calls a function over HTTP: another Grasshopper definition run
+by a headless Rhino (**Rhino.Compute**, local or remote), or a **Python** function served
+by `ghhops-server`. Setup code, Compute settings and the Rhino 9 notes are in
+[references/hops.md](references/hops.md): read it when you set up a server or debug a call.
 
-* another Grasshopper definition run by a headless Rhino/Grasshopper (Rhino.Compute),
-  locally or on another machine;
-* **Python** served by `ghhops_server` (MIT):
+Decision rules:
 
-```python
-from flask import Flask
-import ghhops_server as hs
+* Use Hops to call CPython libraries (numpy, ML models) or to run a slow definition on
+  other cores; keep fast logic in the definition.
+* Send parameters, not geometry: inputs and outputs travel as JSON, and meshes or Breps
+  of tens of MB slow or time out the call.
+* Turn **Asynchronous** off on a Hops component when anything downstream bakes or writes
+  to Revit (Rhino.Inside.Revit): async solves return later and downstream writes run on
+  stale or empty data.
+* A Python Hops server keeps no state between calls; cache results yourself.
+* **Hops 9** needs Rhino 9 on both sides for its new data format; with a Rhino 7 or 8
+  Compute server it falls back to JSON (announced 2026-10-29).
 
-app = Flask(__name__)
-hops = hs.Hops(app)
-
-@hops.component("/pointat", name="PointAt", description="Point on a curve at parameter t",
-                inputs=[hs.HopsCurve("Curve", "C", "Curve to evaluate"),
-                        hs.HopsNumber("t", "t", "Parameter on the curve")],
-                outputs=[hs.HopsPoint("P", "P", "Point on the curve at t")])
-def pointat(curve, t):
-    return curve.PointAt(t)   # inputs arrive as rhino3dm geometry
-
-if __name__ == "__main__":
-    app.run()  # serves http://127.0.0.1:5000/pointat
-```
-
-Install with `pip install ghhops-server flask` and run it with `python app.py`, then set the Hops component's URL to
-`http://127.0.0.1:5000/pointat`. Use this to call numpy, pandas or ML models from Grasshopper.
-
-**Running Rhino.Compute:**
-
-* Locally, Hops starts its own Rhino.Compute child processes when Grasshopper launches;
-  nothing to install beyond Hops. Settings: Grasshopper *File > Preferences > Solver*
-  (Hops section): *Hops-Compute server URL* for remote servers, *Max concurrent
-  requests*, *Child process count* (about the number of CPU cores), *Launch Local
-  Rhino.Compute at Start*.
-* A self-built `rhino.compute` (from the `mcneel/compute.rhino3d` branch matching your
-  Rhino, 8.x for Rhino 8) serves `http://localhost:6500`; check it with
-  `http://localhost:6500/healthcheck` and `/version`, then put that URL in
-  *Hops-Compute server URL*.
-* Point a Hops component at a `.gh` file path or URL to run that definition on the server.
-
-**Rhino.Compute licensing:** on Windows Server, Rhino.Compute is billed per core-hour
-(based on uptime) through a service account; check the current McNeel price and terms
-before you deploy a server.
-
-Sources: developer.rhino3d.com (Compute development guide, Hops component guide,
-core-hour billing), ghhops-server README (PyPI 1.5.5), read December 2026.
+**Rhino.Compute licensing (last verified: 2026-12-17):** on a Windows Server OS with a
+service account, Rhino.Compute is billed at $0.10 per core per hour of Rhino uptime,
+pro-rated per minute (developer.rhino3d.com, core-hour billing). Rhino 9 adds Compute on
+Linux servers; the Linux billing terms were not on that page: check with McNeel before
+you deploy.
 
 ## Units
 
-* Grasshopper uses the Rhino document units and tolerance; hard-coded numbers in scripts
-  break when the file is mm instead of m. In a script component, scale input values:
-  `Rhino.RhinoMath.UnitScale(Rhino.UnitSystem.Meters, Rhino.RhinoDoc.ActiveDoc.ModelUnitSystem)`
-  converts metres to model units; read tolerances from
-  `RhinoDoc.ActiveDoc.ModelAbsoluteTolerance`. State the expected units in the
-  definition's input group name (for example `Inputs [m]`), and check them with a panel
-  showing `ModelUnitSystem` at the top of shared definitions.
+* Grasshopper uses the Rhino document units and tolerance. In a script component, scale
+  inputs with `Rhino.RhinoMath.UnitScale(Rhino.UnitSystem.Meters,
+  Rhino.RhinoDoc.ActiveDoc.ModelUnitSystem)` and read
+  `RhinoDoc.ActiveDoc.ModelAbsoluteTolerance`. Show `ModelUnitSystem` in a panel at the
+  top of shared definitions.
 * General unit rules (SI output, unit scales): `ifc`.
+
+## Limits
+
+* GH1 solves on the UI thread: a running solve or script component blocks Rhino until it
+  finishes (GH2 solver behaviour not verified here).
+* Undo does not reverse a large Bake as one step you can trust: bake to a new layer, so
+  you can delete it.
+* `.gh` is binary and cannot be diffed; `.ghx` diffs work but are noisy (GUIDs, positions).
+* Hops payloads are JSON over HTTP; there is no streaming of large geometry.
+* `gh_deps.py` reads GH1 `.ghx` XML only; dependencies loaded at run time (paths, URLs
+  built in code) are invisible to it.
 
 ## Pitfalls
 
-* A colleague's copy fails silently when `# r:` pip packages of Python 3 script components
-  or Hops server URLs are missing: they are not saved with the plug-in list, so list them
-  in the note (Sharing and versioning).
-* Hard-coded numbers in script components break when the document is in mm instead of m:
-  scale with `RhinoMath.UnitScale` and read the tolerance from the document (Units).
-* Sorting keys and values separately pairs them wrongly after Sort or Cull: use Sort List
-  with the values input (Data trees).
+* A colleague's copy fails silently when `# r:` packages or Hops URLs are missing: they
+  are not in the plug-in list, so name them in the note and run `gh_deps.py`.
+* Hard-coded numbers in script components break when the document is in mm instead of m
+  (Units).
 * Grafting one input and not the other combines results across branches: check each
   stage with the Param Viewer before wiring on.
-* A Rhino.Compute server on Windows Server is billed per core-hour of uptime: stop servers
-  that are not in use.
+* An asynchronous Hops component upstream of a Bake or a Revit write sends stale data.
+* A Rhino.Compute server on Windows Server bills per core-hour of uptime: stop idle servers.
 
 ## Resources
 

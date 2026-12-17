@@ -3,7 +3,10 @@
 Autodesk Construction Cloud became **Autodesk Forma** on 24 March 2026 (Docs → Forma Data
 Management, Build → Forma Build, BIM Collaborate Pro → Forma Design Collaboration). Autodesk
 says the API change is name-only: URLs, ids and endpoints did not change; documentation is
-being renamed from "ACC ... API" to "Forma ... API". Source: APS blog, 24 March 2026.
+being renamed from "ACC ... API" to "Forma ... API". The API that used to be called the
+"Forma API" (site design) is now the **Forma Site Design API**: when a user says "Forma
+API", ask whether they mean the construction data (this file) or site design. Source: APS
+blog "Get to know the new Autodesk Forma industry cloud"; last verified: 2026-12-17.
 
 These APIs live under `https://developer.api.autodesk.com/construction/...` and use the
 project and account ids **without** the `b.` prefix.
@@ -32,7 +35,8 @@ for example system `data`, event `dm.version.added`, scope `{"folder": "<folder 
 Other systems: `derivative` (`extraction.finished`), `adsk.c4r` (Revit cloud worksharing
 publish), `autodesk.construction.issues`. Set a hook secret and verify the
 `x-adsk-signature` HMAC on every callback; answer quickly (queue the work) or APS retries
-and eventually disables the hook.
+and eventually disables the hook. `aps.py webhooks list|create|delete|verify` covers these
+calls (create sends `x-ads-region` outside the US).
 
 ## Mapping to issues JSON
 
@@ -66,5 +70,8 @@ Status values: ACC Issues v1 reference, "GET issues" (read December 2026).
 * 2-legged calls that write (create issue, add user) need an `x-user-id` header naming the
   acting user, where the endpoint supports it; otherwise use 3-legged or SSA.
 * Paging is `limit`/`offset` here, not `page[limit]` and `links.next` as in Data Management.
-* EMEA hubs: send the region header the endpoint documents; data is not visible from US.
+* Regions: Forma (ACC) APIs route automatically by region, so the US endpoint works for
+  EMEA and AUS projects; an optional region header exists on some endpoints (APS blog,
+  4 November 2024; `APAC` is replaced by `AUS`). Data Management, Model Derivative, OSS and
+  Webhooks still need their region field or header (see `model-derivative.md`).
 * Filter values are the raw statuses: `aps.py issues <project> --status in_progress`.

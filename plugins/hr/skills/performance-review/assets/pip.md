@@ -3,6 +3,10 @@
 Job title: <title>   Manager: <name>   HR: <name>
 Start: <yyyy-mm-dd>   Duration: <weeks>   Review meetings: <dates>
 Agreed in a meeting on <date>; check local law, the contract and `hr-policy` before starting.
+Companion or representative at the meeting: <name, role, or "declined" / "none offered by law">
+Causes checked (goals, workload, skills, tools, health, personal): <summary>
+Adjustments considered (health, disability, leave, part-time): <what was considered and done, or "none needed" with reason>
+Open grievance, medical review or disciplinary case on the same facts: <none / details; if any, pause or adapt this plan>
 
 ## Gaps and targets
 

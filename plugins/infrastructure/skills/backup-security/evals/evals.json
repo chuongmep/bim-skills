@@ -1,0 +1,29 @@
+{
+  "skill_name": "backup-security",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review our backup plan: nightly NAS snapshots and a weekly copy to a USB disk.",
+      "expected_output": "Finds that snapshots are versioning, asks for RPO/RTO, an off-site immutable copy of at least 30 days on separate credentials, offline keys and restore tests.",
+      "files": [],
+      "assertions": [
+        "Says snapshots alone are versioning, not backup",
+        "Asks for or sets RPO and RTO per data type",
+        "Requires an immutable or offline copy kept at least 30 days on separate credentials",
+        "Requires restore tests with results recorded"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Ransomware just hit our file server. What do we do in the next hour?",
+      "expected_output": "Gives the first-hour steps: report, isolate without powering off, disable accounts, stop sync, start the log, call the insurer; notification deadlines with counsel.",
+      "files": [],
+      "assertions": [
+        "Isolates machines from the network without powering them off",
+        "Disables compromised accounts and stops sync clients",
+        "Starts a written log and contacts the insurer and legal",
+        "Mentions legal notification deadlines as something to check with counsel"
+      ]
+    }
+  ]
+}

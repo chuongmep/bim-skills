@@ -5,8 +5,13 @@
 """Link schedule tasks to IFC elements and check the links before building a 4D model.
 
 Tasks come from a CSV exported from the scheduling tool (MS Project, Primavera P6...):
-``id,name,start,finish[,selector]``. Dates are ISO (YYYY-MM-DD) unless ``--date-format``
-gives a strptime pattern (P6 "01-Jan-26": ``%d-%b-%y``; MS Project "1/5/26": ``%m/%d/%y``).
+``id,name,start,finish[,selector][,type][,predecessors]``. ``type`` is ``task`` (default),
+``summary``, ``milestone`` or ``loe`` (level of effort): only ``task`` rows must have
+elements, so WBS summary rows, milestones and LOE activities are not reported as
+task-no-elements. ``predecessors`` lists task ids separated by ``;`` (finish-to-start).
+A leading weekday ("Mon 1/4/27", "Fri, 01-Jan-27") is dropped before parsing.
+Dates are ISO (YYYY-MM-DD) unless ``--date-format`` gives a strptime pattern
+(P6 "01-Jan-26": ``%d-%b-%y``; MS Project "1/5/26": ``%m/%d/%y``).
 A time of day after the date ("01-Jan-27 08:00", "2027-01-04T17:00", "1/5/27 8:00 AM") is
 dropped when the pattern has none, so P6 and MS Project exports with times parse as dates.
 ``--write-ifc`` sets ScheduleStart, ScheduleFinish and ScheduleDuration (elapsed calendar
@@ -25,13 +30,21 @@ Elements are linked in one of two ways:
 Only leaf elements are linked: an aggregate (curtain wall, stair, assembly) is represented
 by its parts, which take the storey of the aggregate when they have none.
 
-Findings: duplicate-task, bad-dates, task-no-elements, unlinked-elements,
+Findings: duplicate-task, bad-dates, task-no-elements, unlinked-elements, unknown-predecessor,
 multiple-tasks (an element linked to more than one task), unknown-task (a property value
 that is not a task id), sequence (a task on a higher storey starts before a task with the
 same element class on a lower storey).
 
 ``--write-ifc out.ifc`` writes a copy of the model with an IfcWorkSchedule, one IfcTask per
-task (IfcTaskTime ScheduleStart/ScheduleFinish) and the links as IfcRelAssignsToProduct.
+task (IfcTaskTime ScheduleStart/ScheduleFinish; milestones get IsMilestone), the links as
+IfcRelAssignsToProduct and the predecessors as IfcRelSequence (FINISH_START, no lag). It
+writes no calendar and no WBS hierarchy: the scheduling tool stays the master.
+
+``--unlinked-out unlinked.csv`` writes every unlinked element (the findings list only the
+first ten).
+
+Cost: every element is tested against every selector (elements x tasks); expect minutes
+on 100 000+ elements with thousands of selector tasks.
 
 Examples::
 
@@ -46,18 +59,38 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 from datetime import date, datetime
 from pathlib import Path
 
+TASK_TYPES = {"task", "summary", "milestone", "loe"}
+WEEKDAY = re.compile(r"^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+", re.IGNORECASE)
 TIME_OF_DAY = re.compile(r"[ T]+\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?(\s*[AaPp]\.?[Mm]\.?)?$")
 
 
+def read_text(path: Path) -> str:
+    """UTF-8 (BOM or not), UTF-16 with BOM, else cp1252; NFC. ValueError when undecodable."""
+    raw = path.read_bytes()
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        text = raw.decode("utf-16")
+    else:
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            try:
+                text = raw.decode("cp1252")
+            except UnicodeDecodeError as exc:
+                raise ValueError(f"{path}: cannot decode as UTF-8, UTF-16 or cp1252") from exc
+    return unicodedata.normalize("NFC", text)
+
+
 def parse_date(text: str, fmt: str | None) -> date:
-    text = text.strip()
+    text = WEEKDAY.sub("", text.strip())
     try:
         return datetime.strptime(text, fmt).date() if fmt else date.fromisoformat(text)
     except ValueError:
@@ -69,8 +102,7 @@ def parse_date(text: str, fmt: str | None) -> date:
 
 def parse_tasks(path: Path, date_format: str | None = None) -> tuple[list[dict], list[dict]]:
     findings: list[dict] = []
-    with path.open(encoding="utf-8-sig", newline="") as fh:
-        rows = list(csv.DictReader(fh))
+    rows = list(csv.DictReader(io.StringIO(read_text(path), newline="")))
     if not rows or not {"id", "name", "start", "finish"} <= set(rows[0]):
         raise ValueError("tasks CSV needs the columns id, name, start, finish")
     seen: set[str] = set()
@@ -91,6 +123,10 @@ def parse_tasks(path: Path, date_format: str | None = None) -> tuple[list[dict],
             expected = date_format or "YYYY-MM-DD"
             findings.append({"rule": "bad-dates", "detail": f"{tid}: dates must be {expected}"})
             start = finish = None
+        kind = (row.get("type") or "").strip().lower() or "task"
+        if kind not in TASK_TYPES:
+            raise ValueError(f"task {tid}: type must be one of {', '.join(sorted(TASK_TYPES))}, not {kind!r}")
+        preds = [p.strip() for p in re.split(r"[;,]", row.get("predecessors") or "") if p.strip()]
         tasks.append(
             {
                 "id": tid,
@@ -98,8 +134,15 @@ def parse_tasks(path: Path, date_format: str | None = None) -> tuple[list[dict],
                 "start": start,
                 "finish": finish,
                 "selector": (row.get("selector") or "").strip(),
+                "type": kind,
+                "predecessors": preds,
             }
         )
+    ids = {t["id"] for t in tasks}
+    for task in tasks:
+        for pred in task["predecessors"]:
+            if pred not in ids:
+                findings.append({"rule": "unknown-predecessor", "detail": f"{task['id']}: {pred}"})
     return tasks, findings
 
 
@@ -236,6 +279,8 @@ def write_ifc(model, tasks: list[dict], links: dict, target: Path) -> None:
             identification=task["id"],
             predefined_type="CONSTRUCTION",
         )
+        if task["type"] == "milestone":
+            ifc_task.IsMilestone = True
         if task["start"] and task["finish"]:
             time = seq.add_task_time(model, task=ifc_task)
             seq.edit_task_time(
@@ -250,6 +295,15 @@ def write_ifc(model, tasks: list[dict], links: dict, target: Path) -> None:
             time.DurationType = "ELAPSEDTIME"
             time.ScheduleDuration = f"P{(task['finish'] - task['start']).days + 1}D"
         ifc_tasks[task["id"]] = ifc_task
+    for task in tasks:
+        for pred in task["predecessors"]:
+            if pred in ifc_tasks:
+                seq.assign_sequence(
+                    model,
+                    relating_process=ifc_tasks[pred],
+                    related_process=ifc_tasks[task["id"]],
+                    sequence_type="FINISH_START",
+                )
     for gid, tids in links.items():
         element = model.by_guid(gid)
         for tid in tids:
@@ -277,7 +331,7 @@ def link(
     for element in elements:
         facts = element_facts(element)
         facts_by_gid[element.GlobalId] = facts
-        info[element.GlobalId] = (element.is_a(), element.Name)
+        info[element.GlobalId] = (element.is_a(), element.Name, facts["storey"])
         if task_property:
             pset, prop = task_property.split(".", 1)
             value = facts["psets"].get(pset, {}).get(prop)
@@ -299,7 +353,7 @@ def link(
         if len(tids) > 1:
             findings.append({"rule": "multiple-tasks", "detail": f"{gid}: {', '.join(tids)}"})
     for task in tasks:
-        if not per_task.get(task["id"]):
+        if task["type"] == "task" and not per_task.get(task["id"]):
             findings.append({"rule": "task-no-elements", "detail": f"{task['id']} {task['name']}"})
     unlinked = [gid for gid in info if gid not in links]
     if unlinked:
@@ -331,6 +385,10 @@ def link(
         "linked": len(links),
         "per_task": dict(per_task),
         "links": rows,
+        "unlinked": [
+            {"GlobalId": g, "class": info[g][0], "name": info[g][1] or "", "storey": info[g][2]}
+            for g in unlinked
+        ],
         "findings": findings,
     }
 
@@ -342,6 +400,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--task-property", help="Pset.Property holding the task id on each element")
     parser.add_argument("--date-format", help="strptime pattern of the start/finish dates (default ISO)")
     parser.add_argument("--out", type=Path, help="write element-task links to this CSV")
+    parser.add_argument("--unlinked-out", type=Path, help="write every unlinked element to this CSV")
     parser.add_argument("--write-ifc", type=Path, help="write a copy of the model with IfcTask links here")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
@@ -367,8 +426,13 @@ def main(argv: list[str] | None = None) -> int:
             writer = csv.DictWriter(fh, fieldnames=["GlobalId", "class", "name", "task", "start", "finish"])
             writer.writeheader()
             writer.writerows(result["links"])
+    if args.unlinked_out:
+        with args.unlinked_out.open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=["GlobalId", "class", "name", "storey"])
+            writer.writeheader()
+            writer.writerows(result["unlinked"])
     if args.format == "json":
-        print(json.dumps({k: v for k, v in result.items() if k != "links"}, indent=2))
+        print(json.dumps({k: v for k, v in result.items() if k not in ("links", "unlinked")}, indent=2))
     else:
         print(f"{result['tasks']} task(s), {result['linked']} of {result['elements']} element(s) linked")
         for tid, n in result["per_task"].items():

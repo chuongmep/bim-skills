@@ -42,6 +42,7 @@ scales in scripts live in `ifc`.
 |---|---|
 | Internal vs display units | Tools store one unit and display another (Revit feet, SketchUp inches, IFC per `IfcUnitAssignment`); scripts and APIs see the internal unit |
 | Unitless or fixed-unit formats | OBJ and STL carry no unit; glTF is metres; FBX often centimetres; DXF relies on `INSUNITS` (may be unset) |
+| Axis convention | glTF is Y-up; most AEC tools are Z-up. A wrong axis shows as a model lying on its side, not as a scale error |
 | Area and volume | Read the file's own area and volume units (IFC `AREAUNIT`/`VOLUMEUNIT`, Revit display units): a Revit or IFC export in mm still carries m² and m³. Square or cube the length factor only when an area or volume is really in the length unit squared or cubed (DXF/CAD geometry, mesh volumes) |
 | Angles and slopes | Degrees vs radians in scripts; slope as %, ratio or degrees; bearings vs math angles |
 | Imperial | Feet-inches text; US survey foot (1200/3937 m) vs international foot (0.3048 m): 2 ppm, about 0.6 m on a 300 km State Plane easting. NIST/NOAA retired the survey foot at the end of 2022, but older State Plane data still uses it |
@@ -64,8 +65,12 @@ Before trusting any received file or extracted data:
 * Save down to the version the receiver uses (`SAVEAS`, or the ODA File Converter, which
   is free, for many files).
 * Read the version from the DXF header `$ACADVER`: AC1015 = 2000, AC1018 = 2004,
-  AC1021 = 2007, AC1024 = 2010, AC1027 = 2013, AC1032 = 2018 (used by AutoCAD 2018-2027;
-  last verified: 2026-12). `dxf_audit.py` prints it.
+  AC1021 = 2007, AC1024 = 2010, AC1027 = 2013, AC1032 = 2018 (used by AutoCAD 2018-2027:
+  Autodesk's drawing file format compatibility article lists 2018-2027 products under the
+  2018 format; last verified: 2026-12-17). `dxf_audit.py` prints it.
+* DWG 3D solids linked into Revit stay uneditable import geometry; inside a family they
+  come in as import or free-form geometry that does not join or cut. Rebuild what must
+  behave as Revit elements.
 * Use **DXF** for exchange with scripts and non-Autodesk tools. Check it with
   `dxf_audit.py` from the `autocad` skill.
 * Bind xrefs (*Bind* or *eTransmit*) only for issue packages, and keep the live set with
@@ -92,6 +97,17 @@ Before trusting any received file or extracted data:
   AutoCAD; use *Export Civil 3D Drawing* or explode them by agreement.
 * **IFC as a round trip:** opening an IFC as native elements, editing and re-exporting
   loses types and data; link the IFC as a reference and edit in the authoring tool.
+
+## Limits
+
+* Revit's DWG export carries layers, colours and line weights, not element parameters;
+  for data use IFC or a schedule export.
+* No exchange format round-trips parametric behaviour between tools: what arrives is
+  geometry plus whatever properties the mapping wrote.
+* OBJ, STL and PTS/XYZ files cannot tell you their unit; only the sender or a known
+  dimension can.
+* The ODA File Converter changes the DWG version, not the content: proxies, missing xrefs
+  and bad units survive the conversion.
 
 ## Resources
 

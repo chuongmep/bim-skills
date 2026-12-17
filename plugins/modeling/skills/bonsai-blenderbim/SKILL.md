@@ -74,12 +74,15 @@ listens to them and keeps the Blender scene in sync.
 * Produce IDS, BCF and clash runs in an open-source toolchain.
 * Teach IFC: what you see in the panels is the schema.
 
-## Limits to tell users about
+## Limits
 
 * Large federated models (several GB) are slow; use it per discipline.
 * Drawing production works but needs more set-up than Revit/Archicad.
 * The UI changes between releases. If a panel is not where this table says, check the
   documentation for the installed version.
+* Undo covers the current session only. For history, use IfcGit (Git integration in the
+  Project Overview tab; menu location unverified per version) or save numbered copies.
+* A 0.9 alpha can change the IfcOpenShell API under the `ifc` skill's 0.8 scripts.
 
 ## Units
 
@@ -96,10 +99,6 @@ listens to them and keeps the Blender scene in sync.
   IfcOpenShell, and saving can lose IFC data; use `ifcopenshell.api` calls.
 * **Duplicate property sets:** `ifcopenshell.api.pset.add_pset` adds a new set even when
   the element already has one of that name; reuse the existing set, as the script above does.
-* **Unit mismatch:** Blender scene units that differ from the IFC's `IfcUnitAssignment`
-  make typed dimensions 1000× off; check *Scene > Units* and measure a known element first.
-* **Wrong Blender version:** an older Blender gets an older Bonsai build or none; check the
-  extension page's version table before installing.
 
 ## Resources
 

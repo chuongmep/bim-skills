@@ -1,0 +1,49 @@
+{
+  "skill_name": "ifc",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Summarise examples/sample-model.ifc and list its export problems.",
+      "expected_output": "A short summary from ifc_summary.py with schema IFC4, 11 physical elements, storeys Level 1 at 0 m and Level 2 at 3 m, and the flags no-qto, orphans (1) and no-georef, each with a fix.",
+      "files": [
+        "examples/sample-model.ifc"
+      ],
+      "assertions": [
+        "Runs scripts/ifc_summary.py rather than hand-parsing the file",
+        "States 11 elements and 4 IfcWall",
+        "Gives storey elevations in metres (0 m and 3 m)",
+        "Names the orphan element problem (1 element without a container)",
+        "Mentions missing Qto_ quantity sets and missing georeferencing",
+        "Does not claim the flags are a pass/fail check"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Make a door and wall schedule CSV of examples/sample-model-mm.ifc with net volume in m3.",
+      "expected_output": "A CSV from ifc_query.py --si whose NetVolume column is in m3, not mm3, with the unit stated.",
+      "files": [
+        "examples/sample-model-mm.ifc"
+      ],
+      "assertions": [
+        "Uses ifc_query.py with --si (or unit_to_si) for the volume column",
+        "Volumes are in m3 and are not scaled by the cube of the length factor",
+        "States the unit of every numeric column",
+        "Reports how many elements matched, including when a class has none"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Set Pset_WallCommon.FireRating to REI 60 on every wall that has none in examples/sample-model.ifc.",
+      "expected_output": "A dry run, then a new file written with ifc_bulk_edit.py -o, with one wall changed and the source left untouched, verified by a query.",
+      "files": [
+        "examples/sample-model.ifc"
+      ],
+      "assertions": [
+        "Runs --dry-run before writing",
+        "Writes to a new file with -o, not in place",
+        "Reports exactly 1 wall changed (WAL-EXT-200-03)",
+        "Verifies with a query on the output file"
+      ]
+    }
+  ]
+}

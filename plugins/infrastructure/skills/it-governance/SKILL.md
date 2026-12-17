@@ -1,20 +1,24 @@
 ---
 name: it-governance
-description: "Sets up IT governance for a small or mid-size organisation - decision rights and roles, an IT policy set (acceptable use, access, passwords and MFA, devices, data classification, AI use, software approval), change management, risk register, vendor and contract management, IT budget and asset lifecycle, compliance mapping to frameworks such as ISO/IEC 27001, CIS Controls or national schemes, KPIs, and audits and reviews. Includes a scored risk register template. Use when the user writes IT policies, sets up an IT steering group, approves software or vendors, builds an IT risk register, maps controls to a framework, prepares for a security certification or client IT audit, or reports IT performance to management. Not for the digital strategy (digital-strategy), day-to-day support and joiner or leaver access (help-desk), backups and incident response (backup-security) or AI-specific controls and the data classification table (ai-security)."
+description: "Sets up IT governance for a small or mid-size organisation - decision rights (RACI), the IT policy set, change management, a scored risk register with a checker script, vendor and asset lifecycle, compliance mapping to NIST CSF 2.0, ISO/IEC 27001, CIS Controls or national schemes, KPIs, and audits. Use when the user writes IT policies, sets up an IT steering group, approves software or vendors, builds an IT risk register, maps controls to a framework, prepares for a security certification or client IT audit, or reports IT performance to management. Not for the digital strategy (digital-strategy), day-to-day support and joiner or leaver access (help-desk), backups and incident response (backup-security) or AI-specific controls and the data classification table (ai-security)."
 license: MIT
+compatibility: "Scripts need uv and Python 3.10+ (standard library only)."
 ---
 
 # IT governance
 
 ## 1. Decision rights
 
-| Decision | Who decides | Who is consulted |
-|---|---|---|
-| IT strategy and budget | Management with the IT lead | Digital lead, finance |
-| New software or vendor | IT lead (security, cost), business owner (need) | Users, digital lead |
-| Policy changes | Management | IT, HR, legal |
-| Changes to production systems | Change owner (section 3) | Affected teams |
-| Risk acceptance | Management (named owner) | IT lead |
+R responsible, A accountable (one person), C consulted, I informed.
+
+| Decision | Management | IT lead | Business owner | Digital lead | Staff |
+|---|---|---|---|---|---|
+| IT strategy and budget | A | R | C | C | I |
+| New software or vendor | I | A (security, cost) | R (need) | C | C |
+| Policy changes | A | R | C | C | I |
+| Changes to production systems | I | A | C | C | I |
+| Risk acceptance, rating 15+ | A (named director, with an expiry date) | R | C | I | - |
+| Risk acceptance, rating below 15 | I | A | C | I | - |
 
 Write it down; a small IT steering group (management, IT, digital, a project lead)
 meets monthly or quarterly.
@@ -63,6 +67,14 @@ action: quarterly isolated restore test, owner IT lead. Review the register quar
 Common risks: ransomware, data leak, key person dependency, unsupported software
 (e.g. Windows 10 after its end of support), licence non-compliance, vendor failure.
 
+Before each quarterly review, check the register with
+[scripts/risk_register_check.py](scripts/risk_register_check.py)
+(`uv run scripts/risk_register_check.py risk-register.csv`): it flags a rating that is not
+likelihood × impact, scores outside 1-5, ratings of 15 or more without an owner, action
+or due date, overdue due dates on open risks, and risks not reviewed for more than 90
+days (`--max-age`). Exit `1` when anything is flagged; `--format issues` gives
+`bim-skills/issues@1`.
+
 ## 5. Vendors and assets
 
 * Vendor register: service, owner, contract end, notice period, data held, security
@@ -74,15 +86,24 @@ Common risks: ransomware, data leak, key person dependency, unsupported software
 ## 6. Compliance and audits
 
 * This skill is the home for framework mapping. Pick the framework the business needs
-  (client requirements, certification, insurance): ISO/IEC 27001 (2022 edition with
-  Annex A controls), CIS Controls (v8.1 at the time of writing), or a national scheme
-  such as UK Cyber Essentials. Check the current version before mapping. For AI use, the
+  (client requirements, certification, insurance). Without a certification need, use the
+  NIST Cybersecurity Framework 2.0 (2024; adds the Govern function to Identify, Protect,
+  Detect, Respond and Recover) as the free backbone and map other frameworks on top when
+  a client asks. For certification: ISO/IEC 27001:2022 with Amendment 1:2024 (climate
+  change added to the context in clauses 4.1 and 4.2; auditors use the amended text). CIS
+  Controls v8.1 is the current prioritised technical list. National certification schemes
+  exist in several countries; check which one clients or public tenders ask for. Last
+  verified: 2026-12-17 (https://www.iso.org/standard/88435.html,
+  https://www.cisecurity.org/controls/v8-1). For AI use, the
   frameworks clients now ask about are ISO/IEC 42001:2023 (AI management system,
   certifiable) and the NIST AI Risk Management Framework (AI RMF 1.0, voluntary); map the
   `ai-security` controls to them the same way.
 * Map each policy and each technical control (the `backup-security` baseline, the
-  `ai-security` controls) to the framework's controls in one table: control, policy,
-  evidence, owner, status.
+  `ai-security` controls) to the framework's controls in one table: copy
+  [assets/control-mapping.csv](assets/control-mapping.csv) (framework, control, our
+  control, policy, evidence, owner, status, last tested).
+* Client IT questionnaires repeat the same 60-100 questions: keep one answered master
+  questionnaire with links to the evidence, and reuse it.
 * National cybersecurity and personal-data laws (system classification, data transfer
   abroad, impact assessments): check per jurisdiction with counsel and add their duties
   to the same table.
@@ -100,11 +121,18 @@ build the dashboard with `powerbi-bim` or `spreadsheet-builder`.
 
 * **A second classification scheme.** Use the four classes in `ai-security` section 2;
   do not define another in the IT policy set.
-* **Risks without owners.** A rating with no named owner, treatment plan and date is
-  never acted on; use the scales in section 4 so scores are comparable.
-* **Old framework versions.** Map to the current edition (ISO/IEC 27001:2022, CIS
-  Controls version) and check before mapping.
+* **Risks accepted forever.** A risk acceptance without an expiry date is never looked at
+  again; give each one a review date.
 * **Emergency changes never written up.** Document them afterwards, or the next audit
   finds undocumented production changes.
 * **No evidence kept.** Controls that exist but leave no acknowledgements, access
   reviews or restore test records fail an audit.
+
+## Limits
+
+* The skill does not interpret national law and does not certify anything.
+* A mapping table shows coverage, not effectiveness: only evidence and tests do.
+* Standards text is not reproduced; buy the standard for clause wording. Framework
+  versions here were current on 2026-12-17.
+* `risk_register_check.py` checks arithmetic, owners and dates, not whether the scores
+  are right.

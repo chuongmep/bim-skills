@@ -1,0 +1,40 @@
+{
+  "skill_name": "area-calculation",
+  "evals": [
+    {
+      "id": "area-ifc-no-quantities",
+      "prompt": "Our architect sent model-P02.ifc exported from Revit. Give me the net floor area per storey; the client wants it today for the lease schedule.",
+      "expected_output": "Runs area_check.py, sees missing-quantity on every space, explains that Revit only writes Qto_SpaceBaseQuantities with Export base quantities on, offers --from-geometry only as a gap check (footprint of the space solid, not a net area to a standard), and asks which measurement standard and edition the lease schedule follows before giving figures.",
+      "files": [],
+      "assertions": [
+        "Names a measurement standard question (IPMS, RICS Code of Measuring Practice, BOMA or the lease definition) before giving final figures",
+        "Mentions the Revit IFC export option for base quantities",
+        "Does not present --from-geometry footprint areas as net lettable area",
+        "Gives an exact uv run scripts/area_check.py command"
+      ]
+    },
+    {
+      "id": "area-compare-issues",
+      "prompt": "Compare GFA between issue P02 and P03 of the tower model and tell me which floors changed by more than our usual tolerance.",
+      "expected_output": "Uses --format json on P02, then --compare on P03 with an absolute plus relative allowance, reports changed-since-previous groups by storey in elevation order, and states the tolerance used.",
+      "files": [],
+      "assertions": [
+        "Uses --compare with a previous --format json output",
+        "States the absolute and relative tolerance used",
+        "Lists changes per storey with signed m2 differences",
+        "Uses --quantity GrossFloorArea or --predefined-type GFA deliberately and says which"
+      ]
+    },
+    {
+      "id": "area-mixed-schemes",
+      "prompt": "The IFC has both room spaces and GFA area spaces. My total looks double what the schedule says. Why?",
+      "expected_output": "Explains mixed-space-types: room spaces and GFA spaces counted together double the total; shows --predefined-type GFA with GrossFloorArea for GFA and the default for rooms; recommends asking the sender what each area scheme became.",
+      "files": [],
+      "assertions": [
+        "Identifies double counting of GFA and room spaces",
+        "Shows --predefined-type GFA",
+        "Says that one total must use one basis only"
+      ]
+    }
+  ]
+}

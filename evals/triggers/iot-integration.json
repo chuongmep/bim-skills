@@ -9,7 +9,8 @@
     "Map BMS points to model assets and spaces",
     "Modbus energy meters into a timeseries database",
     "Where should we place the new CO2 sensors in the model?",
-    "OT security for the building network and IoT gateways"
+    "OT security for the building network and IoT gateways",
+    "Check our BMS trend export for gaps and stuck values"
   ],
   "should_not_trigger": [
     {

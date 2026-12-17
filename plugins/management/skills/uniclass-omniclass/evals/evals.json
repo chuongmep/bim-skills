@@ -1,0 +1,28 @@
+{
+  "skill_name": "uniclass-omniclass",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Classify the walls and slabs in model.ifc with Uniclass and tell me what is still unclassified.",
+      "expected_output": "Copies the example mapping, runs apply --dry-run to see hits per row, then apply --output with --edition, then list --unclassified; never invents codes.",
+      "files": [],
+      "assertions": [
+        "Runs --dry-run before writing",
+        "Writes to --output, not over the input",
+        "Records the Uniclass release (--edition)",
+        "Does not invent codes; points to the NBS tables"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Can we add our own code Pr_99_99_01 to Uniclass for a bespoke product?",
+      "expected_output": "No: Uniclass is CC BY-ND 4.0, so the tables must not be altered; use a separate project classification system and propose the code to NBS.",
+      "files": [],
+      "assertions": [
+        "Mentions the CC BY-ND licence",
+        "Recommends a separate classification system for project codes",
+        "Suggests proposing the code to NBS"
+      ]
+    }
+  ]
+}

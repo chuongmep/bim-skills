@@ -26,7 +26,9 @@ No fixed models or prices: hardware changes every few months. Use the criteria b
 | Heavy | Large federated models, point clouds, computational design | More RAM, more cores, fast NVMe scratch |
 | Visualisation | Rendering, real-time | High-VRAM GPU on the renderer's list; strong cooling; consider render nodes instead |
 
-Size RAM from measurement: peak memory on your largest projects with typical apps open, plus margin.
+Size RAM from measurement: peak memory on your largest projects with typical apps open, plus margin. Starting rule for Revit: about 20 times the size of the largest model the user opens (central file size, linked models included), plus the operating system and other applications; a 1 GB model needs about 20 GB for Revit alone, so 64 GB for heavy users (Last verified: 2026-12-17, https://www.autodesk.com/support/technical/article/Revit-How-to-calculate-required-RAM-specific-to-a-project-size). Check with Task Manager peaks on a pilot machine before buying.
+
+Copy [assets/tier-matrix.md](assets/tier-matrix.md) to record the firm's tiers with measured numbers.
 
 ## 3. Components checklist
 
@@ -37,18 +39,24 @@ Size RAM from measurement: peak memory on your largest projects with typical app
 - [ ] Network: wired gigabit or better in the office for central models
 - [ ] Monitors: two screens or one large high-resolution; colour-calibrated for viz users; check scaling support of older apps
 - [ ] Warranty and on-site support terms; spare units for swaps
+- [ ] CPU architecture x64: Windows on Arm laptops (Snapdragon and similar) are not a fit for BIM authoring; Revit 2027 lists no Arm configuration and most other authoring tools run only under emulation, if at all (check each vendor's requirements)
 
 ## 4. Standard image and configuration
 
 * Windows 11 only, on a release the software vendors support (check each vendor's system
-  requirements; current BIM releases may not support Windows 10 at all). Windows 10
+  requirements; current BIM releases may not support Windows 10 at all). Keep machines on
+  a release still in servicing: for Enterprise and Education, 24H2 ends 2027-10-12, 25H2
+  ends 2028-10-10, 23H2 ended 2026-11-10; Home and Pro get 24 months instead of 36 (Last
+  verified: 2026-12-17,
+  https://learn.microsoft.com/windows/release-health/windows11-release-information). Windows 10
   reached end of support on 2025-10-14; keep a Windows 10 machine only under paid
   Extended Security Updates (commercial ESU runs at most three years, to October 2028,
   and each year costs more) with a written retirement date in the asset register.
 * One Windows image per hardware family: OS edition and build approved by the software vendors, drivers from the OEM/certified list, power plan for performance, BIOS settings documented.
+* Update BIOS and firmware as part of the image and the patch cycle: CPU microcode fixes (for example the 2024 instability fixes for some desktop CPU generations) stop crashes that look like software faults.
 * Managed by Intune/SCCM (`software-deployment`); local admin removed; BitLocker on; EDR installed (`backup-security`).
 * Antivirus exclusions only as the software vendor documents and security approves.
-* Store the build sheet: image version, driver versions, BIOS, date.
+* Record each build in [assets/build-sheet.csv](assets/build-sheet.csv): tier, model, CPU, RAM, GPU, driver, BIOS, image version, date.
 
 ## 5. VDI and cloud workstations
 
@@ -63,7 +71,7 @@ Size RAM from measurement: peak memory on your largest projects with typical app
   Omnissa Horizon (formerly VMware Horizon), Amazon WorkSpaces or AWS GPU instances.
 * Use **GPU-backed VMs** for BIM and CAD, sized like a physical tier; check the software vendor's support statement for virtualised use and the licence terms for virtual machines.
 * Put the VMs next to the data (same region as file servers or CDE cache).
-* Pilot with real projects: measure latency, frame rate, model open and sync times; set a latency target with users.
+* Pilot with real projects: measure latency, frame rate, model open and sync times; set a latency target with users. vGPU profiles that split one card between many users suit viewers and light modelling, not heavy modellers: size those with a full or large GPU share.
 * Remote display protocol must support high resolution, multi-monitor and GPU encoding.
 
 ## 6. Peripherals
@@ -80,11 +88,16 @@ Size RAM from measurement: peak memory on your largest projects with typical app
 
 * **Core count for authoring.** Revit, Archicad and most CAD are mostly single-thread;
   buy clock speed for modellers and cores for rendering and point clouds.
-* **RAM from the vendor minimum.** Size from measured peak memory on your largest
-  projects with typical apps open.
 * **GPU off the certification list.** Uncertified cards cause display faults that look
   like software bugs.
-* **Windows 10 past end of support.** Support ended on 2025-10-14; keep a machine only
-  under paid ESU with a retirement date.
-* **VDI far from the data.** Place VMs in the same region as the file servers or CDE
-  cache and pilot with real models before committing.
+* **A Windows release out of servicing.** The image is approved once and forgotten; check
+  the release dates in section 4 at each refresh.
+
+## Limits
+
+* No product picks or prices: benchmarks and prices change every generation.
+* Certification lists are per product version and driver; a card certified for one
+  year's release may not be for the next.
+* The 20x RAM rule is Autodesk's estimate for Revit; other products scale differently,
+  so measure.
+* The skill does not size render farms or server hardware.

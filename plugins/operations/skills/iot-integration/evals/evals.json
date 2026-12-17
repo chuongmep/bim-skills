@@ -1,0 +1,28 @@
+{
+  "skill_name": "iot-integration",
+  "evals": [
+    {
+      "id": "duplicates",
+      "prompt": "Map points.csv (names like AHU1_SAT) to equipment; there is no point type map yet.",
+      "expected_output": "Runs bms_points.py; explains status parsed (no point map) and flags duplicate-name rows.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/bms_points.py with --pattern containing (?P<point>...)",
+        "Explains status parsed means the point type is unchecked",
+        "Reports any duplicate-name rows as mapping faults"
+      ]
+    },
+    {
+      "id": "trend-quality",
+      "prompt": "Check trends.csv before we run fault detection on it.",
+      "expected_output": "Runs ts_quality.py and reports gaps, flat lines, missing UTC offsets and COV/irregular logging, advising resampling.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/ts_quality.py trends.csv",
+        "Reports findings per point (gap, flatline, no-offset...)",
+        "Advises resampling irregular (COV) logs before averaging",
+        "Mentions sensor accuracy limits fault thresholds"
+      ]
+    }
+  ]
+}

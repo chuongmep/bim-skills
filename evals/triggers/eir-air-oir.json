@@ -43,6 +43,10 @@
     {
       "query": "Write the functional requirements spec for our new web app",
       "better": null
+    },
+    {
+      "query": "Plan the task information delivery plans and the MIDP for stage 3",
+      "better": "midp-tidp"
     }
   ]
 }

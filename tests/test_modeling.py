@@ -44,7 +44,7 @@ def test_dxf_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
     info = json.loads(capsys.readouterr().out)
     rules = {f["rule"] for f in info["findings"]}
     assert {"units-unset", "objects-on-layer-0", "layer-name", "unused-layers", "unused-blocks"} <= rules
-    assert "far-from-origin" not in rules  # units unset, so distance cannot be judged
+    assert "far-from-origin" in rules  # unitless, but 2e7 is 20 km even in mm
 
 
 def test_dxf_far_from_origin_and_clean(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -123,7 +123,13 @@ def test_landxml_summary(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     )
     assert landxml.main([str(good), "--format", "json"]) == 0
     info = json.loads(capsys.readouterr().out)
-    assert info["surfaces"][0] == {"name": "EG", "points": 3, "faces": 1, "z_range": [10.5, 12.25]}
+    assert info["surfaces"][0] == {
+        "name": "EG",
+        "points": 3,
+        "faces": 1,
+        "z_range": [10.5, 12.25],
+        "z_range_m": [10.5, 12.25],
+    }
     assert info["alignments"][0]["elements"] == {"Curve": 1, "Line": 1, "Spiral": 1}
     assert info["coordinate_system"] == {"epsgCode": "3405"}
 
@@ -315,9 +321,10 @@ def test_warnings_summary_counts_and_baseline(tmp_path: Path, capsys: pytest.Cap
     assert info["title"] == "Model Error Report (17/12/2026 09:30:00)"
     assert (info["warnings"], info["types"], info["elements_involved"]) == (3, 2, 5)
     assert info["per_1000_elements"] == 3.0
-    assert info["top"][0] == {"message": WALLS, "count": 2, "element_ids": [1, 2, 3, 4]}
+    assert info["top"][0] == {"message": WALLS, "count": 2, "severity": "major", "element_ids": [1, 2, 3, 4]}
 
-    assert warnings_summary.main([str(after), "--baseline", str(before), "--format", "json"]) == 0
+    # same total, but one message type grew: a regression (type-increase), not a pass
+    assert warnings_summary.main([str(after), "--baseline", str(before), "--format", "json"]) == 1
     comparison = json.loads(capsys.readouterr().out)["comparison"]
     assert comparison["fixed"] == {WALLS: 1} and comparison["new_or_more"] == {ROOMS: 1}
 
@@ -408,6 +415,8 @@ def make_las(
     fmt: int = 0,
     wkt: str | None = None,
     evlr_wkt: str | None = None,
+    scale: float = 0.001,
+    offset: tuple[float, float, float] = (0.0, 0.0, 0.0),
 ) -> Path:
     """Write a minimal uncompressed LAS file (formats 0 or 6) with an optional GeoKey VLR
     (without key 3076 when unit is None), an optional WKT VLR and, for LAS 1.4, an optional
@@ -428,21 +437,23 @@ def make_las(
         data = wkt.encode() + b"\0"
         vlrs += struct.pack("<H16sHH32s", 0, b"LASF_Projection", 2112, len(data), b"WKT") + data
         n_vlr += 1
-    scale, offset = (0.001, 0.001, 0.001), (0.0, 0.0, 0.0)
+    scales = (scale, scale, scale)
     xs, ys, zs = ([p[i] for p in points] for i in range(3))
     head = bytearray(header_size)
     head[0:4] = b"LASF"
     head[24], head[25] = version
     struct.pack_into("<HII", head, 94, header_size, header_size + len(vlrs), n_vlr)
     struct.pack_into("<BHI", head, 104, fmt, rec_len, len(points) if fmt == 0 else 0)
-    struct.pack_into("<3d3d", head, 131, *scale, *offset)
+    struct.pack_into("<3d3d", head, 131, *scales, *offset)
     struct.pack_into("<6d", head, 179, max(xs), min(xs), max(ys), min(ys), max(zs), min(zs))
     if version >= (1, 4):
         struct.pack_into("<Q", head, 247, len(points))
     body = b""
     for x, y, z, cls in points:
         rec = bytearray(rec_len)
-        struct.pack_into("<3i", rec, 0, *(round(v / 0.001) for v in (x, y, z)))
+        struct.pack_into(
+            "<3i", rec, 0, *(round((v - o) / scale) for v, o in zip((x, y, z), offset, strict=True))
+        )
         rec[15 if fmt == 0 else 16] = cls
         body += bytes(rec)
     evlrs = b""
@@ -463,7 +474,7 @@ def test_pointcloud_summary_local_metres(tmp_path: Path, capsys: pytest.CaptureF
     assert info["crs"] == {"epsg": 3405, "linear_unit": "metre"}
     assert info["bbox"] == {"min": [0, 0, 0], "max": [10, 5, 3]}
     assert info["classes"] == {"1 unclassified": 1, "2 ground": 2, "6 building": 1}
-    assert info["points_per_area_unit"] == 0.08
+    assert info["points_per_m2"] == 0.08
 
 
 def test_pointcloud_summary_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -472,7 +483,12 @@ def test_pointcloud_summary_findings(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert cloud.main([str(feet), "--format", "json"]) == 1
     info = json.loads(capsys.readouterr().out)
     assert info["points"] == 2 and info["classes"] == {"2 ground": 2}
-    assert {f["rule"] for f in info["findings"]} == {"non-metre-units", "large-coordinates"}
+    assert {f["rule"] for f in info["findings"]} == {
+        "non-metre-units",
+        "large-coordinates",
+        "offset-far-from-data",  # 2e9 of 2.1e9 integers used with offset 0
+        "geotiff-in-pdrf6+",  # format 6 with GeoTIFF keys only
+    }
 
     no_crs = make_las(tmp_path / "nocrs.las", points=[(0, 0, 0, 1), (1, 1, 1, 1)], epsg=None)
     assert cloud.main([str(no_crs), "--format", "json"]) == 1
@@ -595,3 +611,309 @@ def test_cad_interop_does_not_square_the_length_factor() -> None:
     text = (SKILLS / "cad-interop" / "SKILL.md").read_text(encoding="utf-8")
     assert "square and cube of the length factor" not in text
     assert "AREAUNIT" in text and "VOLUMEUNIT" in text
+
+
+# --- v0.9.1 review fixes ------------------------------------------------------------------
+
+
+def test_warnings_summary_flags_new_type_at_equal_total(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = tmp_path / "before.html"
+    before.write_text(warnings_html([(WALLS, [1, 2]), (WALLS, [3, 4]), (ROOMS, [9])]), encoding="utf-8")
+    after = tmp_path / "after.html"
+    after.write_text(warnings_html([(WALLS, [1, 2]), (ROOMS, [9]), (ROOMS, [10])]), encoding="utf-8")
+    assert warnings_summary.main([str(after), "--baseline", str(before), "--format", "json"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert rules == {"type-increase"}
+    assert warnings_summary.main([str(after), "--baseline", str(before), "--totals-only"]) == 0
+    capsys.readouterr()
+    new = tmp_path / "new.html"
+    new.write_text(warnings_html([(WALLS, [1, 2]), ("Elements have duplicate Mark values", [5, 6])]), "utf-8")
+    assert warnings_summary.main([str(new), "--baseline", str(before), "--format", "json"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert rules == {"new-type"}
+
+
+def test_warnings_summary_issues_and_severity(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    export = tmp_path / "w.html"
+    export.write_text(warnings_html([(WALLS, [2, 1]), ("Wall and floor joined", [7])]), encoding="utf-8")
+    assert warnings_summary.main([str(export), "--format", "issues"]) == 1
+    first = json.loads(capsys.readouterr().out)
+    assert first["schema"] == "bim-skills/issues@1"
+    by_title = {i["title"]: i for i in first["issues"]}
+    assert by_title[WALLS]["severity"] == "major" and by_title[WALLS]["data"]["element_ids"] == [1, 2]
+    assert by_title["Wall and floor joined"]["severity"] == "minor"
+    assert all(i["category"] == "model-health" for i in first["issues"])
+    assert warnings_summary.main([str(export), "--format", "issues"]) == 1
+    again = json.loads(capsys.readouterr().out)
+    assert [i["data"]["key"] for i in again["issues"]] == [i["data"]["key"] for i in first["issues"]]
+
+    rules = tmp_path / "sev.json"
+    rules.write_text('{"floor joined": "critical"}', encoding="utf-8")
+    assert warnings_summary.main([str(export), "--severity-map", str(rules), "--format", "json"]) == 1
+    top = {t["message"]: t["severity"] for t in json.loads(capsys.readouterr().out)["top"]}
+    assert top["Wall and floor joined"] == "critical"
+    rules.write_text('{"x": "urgent"}', encoding="utf-8")
+    assert warnings_summary.main([str(export), "--severity-map", str(rules)]) == 2
+    bad = tmp_path / "bad.html"
+    bad.write_bytes(b"\x81\x8d\x8f")  # undefined in cp1252 and not UTF-8
+    assert warnings_summary.main([str(bad)]) == 2
+
+
+def test_dxf_unitless_far_from_origin_and_extents_m(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = make_dxf(tmp_path / "bad.dxf", clean=False)  # unitless, a 2e7-unit line
+    assert dxf.main([str(path), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    rules = {f["rule"]: f["detail"] for f in info["findings"]}
+    assert "far-from-origin" in rules and "unitless" in rules["far-from-origin"]
+    assert info["extents_m"] is None  # no unit, no metres
+    ok = make_dxf(tmp_path / "ok.dxf", clean=True)
+    assert dxf.main([str(ok), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["extents_m"][1][0] == pytest.approx(5.0)  # 5000 mm
+
+
+def test_dxf_bloat_overrides_and_zero_length(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    doc = ezdxf.new("R2018")
+    doc.units = ezdxf.units.MM
+    doc.layers.add("A-WALL")
+    msp = doc.modelspace()
+    msp.add_line((0, 0), (1, 0), dxfattribs={"layer": "A-WALL", "color": 1})
+    msp.add_line((0, 0), (1, 0), dxfattribs={"layer": "A-WALL", "lineweight": 50})
+    msp.add_line((5, 5), (5, 5), dxfattribs={"layer": "A-WALL"})
+    for i in range(120):
+        doc.appids.new(f"JUNK_APP_{i}")
+    path = tmp_path / "bloat.dxf"
+    doc.saveas(path)
+    assert dxf.main([str(path), "--format", "json"]) == 1
+    rules = {f["rule"]: f["detail"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert set(rules) == {"bylayer-overrides", "regapps", "zero-length"}
+    assert rules["bylayer-overrides"].startswith("2 ")
+    assert dxf.main([str(path), "--max-regapps", "500", "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)
+    assert issues["schema"] == "bim-skills/issues@1"
+    assert {i["data"]["rule"] for i in issues["issues"]} == {"bylayer-overrides", "zero-length"}
+    assert all(len(i["data"]["key"]) == 12 for i in issues["issues"])
+
+
+def test_landxml_si_and_ambiguous_foot(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    text = LANDXML.format(
+        crs='<CoordinateSystem epsgCode="2227"/>', profile='<Profile><ProfAlign name="FG"/></Profile>'
+    ).replace(
+        '<Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter"/>',
+        '<Imperial linearUnit="foot" areaUnit="squareFoot" volumeUnit="cubicFeet"/>',
+    )
+    path = tmp_path / "ft.xml"
+    path.write_text(text, encoding="utf-8")
+    assert landxml.main([str(path), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert {f["rule"] for f in info["findings"]} == {"ambiguous-foot"}
+    assert info["alignments"][0]["length_m"] == pytest.approx(120.5 * 0.3048)
+    assert info["surfaces"][0]["z_range_m"] == pytest.approx([10.5 * 0.3048, 12.25 * 0.3048])
+    survey = tmp_path / "usft.xml"
+    survey.write_text(text.replace('linearUnit="foot"', 'linearUnit="USSurveyFoot"'), encoding="utf-8")
+    assert landxml.main([str(survey), "--format", "issues"]) == 0
+    assert json.loads(capsys.readouterr().out)["issues"] == []
+    assert landxml.main([str(survey), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["alignments"][0]["length_m"] == pytest.approx(120.5 * 1200 / 3937)
+
+
+def test_landxml_metres_si_fields(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    good = tmp_path / "good.xml"
+    good.write_text(LANDXML.format(crs="", profile=""), encoding="utf-8")
+    assert landxml.main([str(good), "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    assert {i["data"]["rule"] for i in issues} == {"no-coordinate-system", "alignment-no-profile"}
+    assert len({i["data"]["key"] for i in issues}) == 2
+
+
+def test_pointcloud_scale_offset_and_pdrf6_crs(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    pts = [(0, 0, 0, 2), (10, 0, 1, 2), (10, 5, 2, 6)]
+    coarse = make_las(tmp_path / "coarse.las", points=pts, scale=0.01)
+    assert cloud.main([str(coarse), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert {f["rule"] for f in info["findings"]} == {"coarse-scale"}
+    assert cloud.main([str(coarse), "--max-scale", "0.01"]) == 0  # airborne survey: 1 cm is fine
+    capsys.readouterr()
+
+    far = [(500_000, 6_000_000, 10, 2), (500_100, 6_000_050, 12, 2)]
+    near = make_las(tmp_path / "near.las", points=far, epsg=25832, offset=(500_000, 6_000_000, 0))
+    assert cloud.main([str(near), "--format", "json"]) == 1
+    assert {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]} == {"large-coordinates"}
+    zero = make_las(tmp_path / "zero.las", points=[(0, 1_500_000, 0, 2), (5, 1_500_005, 1, 2)], epsg=25832)
+    assert cloud.main([str(zero), "--format", "json"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert "offset-far-from-data" in rules
+
+    geotiff = make_las(tmp_path / "g6.las", points=pts, epsg=25832, version=(1, 4), fmt=6)
+    assert cloud.main([str(geotiff), "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    assert [i["data"]["rule"] for i in issues] == ["geotiff-in-pdrf6+"]
+    assert issues[0]["category"] == "data" and len(issues[0]["data"]["key"]) == 12
+
+
+def test_pointcloud_density_in_square_metres(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    pts = [(0, 0, 0, 2), (100, 0, 0, 2), (100, 50, 0, 2), (0, 50, 0, 2)]  # 5000 ft2 = 464.5 m2
+    path = make_las(tmp_path / "ft.las", points=pts, epsg=2227, unit=9002)
+    assert cloud.main([str(path), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert info["points_per_m2"] == pytest.approx(4 / (5000 * 0.3048**2), rel=1e-3)
+
+
+def test_catalog_check_semicolon_and_decimal_comma(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "Door.rfa").write_bytes(b"")
+    txt = tmp_path / "Door.txt"
+    txt.write_text(
+        ";Width##LENGTH##MILLIMETERS;Height##LENGTH##MILLIMETERS\nD1;900;2100,5\n", encoding="utf-8"
+    )
+    assert catalog.main([str(txt), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    rules = {f["rule"] for f in info["findings"]}
+    assert rules == {"delimiter", "decimal-comma"}  # no misleading first-cell finding
+    assert len(info["parameters"]) == 2
+
+    txt.write_text(
+        ',Width##LENGTH##MILLIMETERS,Finish##OTHER##\nD1,900,Oak, oiled\nD2,"1000,5",Paint\n',
+        encoding="utf-8",
+    )
+    assert catalog.main([str(txt), "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    by_rule = {i["data"]["rule"]: i for i in issues}
+    assert set(by_rule) == {"column-count", "decimal-comma"}
+    assert "double quotes" in by_rule["column-count"]["description"]
+
+
+# --- issue_set_check (revit-documentation) and loin_matrix_check (lod-loin-guide) ------
+
+issue_set = load_script("plugins/modeling/skills/revit-documentation/scripts/issue_set_check.py")
+loin = load_script("plugins/modeling/skills/lod-loin-guide/scripts/loin_matrix_check.py")
+
+REGISTER = (
+    "Sheet Number;Sheet Name;Current Revision\n"
+    "A-101;Ground Floor Plan;P02\nA-102;First Floor Plan;P01\nA-201;Sections;P01\n"
+)
+
+
+def test_issue_set_check(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    register = tmp_path / "register.csv"
+    register.write_text(REGISTER, encoding="utf-8-sig")
+    issue = tmp_path / "issue"
+    issue.mkdir()
+    for name in (
+        "A-101_P02_Ground_Floor_Plan.pdf",
+        "A-102_P01_First Floor Plan.pdf",
+        "A-201_P01_Sections.pdf",
+    ):
+        (issue / name).write_bytes(b"%PDF")
+    assert issue_set.main([str(issue), "--register", str(register)]) == 0
+    capsys.readouterr()
+    (issue / "A-201_P01_Sections.pdf").rename(issue / "A-201_P02_Section.pdf")
+    (issue / "A-101_P02_Ground Floor Plan.pdf").write_bytes(b"%PDF")  # second copy
+    (issue / "Z-999_P01_Old.pdf").write_bytes(b"%PDF")
+    (issue / "notes.pdf").write_bytes(b"%PDF")
+    assert (
+        issue_set.main([str(issue), "--register", str(register), "--ext", "pdf,dwg", "--format", "json"]) == 1
+    )
+    info = json.loads(capsys.readouterr().out)
+    rules = [f["rule"] for f in info["findings"]]
+    assert rules.count("missing") == 3  # no DWG for any sheet
+    assert {"rev-mismatch", "name-mismatch", "duplicate", "extra"} <= set(rules)
+    assert rules.count("extra") == 2
+    assert issue_set.main([str(issue), "--register", str(register), "--format", "issues"]) == 1
+    keys = [i["data"]["key"] for i in json.loads(capsys.readouterr().out)["issues"]]
+    assert len(keys) == len(set(keys))
+
+
+def test_issue_set_check_bad_input(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    register = tmp_path / "register.csv"
+    register.write_text("Number,Title\nA-101,Plan\n", encoding="utf-8")
+    assert issue_set.main([str(tmp_path), "--register", str(register)]) == 2
+    assert "Sheet Number" in capsys.readouterr().err
+    assert (
+        issue_set.main(
+            [
+                str(tmp_path),
+                "--register",
+                str(register),
+                "--number-col",
+                "Number",
+                "--pattern",
+                "{rev}_{name}",
+            ]
+        )
+        == 2
+    )
+    assert issue_set.main([str(tmp_path / "none"), "--register", str(register)]) == 2
+    assert (
+        issue_set.main(
+            [str(tmp_path), "--register", str(register), "--number-col", "Number", "--pattern", "{number}"]
+        )
+        == 1
+    )  # no files: every sheet missing
+    assert "no .pdf files" in capsys.readouterr().err
+
+
+def test_loin_matrix_asset_is_clean_and_checker_finds_gaps(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asset = SKILLS / "lod-loin-guide" / "assets" / "loin-matrix.csv"
+    assert loin.main([str(asset)]) == 0
+    header = asset.read_text(encoding="utf-8").splitlines()[0]
+    for aspect in ("Detail", "Dimensionality", "Location", "Appearance", "Parametric behaviour"):
+        assert aspect in header
+    capsys.readouterr()
+    bad = tmp_path / "m.csv"
+    bad.write_text(
+        "Element,Classification,Stage,Purpose,Supplier,LOD,Property sets and properties,IDS file\n"
+        "Door,EF_25_30,Handover,,Contractor,300,Pset_DoorCommon.FireRating,\n"
+        "Door,EF_25_30,Handover,FM,Contractor,high,FireRating,doors.ids\n",
+        encoding="cp1252",
+    )
+    ids = tmp_path / "ids"
+    ids.mkdir()
+    assert loin.main([str(bad), "--ids-dir", str(ids), "--format", "json"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert rules == {
+        "missing-column",
+        "empty-required",
+        "no-ids",
+        "duplicate-row",
+        "property-name",
+        "ids-not-found",
+        "lod-value",
+    }
+    other = tmp_path / "o.csv"
+    other.write_text("a,b\n1,2\n", encoding="utf-8")
+    assert loin.main([str(other)]) == 2
+    assert loin.main([str(tmp_path / "none.csv")]) == 2
+
+
+@pytest.mark.parametrize("module", [issue_set, loin, dxf, landxml])
+def test_more_scripts_have_help(module, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        module.main(["--help"])
+    assert exc.value.code == 0
+    assert "usage" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "path", sorted(SKILLS.glob("*/evals/evals.json")), ids=lambda p: p.parent.parent.name
+)
+def test_quality_evals_shape(path: Path) -> None:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["skill_name"] == path.parent.parent.name
+    assert data["evals"], "at least one eval"
+    for case in data["evals"]:
+        assert set(case) == {"id", "prompt", "expected_output", "files", "assertions"}
+        assert case["prompt"].strip() and case["expected_output"].strip() and case["assertions"]
+
+
+def test_every_modeling_skill_states_its_limits() -> None:
+    for skill_md in SKILLS.glob("*/SKILL.md"):
+        assert "\n## Limits\n" in skill_md.read_text(encoding="utf-8"), skill_md.parent.name

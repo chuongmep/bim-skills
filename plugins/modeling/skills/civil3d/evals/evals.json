@@ -1,0 +1,27 @@
+{
+  "skill_name": "civil3d",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The LandXML from the surveyor has linearUnit=\"foot\" and an EPSG State Plane code. Anything to worry about before we import it?",
+      "expected_output": "Flags ambiguous foot (international vs US survey), asks the surveyor, notes USSurveyFoot; suggests landxml_summary.py.",
+      "files": [],
+      "assertions": [
+        "Explains international vs US survey foot",
+        "Mentions LandXML's USSurveyFoot value",
+        "Says to confirm with the surveyor",
+        "Mentions landxml_summary.py or its ambiguous-foot finding"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our cut/fill from sections differs 6% from the TIN volume surface. Which is right?",
+      "expected_output": "Treats TIN-to-TIN as the reference; explains average end area errors on curves and sparse sample lines.",
+      "files": [],
+      "assertions": [
+        "Names the TIN-to-TIN volume surface as the reference",
+        "Explains average end area errors on curves or sparse sample lines"
+      ]
+    }
+  ]
+}

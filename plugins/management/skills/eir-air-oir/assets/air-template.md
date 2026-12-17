@@ -25,12 +25,16 @@
 
 ## 3. Required attributes per asset group
 
-| AIR ID | Attribute | Definition / unit | Data type | Example | Source stage | IFC location (Pset.Property) |
-|---|---|---|---|---|---|---|
-| AIR-01 | Fire rating | Fire resistance classification | text | {{EI 60}} | Design | Pset_DoorCommon.FireRating |
-| AIR-01 | Manufacturer | Product manufacturer | text | {{Acme}} | Construction | Pset_ManufacturerTypeInformation.Manufacturer |
-| AIR-01 | Serial number | Unique product serial | text | {{SN-001}} | Commissioning | Pset_ManufacturerOccurrence.SerialNumber |
-| AIR-01 | Installation date | Date installed | date | {{2027-05-01}} | Construction | {{Pset / COBie Component.InstallationDate}} |
+One row per attribute, each with its own ID (`AIR-01.03`), so IDS rules and the BEP
+compliance matrix can reference it. Pset names are suggestions per IFC 4: check them
+against the schema version of the exchange.
+
+| AIR ID | Attribute | Definition | Unit / allowed values | Data type | Example | Source stage (who provides) | Target system field | IFC location (Pset.Property) | Update trigger in operation |
+|---|---|---|---|---|---|---|---|---|---|
+| AIR-01.01 | Fire rating | Fire resistance classification | {{picklist: EI 30, EI 60, EI 90}} | text | {{EI 60}} | Design (designer) | {{CAFM Asset.FireRating}} | Pset_DoorCommon.FireRating | {{replacement}} |
+| AIR-01.02 | Manufacturer | Product manufacturer | - | text | {{Acme}} | Construction (contractor) | {{CAFM Asset.Manufacturer}} | Pset_ManufacturerTypeInformation.Manufacturer | {{replacement}} |
+| AIR-01.03 | Serial number | Unique product serial | - | text | {{SN-001}} | Commissioning (installer) | {{CAFM Asset.Serial}} | Pset_ManufacturerOccurrence.SerialNumber | {{replacement}} |
+| AIR-01.04 | Installation date | Date installed | ISO 8601 date | date | {{2027-05-01}} | Construction (contractor) | {{CAFM Asset.InstallDate}} | {{Pset / COBie Component.InstallationDate}} | {{replacement}} |
 
 ## 4. Documents
 
@@ -42,7 +46,8 @@
 
 ## 5. Delivery and acceptance
 
-* Exchange format: {{COBie version, IFC 4 Reference View, spreadsheet}}.
+* Exchange format: {{COBie version, IFC 4 ADD2 TC1 Reference View, spreadsheet}}.
+* System owner who confirmed the target fields: {{name, date}}.
 * Machine-checkable requirements: {{IDS file reference}}.
 * Acceptance criteria: {{100 % of maintainable assets with required attributes}}.
 * Responsible for acceptance: {{role}}.

@@ -17,7 +17,7 @@ comparison the reader needs.
 ## Rules
 
 * **Units:** put the unit in the axis label, in SI units: "net volume (m³)", "elements (count)".
-* **Source:** state the source files and export date on every chart (`bim_charts.py` puts
+* **Source:** state the source files and the data extraction date on every chart (`bim_charts.py` puts
   them under the title). A chart without its revision is not evidence.
 * **Order:** sort bars by value, or by storey elevation for storeys, never alphabetically
   by accident.

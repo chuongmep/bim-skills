@@ -35,9 +35,16 @@ license: MIT
 | Release | Tag `vX.Y.Z` | Create release with notes and artefacts; publish to the internal share or feed |
 | Deploy | Manual approval | Hand over to `software-deployment` (pilot ring first) |
 
-A copyable GitHub Actions workflow (matrix Revit 2024-2027, unit tests, artefacts, release on `v*` tags signed with Microsoft Artifact Signing behind an approval gate) is in [assets/build-addin.yml](assets/build-addin.yml). The tag `v1.2.3` is stamped as `1.2.3`: MSBuild rejects a leading `v`. Revit 2025 and 2026 are moving to .NET 10 in a mid-life update (Autodesk preview, 2026); .NET 8 add-ins are expected to keep working, but run the tests on the updated build (Last verified: 2026-12, https://aps.autodesk.com/blog/call-preview-testing-revit-20262025-migration-net-10).
+Copy [assets/build-addin.yml](assets/build-addin.yml) when setting up a GitHub pipeline: matrix Revit 2024-2027, unit tests, artefacts, build provenance, and release on `v*` tags signed with Microsoft Artifact Signing behind an approval gate. Copy [assets/azure-pipelines.yml](assets/azure-pipelines.yml) for the same build on Azure DevOps.
+
+* **Version stamp.** The tag `v1.2.3` is stamped as `1.2.3` (MSBuild rejects a leading `v`); other builds get `0.0.0-ci.<run number>`, so two PR artefacts never share a version.
+* **.NET runtime per Revit year.** Revit 2026.5 (released August 2026) and Revit 2027 run on .NET 10; the 2025 line moves to .NET 10 in Revit 2025.5 (planned for September 2026: check the build you deploy). Autodesk changed only the runtime, not the API. .NET 8 reached end of support on 2026-11-10. Keep building 2025/2026 add-ins for `net8.0-windows` only while some users are on a pre-.5 update, and always test them on the .5 build; once every machine is on .5, target `net10.0-windows`. Last verified: 2026-12-17 (https://blog.autodesk.io/autodesk-desktop-products-2025-2026-net-10-updates/, https://help.autodesk.com/cloudhelp/2027/ENU/Revit-WhatsNew/files/GUID-8D7A4715-EAF8-4BD1-BE78-061F900D0BCE.htm).
 
 Host APIs (Revit, AutoCAD) are not installed on hosted runners. Autodesk does not publish the Revit API on NuGet; the common route is community reference-only packages (for example `Nice3point.Revit.Api.*`, compile-time references, not redistributable Autodesk binaries: check their licence). Otherwise use a **self-hosted runner** on a build machine with the host product licensed for that use (check the vendor's terms). Integration tests that open the host app run on that machine only.
+
+Never attach a self-hosted runner that holds Revit licences, network shares or signing access to a **public** repository: a pull request from a fork can run its own code on it. Use it only for private repositories, or require approval for fork workflows and keep it out of `pull_request` jobs.
+
+For released add-ins, publish a build provenance attestation (the asset does this with `actions/attest-build-provenance`) and, when clients ask in security questionnaires, a software bill of materials (SBOM, for example from `anchore/sbom-action`). Signing also matters for users: Revit shows a security prompt for add-ins from a publisher it does not trust, and a signed add-in from a trusted publisher loads without it.
 
 ## 4. Versioning and changelog
 
@@ -50,6 +57,7 @@ Host APIs (Revit, AutoCAD) are not installed on hosted runners. Autodesk does no
 | Secret | Store | Notes |
 |---|---|---|
 | Code-signing certificate | Cloud HSM / key vault or a managed signing service (e.g. Microsoft Artifact Signing, formerly Trusted Signing); never in the repo | Restrict to the release job and environment. Since 2026-03-01 public code-signing certificates (OV and EV) are valid for at most 460 days (CA/Browser Forum ballot CSC-31): renew yearly, put the date in the `license-management` renewal calendar, update the HSM or signing service before expiry. Timestamp signatures so they stay valid after the certificate expires |
+| Artifact Signing | Azure account, identity validation, certificate profile | Public Trust certificates only for organisations in listed countries (US, Canada, EU, UK, Australia, New Zealand, Japan, South Korea, Singapore, Switzerland, Norway, Israel) and individual developers in the US or Canada; needs a paid Azure subscription and 1-30 business days of identity validation. Its certificates live about three days, so an untimestamped signature fails within days: the timestamp is mandatory. Outside those countries use an OV certificate in a cloud HSM. Last verified: 2026-12-17 (https://learn.microsoft.com/azure/artifact-signing/quickstart, https://learn.microsoft.com/azure/artifact-signing/faq) |
 | API keys (APS, CDE, vendor) | GitHub encrypted secrets / Azure DevOps variable groups linked to Key Vault | Separate keys per environment |
 | Cloud access | OIDC federation instead of long-lived keys where supported | Least-privilege role per pipeline |
 
@@ -73,19 +81,26 @@ Store released artefacts outside the CI system as well (release share or package
 
 ## Pitfalls
 
-* **Leading `v` in the version.** MSBuild rejects `v1.2.3`; strip it when stamping from
-  the tag.
-* **Host APIs on hosted runners.** Revit and AutoCAD are not installed there; compile
-  against reference-only packages and run integration tests on a self-hosted runner.
-* **Unsigned or untimestamped releases.** Timestamp every signature, and renew the
-  certificate yearly: public code-signing certificates last at most 460 days.
-* **Unpinned actions.** Pin third-party actions and tasks to a full commit SHA or a
-  reviewed version.
 * **Fixes only on the release branch.** Fix on `main` first, then cherry-pick, or the
   next release regresses.
-* **Models, client data or secrets in Git.** Once pushed they stay in history; use a
-  test-data share, LFS and the secret store.
+* **Publishing the test project.** A `**/bin/<config>/**` artefact glob also picks up the
+  test assemblies; point it at the add-in's output or `dotnet publish` folder.
+* **Workflow files are code.** A pull request that edits `.github/workflows` can exfiltrate
+  secrets on the next run; require a code-owner review on those paths.
+
+## Limits
+
+* CI proves that the code compiles and that unit tests pass. Hosted runners cannot run
+  Revit or AutoCAD, so behaviour inside the host is tested on a licensed self-hosted machine
+  or by hand.
+* The workflow assets are templates checked for structure, not run against your project:
+  paths, configuration names and the signing endpoint are placeholders.
+* Code signing proves who published a file, not that it is safe; SmartScreen reputation
+  still builds up per file over time.
+* Action versions and the Artifact Signing country list change: check them when you copy
+  the asset.
 
 ## Resources
 
-Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
+Test a GitHub workflow locally with [nektos/act](https://github.com/nektos/act) (no Windows
+runners, so only the Linux steps run).

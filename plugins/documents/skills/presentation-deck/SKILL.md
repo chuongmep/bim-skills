@@ -1,8 +1,8 @@
 ---
 name: presentation-deck
-description: "Plans and builds PowerPoint presentations (.pptx) on an organisation's own template - status and progress reports, proposals and pitches, recommendations for a decision, training and reviews - starting from the company or client template and brand guide, with one message per slide, consistent layouts, charts and tables that read at a glance, and a visual check before handover. Use when the user asks for slides, a deck, a presentation or a PowerPoint, especially for a company, client, board or tender. Not for Word documents (document-writer)."
+description: "Plans and builds PowerPoint presentations (.pptx) on an organisation's own template - status and progress reports, proposals and pitches, recommendations for a decision, training and reviews - starting from the company or client template and brand guide, with one message per slide, consistent layouts, charts and tables that read at a glance, accessibility, and a template and visual check before handover. Use when the user asks for slides, a deck, a presentation or a PowerPoint, especially for a company, client, board or tender. Not for Word documents (document-writer), a diagram on its own (diagrams) or translating a deck (translation-glossary)."
 license: MIT
-compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
+compatibility: "Scripts need uv and Python 3.10+; deck_render.py also needs LibreOffice and poppler."
 ---
 
 # Presentation deck
@@ -40,6 +40,11 @@ Map every planned slide to a layout name and placeholder indices.
 
 ## Step 2: storyline first
 
+Decide first: a deck **to present** (few words, the speaker carries it; the 6-line rule
+below applies) or a deck **to read** (sent by email, full sentences, more text per
+slide). Do not try to make one deck do both: write speaker notes or a short document
+instead.
+
 Write the outline and confirm it before building. Each slide carries **one message**,
 written as a sentence title ("Costs fell 12% after the supplier change"), not a topic
 ("Costs").
@@ -73,29 +78,44 @@ Content rules:
   personal or confidential data.
 * **Text:** about 6 lines or fewer per slide. The detail goes in the speaker notes,
   together with the source of every number.
+* **Accessibility:** a unique title on every slide (also on slides where it is hidden),
+  alt text on every picture and chart (or marked decorative), reading order checked in
+  the Selection Pane, text contrast at least 4.5:1 (WCAG 2.2; the rules are in
+  `document-writer`).
+* **Visuals python-pptx cannot make:** SmartArt and many chart types. Build those in
+  PowerPoint, or as images from the `diagrams` skill.
 
 ## Step 4: check and hand over
 
-1. Run the check (exit 1 = findings): layouts not in the template, empty placeholders,
-   fonts outside the theme (with `--template`, the template's theme, and a deck theme
-   whose fonts differ from it), sample slides left over, and text that probably overflows
-   (a rough estimate, so confirm it on the rendered slide).
+1. Run the check (exit 1 = findings):
 
    ```bash
    uv run scripts/template_inspect.py check deck.pptx --template template.potx
+   uv run scripts/template_inspect.py check deck.pptx --template template.potx --external
    ```
 
-2. Render every slide to an image and look at each one, for overflow, overlaps and
-   substituted fonts (a substituted font means the template font is missing):
+   It reports layouts not in the template, a different slide size, theme fonts that
+   differ from the template's, empty placeholders, fonts and RGB colours outside the
+   theme, sample slides left over, duplicate slide titles, pictures and charts without
+   alt text, and text that probably overflows. Use `--external` before the deck leaves
+   the company: it adds hidden slides and speaker notes, which the recipient of the file
+   can read. Delete comments too.
+
+2. Render every slide and look at each one, for overflow, overlaps and substituted fonts:
 
    ```bash
-   soffice --headless --convert-to pdf deck.pptx        # LibreOffice
-   pdftoppm -png -r 80 deck.pdf slide                    # poppler: slide-01.png, ...
+   uv run scripts/deck_render.py deck.pptx --out render/   # LibreOffice + poppler
    ```
 
-   Check that the logo and footer come from the master.
+   `scripts/deck_render.py` writes the PDF, one PNG per slide and `contact-sheet.png`
+   (all slides in a numbered grid), and lists fonts the PDF did not embed, which are
+   often fonts LibreOffice substituted. Check that the logo and footer come from the
+   master.
 3. Check that the numbers match their sources, and that dates and names are right.
-4. Hand over the file path, the template used, and the open points to confirm.
+4. If the template fonts are not standard on the presenter's machine, embed them
+   (PowerPoint: Options, Save, "Embed fonts in the file") or send a PDF as well.
+   Compress pictures; decks of a few tens of MB bounce from many mail servers.
+5. Hand over the file path, the template used, and the open points to confirm.
 
 ## Pitfalls
 
@@ -109,6 +129,15 @@ Content rules:
 * A logo or footer placed on each slide instead of coming from the master drifts in
   position and size.
 
-## Resources
+## Limits
 
-Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
+* python-pptx does not render, cannot create SmartArt, supports only part of the chart
+  types, and cannot open `.ppt` or `.potx` directly.
+* The overflow check is an estimate: it uses the inherited font size, average character
+  widths (double for East Asian characters), line spacing and the stored autofit scale,
+  not real glyph metrics. Only a render proves the fit, and PowerPoint's autofit may
+  shrink text again when the file is opened.
+* The colour check sees RGB colours set on text runs, not shape fills, pictures or chart
+  series.
+* LibreOffice renders differently from PowerPoint (line breaks, fonts, some effects).
+  Confirm doubtful slides in PowerPoint.

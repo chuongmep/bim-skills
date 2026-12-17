@@ -171,7 +171,12 @@ class Builder:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog="Example: ifc_from_spec.py assets/building-spec.json -o model.ifc. Builds extruded "
+        "boxes only: no openings, doors, windows, layered materials or georeferencing. "
+        "Exit codes: 0 written, 2 bad input.",
+    )
     parser.add_argument("spec", type=Path, help="JSON building specification")
     parser.add_argument("-o", "--output", type=Path, required=True, help="output .ifc path")
     args = parser.parse_args(argv)

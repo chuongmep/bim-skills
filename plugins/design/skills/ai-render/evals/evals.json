@@ -1,0 +1,29 @@
+{
+  "skill_name": "ai-render",
+  "evals": [
+    {
+      "id": "ai-render-faithful-set",
+      "prompt": "Make five AI renders from my Revit views for tomorrow's client meeting. The design must not change. The project is confidential.",
+      "expected_output": "Recommends a local ComfyUI pipeline with SDXL or FLUX plus matching ControlNets (depth normalised, lineart), faithful denoise and control weights, fixed seed, checks each image with control_overlay.py, logs settings per image, labels images AI-assisted, and rules out cloud services for confidential data without permission.",
+      "files": [],
+      "assertions": [
+        "Does not recommend uploading the confidential project to a public cloud service without permission",
+        "Gives denoise in the faithful range (about 0.25-0.45)",
+        "Runs or proposes control_overlay.py to check geometry",
+        "Requires an AI-assisted label on the images"
+      ]
+    },
+    {
+      "id": "ai-render-licence",
+      "prompt": "Can we use FLUX.2 dev to run an internal rendering service for all our clients, and can the images go in a paid brochure?",
+      "expected_output": "Explains that FLUX.2 [dev] weights are under the FLUX Non-Commercial Licence: a hosted commercial service needs a BFL licence; the model card says outputs may be used commercially per the licence, but the licence text should be read; suggests FLUX.2 [klein] 4B (Apache-2.0) as an alternative; gives the date the facts were checked.",
+      "files": [],
+      "assertions": [
+        "Distinguishes the licence of the weights from the use of the outputs",
+        "Says commercial hosting needs a licence from Black Forest Labs",
+        "Names FLUX.2 [klein] 4B Apache-2.0 or another permissive option",
+        "Tells the user to read the licence text"
+      ]
+    }
+  ]
+}

@@ -12,10 +12,22 @@ Reports the units declared on the root, then these findings:
   with fewer than 2 adjacent spaces, or an exterior or ground surface with none;
 * ``orphan-opening``: an opening on a Shade or Air surface;
 * ``shade-with-space``: a Shade surface that names a space (tools may treat it as envelope);
-* ``zero-area``: a surface or opening whose geometry has no area.
+* ``zero-area``: a surface or opening whose geometry has no area;
+* ``opening-exceeds-host``: the openings of a surface add up to more than its area (a WWR
+  above 1 is impossible: the opening belongs to another surface or has the wrong size);
+* ``dangling-construction-ref``: a ``constructionIdRef`` or ``windowTypeIdRef`` that names a
+  Construction or WindowType the file does not have (the tool falls back to a default);
+* ``duplicate-id``: an ``id`` used twice (gbXML ids are unique in the document).
+
+Warning (does not change the exit code): ``no-location``, the Campus has no Location with
+Latitude and Longitude, so the tool cannot place the sun or pick the weather file.
+
+``--format issues`` writes bim-skills/issues@1 JSON (one issue per finding, stable
+``data.key``) for the BCF chain.
 
 The window-to-wall ratio (WWR) is the glazed opening area over the gross exterior wall
-area, per orientation (N, E, S, W from the surface azimuth) and in total. Glazed openings
+area, per orientation (N, E, S, W from the RectangularGeometry azimuth, else from the
+outward normal of the PlanarGeometry polygon, +y taken as north) and in total. Glazed openings
 are FixedWindow, OperableWindow, FixedSkylight, OperableSkylight and SlidingDoor (and
 openings without an ``openingType``); NonSlidingDoor, Air and other opaque openings are
 reported as ``door_m2`` and not counted. Areas come from RectangularGeometry width and
@@ -33,10 +45,13 @@ Exit codes: 0 no findings, 1 findings, 2 unreadable file.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
 import sys
 import xml.etree.ElementTree as ET
-from collections import defaultdict
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 INTERIOR = {"InteriorWall", "InteriorFloor", "Ceiling", "Air"}
@@ -71,8 +86,8 @@ def number(elem: ET.Element | None, name: str) -> float | None:
         return None
 
 
-def polygon_area(elem: ET.Element) -> float | None:
-    """Area of the first PlanarGeometry PolyLoop (Newell's method), or None without one."""
+def newell(elem: ET.Element) -> tuple[float, float, float] | None:
+    """Newell normal (length = twice the area) of the first PlanarGeometry PolyLoop."""
     planar = child(elem, "PlanarGeometry")
     loop = child(planar, "PolyLoop") if planar is not None else None
     if loop is None:
@@ -83,14 +98,35 @@ def polygon_area(elem: ET.Element) -> float | None:
         if len(coords) == 3:
             pts.append(coords)
     if len(pts) < 3:
-        return 0.0
+        return (0.0, 0.0, 0.0)
     nx = ny = nz = 0.0
     for i, (x1, y1, z1) in enumerate(pts):
         x2, y2, z2 = pts[(i + 1) % len(pts)]
         nx += (y1 - y2) * (z1 + z2)
         ny += (z1 - z2) * (x1 + x2)
         nz += (x1 - x2) * (y1 + y2)
-    return 0.5 * (nx * nx + ny * ny + nz * nz) ** 0.5
+    return nx, ny, nz
+
+
+def polygon_area(elem: ET.Element) -> float | None:
+    """Area of the first PlanarGeometry PolyLoop (Newell's method), or None without one."""
+    n = newell(elem)
+    return None if n is None else 0.5 * (n[0] ** 2 + n[1] ** 2 + n[2] ** 2) ** 0.5
+
+
+def polygon_azimuth(elem: ET.Element) -> float | None:
+    """Azimuth (degrees clockwise from +y) of the polygon's outward normal.
+
+    gbXML orders PolyLoop points counter-clockwise seen from outside, so the Newell normal
+    points out. None for a horizontal or degenerate surface.
+    """
+    n = newell(elem)
+    if n is None:
+        return None
+    horizontal, norm = math.hypot(n[0], n[1]), math.hypot(*n)
+    if norm == 0 or horizontal < 1e-6 * norm:
+        return None
+    return math.degrees(math.atan2(n[0], n[1])) % 360
 
 
 def rect_area(elem: ET.Element) -> float | None:
@@ -119,6 +155,22 @@ def check(path: Path) -> dict:
     scale = LENGTH_TO_M.get(units["lengthUnit"] or "Meters")
 
     spaces = {e.get("id"): e for e in root.iter() if local(e.tag) == "Space"}
+    ids = Counter(e.get("id") for e in root.iter() if e.get("id"))
+    findings["duplicate-id"].extend(sorted(i for i, n in ids.items() if n > 1))
+    targets = {
+        "constructionIdRef": {e.get("id") for e in root.iter() if local(e.tag) == "Construction"},
+        "windowTypeIdRef": {e.get("id") for e in root.iter() if local(e.tag) == "WindowType"},
+    }
+    for e in root.iter():
+        for attr, known in targets.items():
+            ref = e.get(attr)
+            if ref and ref not in known:
+                findings["dangling-construction-ref"].append(f"{e.get('id', '?')} {attr}={ref}")
+    warnings = []
+    campus = next((e for e in root if local(e.tag) == "Campus"), None)
+    location = child(campus, "Location") if campus is not None else None
+    if location is None or number(location, "Latitude") is None or number(location, "Longitude") is None:
+        warnings.append({"rule": "no-location", "detail": ["Campus/Location Latitude and Longitude"]})
     used: set[str] = set()
     wall = defaultdict(float)
     glass = defaultdict(float)
@@ -143,12 +195,20 @@ def check(path: Path) -> dict:
         area = rect_area(s)
         if area is not None and area <= 1e-9:
             findings["zero-area"].append(sid)
+        opening_total = 0.0
         for o in openings:
             o_area = rect_area(o)
             if o_area is not None and o_area <= 1e-9:
                 findings["zero-area"].append(f"{sid}/{o.get('id', '?')}")
+            opening_total += o_area or 0.0
+        if area and opening_total > area * (1 + 1e-6):
+            findings["opening-exceeds-host"].append(
+                f"{sid} (openings {opening_total * scale**2 if scale else opening_total:.1f}"
+                f" > surface {area * scale**2 if scale else area:.1f})"
+            )
         if stype == "ExteriorWall" and scale:
-            side = orientation(number(child(s, "RectangularGeometry"), "Azimuth"))
+            azimuth = number(child(s, "RectangularGeometry"), "Azimuth")
+            side = orientation(azimuth if azimuth is not None else polygon_azimuth(s))
             wall[side] += (area or 0.0) * scale**2
             for o in openings:
                 kind = o.get("openingType")
@@ -176,14 +236,47 @@ def check(path: Path) -> dict:
         "wwr_total": round(total_glass / total_wall, 3) if total_wall else None,
         "door_m2_total": round(sum(doors.values()), 2),
         "wwr_note": None if scale else f"WWR skipped: unknown lengthUnit {units['lengthUnit']!r}",
-        "findings": [{"rule": r, "detail": v} for r, v in sorted(findings.items())],
+        "findings": [{"rule": r, "detail": v} for r, v in sorted(findings.items()) if v],
+        "warnings": warnings,
+    }
+
+
+GEOMETRY_RULES = {"zero-area", "opening-exceeds-host", "missing-adjacency", "space-no-surface"}
+
+
+def as_issues(result: dict) -> dict:
+    """bim-skills/issues@1: one issue per finding detail, keyed by rule and detail."""
+    issues = []
+    for f in result["findings"]:
+        for detail in f["detail"]:
+            key = hashlib.sha1(f"gbxml_check|{f['rule']}|{detail}".encode()).hexdigest()[:12]
+            issues.append(
+                {
+                    "id": f"GBX-{len(issues) + 1:04d}",
+                    "title": f"{f['rule']}: {detail}",
+                    "description": f"gbXML check {f['rule']} on {detail}",
+                    "category": "geometry" if f["rule"] in GEOMETRY_RULES else "data",
+                    "severity": "major" if f["rule"] != "no-units" else "critical",
+                    "status": "open",
+                    "elements": [],
+                    "labels": ["energy", "gbXML"],
+                    "assigned_to": None,
+                    "data": {"key": key, "rule": f["rule"], "detail": detail},
+                }
+            )
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": "analysis/energy-modeling",
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "models": [Path(result["file"]).name],
+        "issues": issues,
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("gbxml", type=Path)
-    parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -192,8 +285,12 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ET.ParseError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    for w in result["warnings"]:
+        print(f"warning: {w['rule']}: {', '.join(w['detail'])}", file=sys.stderr)
     if args.format == "json":
         print(json.dumps(result, indent=2))
+    elif args.format == "issues":
+        print(json.dumps(as_issues(result), indent=2))
     else:
         u = result["units"]
         print(f"{result['file']}: {result['spaces']} spaces, {result['surfaces']} surfaces")

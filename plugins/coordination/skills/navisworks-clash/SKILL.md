@@ -1,6 +1,6 @@
 ---
 name: navisworks-clash
-description: "Set up and run Autodesk Navisworks Manage Clash Detective - search sets and selection sets, test types and tolerances, rules, grouping, status workflow, viewpoints and HTML/XML reports - and convert Clash Detective XML reports to bim-skills issues JSON for triage, BCF or dashboards. Use when the user mentions Navisworks, NWD/NWF/NWC files, Clash Detective, search sets, clash groups, clash reports or exporting clash results. Not for the Navisworks .NET API or plug-ins (navisworks-api) or IFC clash runs without Navisworks (clash-detection)."
+description: "Set up and run Autodesk Navisworks Manage Clash Detective - search sets and selection sets, test types and tolerances, rules, grouping, status workflow, viewpoints and HTML/XML reports - and convert Clash Detective XML reports to bim-skills issues JSON for triage, BCF or dashboards. Use when the user mentions Navisworks, NWD/NWF/NWC files, Clash Detective, search sets, clash groups, clash reports or exporting clash results. Not for the Navisworks .NET API or plug-ins (navisworks-api), ACC Model Coordination clash results (aps-api) or IFC clash runs without Navisworks (clash-detection)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Clash Detective steps need Autodesk Navisworks Manage; the script reads its XML reports without it."
 ---
@@ -14,30 +14,50 @@ Navisworks is a GUI tool: the agent cannot click inside it, so this skill does t
 2. converts exported XML reports with `scripts/navisworks_xml_to_issues.py` so results can
    be triaged, tracked and published as BCF outside Navisworks.
 
-Written for Navisworks Manage 2025-2027; menu names have been stable across these
-releases (last verified: 2026-12, against the Clash Detective workflow, not every dialog;
-check your version if a name differs). Many teams now run automatic clash detection in
-Autodesk Construction Cloud (ACC) Model Coordination instead of Clash Detective; its
-results come through the APS API (`aps-api`, `references/forma-acc.md`), not this
-converter.
+Clash Detective is in **Navisworks Manage** only; Simulate and Freedom cannot run clash
+tests (Autodesk product comparison, last verified: 2026-12-17).
+
+**Version note (last verified: 2026-12-17).** The workflow is the same in 2025-2027, but
+the Clash Detective window changed in **2027**:
+
+| 2025-2026 | 2027 |
+|---|---|
+| Tabs: Select, Rules, Results, Report | Select settings are in the main window; Rules, Results and Report open as separate windows (buttons of those names) |
+| One test created at a time | Add Tests creates several tests at once (Autodesk's what's-new calls it a clash test matrix) |
+| Flat test list | Folders and subfolders; Reset, Compact, Update and Delete and rules apply per folder; drag to reorder |
+
+Names below use "Rules", "Results" and "Report" for both the 2025-2026 tab and the 2027
+window. Sources: Navisworks 2027 help, *Clash Tests*; Graitec, *Navisworks 2027*
+(2026-05-14). Check the help of your release when a label differs.
+
+Many teams now run automatic clash detection in Autodesk Forma (Autodesk Construction Cloud, ACC,
+until March 2026) Model Coordination instead of Clash Detective; its results come through the APS API
+(`aps-api`, `references/forma-acc.md`), not this converter. The Navisworks Coordination
+Issues add-in opens Model Coordination models and views in Navisworks and lets you work
+with Model Coordination issues there (Navisworks 2020 and later).
 
 ## Recommended setup (summary)
 
-1. **Federate** NWC files in an NWF (Append, not Merge). Check units and origins with a
+1. **Export NWC** from the authoring tools with the same coordinate base. From Revit:
+   shared coordinates, element parameters converted (without them, search sets on Revit
+   properties find nothing), element IDs converted, linked files as agreed (option names
+   differ by exporter version: check the NWC export options of yours).
+2. **Federate** NWC files in an NWF (Append, not Merge). Check units and origins with a
    known grid intersection in each model. Keep one NWF per coordination package.
-2. **Search sets** per discipline/system (Find Items > Save Search), not hand-picked
+3. **Search sets** per discipline/system (Find Items > Save Search), not hand-picked
    selection sets: search sets update when models are refreshed.
    See [references/search-sets.md](references/search-sets.md).
-3. **Tests** from the clash matrix (`clash-matrix` skill): one test per discipline pair,
+4. **Tests** from the clash matrix (`clash-matrix` skill): one test per discipline pair,
    numbered names (`01 STR x HVAC`), type Hard / Hard (Conservative) / Clearance /
    Duplicates, tolerance from the BEP. See [references/test-setup.md](references/test-setup.md).
-4. **Rules**: ignore items in the same file / same layer / same composite object where
+5. **Rules**: ignore items in the same file / same layer / same composite object where
    appropriate; add insulation and sleeve rules.
-5. **Run, group, assign**: group by element or by level and grid, set status, assign to a
+6. **Run, group, assign**: group by element or by level and grid, set status, assign to a
    discipline, add comments. See [references/workflow-and-reports.md](references/workflow-and-reports.md).
-6. **Export**: XML report for data (this skill's converter), HTML (tabular) for people,
+7. **Export**: XML report for data (this skill's converter), HTML (tabular) for people,
    viewpoints for the meeting. Export/import the tests (Clash Detective > Import/Export
-   Clash Tests) so every federation reuses the same set-up.
+   Clash Tests) so every federation reuses the same set-up. In 2027, put the tests of one
+   discipline pair in a folder and run or reset the folder.
 
 ## Convert an XML report
 
@@ -67,8 +87,8 @@ Mapping:
 
 Then run `clash-triage` (grouping, responsibility) and BCF export as needed.
 
-**Report options**: in the Report tab tick at least Summary, Clash Point, Distance,
-Status, Assigned To, Item Path and the smart tags Item Name and Item Type, plus the IFC
+**Report options**: in Report (tab up to 2026, window in 2027) tick at least Summary,
+Clash Point, Distance, Status, Assigned To, Item Path and the smart tags Item Name and Item Type, plus the IFC
 GUID property if the models came from IFC. Without the GUID, BCF topics cannot select the
 elements in other tools.
 
@@ -79,6 +99,20 @@ by name (`exchange > batchtest > clashtests > clashtest > clashresults > clashre
 `assets/sample-clash-report.xml` is a **synthetic** example of that structure, not a
 real export. If a real report converts with empty fields, compare its tags with the
 sample and adjust `parse_object()`.
+
+## Limits
+
+* The agent cannot click in Navisworks: every set-up step is an instruction for the user,
+  and this skill cannot check that it was followed. Ask for the exported test XML
+  (Import/Export Clash Tests) or a report to verify.
+* Autodesk publishes no schema for the clash report or test XML. The converter is built on
+  the observed structure and a synthetic sample; a release can rename tags without notice.
+  The skill does not write test XML for the same reason.
+* Clash points are in the NWF's coordinates, not necessarily the IFC or survey ones.
+* Approved status lives on the clash result: when element IDs change on re-export, the
+  result is new and the approval is lost (see Pitfalls).
+* Hard (Conservative) finds more but Autodesk does not publish its exact sampling rule;
+  treat its wording in the references as unverified.
 
 ## Pitfalls
 

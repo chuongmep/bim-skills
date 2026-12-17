@@ -1,7 +1,7 @@
 {
   "name": "design",
-  "version": "0.9.0",
-  "description": "Design and presentation: Grasshopper, Rhino.Inside.Revit, computational design, Rhino modelling, render engines, AI rendering, and presentation graphics in Illustrator, Photoshop and InDesign.",
+  "version": "0.10.0",
+  "description": "Design, presentation and design checks: Grasshopper, Rhino.Inside.Revit, computational design, Rhino modelling, render engines, AI rendering, presentation graphics in Illustrator, Photoshop and InDesign, interface design for AEC tools, area measurement and building code analysis.",
   "author": {
     "name": "bim-skills contributors"
   },
@@ -20,6 +20,10 @@
     "ai-render",
     "illustrator",
     "photoshop",
-    "indesign"
+    "indesign",
+    "area-calculation",
+    "building-codes",
+    "ui-ux",
+    "web-ui"
   ]
 }

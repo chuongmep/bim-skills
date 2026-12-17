@@ -1,138 +1,129 @@
 ---
 name: programmatic-video
-description: "Makes videos and animated GIFs with code for data-driven or repeatable output - Remotion (React), Motion Canvas (TypeScript), Manim Community (Python), gifenc for fast GIF encoding and ffmpeg for trimming, scaling, H.264 encoding and palette GIFs, with a tool comparison, minimal Remotion and Manim workflows, templating one video per data row from JSON or CSV, rendering at scale, and quality checks. Use when the user wants product-update videos, animated charts, tutorials or social clips generated from data or templates, or needs to convert and encode video from scripts. Not for filmed or hand-edited videos (video-production) or web page animation (web-ui-components)."
+description: "Makes videos and animated GIFs with code for data-driven or repeatable output - Remotion (React), Motion Canvas (TypeScript), Manim Community (Python), gifenc and ffmpeg for trimming, scaling, H.264 encoding, frame-rate conversion and palette GIFs; batch renders and personalised videos from CSV or JSON rows (bundle once, licence cost per render), and measured delivery checks with ffprobe and EBU R128 loudness. Use when the user wants product-update videos, animated charts, tutorials or social clips generated from data or templates, batch renders, needs to convert or encode video from scripts, or checks exported files against a spec. Not for filmed or hand-edited videos and platform specs (video-production) or web page animation (web-ui-components)."
 license: MIT
-compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Rendering needs Node.js and a Remotion project (npx remotion)."
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Rendering needs Node.js and a Remotion project; check_media.py needs ffmpeg and ffprobe on PATH."
 ---
 
 # Programmatic video
 
-Use code when videos repeat (same template, new data) or must be reproducible. Filmed edits:
-`video-production`; web UI animation (Motion, anime.js, Lottie): `web-ui-components`.
+Use code when videos repeat (same template, new data) or must be reproducible. Filmed
+edits and platform specs: `video-production`; web UI animation: `web-ui-components`.
 
 ## 1. Choosing a tool
 
-| Tool | Language | Best for | Output | Notes |
-|---|---|---|---|---|
-| [Remotion](https://github.com/remotion-dev/remotion) | React / TypeScript | Branded templates, data-driven social clips, product updates | MP4, WebM, GIF, stills | Agent skills: [remotion-dev/skills](https://github.com/remotion-dev/skills). Free for individuals and for companies with up to 3 people; companies with 4 or more need a paid Company License (Remotion 5 counts founders and contractors in headcount): **check the current Remotion licence** |
-| [Motion Canvas](https://github.com/motion-canvas/motion-canvas) | TypeScript | Animated explanations, diagrams synced to voice-over | Image sequence, video via exporter | Generator-based timeline, live editor |
-| [Manim Community](https://github.com/ManimCommunity/manim) | Python | Maths and technical animations, equations, graphs | MP4, GIF, PNG | Needs ffmpeg; LaTeX for equations |
-| [gifenc](https://github.com/mattdesl/gifenc) | JavaScript | Fast GIF encoding in browser or Node | GIF | Encoder only: you supply RGBA frames |
-| ffmpeg | CLI | Convert, trim, scale, encode, GIFs | Any | Used under the hood by most tools |
+| Tool | Language | Best for | Licence and status |
+|---|---|---|---|
+| [Remotion](https://github.com/remotion-dev/remotion) | React / TypeScript | Branded templates, data-driven clips | Free for individuals and companies of up to 3 people; 4+ need a Company License (see below). Agent skills: [remotion-dev/skills](https://github.com/remotion-dev/skills) |
+| [Motion Canvas](https://github.com/motion-canvas/motion-canvas) | TypeScript | Explanations synced to voice-over | MIT; last stable v3.17.2 (2024-12), one alpha (2025-02): check activity before adopting; Revideo is a fork aimed at headless rendering |
+| [Manim Community](https://github.com/ManimCommunity/manim) | Python | Maths and technical animation | MIT; needs ffmpeg; LaTeX only for `Tex`/`MathTex` (`Text` uses Pango) |
+| [gifenc](https://github.com/mattdesl/gifenc) | JavaScript | Fast GIF encoding | Encoder only: you supply RGBA frames |
+| ffmpeg | CLI | Convert, trim, scale, encode, GIFs | Used under the hood by most tools |
 
-## 2. Remotion workflow
+**Remotion licence cost** (remotion.dev/docs/license/pricing and /faq): freelancers or
+agencies you bring in count toward the headcount. Company License options: *Automators*
+for batch and automated rendering, $0.01 per render billed in 1,000-render steps with a
+$100 monthly minimum; *Creators* for manual work, $25 per seat per month; Enterprise from
+$500 per month. Remotion 5.0 makes telemetry required for Automators customers. Estimate
+rows × re-renders × months before choosing Remotion for a batch product.
+Last verified: 2026-12-17.
 
-`npx create-video@latest` → edit in `npx remotion studio` → render from the CLI.
+## 2. Remotion rules
 
-```tsx
-// src/Root.tsx  (registered in src/index.ts with registerRoot(Root))
-import {Composition} from 'remotion';
-import {Update} from './Update';
-export const Root = () => (
-  <Composition id="Update" component={Update} durationInFrames={150} fps={30}
-    width={1080} height={1080} defaultProps={{title: 'Q3 update', value: 42}} />
-);
+`npx create-video@latest` → edit in `npx remotion studio` → render. The agent can write
+components; these rules are what breaks renders:
 
-// src/Update.tsx
-import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';
-export const Update: React.FC<{title: string; value: number}> = ({title, value}) => {
-  const frame = useCurrentFrame();
-  const opacity = interpolate(frame, [0, 20], [0, 1], {extrapolateRight: 'clamp'});
-  const shown = Math.round(interpolate(frame, [20, 90], [0, value], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}));
-  return (
-    <AbsoluteFill style={{justifyContent: 'center', alignItems: 'center', background: '#fff', opacity}}>
-      <h1>{title}</h1><h2>{shown}</h2>
-    </AbsoluteFill>
-  );
-};
-```
+* Animate only from `useCurrentFrame()` with `interpolate()`/`spring()`; CSS transitions,
+  timers and `Math.random()` render differently per frame (use `random(seed)`).
+* Load assets with `staticFile()`, `<Img>`, `<OffthreadVideo>`; wait for fonts and remote
+  data with `delayRender()`/`continueRender()`. The default timeout is 30 s: on a timeout
+  the row fails, which is better than a silent fallback font.
+* Data-driven length: set `durationInFrames` (and size) from props with
+  `calculateMetadata`, for example from the voice-over length; a fixed 150 frames cuts
+  long rows.
+* Rendering runs in headless Chromium: CSS and WebGL behave as in Chrome there.
 
-```bash
-npx remotion render Update out/update.mp4 --props=./data/row-001.json
-```
-
-Animate only from `useCurrentFrame()` (no CSS transitions or timers); load fonts and images
-with Remotion's helpers so frames render deterministically.
-
-## 3. Manim workflow
-
-```python
-# scene.py
-from manim import *
-
-class Growth(Scene):
-    def construct(self):
-        title = Text("Growth")
-        bars = VGroup(*[Rectangle(width=0.6, height=h) for h in (1, 2, 3)])
-        bars.arrange(RIGHT, aligned_edge=DOWN)
-        self.play(Write(title))
-        self.play(title.animate.to_edge(UP), GrowFromEdge(bars, DOWN))
-        self.wait()
-```
+## 3. Manim
 
 ```bash
 manim -pql scene.py Growth          # quick low-quality preview
-manim -qh scene.py Growth           # high quality MP4 (add --format=gif for a GIF)
+manim -qh scene.py Growth           # 1080p MP4 (add --format=gif for a GIF); 4K takes minutes per scene
 ```
 
-## 4. gifenc and ffmpeg
-
-```js
-import {GIFEncoder, quantize, applyPalette} from 'gifenc';
-const gif = GIFEncoder();
-for (const {data, width, height} of frames) {   // data = RGBA Uint8Array / Uint8ClampedArray
-  const palette = quantize(data, 256);
-  gif.writeFrame(applyPalette(data, palette), width, height, {palette, delay: 50});
-}
-gif.finish(); const bytes = gif.bytes();        // write to file or Blob
-```
+## 4. ffmpeg and GIFs
 
 ```bash
-ffmpeg -ss 00:00:05 -to 00:00:20 -i in.mp4 -c copy clip.mp4          # fast trim; cuts snap to keyframes (re-encode for exact cuts)
+ffmpeg -ss 00:00:05 -to 00:00:20 -i in.mp4 -c copy clip.mp4          # fast trim; cuts snap to keyframes
 ffmpeg -i in.mp4 -vf "scale=1280:-2" small.mp4                        # scale, keep aspect, even height
 ffmpeg -i in.mov -c:v libx264 -crf 20 -preset slow -pix_fmt yuv420p \
   -c:a aac -b:a 160k -movflags +faststart out.mp4                     # web-safe H.264 MP4
+ffmpeg -i rec.mp4 -fps_mode cfr -r 30 -c:v libx264 -crf 18 -c:a aac cfr.mp4   # variable -> constant frame rate
 ffmpeg -i in.mp4 -vf "fps=12,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" out.gif
 ```
 
-## 5. Data-driven templating and scale
+GIF has at most 256 colours per frame and no audio; above about 5-10 MB use MP4 or WebM
+where the platform allows. gifenc: `quantize(data, 256)` → `applyPalette` → `writeFrame`
+per RGBA frame, then `finish()`.
 
-1. One template with typed props (title, numbers, image URL, colours, language).
-2. Sheet or CSV → one JSON per row; validate types, text lengths and missing images.
-3. Loop: render each row to `out/<id>.mp4`; log id, status, duration, errors; retry failures.
-   [scripts/render_batch.py](scripts/render_batch.py) does steps 2-3 for Remotion (exit 1
-   if any row fails; `--only-failed render-log.csv` re-runs only the failed and invalid
-   rows and keeps the other log entries):
+## 5. Batch rendering from data
+
+1. One template with typed props (title, numbers, booleans, image URL, language).
+2. Validate the sheet first; render the longest and shortest rows as samples; review.
+3. Render the batch with [scripts/render_batch.py](scripts/render_batch.py): reads
+   UTF-8/UTF-16/cp1252 CSV with comma, semicolon or tab, checks required columns, lengths
+   in visible characters (after NFC), finite numbers and booleans, writes
+   `data/<id>.json`, logs every row, keeps the full render output of a failed row in
+   `out/<id>.log`, and exits 2 outside a Remotion project:
 
    ```bash
    uv run scripts/render_batch.py rows.csv --composition Update --required title \
-     --max-length title=40 --numeric value --dry-run     # validate, write data/<id>.json
-   uv run scripts/render_batch.py rows.csv --composition Update --required title \
-     --max-length title=40 --numeric value               # render; log in render-log.csv
-   uv run scripts/render_batch.py rows.csv --composition Update --required title \
-     --max-length title=40 --numeric value --only-failed render-log.csv   # retry failures
+     --max-length title=40 --numeric value --boolean dark --dry-run       # validate only
+   uv run scripts/render_batch.py rows.csv --composition Update --project ../video \
+     --required title --timeout 300 --render-arg=--crf=18                 # CLI render per row
+   uv run scripts/render_batch.py rows.csv --composition Update --only-failed render-log.csv
+   uv run scripts/render_batch.py rows.csv --composition Update \
+     --emit-node-script render-dataset.mjs                                 # bundle once (Node API)
    ```
-4. Test the longest and shortest rows first; set max lengths or auto-fit text.
-5. Render samples, review, then the batch. Parallelise per video across cores or machines;
-   Remotion also has a Node API and cloud rendering (check current docs and costs).
-6. Pin fonts, package versions and random seeds so re-renders match.
 
-## 6. Quality checks
+   The CLI re-bundles the project for every row. Above a few dozen rows use
+   `--emit-node-script`: it writes a script that calls `bundle()` once, then
+   `selectComposition()` and `renderMedia()` per row; run it with `node` in the project
+   (needs `@remotion/bundler` and `@remotion/renderer` at the same version as `remotion`).
+4. Render **one video at a time per machine**: `renderMedia` already uses all cores
+   (Remotion's dataset-render guide advises against parallel renders on one machine).
+   Scale out across machines or Remotion Lambda.
+5. Pin fonts, package versions and seeds so re-renders match.
 
-- [ ] H.264 + yuv420p plays everywhere; resolution, fps, duration and aspect per platform (`video-production`)
-- [ ] Text fits and reads on a phone; spot-checked rows match the source data
-- [ ] Audio levels, captions, and licences for fonts, music and images
-- [ ] GIF size acceptable (lower fps, width or colours); prefer MP4 where allowed
+## 6. Delivery checks
+
+Measure every output against the platform preset instead of eyeballing it:
+
+```bash
+uv run scripts/check_media.py out/ --preset vertical --max-duration 180          # table
+uv run scripts/check_media.py master.mp4 --preset web --format json > issues.json
+```
+
+[scripts/check_media.py](scripts/check_media.py) uses ffprobe and the ffmpeg `ebur128`
+filter: H.264, yuv420p, even dimensions, preset resolution, constant frame rate,
+duration, AAC, file size, integrated loudness (default -15 ± 1 LUFS) and true peak
+(≤ -1 dBTP); issues@1 JSON with stable `data.key`; exit 1 on any issue. Targets per
+platform: `video-production`. Also spot-check rows against the source data.
+
+## Limits
+
+* `render_batch.py` drives the Remotion CLI or writes a Node script; it does not run
+  Remotion Lambda, render in parallel or retry automatically.
+* Remotion output is only as deterministic as the template: network fonts, remote
+  images and browser APIs with time break repeatability.
+* `check_media.py` measures specs, not quality: it cannot see bad framing, typos in the
+  video or audio artefacts. A human reviews samples.
+* Remotion licence prices and terms change; the figures above are dated.
 
 ## Pitfalls
 
-* **CSS transitions and timers in Remotion.** Frames render out of order and flicker;
-  animate only from `useCurrentFrame()`.
-* **Remotion licence.** Companies with 4 or more people need a paid Company License;
-  check the current terms before production use.
-* **`-c copy` trims.** Cuts snap to keyframes; re-encode for exact cuts.
-* **Players that refuse the file.** Encode H.264 with `-pix_fmt yuv420p` and an even
-  height (`scale=1280:-2`).
-* **Only typical rows tested.** Render the longest and shortest rows first; text
-  overflow shows there.
-* **gifenc is an encoder only.** It needs RGBA frames from another renderer.
+* **Flicker or jumping elements.** CSS transitions or timers; animate from the frame.
+* **Wrong font in some rows.** Font not loaded before the frame; use `delayRender`.
+* **Row fails with "Could not find composition".** Wrong `--composition` id or
+  `--project` folder; read `out/<id>.log`.
+* **Player refuses the file.** Missing `-pix_fmt yuv420p` or an odd height.
+* **`-c copy` trim starts on a frozen frame.** Cuts snap to keyframes; re-encode.

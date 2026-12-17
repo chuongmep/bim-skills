@@ -9,7 +9,8 @@
     "Pedestrian routes and safety zones on the site plan",
     "Check the logistics plan in 4D for each phase",
     "Hoist and loading bay positions for the fit-out phase",
-    "the trucks unload 30 m from the crane, does the pick radius matter?"
+    "the trucks unload 30 m from the crane, does the pick radius matter?",
+    "Check lifts against a luffing jib chart whose hook height drops with radius"
   ],
   "should_not_trigger": [
     {

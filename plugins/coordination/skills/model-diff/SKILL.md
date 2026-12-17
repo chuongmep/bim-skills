@@ -1,6 +1,6 @@
 ---
 name: model-diff
-description: "Compares two versions of a model to show what changed between issues - added, removed and changed elements by IFC GlobalId, changed names, types, storeys, property and quantity values and moved elements, with a script that writes a table, JSON or the shared issues JSON; plus how to keep GlobalIds stable on export, comparing Revit versions, and reviewing changes before accepting a new model into the federated set. Use when the user asks what changed between two IFC or model versions, checks a consultant's revised model, verifies that comments were addressed, or reports changes per issue. Not for clashes between disciplines (clash-detection) or a full QA check of one model (model-health-check)."
+description: "Compares two versions of an IFC model to show what changed between issues: added, removed, changed, moved and rotated elements by GlobalId (or by tag or name and placement when GlobalIds were regenerated), as a table, JSON or issues JSON. Use when the user asks what changed between two IFC or model versions, checks a consultant's revised model, verifies that comments were addressed, or reports changes per issue. Not for clashes between disciplines (clash-detection) or a full QA check of one model (model-health-check)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -21,12 +21,16 @@ uv run scripts/ifc_diff.py old.ifc new.ifc --format issues -o diff-issues.json
 | `--no-psets` | Skip property and quantity values: faster on big models |
 | `--tolerance` | Placement and bounding-box tolerance in metres (default 0.001) |
 | `--geometry` | Also compare world bounding-box sizes: catches shapes changed in place (slower) |
+| `--angle-tolerance` | Rotation tolerance in radians (default 0.001) |
+| `--match-by` | `guid` (default), `tag` (class + Tag, the Revit element id) or `name-placement` (class + Name + origin to the mm) when GlobalIds were regenerated |
 | `--format issues` | Shared issues JSON for `qaqc-report` and BCF export (`bcf-workflow`) |
 
 Exit code 0 means no differences, 1 differences found, 2 a read error or a `--class`
 that is not an IFC class of the schema (typo). Issues carry a stable `data.key` (change
 kind + GlobalId), so BCF topics follow the element across rounds. The script reads
-units from each file, so a mm and a m export of the same model compare correctly.
+units from each file, so a mm and a m export of the same model compare correctly. The
+table starts with a count per class (added / removed / changed) and the share of
+GlobalIds that match.
 
 ## 2. What it detects
 
@@ -36,7 +40,8 @@ units from each file, so a mm and a m export of the same model compare correctly
 | Class, Name, ObjectType, Tag, PredefinedType, Description | ✅ | |
 | Type and container (storey, space) | ✅ | By name |
 | Property and quantity values | ✅ | Type properties are included as inherited values |
-| Moved elements | ✅ | Placement origin only |
+| Moved elements | ✅ | Placement origin |
+| Rotated elements | ✅ | Placement X and Z axes |
 | Shape changed in place (thicker wall, longer beam) | with `--geometry` | Bounding-box size; also compare `Qto_*` quantities |
 | Shape changed inside the same box (new opening) | ❌ | Compare `Qto_*` net quantities or check visually |
 
@@ -50,6 +55,11 @@ A diff is only meaningful when the same element keeps its GlobalId between expor
   exporter version or settings change between issues, and when parts or assemblies are
   rebuilt (exporter details unverified). Storing the IFC GUID in a parameter helps trace
   them. Before reviewing, diff one element you know did not change.
+* When fewer than half of the GlobalIds match, the script warns that the export
+  regenerated them. Fix the export if you can; otherwise rerun with `--match-by tag` (if
+  the Tag holds a stable element id) or `--match-by name-placement`, and report the match
+  method with the result. Elements whose key is not unique (two with the same name and
+  origin) stay unmatched.
 * Archicad, Tekla and others keep GUIDs per element; deleting and redrawing creates a new
   one.
 
@@ -73,18 +83,28 @@ chart) and `sqlite-bim` (`ATTACH` two databases) only chart or query the result.
 * Elements whose placement cannot be resolved (for example `IfcGridPlacement`) get no
   placement comparison instead of stopping the run.
 
+## Limits
+
+* No shape comparison inside the same bounding box (a new opening, a changed profile with
+  the same extents): compare `Qto_*` net quantities or look.
+* No relationship diff: hosts and voids, system membership, aggregation and
+  classification references are not compared.
+* Custom property values are compared as stored; a unit change in the exporter shows as
+  a change on every element.
+* IFC only: native files (RVT, PLN, DGN) need the authoring tool's own compare, or two
+  IFC exports with the same settings.
+* `name-placement` and `tag` matching are heuristics; a renamed and moved element looks
+  removed and added.
+
 ## Pitfalls
 
 * Almost everything removed and added means the export regenerated GlobalIds (section 3).
   Fix the export instead of reviewing the diff.
-* "Moved" compares the placement origin only: a rotated element, or a shape changed
-  inside the same bounding box, is not reported. Add `--geometry` and compare `Qto_*`
-  net quantities.
+* "Moved" and "rotated" use the placement only: a shape changed inside the same bounding
+  box is not reported. Add `--geometry` and compare `Qto_*` net quantities.
 * Type and container are compared by name: renaming a storey or a type reports every
   element on it as changed. Check the name change first, then filter it out.
-* Values in custom property sets are compared as stored, so a unit change in the
-  exporter shows as a changed value on every element.
 
 ## Resources
 
-Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
+Related tools (Revit version tracking, delta formats): [references/resources.md](references/resources.md).

@@ -1,18 +1,23 @@
 ---
 name: bep-builder
-description: "Drafts and reviews BIM Execution Plans (BEP) in line with ISO 19650-2 - the pre-appointment BEP submitted with a tender and the post-appointment BEP confirmed at appointment - by interviewing the user and filling structured templates (information management roles, delivery strategy, federation strategy, responsibility matrix, information standard, production methods, software and IT, CDE, LOIN, milestones). Use when the user asks to write, review, update or check a BEP, BIM execution plan, BIM plan, project execution plan for BIM, or to respond to an EIR. Not for writing the client's EIR (see eir-air-oir), the MIDP/TIDP register (see midp-tidp) or LOD/LOIN matrices (see lod-loin-guide)."
+description: "Drafts and reviews BIM Execution Plans (BEP) in line with ISO 19650-2 - the pre-appointment BEP submitted with a tender and the post-appointment BEP confirmed at appointment - by interviewing the user and filling structured templates (information management roles, delivery strategy, federation strategy, responsibility matrix, information standard, production methods, software and IT, CDE, LOIN, milestones, mobilization tests, handover) - and checks a BEP for placeholders, TBC items, unnamed roles, unanswered EIR requirements and federation codes outside the naming convention. Use when the user asks to write, review, update or check a BEP, BIM execution plan, BIM plan, project execution plan for BIM, a tender BIM response, an information delivery strategy, or to respond to an EIR. Not for writing the client's EIR (see eir-air-oir), the MIDP/TIDP register (see midp-tidp) or LOD/LOIN matrices (see lod-loin-guide)."
 license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # BEP builder
 
-A BEP is the delivery team's answer to the appointing party's EIR. Under ISO 19650-2 there
-are two versions:
+Two versions under ISO 19650-2:
 
 | Version | Clause | When | Purpose |
 |---|---|---|---|
 | Pre-appointment BEP | 5.3.2 | Tender response | Shows how the prospective delivery team would meet the EIR; used to evaluate the bid |
 | Post-appointment (delivery team's) BEP | 5.4.1 | After appointment, before mobilization | Confirms and details the approach; becomes part of the appointment |
+
+Who signs: the pre-appointment BEP is submitted by the prospective lead appointed party;
+the post-appointment BEP is confirmed by the lead appointed party and agreed with the
+appointing party (5.4.1). After that it is a controlled appointment document: change it
+only by a new revision with a change log and the appointing party's agreement.
 
 Templates: [assets/bep-pre-appointment.md](assets/bep-pre-appointment.md),
 [assets/bep-post-appointment.md](assets/bep-post-appointment.md).
@@ -42,22 +47,53 @@ Templates: [assets/bep-pre-appointment.md](assets/bep-pre-appointment.md),
 * People: information manager(s), task team leaders, contact details, authorities.
 * Goals and uses: which BIM uses (design coordination, clash detection, quantity take-off,
   4D, 5D, FM handover, COBie, digital twin)? Link each to a PIR/AIR.
-* Information standard: naming convention (fields and codes), classification system
-  (Uniclass 2015, OmniClass, national), units, coordinates and origin, LOIN definitions.
+* Information standard: naming convention (fields, codes and UK NA edition), classification
+  system (Uniclass with release and table versions, OmniClass, national), units,
+  coordinates and origin, LOIN definitions.
 * Federation strategy: how models are split (by discipline, zone, level), who owns which
-  volume/system code, federation frequency, coordination tool.
+  volume/system (functional breakdown) code, federation frequency, coordination tool. Model
+  size and split rules (for example split by volume when a native model makes
+  coordination slow) are a project decision; state them, do not quote a universal limit.
 * Production methods: modelling guidelines, clash detection process and tolerances, model
   checking (IDS, rules), drawing production from models, quality checks before Shared.
-* Exchange: formats (native, IFC 4.3 ADD2 with the exchange requirement or IDS file, IFC 4
-  ADD2 TC1 Reference View, BCF, COBie, PDF), exchange frequency, CDE platform and workflow
+* Exchange: formats (native, IFC version per the rule in `eir-air-oir`, "Choosing the IFC
+  exchange version", BCF, COBie, PDF), exchange frequency, CDE platform and workflow
   states, status codes.
 * Software and hardware: products and versions per task team, interoperability tests.
 * Programme: information delivery milestones, links to MIDP/TIDP.
 * Security: sensitivity assessment outcome (ISO 19650-5), access rules.
+* Mobilization (5.5): how production methods are tested before the first Shared
+  exchange (below).
+* Handover: AIM strategy, COBie or IFC asset data against the AIR, H&S information
+  (ISO 19650-6).
+
+## Mobilization tests (post-appointment)
+
+Before the first Shared exchange, test the production methods end to end and record the
+results in the BEP (section 11 of the post template) or a mobilization report: shared
+coordinates round trip (export, federate, check the origin to about 1 mm), IFC export
+against the IDS, naming validation (`naming-convention`), CDE upload and status change,
+BCF round trip. A failed test is a risk register entry with an owner.
+
+## Check a BEP with the script
+
+```bash
+uv run scripts/bep_check.py BEP-post.md
+uv run scripts/bep_check.py BEP-post.md --eir-csv eir-requirements.csv \
+    --naming-config naming-config.json --format issues
+```
+
+[scripts/bep_check.py](scripts/bep_check.py) reports `{{placeholders}}` left from the
+template, `TBC` items (major in a post-appointment BEP), roles without a named person or
+e-mail (post), EIR requirement IDs missing from Appendix A (`--eir-csv`, the CSV from
+`eir-air-oir`), and federation codes the naming config does not allow (`--naming-config`,
+from `naming-convention`). Exit 1 on gaps. Run it before every issue of the BEP.
 
 ## Reviewing an existing BEP
 
-Score each template section 0-2 (missing, partial, complete) and check:
+Run the script first, then score each template section 0-2 (missing, partial, complete).
+Weight sections that answer a mandatory EIR item x2; a "No" on any mandatory EIR item
+fails the BEP whatever the total. Check:
 
 * Every EIR requirement is answered (compliance table).
 * Roles are named people, not only companies.
@@ -69,10 +105,20 @@ Score each template section 0-2 (missing, partial, complete) and check:
 
 Report results as a table plus a prioritised list of fixes.
 
+## Limits
+
+* Drafts and checks structure. It cannot judge whether the delivery team really has the
+  capability and capacity it claims (5.3.3-5.3.4), nor the legal terms of the appointment.
+* Software versions, certifications and named people must come from each task team;
+  never assume them.
+* `bep_check.py` reads Markdown only (export a Word BEP to Markdown first) and finds
+  tables by their headings in the bundled templates; a BEP with a different structure may
+  need `--type` and gives fewer role and federation checks.
+
 ## Pitfalls
 
-* Writing "IFC 4.3 Reference View": buildingSMART has published no classic MVD for IFC 4.3.
-  Name the exchange requirement or the IDS file instead.
+* Writing "IFC 4.3 Reference View" as if it were a certified MVD: name the exchange
+  requirement or the IDS file instead (rule in `eir-air-oir`).
 * Filling the post-appointment BEP like the tender version: after appointment (5.4.1) it
   must name people, confirm the detailed responsibility matrix and turn every proposal
   ("we would") into a commitment.

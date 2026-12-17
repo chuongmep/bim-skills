@@ -8,7 +8,7 @@ it. Test on a real export from your own P6 version first.
 
 | Repository | Language | Use |
 |---|---|---|
-| [joniles/mpxj](https://github.com/joniles/mpxj) ([docs](https://www.mpxj.org/)) | Java, .NET, Python (`pip install mpxj`, needs a Java runtime) | Reads XER, P6 XML (PMXML), MPP, MSPDI and many other formats into one object model; writes PMXML, MSPDI and others (check the writer list for XER). Best for converting between P6 and Microsoft Project |
+| [joniles/mpxj](https://github.com/joniles/mpxj) ([docs](https://www.mpxj.org/)) | Java, .NET, Python (`pip install mpxj`, needs a Java runtime) | Reads XER, P6 XML (PMXML), MPP, MSPDI and many other formats into one object model; writes XER (since 11.3.0, April 2023), PMXML, MSPDI and others. .NET package: `MPXJ.Net` (the `net.sf.mpxj` NuGet packages are no longer published from 14.0.0). Best for converting between P6 and Microsoft Project |
 | [jjCode01/xerparser](https://github.com/jjCode01/xerparser) | Python (`pip install xerparser`) | Pure-Python XER reader: projects, WBS, activities, relationships, calendars, resources. Light, no Java; good for scripts, checks and reports |
 
 ## Choosing
@@ -19,6 +19,8 @@ it. Test on a real export from your own P6 version first.
   Java and .NET code. Its object model is the same for every format.
 * Neither one writes back into a live P6 database. To change a schedule, import a file
   in P6 and check the result there.
+* Before any parsing, `scripts/xer_summary.py` in this skill gives the version, options
+  and global data of a received XER with no dependencies.
 
 ## Minimal examples
 
@@ -34,8 +36,9 @@ for project in xer.projects.values():
         print(task.task_code, task.name, task.status, task.total_float)
 ```
 
-MPXJ from Python (the Java package is `org.mpxj` in recent versions and `net.sf.mpxj` in
-older ones; check):
+MPXJ from Python (the Java package is `org.mpxj` from MPXJ 14.0.0, May 2025, and
+`net.sf.mpxj` before; the Maven group ID is still `net.sf.mpxj`. MPXJ changelog, last
+verified: 2026-12-17):
 
 ```python
 import jpype

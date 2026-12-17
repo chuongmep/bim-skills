@@ -29,6 +29,10 @@
       "better": "scheduling-fundamentals"
     },
     {
+      "query": "Compare UPD06.xer with UPD07.xer for the monthly report",
+      "better": "schedule-updating"
+    },
+    {
       "query": "Convert this IFC2X3 model to IFC4",
       "better": "ifc"
     },

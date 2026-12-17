@@ -19,6 +19,15 @@ Acceptance: scans always carry some noise, so ``--max-out-percent`` accepts the 
 at most that share of points is out (for example 5 for "95 % within the warning limits").
 The default 0 fails on any point out.
 
+Besides the classes it reports min, max, mean, RMS and the 50th, 95th and 99th
+percentiles of |d|: a mean near zero hides a wall that leans one way and a slab that sags
+the other. The counts follow scan density, not area (surfaces near the scanner dominate):
+subsample the cloud to a uniform spacing first when the shares matter. Points with no
+distance (NaN, beyond CloudCompare's -MAX_DIST) are counted as skipped.
+
+Distances are kept in memory as 8-byte floats (about 0.8 GB for 100 million points):
+subsample or crop larger clouds.
+
 The distance column is ``--column`` or the first header containing "C2M", "C2C" or
 "distance". Separators (comma, semicolon, space, tab) are detected; a leading ``//`` on
 the header line (CloudCompare) is ignored. Distances are in the units of the cloud
@@ -42,7 +51,31 @@ import json
 import math
 import re
 import sys
+from array import array
 from pathlib import Path
+
+
+def open_text(path: Path):
+    """Open a text file: UTF-16 with BOM, UTF-8 (BOM or not), else cp1252."""
+    head = path.open("rb").read(65536)
+    if head[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return path.open(encoding="utf-16")
+    try:
+        head.decode("utf-8-sig")
+        encoding = "utf-8-sig"
+    except UnicodeDecodeError as exc:
+        encoding = "cp1252" if exc.start < len(head) - 3 else "utf-8-sig"
+    return path.open(encoding=encoding, errors="strict")
+
+
+def percentile(sorted_values, q: float) -> float:
+    """Linear-interpolation percentile (q in 0..100) of an ascending sequence."""
+    if not sorted_values:
+        return float("nan")
+    pos = (len(sorted_values) - 1) * q / 100.0
+    lo = math.floor(pos)
+    hi = min(lo + 1, len(sorted_values) - 1)
+    return sorted_values[lo] + (sorted_values[hi] - sorted_values[lo]) * (pos - lo)
 
 
 def split(line: str) -> list[str]:
@@ -75,11 +108,11 @@ def classify(
         warn_minus = warn_plus = None
     else:
         warn_minus, warn_plus = warning if isinstance(warning, tuple) else (warning, warning)
-    with path.open(encoding="utf-8-sig") as fh:
+    with open_text(path) as fh:
         lines = (line.strip() for line in fh)
         header = None
         counts = {"within": 0, "warning": 0, "out": 0}
-        values: list[float] = []
+        values = array("d")
         skipped = 0
         for line in lines:
             if not line:
@@ -107,6 +140,7 @@ def classify(
     if header is None or not values:
         raise ValueError(f"{path} has no distance values")
     n = len(values)
+    magnitudes = sorted(abs(v) for v in values)
     return {
         "file": str(path),
         "column": header[idx],
@@ -119,6 +153,7 @@ def classify(
         "max": max(values),
         "mean": sum(values) / n,
         "rms": math.sqrt(sum(v * v for v in values) / n),
+        "abs_percentiles": {f"p{q}": percentile(magnitudes, q) for q in (50, 95, 99)},
     }
 
 
@@ -166,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     warning = None if warn_minus is None else (warn_minus, warn_plus)
     try:
         result = classify(args.points, args.column, (tol_minus, tol_plus), warning)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     out_points = result["classes"]["out"]["points"]
@@ -176,13 +211,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:
-        print(f"{result['points']} point(s), column {result['column']!r}")
+        print(f"{result['points']} point(s), {result['skipped']} skipped, column {result['column']!r}")
         for name, c in result["classes"].items():
             print(f"  {name}: {c['points']} ({c['percent']} %)")
         print(
             f"  min {result['min']:.4f}, max {result['max']:.4f}, "
             f"mean {result['mean']:.4f}, rms {result['rms']:.4f}"
         )
+        pct = result["abs_percentiles"]
+        print(f"  |d| P50 {pct['p50']:.4f}, P95 {pct['p95']:.4f}, P99 {pct['p99']:.4f}")
         verdict = "accepted" if result["accepted"] else "NOT accepted"
         print(f"  {verdict}: {out_pct} % out, limit {args.max_out_percent} %")
     return 0 if result["accepted"] else 1

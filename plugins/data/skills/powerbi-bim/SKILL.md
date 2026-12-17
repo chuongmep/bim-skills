@@ -15,7 +15,7 @@ compatibility: "Needs Power BI Desktop (Windows); publishing and sharing need a 
 | SQLite file | Needs an SQLite ODBC driver, and an on-premises gateway to refresh online | Desktop-only analysis |
 | Databricks SQL warehouse (Azure Databricks connector) | Works without a gateway | Many projects, large models, scheduled pipelines |
 | ACC / BIM 360 Data Connector extracts (CSV) | Depends on where you store the extracts | Issues, RFIs and model coordination data from ACC |
-| Speckle Power BI connector (Speckle's own data connector and 3D visual) | Check the Speckle docs for gateway needs (unverified) | Model data already sent to Speckle (`speckle`) |
+| Speckle Power BI connector (Speckle's own data connector and 3D visual) | Needs an on-premises data gateway, personal or standard mode (Speckle docs, last verified: 2026-12-17) | Model data already sent to Speckle (`speckle`) |
 | `bim-skills/issues@1` JSON files (clash, QA/QC, triage output) in a folder | Works without a gateway from SharePoint | Clash and issue trends (Power Query below) |
 | Microsoft Fabric lakehouse / OneLake (Parquet or Delta, Direct Lake; Databricks tables can be mirrored or shortcut into OneLake) | No gateway; needs Fabric capacity (check licence) | The company already runs Fabric, or Databricks gold tables should feed many reports |
 | Python script source | Needs a personal gateway | Avoid for shared reports |
@@ -25,8 +25,10 @@ so history builds up for trend charts.
 
 Save reports as a **Power BI Project** (`.pbip`, semantic model in TMDL text files)
 instead of a single `.pbix` when the team wants them in Git: measures and Power Query
-steps then diff and review like code (check that your Desktop version and tenant
-support it; feature status unverified for 2026-12).
+steps then diff and review like code. PBIP and developer mode reached general availability
+in September 2026 (Microsoft 365 Message Center MC1465770; Microsoft Learn no longer marks
+PBIP as preview), and the TMDL view in Desktop is GA (last verified: 2026-12-17). Older
+Desktop builds and the Report Server edition do not support PBIP.
 
 ## 2. Model: a star schema
 
@@ -72,6 +74,8 @@ Filled = CALCULATE ( DISTINCTCOUNT ( properties[ElementKey] ),
                      NOT ISBLANK ( properties[value] ), properties[value] <> "" )
 
 Completeness % = DIVIDE ( [Filled], [Elements] )       -- slice by property name and class
+-- The denominator ignores a property slicer: elements is a dimension, and properties
+-- (the fact) cannot filter it with a single-direction relationship. Keep it that way.
 
 Open Issues = CALCULATE ( COUNTROWS ( issues ), issues[status] IN { "open", "in-progress" } )
 
@@ -105,7 +109,9 @@ converted per quantity kind; never derive volume factors by cubing `length_unit_
 ## 5. Rules
 
 * Put the units and the data date in every visual title or subtitle.
-* Use row-level security when the report is shared across companies.
+* Use row-level security when the report is shared across companies. RLS applies only to
+  Viewers: workspace Admins, Members and Contributors see every row (Microsoft Learn, last
+  verified: 2026-12-17). Share through an app or the Viewer role when RLS matters.
 * Publish to a workspace and schedule the refresh after the model export. Hand over
   with a short data dictionary listing each table, its source and refresh time.
 
@@ -120,6 +126,20 @@ converted per quantity kind; never derive volume factors by cubing `length_unit_
   `Open Issues` filter until Power Query maps them to the issues@1 values.
 * An SQLite or Python script source refreshes in Desktop but fails in the service
   without a gateway. Pick the source by how it refreshes (section 1) before building.
+* `SharePoint.Files` lists every file of the site and gets slow on large sites; use
+  `SharePoint.Contents` and navigate to the project folder.
+
+## Limits
+
+* Power BI does not read IFC. 3D needs a custom visual (Speckle, or a commercial one) on
+  data already converted; the tables come from `sqlite-bim`, `databricks-bim` or Speckle.
+* Scheduled refresh: up to 8 per day on Pro, 48 on Premium Per User or Premium/Fabric
+  capacity; it pauses after two months without report visits and switches off after four
+  consecutive failures (Microsoft Learn, last verified: 2026-12-17).
+* Every viewer needs a Pro or PPU licence unless the workspace is on a capacity that allows
+  free viewers. Semantic model size limits depend on the licence (check current limits on
+  Microsoft Learn; not verified here).
+* Quantities in a report are model-based, not a bill of quantities.
 
 ## Units
 

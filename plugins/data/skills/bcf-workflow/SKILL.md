@@ -23,7 +23,16 @@ uv run scripts/bcf_tool.py list returned.bcf --format json
 
 # BCF -> issues JSON (to diff rounds, build reports, feed the qaqc-report skill)
 uv run scripts/bcf_tool.py to-issues returned.bcf -o returned.json
+
+# before sending: structure, required fields, and the receiving project's value lists
+uv run scripts/bcf_tool.py validate round-03.bcf --extensions their-extensions.xsd
 ```
+
+`validate` exits 1 on problems: missing `bcf.version`, topic folder not named after its GUID,
+topic without `Title`/`CreationDate`/`CreationAuthor`, comment without `Date`/`Author`/text,
+missing viewpoint file, and (with `--extensions`, BCF 2.1 `extensions.xsd` or 3.0
+`extensions.xml`) `TopicType`, `TopicStatus`, `Priority` or labels outside the project's
+lists. It is written from the BCF schemas but does not run the official XSD.
 
 No dependencies: the script only uses the Python standard library.
 
@@ -41,13 +50,15 @@ What the script writes, per issue:
 | `title` | `Title` (max 255 chars) |
 | `status` open / in-progress / resolved / closed | `TopicStatus` Open / In Progress / Resolved / Closed |
 | `severity` critical / major / minor / info | `Priority` Critical / Major / Minor / Normal |
-| `category` | `TopicType` (Clash or Issue) and a label |
+| `category` | `TopicType` (`clash` -> Clash, `other` -> Comment, the rest -> Issue) and a label |
 | `labels` | `Labels` |
 | `elements[].guid` | viewpoint `Selection` components |
 | `location` | perspective camera 6.4 m away looking at the point; `to-issues` recovers it from the camera |
 | `data.comments` (`[{author, date, text}]`, as `to-issues` writes them) | `Comment` entries, GUIDs derived from their content, so a returned BCF keeps its discussion when you write it again |
 | `models` (document level) | `Header/File` entries |
 
+Unknown `status`, `severity` or `category` values are written as Open, Normal and Issue,
+with one warning per issue on stderr: fix them in the JSON rather than letting them pass.
 ## Coordination round routine
 
 1. Run checks (`clash-detection`, `ids-validation --issues`, `model-health-check`,
@@ -66,17 +77,29 @@ location.
 
 ## Interoperability notes
 
-* Status and priority vocabularies are project settings in most platforms (BIMcollab,
-  Revizto, ACC). Agree them in the BEP; edit the maps at the top of the script if they differ.
+* In BCF 2.1, `TopicType`, `TopicStatus`, `Priority` and labels are project extensions
+  (`extensions.xsd`; BCF 3.0 uses `extensions.xml`). BIMcollab, Revizto and ACC map or
+  reject values outside the receiving project's list. Get their extensions file before the
+  first round, check with `validate --extensions`, and edit the maps at the top of the
+  script if the vocabularies differ. Agree them in the BEP.
+* When you re-send an updated topic, set `ModifiedDate` and `ModifiedAuthor`; some
+  importers keep their own copy when the date did not change (unverified per tool: test one
+  topic). This script writes only creation data.
+* Revit BCF add-ins can select elements by `AuthoringToolId` (the Revit ElementId) and
+  `OriginatingSystem` on each `Component` when IFC GUIDs were not stored back in Revit. This
+  script writes only `IfcGuid`; add the others with `bcf-client` if your recipients need them.
 * Snapshots are optional. If you need them, add `snapshot.png` to each topic folder and
   a `<Snapshot>` element next to `<Viewpoint>` in the markup.
 * For full read/write of BCF 2.1 and 3.0 including the BCF API (OpenCDE), use the
-  `bcf-client` package from IfcOpenShell (`pip install bcf-client`).
+  `bcf-client` package from IfcOpenShell (0.9.0 on PyPI, released with IfcOpenShell 0.9;
+  last verified: 2026-12-17). Pin it with the IfcOpenShell version you use.
 
 ## Units
 
-* BCF viewpoint camera positions are in metres in project coordinates; when a viewer jumps
-  to an empty place, check the model's units and coordinate base. Navisworks clash points
+* BCF viewpoint camera positions are in metres in the IFC world coordinate system. Models
+  federated on shared coordinates far from the origin can open the camera kilometres away
+  in tools that rebase coordinates; when a viewer jumps to an empty place, check the
+  model's units and coordinate base. Navisworks clash points
   can be in a different base than the IFC (see `navisworks-clash`).
 
 ## Pitfalls
@@ -86,9 +109,16 @@ location.
   topic. Export only issues that carry `data.key`.
 * A different `--project` code gives every topic a new GUID: pass the same code every
   round, or the returned BCF no longer matches.
-* BCF stores only element GUIDs: `to-issues` cannot restore `ifc_class`, `name` or
-  `model`. Join them back from the models (`ifc`) when you need them.
 * Viewpoints without a camera still select elements, but some viewers then open at the
   default view. Pass `location` whenever you have it.
-* Autodesk Construction Cloud (ACC) Issues maps BCF fields its own way: import one test
+* Autodesk Forma (formerly Autodesk Construction Cloud, ACC) Issues maps BCF fields its own way: import one test
   topic before sending hundreds.
+
+## Limits
+
+* Writes BCF 2.1 only (reads 2.1 and 3.0). No snapshots, clipping planes, colouring or
+  visibility exceptions in viewpoints, and no `ModifiedDate`/`ModifiedAuthor`.
+* Files only: no BCF API (OpenCDE) to a server; use `bcf-client` or the platform's API.
+* `to-issues` cannot restore `ifc_class`, `name` or `model` (BCF stores GUIDs only; join
+  them back from the models with `ifc`), and the
+  location it recovers is exact only for viewpoints this script wrote.

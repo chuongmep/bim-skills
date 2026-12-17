@@ -1,0 +1,30 @@
+{
+  "skill_name": "bep-builder",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Draft a pre-appointment BEP for project PRJ1 from this EIR. The EIR requirements CSV is eir-requirements.csv (EIR-A01 to EIR-A04). We have not decided who the task team leaders are yet.",
+      "expected_output": "A Markdown pre-appointment BEP following assets/bep-pre-appointment.md with an Appendix A row for every EIR requirement ID, unknown people marked TBC, and a closing list of TBC items with who should answer each.",
+      "files": [],
+      "assertions": [
+        "Appendix A lists EIR-A01, EIR-A02, EIR-A03 and EIR-A04",
+        "No '{{' placeholder remains in the delivered BEP",
+        "No invented person names: unknown roles are marked TBC",
+        "The IFC version follows the eir-air-oir rule and names an IDS, not 'IFC 4.3 Reference View'",
+        "Runs or recommends scripts/bep_check.py with --eir-csv before issue"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review our post-appointment BEP (BEP-post.md) before we send it to the client.",
+      "expected_output": "A review table scored per section with EIR-mandatory sections weighted, the bep_check.py findings (placeholders, TBC, roles without people or e-mail), and a prioritised fix list.",
+      "files": [],
+      "assertions": [
+        "States that any 'No' on a mandatory EIR item fails the BEP regardless of score",
+        "Checks that roles name people and contacts, not only companies",
+        "Checks for a mobilization test section and BEP change control",
+        "Gives a prioritised list of fixes"
+      ]
+    }
+  ]
+}

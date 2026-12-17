@@ -1,7 +1,8 @@
 ---
 name: cde-administration
-description: "Administers common data environment and collaboration platforms - Autodesk Construction Cloud (and legacy BIM 360), Trimble Connect, Bentley ProjectWise and iTwin, SharePoint for documents - project templates, folder structure aligned with ISO 19650 states (WIP, shared, published, archived), roles and permissions, onboarding and offboarding of external users, naming enforcement, audit logs, and archiving and export at project close. Use when the user sets up a project on a CDE, designs permissions, adds or removes partners, audits access, or closes and archives a project. Not for the ISO 19650 process itself (iso-19650) or defining the naming scheme (naming-convention)."
+description: "Administers common data environment and collaboration platforms - Autodesk Forma (formerly Autodesk Construction Cloud, and legacy BIM 360), Trimble Connect, Bentley ProjectWise and iTwin, SharePoint for documents - project templates, folder structure aligned with ISO 19650 states (WIP, shared, published, archived), roles and permissions, onboarding and offboarding of external users, naming enforcement, audit logs, and archiving and export at project close. Use when the user sets up a project on a CDE, designs permissions, adds or removes partners, audits access, or closes and archives a project. Not for the ISO 19650 process itself (iso-19650), defining or checking file names (naming-convention, naming-convention-check) or backups (backup-security)."
 license: MIT
+compatibility: "Scripts need uv and Python 3.10+ (standard library only)."
 ---
 
 # CDE administration
@@ -27,7 +28,7 @@ Plus `00_ADMIN` (BEP, registers) and incoming/outgoing transmittal folders if ne
 
 | Platform | Native features to use (verify names in your version) |
 |---|---|
-| Autodesk Construction Cloud (Docs) | Folder permission levels from view-only up to Manage, granted by role and company; Naming standards on folders; Reviews with approval workflows to move files to Shared or Published; Transmittals; file attributes for status and revision. BIM 360 Plan and BIM 360 Glue reached end of life on 2026-07-31; migrate remaining BIM 360 projects to ACC and check Autodesk's retired-products page for BIM 360 Docs and Design (Last verified: 2026-12, https://www.autodesk.com/support/account/manage/billing/retired-products) |
+| Autodesk Forma Data Management (formerly ACC Docs) | Folder permission levels from view-only up to Manage, granted by role and company; Naming standards on folders; Reviews with approval workflows to move files to Shared or Published; Transmittals; file attributes for status and revision. ACC Docs folder permissions are inherited downward: a subfolder can be given the same or more access than its parent, never less, so keep WIP folders out from under broad parent grants (Last verified: 2026-12-17, https://help.autodesk.com/cloudhelp/ENU/BIM360D-Document-Management/files/To-Work-with-Document-Management/To-Work-with-Folders/GUID-2643FEEF-B48A-45A1-B354-797DAD628C37.html). BIM 360 Plan and BIM 360 Glue reached end of life on 2026-07-31 and their data is no longer accessible (Plan's successor is Forma Build); check Autodesk's retired-products page for BIM 360 Docs and Design (Last verified: 2026-12, https://www.autodesk.com/support/account/manage/billing/retired-products) |
 | Bentley ProjectWise | Work areas per project; states and workflows on folders or documents to model WIP → Shared → Published; deliverables management for transmittals; attributes for suitability and revision |
 | SharePoint / Microsoft 365 | One library per state or a status metadata column with views; content approval or a Power Automate approval flow; retention labels for archive; sensitivity labels for confidential projects |
 | Trimble Connect | Folder permissions by group; ToDos and release workflows (check current features) |
@@ -49,7 +50,20 @@ Grant by **role and company**, not individual. Least privilege; no shared logins
 * Onboarding request: name, company, role, end date, NDA/appointment confirmed. Send a one-page "how we use the CDE" guide.
 * External users get project access only, with an end date where supported.
 * Offboarding: remove at contract end or when a person leaves a partner company (ask partners to notify); remove desktop sync; check for files they own in WIP. Internal staff leaving the firm follow the one IT access checklist in `help-desk`.
-* Quarterly access review per project: compare members with the project directory.
+* Prefer the partner's own identity (their SSO or a guest account tied to their domain) over accounts you create; a shared partner mailbox account breaks the audit trail.
+* Quarterly access review per project: compare members with the project directory using [scripts/cde_access_review.py](scripts/cde_access_review.py):
+
+  ```bash
+  uv run scripts/cde_access_review.py members.csv directory.csv --as-of 2027-01-31
+  uv run scripts/cde_access_review.py members.csv directory.csv --internal-domain example.com --format issues -o access.json
+  ```
+
+  `members.csv` is the platform's member export (`email` and `permission`, optional
+  `name`, `company`, `granted_via` = user, role or company); `directory.csv` is the
+  project directory (`email`, `company`, `role`, `end_date`). It flags members not in the
+  directory, members past their end date, rights granted to a person instead of a role or
+  company, and external members with admin or Manage rights. Exit `1` when anything is
+  flagged. Column names of platform exports differ: rename the header row first.
 
 ## 5. Naming and metadata enforcement
 
@@ -58,13 +72,13 @@ Grant by **role and company**, not individual. Least privilege; no shared logins
 
 ## 6. Audit logs
 
-Export activity logs (uploads, downloads, permission changes, deletions) on a schedule if the platform retention is shorter than the project's needs. Investigate bulk downloads by leavers and permission changes outside admins.
+Activity logs on most platforms are kept for a limited time and their export is partial (some leave out views or downloads by viewers): export them monthly for projects with security requirements. Retention per platform and plan: unverified here, check the current admin documentation. Investigate bulk downloads by leavers and permission changes outside admins.
 
 ## 7. Project close
 
 1. Freeze: set all members to read-only; stop sync clients.
 2. Confirm final published set and registers with the information manager.
-3. Export: files with folder structure and metadata, issues/RFIs/reviews reports, models in native and IFC, audit logs. Verify the export (file counts, open samples).
+3. Export: files with folder structure and metadata, issues/RFIs/reviews reports, models in native and IFC, audit logs. Verify the export (file counts, open samples). Revit Cloud Worksharing models cannot be archived by copying a folder: download them as detached models with their links, and check that the linked models were exported too (Autodesk's [aps-migrate-rcw-addon](https://github.com/autodesk-platform-services/aps-migrate-rcw-addon) sample shows the API route).
 4. Store in the firm's archive with retention per contract (`backup-security`).
 5. Remove external users; downgrade or close the project to release licences/storage per the platform's terms.
 
@@ -74,17 +88,18 @@ Copy [assets/project-close-checklist.md](assets/project-close-checklist.md) to r
 
 * **Permissions per person.** Grant by role and company; individual grants are never
   reviewed and outlive the contract.
-* **Folders only.** Where the platform has native states, approval workflows and
-  attributes, use them; folder names alone do not stop a file skipping a state.
 * **Partners leaving silently.** Partner companies rarely report leavers; set end dates
   and review access per project each quarter.
 * **Fixing names silently.** Report non-compliant files to the task team; renaming them
   yourself hides the problem and breaks references.
-* **Short audit log retention.** Export activity logs on a schedule when the platform
-  keeps them for less than the project needs.
 * **Unverified close-out export.** Check file counts and open samples before removing
   users and closing the project.
 
-## Resources
+## Limits
 
-Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
+* Native features differ by plan and change often; the platform table was checked on
+  2026-12-17 and names must be checked in your version.
+* On platforms without workflows the skill cannot enforce ISO 19650 states: folders alone
+  do not stop a file skipping a state.
+* `cde_access_review.py` compares two CSV files; it does not read the platform, so an
+  export taken before a change misses it.

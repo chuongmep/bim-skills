@@ -12,13 +12,25 @@ Reports version, units, extents, layers, blocks, xrefs and entity counts, and fl
   unused-blocks      block definitions never inserted (purge candidates)
   missing-xref       xref files that cannot be found next to the drawing
   proxy-objects      proxy entities from vertical products or plug-ins
-  far-from-origin    geometry more than 10 km from 0,0
+  far-from-origin    geometry more than 10 km from 0,0; for a unitless drawing, raw
+                     coordinates above 10 000 000 (10 km even if the unit were mm)
+  bylayer-overrides  model-space objects whose colour, linetype or lineweight is not
+                     ByLayer (SETBYLAYER fixes them)
+  regapps            more registered applications than --max-regapps (default 100):
+                     bloat from copied content; -PURGE > Regapps
+  scale-list         more annotation scales than --max-scales (default 50): bloat;
+                     -SCALELISTEDIT > Reset
+  zero-length        LINE entities whose start and end coincide
   audit-errors       structural errors found by the ezdxf auditor
+
+Extents are reported in drawing units (extents) and in metres (extents_m, null when the
+drawing is unitless or the unit has no known size).
 
 Examples::
 
     uv run scripts/dxf_audit.py plan.dxf
     uv run scripts/dxf_audit.py plan.dxf --layer-pattern "^[A-Z]-[A-Z]{4}(-[A-Z0-9]{4})*$" --format json
+    uv run scripts/dxf_audit.py plan.dxf --format issues > plan-issues.json
 
 Exit codes: 0 no findings, 1 findings, 2 usage or read error.
 """
@@ -26,13 +38,31 @@ Exit codes: 0 no findings, 1 findings, 2 usage or read error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 FAR_M = 10_000.0
+FAR_UNITLESS = FAR_M / 0.001  # raw value that is 10 km even in millimetres
+SEVERITY = {
+    "units-unset": "major",
+    "far-from-origin": "major",
+    "missing-xref": "major",
+    "audit-errors": "major",
+    "proxy-objects": "minor",
+    "objects-on-layer-0": "minor",
+    "layer-name": "minor",
+    "bylayer-overrides": "minor",
+    "regapps": "minor",
+    "scale-list": "minor",
+    "zero-length": "minor",
+    "unused-layers": "info",
+    "unused-blocks": "info",
+}
 # $INSUNITS code -> metres per drawing unit
 METRES = {
     1: 0.0254,
@@ -89,7 +119,9 @@ UNIT_NAMES = {
 SYSTEM_LAYERS = {"0", "defpoints"}  # casefolded; DXF layer names ignore case
 
 
-def audit(path: Path, layer_pattern: re.Pattern[str] | None) -> dict:
+def audit(
+    path: Path, layer_pattern: re.Pattern[str] | None, max_regapps: int = 100, max_scales: int = 50
+) -> dict:
     import ezdxf
     from ezdxf import bbox
     from ezdxf.dynblkhelper import get_dynamic_block_definition
@@ -191,10 +223,36 @@ def audit(path: Path, layer_pattern: re.Pattern[str] | None) -> dict:
         reach = max(abs(v) for v in ext[0][:2] + ext[1][:2]) * METRES[units]
         if reach > FAR_M:
             add("far-from-origin", f"extents reach {reach / 1000:.1f} km from 0,0")
+    elif ext and not units:
+        raw = max(abs(v) for v in ext[0][:2] + ext[1][:2])
+        if raw > FAR_UNITLESS:
+            add(
+                "far-from-origin",
+                f"unitless, raw extent {raw:,.0f}: more than 10 km from 0,0 even if the unit is mm",
+            )
     elif ext and units:
         print(
             f"warning: INSUNITS code {units} has no known size; far-from-origin not checked", file=sys.stderr
         )
+    overrides = sum(
+        1
+        for e in msp
+        if e.dxf.get("color", 256) != 256
+        or e.dxf.get("linetype", "BYLAYER").upper() != "BYLAYER"
+        or e.dxf.get("lineweight", -1) != -1
+    )
+    if overrides:
+        add("bylayer-overrides", f"{overrides} model-space object(s) not ByLayer (run SETBYLAYER)")
+    regapps = len(doc.appids)
+    if regapps > max_regapps:
+        add("regapps", f"{regapps} registered applications > {max_regapps} (-PURGE > Regapps)")
+    scale_list = doc.rootdict.get("ACAD_SCALELIST")
+    scales = len(scale_list) if scale_list is not None else 0
+    if scales > max_scales:
+        add("scale-list", f"{scales} annotation scales > {max_scales} (-SCALELISTEDIT > Reset)")
+    zero = sum(1 for e in msp.query("LINE") if (e.dxf.end - e.dxf.start).magnitude < 1e-9)
+    if zero:
+        add("zero-length", f"{zero} zero-length line(s)")
     if auditor.has_errors:
         add("audit-errors", f"{len(auditor.errors)} error(s) found by the auditor")
 
@@ -203,6 +261,9 @@ def audit(path: Path, layer_pattern: re.Pattern[str] | None) -> dict:
         "version": doc.dxfversion,
         "units": UNIT_NAMES.get(units, f"code {units}"),
         "extents": ext,
+        "extents_m": [[v * METRES[units] for v in p] for p in ext] if ext and units in METRES else None,
+        "regapps": regapps,
+        "scales": scales,
         "entities": dict(by_type.most_common()),
         "layers": layers,
         "blocks": len(user_blocks),
@@ -212,11 +273,49 @@ def audit(path: Path, layer_pattern: re.Pattern[str] | None) -> dict:
     }
 
 
+def key(*parts: object) -> str:
+    """Stable identity of a finding across runs (conventions: issues data.key)."""
+    return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
+
+
+def to_issues(info: dict) -> dict:
+    name = Path(info["file"]).name
+    issues = [
+        {
+            "id": f"DXF-{n:04d}",
+            "title": f"{f['rule']}: {f['detail']}"[:120],
+            "description": f["detail"],
+            "category": "naming"
+            if f["rule"] == "layer-name"
+            else "geometry"
+            if f["rule"] in ("far-from-origin", "zero-length")
+            else "model-health",
+            "severity": SEVERITY.get(f["rule"], "minor"),
+            "status": "open",
+            "location": None,
+            "elements": [],
+            "labels": ["cad", "dxf"],
+            "assigned_to": None,
+            "data": {"rule": f["rule"], "key": key("dxf_audit", name, f["rule"])},
+        }
+        for n, f in enumerate(info["findings"], start=1)
+    ]
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": "modeling/autocad",
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "models": [name],
+        "issues": issues,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("drawing", type=Path, help=".dxf file")
     parser.add_argument("--layer-pattern", help="regular expression every layer name must match")
-    parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument("--max-regapps", type=int, default=100, help="regapps finding above this (100)")
+    parser.add_argument("--max-scales", type=int, default=50, help="scale-list finding above this (50)")
+    parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -232,12 +331,14 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     try:
-        info = audit(args.drawing, pattern)
+        info = audit(args.drawing, pattern, args.max_regapps, args.max_scales)
     except Exception as exc:  # ezdxf.DXFStructureError, IOError
         print(f"error: cannot read {args.drawing}: {exc}", file=sys.stderr)
         return 2
     if args.format == "json":
         print(json.dumps(info, indent=2))
+    elif args.format == "issues":
+        print(json.dumps(to_issues(info), indent=2, ensure_ascii=False))
     else:
         print(f"{info['file']}: {info['version']}, {info['units']}, extents {info['extents']}")
         print("Entities: " + ", ".join(f"{k} {v}" for k, v in info["entities"].items()))

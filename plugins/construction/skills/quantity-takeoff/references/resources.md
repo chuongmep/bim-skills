@@ -1,27 +1,24 @@
 # Resources
 
-Open-source repositories worth knowing for this skill. Check that a project is
-maintained and matches your software version and license needs before depending on it.
+Read this when the model lacks base quantities or when you need a takeoff tool beside
+the script. Check that a project is maintained and matches your software version and
+licence before depending on it.
 
-## New projects (2026)
+## Established
 
-Created in 2026. Young projects: check recent activity, issues and license before
-depending on one.
+| Tool | Use |
+|---|---|
+| [IfcOpenShell `ifc5d`](https://github.com/IfcOpenShell/IfcOpenShell/tree/v0.8.0/src/ifc5d) | `qto` computes base quantities from geometry and writes `Qto_*` sets; LGPL |
+| [Bonsai](https://bonsaibim.org) quantity takeoff | Computes and edits quantities in Blender on IFC models; GPL |
+| `ifcopenshell.util.element.get_psets(..., qtos_only=True)` | Read quantity sets in your own scripts |
 
-### Core
+## Young projects (created 2026): 2D PDF takeoff
+
+For items not in the model. Check recent activity, issues and licence before depending on
+one.
 
 | Repository | Use | Created |
 |---|---|---|
-| [OpenAEC-Foundation/open-pdf-studio](https://github.com/OpenAEC-Foundation/open-pdf-studio) | Open-source PDF drawing markup, scale measuring and quantities | 2026-01 |
-| [Kentucky-ai/opentakeoff](https://github.com/Kentucky-ai/opentakeoff) | Open-source local takeoff, estimating and bidding tool | 2026-06 |
-| [planispan/planispan](https://github.com/planispan/planispan) | Open-source offline PDF measurement and takeoff for plans | 2026-08 |
-
-### Also useful
-
-| Repository | Use | Created |
-|---|---|---|
-| [hamzaabduljabbar/autoConst-drawing-takeoff-claude](https://github.com/hamzaabduljabbar/autoConst-drawing-takeoff-claude) | Index PDF drawing sets for counts and dimensions takeoff; no clear license | 2026-07 |
-| [getcadcraft/takeoffcraft](https://github.com/getcadcraft/takeoffcraft) | Calibrated linear, area, count takeoff from PDF plans | 2026-10 |
-| [goodmorningcoffee/BlueprintParser_OS](https://github.com/goodmorningcoffee/BlueprintParser_OS) | AI blueprint PDF parsing, takeoffs and schedule export; no clear license | 2026-04 |
-| [ajflow/pdf2takeoff](https://github.com/ajflow/pdf2takeoff) | Browser-based PDF quantity takeoff, open source | 2026-10 |
-| [HexNinja555/opentakeoff](https://github.com/HexNinja555/opentakeoff) | Open-source PDF takeoff with scale and tracing | 2026-07 |
+| [OpenAEC-Foundation/open-pdf-studio](https://github.com/OpenAEC-Foundation/open-pdf-studio) | PDF drawing markup, scale measuring and quantities | 2026-01 |
+| [Kentucky-ai/opentakeoff](https://github.com/Kentucky-ai/opentakeoff) | Local takeoff, estimating and bidding tool | 2026-06 |
+| [planispan/planispan](https://github.com/planispan/planispan) | Offline PDF measurement and takeoff for plans | 2026-08 |

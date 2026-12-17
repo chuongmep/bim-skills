@@ -1,0 +1,57 @@
+# Build and test a Revit add-in for several Revit versions on Azure DevOps.
+# Copy to azure-pipelines.yml at the repository root and adjust the names marked TODO.
+# Same layout as build-addin.yml (Nice3point.Revit.Sdk configurations per Revit year).
+# Signing: add the "AzureArtifactSigning" task from the Artifact Signing extension in a
+# release stage behind an environment approval, or sign with an OV certificate kept in
+# Azure Key Vault. Never store a .pfx in the repository or a plain pipeline variable.
+# Checked for structure 2026-12-17; task versions change, check them when you copy this.
+
+trigger:
+  branches:
+    include: [main]
+  tags:
+    include: ["v*"]
+
+pr:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: windows-latest   # hosted agents have no Revit: compile and unit tests only
+
+strategy:
+  matrix:
+    revit2024:
+      configuration: Release.R24      # net48
+    revit2025:
+      configuration: Release.R25      # net8.0-windows until all users are on 2025.5
+    revit2026:
+      configuration: Release.R26      # net8.0-windows until all users are on 2026.5
+    revit2027:
+      configuration: Release.R27      # net10.0-windows
+
+steps:
+  - task: UseDotNet@2
+    inputs:
+      packageType: sdk
+      version: 10.0.x
+  - task: UseDotNet@2
+    inputs:
+      packageType: sdk
+      version: 8.0.x
+
+  # MSBuild rejects "v1.2.3": strip the leading v. Other builds get a unique pre-release.
+  - pwsh: |
+      $ref = "$(Build.SourceBranch)"
+      $v = if ($ref -like 'refs/tags/v*') { $ref -replace '^refs/tags/v', '' } else { "0.0.0-ci.$(Build.BuildId)" }
+      Write-Host "##vso[task.setvariable variable=VERSION]$v"
+    displayName: Version
+
+  - script: dotnet build -c $(configuration) -p:Version=$(VERSION)
+    displayName: Build
+
+  - script: dotnet test --no-build -c $(configuration) --filter "Category!=Revit"
+    displayName: Unit tests (no Revit needed)
+
+  - publish: src/MyAddin/bin/$(configuration)   # TODO: the add-in's own output folder
+    artifact: addin-$(configuration)

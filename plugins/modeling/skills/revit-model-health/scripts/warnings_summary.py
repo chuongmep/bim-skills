@@ -10,8 +10,14 @@ Flags:
   over-threshold   more warnings than --max-warnings, or more per 1000 elements than
                    --max-per-1000 (needs --elements)
   increase         more warnings than in the --baseline export
+  new-type         a warning message that is not in the --baseline export at all
+  type-increase    a message that occurs more often than in the baseline, even when the
+                   total did not grow (off with --totals-only)
 
-Without a threshold or a baseline, any warning is a finding. Standard library only. The
+Without a threshold or a baseline, any warning is a finding. Each message gets a severity
+(critical, major, minor): built-in defaults rate duplicate instances, overlapping walls,
+unenclosed rooms and duplicate marks as major, the rest minor; --severity-map overrides
+them with a JSON object {"message substring": "severity"}. Standard library only. The
 parser looks for the table row whose first cell is "Error message" (set another text with
 --header-text for a localized Revit), then reads one warning per row: the message in the
 first cell, element ids ("id 123456") in the other cells.
@@ -22,6 +28,7 @@ Examples::
     uv run scripts/warnings_summary.py after.html --baseline before.html --top 10
     uv run scripts/warnings_summary.py model.html --elements 48000 --max-per-1000 20 --format json
     uv run scripts/warnings_summary.py de.html --header-text "Fehlermeldung"
+    uv run scripts/warnings_summary.py after.html --baseline before.html --format issues > issues.json
 
 Exit codes: 0 no findings, 1 findings, 2 usage or read error.
 """
@@ -29,14 +36,25 @@ Exit codes: 0 no findings, 1 findings, 2 usage or read error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
+import unicodedata
 from collections import Counter
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 
 ID = re.compile(r"\bid\s+(\d+)", re.IGNORECASE)
+SEVERITIES = ("critical", "major", "minor", "info")
+# Warnings that distort quantities, rooms or tags: fix these first. Substring, casefolded.
+DEFAULT_SEVERITY = {
+    "identical instances are in the same place": "major",
+    "highlighted walls overlap": "major",
+    "room is not in a properly enclosed region": "major",
+    "elements have duplicate": "major",  # "... duplicate 'Mark' values" / "Number" values
+}
 
 
 class _Rows(HTMLParser):
@@ -84,15 +102,17 @@ class _Rows(HTMLParser):
 def read_html(path: Path) -> str:
     raw = path.read_bytes()
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return raw.decode("utf-16")
-    if raw.startswith(b"\xef\xbb\xbf"):
-        return raw[3:].decode("utf-8")
-    if len(raw) > 1 and raw[1] == 0:  # UTF-16 LE without BOM
-        return raw.decode("utf-16-le")
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return raw.decode("cp1252", errors="replace")
+        text = raw.decode("utf-16")
+    elif raw.startswith(b"\xef\xbb\xbf"):
+        text = raw[3:].decode("utf-8")
+    elif len(raw) > 1 and raw[1] == 0:  # UTF-16 LE without BOM
+        text = raw.decode("utf-16-le")
+    else:
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            text = raw.decode("cp1252")  # strict: undecodable bytes are an input error
+    return unicodedata.normalize("NFC", text)
 
 
 HEADER = "Error message"
@@ -125,6 +145,67 @@ def summarise(warnings: list[dict]) -> Counter[str]:
     return Counter(w["message"] for w in warnings)
 
 
+def severity(message: str, rules: dict[str, str]) -> str:
+    text = message.casefold()
+    for needle, level in rules.items():
+        if needle.casefold() in text:
+            return level
+    return "minor"
+
+
+def load_severity_map(path: Path) -> dict[str, str]:
+    data = json.loads(read_html(path))
+    if not isinstance(data, dict) or any(v not in SEVERITIES for v in data.values()):
+        raise ValueError(f"--severity-map must be a JSON object of message substring -> {SEVERITIES}")
+    return {unicodedata.normalize("NFC", k): v for k, v in data.items()}
+
+
+def key(*parts: object) -> str:
+    """Stable identity of a finding across runs (conventions: issues data.key)."""
+    return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
+
+
+def to_issues(info: dict, warnings: list[dict], rules: dict[str, str]) -> dict:
+    """One issue per warning row (message + element ids) and one per model-level finding."""
+    model = Path(info["file"]).name
+    issues = []
+    for w in warnings:
+        ids = sorted(w["element_ids"])
+        issues.append(
+            {
+                "title": w["message"][:120],
+                "description": f"Revit warning on element id(s) {', '.join(map(str, ids)) or '-'}",
+                "category": "model-health",
+                "severity": severity(w["message"], rules),
+                "elements": [
+                    {"guid": None, "ifc_class": None, "name": f"id {i}", "model": model} for i in ids
+                ],
+                "data": {"element_ids": ids, "key": key("revit-warning", w["message"], *ids)},
+            }
+        )
+    for f in info["findings"]:
+        issues.append(
+            {
+                "title": f"{f['rule']}: {f['detail']}"[:120],
+                "description": f["detail"],
+                "category": "model-health",
+                "severity": "major" if f["rule"] in ("increase", "new-type") else "minor",
+                "elements": [],
+                "data": {"rule": f["rule"], "key": key(f["rule"], f.get("message", ""))},
+            }
+        )
+    for n, issue in enumerate(issues, start=1):
+        issue.update({"id": f"RW-{n:04d}", "status": "open", "location": None})
+        issue.update({"labels": ["revit-warnings"], "assigned_to": None})
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": "modeling/revit-model-health",
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "models": [model],
+        "issues": issues,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("export", type=Path, help="HTML file from Manage > Warnings > Export")
@@ -138,7 +219,13 @@ def main(argv: list[str] | None = None) -> int:
         default=HEADER,
         help=f"first header cell of the warnings table (default '{HEADER}'; set it for a localized Revit)",
     )
-    parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument(
+        "--totals-only",
+        action="store_true",
+        help="with --baseline, only a higher total is a finding (no new-type / type-increase)",
+    )
+    parser.add_argument("--severity-map", type=Path, help='JSON {"message substring": "major", ...}')
+    parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -151,11 +238,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.elements is not None and args.elements <= 0:
         print("error: --elements must be a positive count", file=sys.stderr)
         return 2
-    for path in filter(None, (args.export, args.baseline)):
+    for path in filter(None, (args.export, args.baseline, args.severity_map)):
         if not path.is_file():
             print(f"error: {path} not found", file=sys.stderr)
             return 2
     try:
+        rules = {**DEFAULT_SEVERITY, **(load_severity_map(args.severity_map) if args.severity_map else {})}
         current = parse(args.export, args.header_text)
         baseline = parse(args.baseline, args.header_text) if args.baseline else None
     except (OSError, ValueError, UnicodeDecodeError) as exc:
@@ -170,6 +258,7 @@ def main(argv: list[str] | None = None) -> int:
         {
             "message": m,
             "count": n,
+            "severity": severity(m, rules),
             "element_ids": [i for w in current["warnings"] if w["message"] == m for i in w["element_ids"]][
                 :20
             ],
@@ -196,6 +285,11 @@ def main(argv: list[str] | None = None) -> int:
         }
         if total > before_total:
             findings.append({"rule": "increase", "detail": f"{before_total} -> {total} warnings"})
+        if not args.totals_only:
+            for m, d in comparison["new_or_more"].items():
+                rule = "type-increase" if m in before else "new-type"
+                detail = f"{'+' if m in before else 'new '}{d} x {m[:100]}"
+                findings.append({"rule": rule, "detail": detail, "message": m})
     if args.max_warnings is None and args.max_per_1000 is None and baseline is None and total:
         findings.append({"rule": "over-threshold", "detail": f"{total} warnings (no threshold given)"})
 
@@ -212,12 +306,14 @@ def main(argv: list[str] | None = None) -> int:
     }
     if args.format == "json":
         print(json.dumps(info, indent=2, ensure_ascii=False))
+    elif args.format == "issues":
+        print(json.dumps(to_issues(info, current["warnings"], rules), indent=2, ensure_ascii=False))
     else:
         print(f"{info['title'] or info['file']}")
         line = f"{total} warning(s), {len(counts)} type(s), {len(elements)} element(s) involved"
         print(line + (f", {per_1000} per 1000 elements" if per_1000 is not None else ""))
         for t in top:
-            print(f"  {t['count']:6d}  {t['message'][:110]}")
+            print(f"  {t['count']:6d}  {t['severity']:<6}  {t['message'][:100]}")
         if comparison:
             print(f"Baseline {comparison['before']} -> now {comparison['after']}")
             for m, d in comparison["fixed"].items():

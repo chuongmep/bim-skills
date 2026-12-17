@@ -18,6 +18,7 @@ uv run scripts/triage_clashes.py clashes.json --output triaged.json        # gro
 uv run scripts/triage_clashes.py clashes.json --group-by cell --cell 6 --format table
 uv run scripts/triage_clashes.py clashes.json --group-by none --output annotated.json   # annotate only
 uv run scripts/triage_clashes.py clashes.json --rules project-rules.json --output triaged.json
+uv run scripts/triage_clashes.py clashes.json --locate STR.ifc MEP.ifc --output triaged.json   # + storey
 ```
 
 With `--output`, the summary table is also printed to stderr.
@@ -37,13 +38,26 @@ With `--output`, the summary table is also printed to stderr.
 2. **Responsible discipline** = the lower-ranked discipline of the pair (the more
    flexible system moves): STR 100 > ARC 80 > DRN 70 > HVAC 60 > PLU 50 > MEP 45 > FP 40 >
    ELE 30 > OTHER 10.
-   Both elements in one discipline = internal clash, that discipline fixes it.
-   An existing `assigned_to` (for example from Navisworks) is kept.
+   Both elements in one discipline = internal clash, that discipline fixes it. The rank is
+   by discipline, not size: a 600 mm main duct does not move for a 15 mm pipe. Override
+   such pairs in the meeting.
+   The responsible discipline goes to `data.discipline` (and `data.responsible`). A
+   person given by the source (Navisworks Assigned To) stays in `assigned_to`; without one,
+   `assigned_to` falls back to the discipline. Summaries group by `data.discipline`.
 3. **Severity** for hard clashes from `data.distance`: >= 0.10 m critical, >= 0.025 m
    major, otherwise minor. Clearance = minor (an overlap found by a clearance run, `clash_type`
    collision, = major), duplicates = major. A clash with any class
-   in `critical_classes` (empty by default, e.g. `["IfcColumn"]`) is critical. The
-   severity set per test in the clash matrix is replaced by these rules.
+   in `critical_classes` (empty by default, e.g. `["IfcColumn"]`) is critical.
+   **Structural review**: a hard clash between a beam or column
+   (`structural_review_classes`) and another discipline is at least major and labelled
+   `STR-review` (`data.structural_review`), whatever its depth: any opening in a primary
+   member is the structural engineer's decision. Set `structural_review_classes: []` to
+   turn it off. Depth is a weak proxy otherwise: for `pierce` clashes it is the width of
+   the pierced member (`clash-detection`).
+   **Per test**: `test_severity` (`{"13 HVAC x ELE*": "major"}`, test name or glob) sets
+   the severity of a whole test last, for example a clearance test that guards cable
+   segregation or equipment access. Without it, the severity set per test in the clash
+   matrix is replaced by these rules.
 4. **Grouping**
    * `element`: each clash goes to the element it shares with the most other clashes,
      so one beam hit by twelve ducts becomes one issue.
@@ -53,9 +67,13 @@ With `--output`, the summary table is also printed to stderr.
    * Closed and resolved clashes are never grouped or reopened: they pass through with
      their own id and status.
 5. Groups are sorted by severity, then size. Each group issue lists its members in
-   `data.members` and `data.member_keys`, the responsible discipline in `assigned_to`
-   (majority of members) and the deepest penetration in `data.max_distance`.
-6. **Stable keys**: every output issue has `data.key`. Single clashes keep the clash's own
+   `data.members` and `data.member_keys`, the responsible discipline in `data.discipline`
+   and `assigned_to` (majority of members) and the deepest penetration in
+   `data.max_distance`.
+6. **Location** with `--locate model.ifc ...`: the storey of the clashing elements (by
+   GlobalId) goes to `data.area`, which `update_tracker.py` copies into the tracker's
+   `area` column. Grid cells are not computed; use `--group-by cell` for areas.
+7. **Stable keys**: every output issue has `data.key`. Single clashes keep the clash's own
    key; a group's key is a hash of its anchor element (or cell).
 
 Non-clash issues in the input (QA findings) are left out, with a count on stderr. Exit
@@ -72,6 +90,8 @@ Override any part with `--rules rules.json` (merged into the defaults; your
   "disciplines": {"FAC": ["IfcCurtainWall", "IfcPlate"]},
   "name_overrides": {"DRN": ["drain", "sewer", "waste", "storm", "SAN-"]},
   "critical_classes": ["IfcColumn"],
+  "structural_review_classes": ["IfcBeam", "IfcColumn", "IfcMember"],
+  "test_severity": {"13 HVAC x ELE*": "major", "16 MEP x zones*": "major"},
   "severity": {"critical": 0.05, "major": 0.02}
 }
 ```
@@ -91,6 +111,18 @@ Automation proposes; the coordinator decides. Before sending issues out:
 * Then export to BCF (`bcf-workflow` skill in `data`, if installed) or to the tracker
   in `coordination-meeting`.
 
+## Limits
+
+* The script sees classes, names, model file names and depths, not design intent: an
+  agreed opening, a sleeve or a temporary condition is still a clash until it is modelled
+  or approved.
+* Disciplines come from classes and tokens. Systems that share a class (domestic water,
+  drainage, sprinkler pipes) are only split when names or model files carry a token.
+* Ranking is per discipline, not per size or cost of the change (see step 2).
+* A group's key follows its anchor element; when the anchor changes, the key changes.
+* `--locate` needs the same GlobalIds as the clash run; Navisworks items without an IFC
+  GUID are not located.
+
 ## Pitfalls
 
 * `CG-nnnn` ids are renumbered every run: trackers and BCF topic GUIDs must follow
@@ -101,8 +133,6 @@ Automation proposes; the coordinator decides. Before sending issues out:
   keyword or a discipline token in the model file name they become OTHER, the lowest
   rank, and every clash they touch is assigned to OTHER. Add keywords in `--rules`.
 * Walls and slabs are ARC unless the model file name carries a discipline token
-  (`PRJ-STR-01.ifc`); a structural model named without one hands its walls to ARC.
-* The severity set per test in the clash matrix is overwritten. Put project thresholds
-  and `critical_classes` in `--rules`.
+  (`PRJ-STR-01.ifc`, step 1); a structural model named without one hands its walls to ARC.
 * Non-clash issues (QA findings) are dropped from the output with only a count on
   stderr; merge them back after triage, not before.

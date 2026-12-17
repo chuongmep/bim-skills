@@ -1,0 +1,28 @@
+{
+  "skill_name": "transmittal",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check my issue folder against the register before I send it, and give me proof of what was sent.",
+      "expected_output": "Runs check_issue_set.py on the folder and register, then --manifest to write file sizes and SHA-256 checksums to attach to the transmittal.",
+      "files": [
+        "plugins/coordination/skills/transmittal/assets/document-register.csv"
+      ],
+      "assertions": [
+        "Runs scripts/check_issue_set.py",
+        "Uses --manifest for SHA-256 checksums",
+        "Reminds to delete the register's example rows"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Which suitability codes does ISO 19650-2 define?",
+      "expected_output": "None itself: the codes come from a national annex or the project; S0 is never issued.",
+      "files": [],
+      "assertions": [
+        "Says ISO 19650-2 does not itself define the codes",
+        "Points to the BEP or national annex for the project list"
+      ]
+    }
+  ]
+}

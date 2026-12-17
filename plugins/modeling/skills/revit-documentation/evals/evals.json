@@ -1,0 +1,28 @@
+{
+  "skill_name": "revit-documentation",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check our issue: the folder has A-101_P02_Ground Floor Plan.pdf, A-102_P01_First Floor Plan.pdf, A-201_P02_Sections.pdf; the register says A-101 P02, A-102 P02, A-201 P01, A-301 P01.",
+      "expected_output": "Reports A-102 and A-201 revision mismatches and A-301 missing; suggests issue_set_check.py with the register CSV.",
+      "files": [],
+      "assertions": [
+        "Flags A-102 revision P01 vs register P02",
+        "Flags A-201 revision P02 vs register P01",
+        "Flags A-301 as missing",
+        "Mentions issue_set_check.py or an equivalent automated check"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The client wants PDF/A with layers from Revit. Can the built-in PDF export do it?",
+      "expected_output": "Says the built-in export documents no PDF/A or layer option; suggests a PDF printer or post-processing; marks as verified on a date.",
+      "files": [],
+      "assertions": [
+        "Does not claim the built-in export produces PDF/A",
+        "Does not claim it produces PDF layers",
+        "Offers a workaround (PDF printer or post-processing)"
+      ]
+    }
+  ]
+}

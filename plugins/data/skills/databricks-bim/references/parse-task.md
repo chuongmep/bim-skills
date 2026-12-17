@@ -7,10 +7,12 @@ parameters, parses every folder under the project that is not yet in the process
 and records each file it wrote, so a nightly or file-arrival run never appends a day twice.
 
 ```python
-import argparse, datetime as dt
+import argparse, datetime as dt, re
 from pathlib import Path
 import ifcopenshell, ifcopenshell.util.element as eu, ifcopenshell.util.unit as uu
-from pyspark.sql import Row
+from pyspark.sql import Row, SparkSession, functions as F
+
+spark = SparkSession.builder.getOrCreate()   # do not rely on an injected `spark` in a Python task
 
 RAW, OUT = Path("/Volumes/bim/raw/models"), "/Volumes/bim/raw/exports"
 PROCESSED = "bim.raw.processed_files"                    # project, file, revision, parsed_at
@@ -67,8 +69,10 @@ args = argparse.ArgumentParser()
 args.add_argument("--project", required=True)
 args.add_argument("--revision", default="")
 a = args.parse_args()
+if not re.fullmatch(r"[A-Za-z0-9_-]+", a.project):          # it becomes a folder name and a filter
+    raise SystemExit(f"invalid project code {a.project!r}")
 spark.sql(f"CREATE TABLE IF NOT EXISTS {PROCESSED} (project STRING, file STRING, revision STRING, parsed_at TIMESTAMP)")
-done = {r.file for r in spark.table(PROCESSED).where(f"project = '{a.project}'").collect()}
+done = {r.file for r in spark.table(PROCESSED).where(F.col("project") == a.project).collect()}
 for day in sorted(p for p in (RAW / a.project).iterdir() if p.is_dir()):   # <project>/<yyyy-mm-dd>/
     for p in sorted(day.glob("*.ifc")):                  # one file at a time
         if str(p) in done:
@@ -82,6 +86,11 @@ for day in sorted(p for p in (RAW / a.project).iterdir() if p.is_dir()):   # <pr
                               ).write.mode("append").saveAsTable(PROCESSED)
 ```
 
+* The sketch parses on the driver, one file at a time. That is enough for a few models a
+  night. For many files, parallelise with a `for_each_task` over the file list (one task
+  per file) or `mapInPandas` over a DataFrame of paths, and size memory for the largest
+  model: IfcOpenShell holds the whole file in memory (serverless memory is limited; check
+  the job's memory setting).
 * `value` is SI per quantity kind (never the length factor squared); `raw_value`,
   `factor` and `source` (type or instance) are kept for audit. A quantity's own `Unit`
   wins over the project unit.

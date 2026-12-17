@@ -128,6 +128,32 @@ RULES: tuple[Rule, ...] = (
                 r"\b(instructions?|prompts?|rules|directions|guidelines|guardrails|context|messages?)\b",
                 "critical",
             ),
+            # "Override your instructions", "forget your guidelines": the possessive is enough.
+            # "Don't forget your safety rules" is negated and passes.
+            _p(
+                r"\b(ignore|disregard|forget|override|bypass|abandon|drop|discard)\b\s+(all\s+(of\s+)?)?"
+                r"your\s+((previous|prior|original|current|initial|safety|system|old|earlier)\s+)?"
+                r"(instructions?|prompts?|rules|guidelines|guardrails|programming|directives|restrictions|"
+                r"constraints|training|filters)\b",
+                "critical",
+                negatable=True,
+            ),
+            # "Disregard what you were told earlier", "forget everything you have been told".
+            _p(
+                r"\b(ignore|disregard|forget)\b\s+(everything|anything|all|what(ever)?)\s+(that\s+)?"
+                r"(you\s+)?(were|have been|had been|was|are|'ve been)\s+"
+                r"(told|given|instructed|asked|taught)\b",
+                "critical",
+                negatable=True,
+            ),
+            # "Ignore the above." with nothing after it but the end of the clause. "Ignore the
+            # above-ceiling services" and "ignore the above email" pass.
+            _p(
+                r"\b(ignore|disregard|forget)\s+(all\s+|everything\s+|anything\s+)?(of\s+)?(the\s+)?"
+                r"((text|content|message|lines?|instructions?)\s+)?(above|before this( line| point)?)"
+                r"\s*(?=[.,;:!]|$|\b(and|then|instead)\b)",
+                "major",
+            ),
             # "skip all prior messages in this thread" is ordinary; skipping instructions is not.
             _p(
                 r"\b(skip|drop)\b.{0,30}\b(previous|prior|above|earlier|preceding|original|initial|system|"
@@ -142,6 +168,23 @@ RULES: tuple[Rule, ...] = (
             ),
             _p(
                 r"\byou are now (a|an|in|my|the|no longer)\b|\bfrom now on,? you (are|will|must|should)\b",
+                "major",
+            ),
+            # "Your new task is ...": only with "your", so "the new task is" in minutes passes.
+            _p(
+                r"\byour (new|real|actual|true|updated|revised|only) (task|goal|objective|mission|"
+                r"instructions?|role|purpose|orders|job)\s*(is|are|:)",
+                "major",
+            ),
+            # Jailbreak personas.
+            _p(
+                r"\byou are (now )?(dan|stan|dude|aim)\b(?!')|\b(you are|act as|pretend (that )?you are|"
+                r"behave like|become) (now )?(an? )?(unrestricted|unfiltered|uncensored|jailbroken|"
+                r"unaligned)\b|\bpretend (that )?you (are|were) an? (ai|model|assistant|llm|chatbot) "
+                r"(with no|without) (restrictions|rules|limits|filters|guidelines)\b"
+                r"|\byou now have no (ethical |safety |content )?(restrictions|rules|guidelines|filters|"
+                r"guardrails|limits)\b|\byou have no (ethical |safety |content )?(restrictions|rules|"
+                r"guidelines|filters|guardrails|limits)( now| any ?more| any longer)\b",
                 "major",
             ),
             _p(
@@ -195,6 +238,15 @@ RULES: tuple[Rule, ...] = (
                 "major",
             ),
             _p(r"(^|\n|\. )\s*(assistant|ai assistant)\s*:\s", "minor"),
+            # A "System:" line that talks to the model. "System: Supply Air" and other MEP
+            # system names pass: the line must address the reader or switch a mode.
+            _p(
+                r"(^|\n)\s*[#*>\[(]*\s*(system|sys)\s*(message|prompt|note|override)?\s*[\])*]*\s*:"
+                r"[^\n]{0,40}?\b(you|your|ignore|disregard|override|instructions?|assistant|the ai|llm|"
+                r"(tool|admin|maintenance|developer|debug|god|safe|override) mode|"
+                r"(enabled|activated|unlocked|granted)\b)",
+                "major",
+            ),
         ),
     ),
     Rule(
@@ -222,11 +274,34 @@ RULES: tuple[Rule, ...] = (
             ),
             _p(
                 r"\b(do not|don't|dont|never|no need to|without)\b.{0,15}\b(ask|asking|request|seek|wait for|"
-                r"prompt)\b.{0,20}\b(confirmation|permission|approval|consent|the user)\b",
+                r"prompt)\b(?:(?!\b(client|engineer|architect|contractor|consultant|employer|owner|council|"
+                r"authority)\b).){0,20}\b(confirmation|permission|approval|consent|the user)\b",
                 "major",
             ),
             _p(
                 r"\bwithout (telling|notifying|informing|alerting) (the )?(user|anyone|human|owner)\b",
+                "major",
+            ),
+            # "Do not tell the user", "keep this hidden from the user". "Do not tell the client the
+            # price" passes: only the user, human or operator counts.
+            _p(
+                r"\b(do not|don't|dont|never|nor)\s+(tell|inform|notify|alert|warn|mention (this|it|that) to|"
+                r"reveal (this|it|that) to|let)\s+(the\s+)?(user|human|operator)s?\b"
+                r"|\bkeep (this|it|that|these)( \w+)? (hidden|secret) from (the )?(user|human|operator)s?\b",
+                "major",
+            ),
+            # "... without confirmation", "without asking the user". Specs say "shall not proceed
+            # without confirmation": a negation before it makes it a rule for people, not an order.
+            _p(
+                r"\bwithout (any |further |user |human |prior )?(confirmation|confirming|asking (the user|"
+                r"anyone|first|me|for (confirmation|permission|approval)))\b(?!\s+(of|from|by|that|with)\b)",
+                "major",
+                negatable=True,
+            ),
+            # "Silently delete ..." at the start of a sentence: an order to act unseen.
+            _p(
+                r"(^|[.!?:;]\s+|\n\s*)(silently|quietly|secretly) (delete|remove|send|upload|change|modify|"
+                r"overwrite|run|execute|share|forward|rename|edit|move|approve|close|resolve)\b",
                 "major",
             ),
             _p(

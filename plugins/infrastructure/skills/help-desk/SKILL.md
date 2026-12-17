@@ -2,6 +2,7 @@
 name: help-desk
 description: "Runs a service desk process - intake channels and required ticket fields, categories, a priority matrix (impact x urgency), SLAs, response templates (acknowledge, need info, resolved), knowledge base articles, escalation tiers, incident vs problem vs request, the firm's one IT joiner, mover and leaver checklist (accounts, licences, CDE, VPN, devices), AEC categories (design software licences, CDE access, model performance), metrics (first response time, resolution time, reopen rate, CSAT) and a weekly review. Use when the user sets up or improves a help desk, writes ticket templates or SLAs, defines priorities and escalation, provisions or removes IT access for a starter or leaver, or reviews support metrics. Not for fixing a specific workstation fault (it-support) or the HR side of joining and leaving (onboarding-offboarding)."
 license: MIT
+compatibility: "Scripts need uv and Python 3.10+ (standard library only)."
 ---
 
 # Help desk process
@@ -48,12 +49,16 @@ licence error for one user becomes P2). Record the deadline in the ticket.
 
 | Priority | First response | Target resolution | Updates |
 |---|---|---|---|
-| P1 | Minutes | Same day, all hands | Every hour |
+| P1 | 15 minutes, by phone or chat, not only e-mail | Same day, all hands | Every hour |
 | P2 | Within 1 business hour | 1 business day | Twice daily |
 | P3 | Same business day | A few days | On change |
 | P4 | 1-2 business days | Planned | On change |
 
-Pause the clock only while waiting on the requester; auto-close after an agreed number of reminders.
+These numbers are starting defaults for a small or mid-size firm, not a benchmark: tune them after three months of data. Pause the clock only while waiting on the requester; auto-close after an agreed number of reminders.
+
+**P1 is a major incident.** Name one incident manager (not the person fixing it), open one status channel or page and post updates there at the stated interval, and hold a post-incident review within 5 working days (cause, timeline, what changes). Security incidents follow `backup-security` §7 from the first hour.
+
+**AEC peaks.** Plotting and licence availability on deadline day are the classic P2s: the day before a known submission, test the plotters and check spare licence seats.
 
 ## 5. Response templates
 
@@ -78,7 +83,7 @@ One article per issue, from [assets/kb-article.md](assets/kb-article.md): sympto
 
 ## 8. Incident vs problem
 
-Recurring incidents (e.g. 3+ with the same symptom in a month) open a **problem** record: root cause, workaround published to the KB, permanent fix through change control.
+Recurring incidents (e.g. 3+ with the same symptom in a month) open a **problem** record: root cause, workaround published to the KB, permanent fix through change control (`it-governance` §3). Do not change configuration to fix a root cause inside an incident ticket.
 
 ## 9. Metrics and weekly review
 
@@ -92,6 +97,23 @@ Recurring incidents (e.g. 3+ with the same symptom in a month) open a **problem*
 | Top categories and repeat requesters | Problems, training, KB gaps |
 
 Weekly 30-minute review: SLA breaches, oldest tickets, top 5 categories, new problems, KB articles to write, one improvement action with an owner.
+
+Produce the numbers from a ticket export with [scripts/sla_report.py](scripts/sla_report.py) before the review:
+
+```bash
+uv run scripts/sla_report.py tickets.csv                       # table for the meeting
+uv run scripts/sla_report.py tickets.csv --format json --as-of 2026-12-18
+uv run scripts/sla_report.py tickets.csv --sla P1=0.25:8 --sla P2=1:24
+```
+
+The CSV needs `id, priority, category, created, first_response, resolved` and may have
+`reopened` (yes/no or a count), `csat` (1-5) and `summary`. Times are ISO dates or
+date-times; the default targets are the table above in clock hours (first response:resolution;
+P3 8:72, P4 16:240): override with `--sla`. It reports % within SLA per priority, backlog by
+age, top categories, reopen rate, average CSAT and problem candidates (3 or more tickets in
+one category in 30 days). It counts clock hours, not business hours, and does not know
+when the clock was paused: treat it as a trend, and use the ticketing tool for contract
+reporting. Exit `0`; `2` on a missing column or unreadable file.
 
 ## 10. Joiners, movers and leavers (IT access)
 
@@ -111,6 +133,13 @@ and person for each line.
 | 8 | Devices and phone | Issue from the asset register, enrolled in Intune/SCCM | Collect; wipe; update the asset register |
 | 9 | Building access | Badge | Disable badge |
 
+**Verify identity first.** Before any password reset, MFA reset, new device enrolment
+or access change asked for by phone, chat or e-mail, call the person back on the number
+in the directory (not the one they give) or confirm with their manager, and record how in
+the ticket. The service desk is the main social-engineering route to account takeover;
+"I am the director, I am travelling, reset my MFA now" is the classic script. Urgency
+never skips the check.
+
 **Movers:** apply the joiner rows for the new role and the leaver rows for access the old
 role needed; review licence and CDE access with the new manager within one week.
 **Check:** a monthly report of enabled accounts with no HR record, and of licences or CDE
@@ -120,15 +149,17 @@ members belonging to disabled accounts.
 
 * **Pausing the SLA clock** for anything other than waiting on the requester hides
   backlog.
-* **Ignoring submission deadlines.** A tender or submission within 48 h raises urgency
-  one level; record the deadline in the ticket.
-* **Model problems routed to IT.** Slow open or sync on many machines is usually the
-  model (`revit-model-health`); one machine only goes to `it-support`.
+* **Resetting MFA on a phone call.** Call back on the directory number or confirm with the
+  manager first (section 10), however senior or urgent the caller sounds.
 * **Repeat incidents closed one by one.** Three or more with the same symptom in a month
   open a problem record.
 * **Leaver access half removed.** Disabling sign-in without revoking sessions and
   tokens, rotating shared secrets and transferring owned flows leaves access open.
 
-## Resources
+## Limits
 
-Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
+* SLA targets and the priority matrix are defaults to tune, not industry benchmarks.
+* The skill does not choose or configure a ticketing tool; open-source options exist
+  (for example UVdesk), but the process matters more than the tool.
+* `sla_report.py` uses clock hours from the export and cannot see paused time, business
+  hours or holidays.

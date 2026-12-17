@@ -9,7 +9,8 @@
     "The cost went up 8% between model revisions, show which items moved",
     "cost_from_qto reports unit-mismatch on formwork, why?",
     "Compare the cost of two structural options from the model",
-    "Use the national unit-rate norm codes as rate keys in the estimate"
+    "Use the national unit-rate norm codes as rate keys in the estimate",
+    "Escalate last year's unit rates to the estimate base date and flag stale rates"
   ],
   "should_not_trigger": [
     {

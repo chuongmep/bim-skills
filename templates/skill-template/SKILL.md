@@ -30,6 +30,10 @@ One or two sentences: the job this skill does and the result the user gets.
 
 * The mistakes people (and agents) actually make, and how to avoid them.
 
+## Limits
+
+* What the skill and its scripts cannot do or check, and what needs a human or another tool.
+
 ## References
 
 * [references/details.md](references/details.md): long tables and background, loaded only when needed.

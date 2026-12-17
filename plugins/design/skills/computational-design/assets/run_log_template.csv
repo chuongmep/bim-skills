@@ -1,0 +1,3 @@
+run_id,seed,timestamp,p_storeys,p_rotation_deg,p_courtyard_m,m_daylit_area_m2,m_facade_area_m2,m_gfa_m2,feasible,violations,geometry_ref
+R0001,42,2026-12-17T09:00:00Z,10,15,18,5210.4,8120.0,18450.0,true,,speckle://project/model/version-0001
+R0002,42,2026-12-17T09:01:10Z,14,30,12,4980.1,9010.5,19980.0,false,height>45m,speckle://project/model/version-0002

@@ -1,0 +1,29 @@
+{
+  "skill_name": "pyrevit",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write a pyRevit pushbutton script that sets the Comments of the selected walls to a value the user types, and reports failures.",
+      "expected_output": "A script.py using revit.Transaction, forms.ask_for_string, the built-in ALL_MODEL_INSTANCE_COMMENTS parameter, checks for None/read-only/Set result, and linkify for failures.",
+      "files": [],
+      "assertions": [
+        "Uses one revit.Transaction for the whole edit",
+        "Reads the parameter with BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS, not LookupParameter",
+        "Checks p is None, p.IsReadOnly and the bool returned by p.Set",
+        "Exits cleanly when the user cancels the input (None)",
+        "Lists failed elements with output.linkify"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "My new button does not show on the panel after I added it to the extension. pyRevit 7.1.",
+      "expected_output": "Checks the parent's bundle.yaml layout list, reload, script.py and icon presence; suggests pyrevit_ext_lint.py.",
+      "files": [],
+      "assertions": [
+        "Mentions the layout list in the parent bundle.yaml",
+        "Says pyRevit must be reloaded after adding buttons",
+        "Suggests running scripts/pyrevit_ext_lint.py on the extension"
+      ]
+    }
+  ]
+}

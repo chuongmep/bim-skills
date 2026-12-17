@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = []
+# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
 # ///
 """Triage clash results: group them, set severity and assign a responsible discipline.
 
@@ -21,7 +21,16 @@ Rules (all overridable with ``--rules rules.json``):
   (``PRJ-STR-01.ifc`` -> STR), because load-bearing walls and slabs belong to structure.
 * **Severity** of hard clashes from penetration depth: >= 0.10 m critical, >= 0.025 m major,
   otherwise minor. Clearance clashes are minor, duplicates major. Any clash with an element
-  of a ``critical_classes`` class (empty by default) is critical.
+  of a ``critical_classes`` class (empty by default) is critical. A hard clash between a
+  ``structural_review_classes`` element (beams and columns by default) and another
+  discipline is at least major and labelled ``STR-review`` (``data.structural_review``):
+  an opening in a primary member is a structural decision whatever its depth.
+  ``test_severity`` (test name or glob -> severity) overrides all of this per test.
+* **People and disciplines**: ``data.discipline`` is the responsible discipline;
+  ``assigned_to`` keeps a person given by the source (Navisworks Assigned To) and falls back
+  to the discipline only when there is none. The summary groups by ``data.discipline``.
+* **Location** (``--locate model.ifc ...``): the storey of the clashing elements, read from
+  the IFC models by GlobalId, goes to ``data.area`` (the tracker's ``area`` column).
 * **Grouping**: ``element`` puts each clash under the element it shares with the most
   other clashes (one beam hit by 12 ducts = one issue); ``cell`` buckets clashes in a
   spatial grid (``--cell`` m in plan, ``--cell-z`` m in height); ``none`` keeps one issue
@@ -41,6 +50,7 @@ Examples::
     uv run scripts/triage_clashes.py clashes.json --output triaged.json
     uv run scripts/triage_clashes.py clashes.json --group-by cell --cell 6 --format table
     uv run scripts/triage_clashes.py clashes.json --group-by none --output annotated.json
+    uv run scripts/triage_clashes.py clashes.json --locate STR.ifc MEP.ifc --output triaged.json
 
 Exit codes: 0 nothing to triage, 1 issues written, 2 usage or input error.
 """
@@ -49,6 +59,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fnmatch
 import hashlib
 import json
 import math
@@ -175,6 +186,11 @@ DEFAULT_RULES: dict[str, Any] = {
     "model_first_classes": ["IfcWall", "IfcSlab"],
     # Any clash that involves one of these classes is critical (e.g. ["IfcColumn", "IfcBeam"]).
     "critical_classes": [],
+    # A hard clash between one of these and another discipline is at least major and goes to
+    # structural review: an opening in a primary member is a structural decision.
+    "structural_review_classes": ["IfcBeam", "IfcColumn"],
+    # Severity per clash test (name or glob), applied last: {"13 HVAC x ELE*": "major"}.
+    "test_severity": {},
     "severity": {"critical": 0.10, "major": 0.025},
 }
 
@@ -207,13 +223,29 @@ def load_rules(path: Path | None) -> dict[str, Any]:
 
 
 def validate_rules(rules: dict[str, Any]) -> None:
-    for key in ("ranks", "disciplines", "name_overrides", "severity", "generic_mep_keywords"):
+    for key in (
+        "ranks",
+        "disciplines",
+        "name_overrides",
+        "severity",
+        "generic_mep_keywords",
+        "test_severity",
+    ):
         if not isinstance(rules.get(key), dict):
             raise RulesError(f"'{key}' must be an object")
+    for pattern, value in rules["test_severity"].items():
+        if value not in SEVERITY_ORDER:
+            raise RulesError(f"'test_severity.{pattern}' must be one of {', '.join(SEVERITY_ORDER)}")
     for key in ("critical", "major"):
         if not isinstance(rules["severity"].get(key), (int, float)):
             raise RulesError(f"'severity.{key}' must be a number (metres)")
-    for key in ("name_override_classes", "model_first_classes", "critical_classes", "generic_mep_classes"):
+    for key in (
+        "name_override_classes",
+        "model_first_classes",
+        "critical_classes",
+        "generic_mep_classes",
+        "structural_review_classes",
+    ):
         if not isinstance(rules.get(key), list):
             raise RulesError(f"'{key}' must be a list of IFC class names")
     for key in ("disciplines", "name_overrides", "generic_mep_keywords"):
@@ -260,6 +292,27 @@ def discipline(element: dict[str, Any], rules: dict[str, Any]) -> str:
 def responsible(discs: list[str], rules: dict[str, Any]) -> str:
     ranks = rules["ranks"]
     return min(discs, key=lambda d: (ranks.get(d, 0), d)) if discs else "OTHER"
+
+
+def test_severity(issue: dict[str, Any], rules: dict[str, Any]) -> str | None:
+    """Severity set for the issue's clash test in ``test_severity`` (exact name or glob)."""
+    test = str((issue.get("data") or {}).get("test") or "")
+    for pattern, value in rules.get("test_severity", {}).items():
+        if test == pattern or fnmatch.fnmatchcase(test, pattern):
+            return value
+    return None
+
+
+def structural_review(issue: dict[str, Any], discs: list[str], rules: dict[str, Any]) -> bool:
+    """A hard clash between a primary structural member and another discipline."""
+    data = issue.get("data") or {}
+    mode = str(data.get("mode") or "intersection").lower()
+    if mode.startswith(("clearance", "dup")):
+        return False
+    review = tuple(rules.get("structural_review_classes") or ())
+    classes = [str(e.get("ifc_class") or "") for e in issue.get("elements", [])]
+    hit = [c.startswith(review) for c in classes] if review else []
+    return any(hit) and len(set(discs)) > 1
 
 
 def severity_for(issue: dict[str, Any], rules: dict[str, Any]) -> str:
@@ -312,11 +365,18 @@ def annotate(issues: list[dict[str, Any]], rules: dict[str, Any]) -> None:
         issue["data"]["disciplines"] = discs
         owner = responsible(discs, rules)
         issue["data"]["responsible"] = owner
+        issue["data"]["discipline"] = owner
         issue["data"]["internal"] = len(set(discs)) == 1
-        issue["severity"] = severity_for(issue, rules)
+        severity = severity_for(issue, rules)
+        review = structural_review(issue, discs, rules)
+        issue["data"]["structural_review"] = review
+        if review and SEVERITY_ORDER[severity] < SEVERITY_ORDER["major"]:
+            severity = "major"
+        issue["severity"] = test_severity(issue, rules) or severity
         issue["assigned_to"] = issue.get("assigned_to") or owner
         pair = "-".join(sorted(set(discs))) or "OTHER"
-        issue["labels"] = sorted(set(issue.get("labels") or []) | set(discs) | {pair})
+        extra = {"STR-review"} if review else set()
+        issue["labels"] = sorted(set(issue.get("labels") or []) | set(discs) | {pair} | extra)
 
 
 def group_by_element(issues: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
@@ -406,6 +466,9 @@ def collapse(name: str, members: list[dict[str, Any]], n: int, by: str) -> dict[
             "group": name,
             "grouped_by": by,
             "responsible": owner,
+            "discipline": owner,
+            "structural_review": any(m["data"].get("structural_review") for m in members),
+            "area": next((m["data"]["area"] for m in members if m["data"].get("area")), None),
             "members": [m["id"] for m in members],
             "member_keys": keys,
             # penetration depth only: clearance gaps measure something else
@@ -423,17 +486,58 @@ def collapse(name: str, members: list[dict[str, Any]], n: int, by: str) -> dict[
     }
 
 
+def locate(issues: list[dict[str, Any]], paths: list[Path]) -> int:
+    """Write the storey of each issue's elements to ``data.area``; return issues located."""
+    import ifcopenshell
+    import ifcopenshell.util.element as uel
+
+    storeys: dict[str, str] = {}
+    for path in paths:
+        model = ifcopenshell.open(str(path))
+        for el in model.by_type("IfcElement"):
+            current, seen = el, set()
+            while current is not None and current.id() not in seen:
+                seen.add(current.id())
+                container = uel.get_container(current)
+                if container is not None:
+                    storeys[el.GlobalId] = str(container.Name or container.GlobalId)
+                    break
+                current = uel.get_aggregate(current)
+    located = 0
+    for issue in issues:
+        names = sorted({storeys[e["guid"]] for e in issue.get("elements", []) if e.get("guid") in storeys})
+        if names:
+            issue.setdefault("data", {})["area"] = " / ".join(names)
+            located += 1
+    return located
+
+
 def is_clash(issue: dict[str, Any]) -> bool:
     mode = str((issue.get("data") or {}).get("mode") or "")
     return issue.get("category", "clash") == "clash" or mode.startswith("dup")
 
 
-def triage(doc: dict[str, Any], rules: dict[str, Any], by: str, cell: float, cell_z: float) -> dict[str, Any]:
+def triage(
+    doc: dict[str, Any],
+    rules: dict[str, Any],
+    by: str,
+    cell: float,
+    cell_z: float,
+    models: list[Path] | None = None,
+) -> dict[str, Any]:
     issues = [i for i in doc.get("issues", []) if is_clash(i)]
     dropped = len(doc.get("issues", [])) - len(issues)
     if dropped:
         print(f"warning: {dropped} non-clash issue(s) left out (category is not 'clash')", file=sys.stderr)
     annotate(issues, rules)
+    if models:
+        located = locate(issues, models)
+        if located < len(issues):
+            print(
+                f"warning: {len(issues) - located} of {len(issues)} issue(s) have no element in the "
+                "--locate models (GlobalIds differ?)",
+                file=sys.stderr,
+            )
     for issue in issues:
         issue["data"]["key"] = member_key(issue)
     if by == "none":
@@ -457,8 +561,15 @@ def triage(doc: dict[str, Any], rules: dict[str, Any], by: str, cell: float, cel
         .isoformat()
         .replace("+00:00", "Z"),
         "models": doc.get("models", []),
+        # tests that ran (from clash-detection): update_tracker.py closes rows of these only
+        **({"coverage": doc["coverage"]} if doc.get("coverage") else {}),
         "issues": out,
     }
+
+
+def owner_of(issue: dict[str, Any]) -> str:
+    data = issue.get("data") or {}
+    return str(data.get("discipline") or data.get("responsible") or issue.get("assigned_to") or "OTHER")
 
 
 def summary_table(result: dict[str, Any]) -> str:
@@ -467,9 +578,9 @@ def summary_table(result: dict[str, Any]) -> str:
         return "Nothing to triage."
     by_owner: dict[str, Counter] = defaultdict(Counter)
     for i in issues:
-        by_owner[i.get("assigned_to") or "OTHER"][i["severity"]] += 1
+        by_owner[owner_of(i)][i["severity"]] += 1
     sev = ["critical", "major", "minor", "info"]
-    head = ["responsible", *sev, "total"]
+    head = ["discipline", *sev, "total"]
     rows = [
         [owner, *(str(c[s]) for s in sev), str(sum(c.values()))]
         for owner, c in sorted(by_owner.items(), key=lambda kv: -sum(kv[1].values()))
@@ -477,10 +588,7 @@ def summary_table(result: dict[str, Any]) -> str:
     widths = [max(len(x) for x in col) for col in zip(head, *rows, strict=False)]
     fmt = lambda cells: "  ".join(c.ljust(w) for c, w in zip(cells, widths, strict=False))  # noqa: E731
     lines = [fmt(head), fmt(["-" * w for w in widths]), *map(fmt, rows), ""]
-    lines += [
-        f"{i['id']}  {i['severity']:<8}  {i.get('assigned_to') or '':<6}  {i.get('title', '')}"
-        for i in issues
-    ]
+    lines += [f"{i['id']}  {i['severity']:<8}  {owner_of(i):<6}  {i.get('title', '')}" for i in issues]
     return "\n".join(lines)
 
 
@@ -491,6 +599,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cell", type=float, default=5.0, help="plan grid cell size in m (group-by cell)")
     p.add_argument("--cell-z", type=float, default=3.0, help="vertical cell size in m (group-by cell)")
     p.add_argument("--rules", type=Path, help="JSON overriding ranks, disciplines, name_overrides, severity")
+    p.add_argument(
+        "--locate",
+        type=Path,
+        nargs="+",
+        metavar="MODEL",
+        help="IFC models of the clash run: write the elements' storey to data.area",
+    )
     p.add_argument("--format", choices=("issues", "table"), default="issues")
     p.add_argument("--output", type=Path, help="write to this file instead of stdout")
     args = p.parse_args(argv)
@@ -509,8 +624,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.cell <= 0 or args.cell_z <= 0:
         print("error: --cell and --cell-z must be positive", file=sys.stderr)
         return 2
+    missing = [str(p) for p in args.locate or [] if not p.is_file()]
+    if missing:
+        print(f"error: --locate model not found: {', '.join(missing)}", file=sys.stderr)
+        return 2
 
-    result = triage(doc, rules, args.group_by, args.cell, args.cell_z)
+    try:
+        result = triage(doc, rules, args.group_by, args.cell, args.cell_z, args.locate)
+    except Exception as exc:  # unreadable --locate model
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     text = summary_table(result) if args.format == "table" else json.dumps(result, indent=2)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

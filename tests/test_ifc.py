@@ -112,7 +112,7 @@ def test_bulk_edit_attribute_delete_and_in_place(sample_ifc_copy: Path) -> None:
     assert bulk_edit.main([str(sample_ifc_copy), "IfcFurniture", "--delete", "--in-place"]) == 0
     model = ifcopenshell.open(str(sample_ifc_copy))
     assert sorted(w.Name for w in model.by_type("IfcWall"))[-1] == "WAL-EXT-200-04"
-    assert model.by_type("IfcFurniture") == []
+    assert len(model.by_type("IfcFurniture")) == 0  # 0.9 returns a tuple
 
 
 def test_bulk_edit_guards(sample_ifc_copy: Path) -> None:
@@ -435,7 +435,8 @@ def test_bulk_edit_keeps_leading_zeros(sample_ifc_copy: Path, tmp_path: Path) ->
         str(out),
     ]
     assert bulk_edit.main(args) == 0
-    wall = ifcopenshell.open(str(out)).by_type("IfcWall")[0]
+    model = ifcopenshell.open(str(out))  # keep the file alive: 0.9 entities do not
+    wall = model.by_type("IfcWall")[0]
     psets = ifcopenshell.util.element.get_psets(wall)
     assert psets["Pset_WallCommon"]["Reference"] == "007"
     assert psets["ACME_Common"]["Code"] == "0042"
@@ -538,3 +539,144 @@ def test_bcf_comments_round_trip_and_new_folders(tmp_path: Path) -> None:
 
         assert markup(a).count(b"<Comment Guid=") == 1 and markup(b).count(b"<Comment Guid=") == 1
         assert guid(markup(a)) == guid(markup(b))
+
+
+# --------------------------------------------------------------------------- review v0.9.1 fixes
+def test_data_scripts_avoid_wrapped_data() -> None:
+    """``entity_instance.wrapped_data`` is gone in IfcOpenShell 0.9; ``element.file`` works in both."""
+    scripts = sorted((ROOT / SKILLS).glob("*/scripts/*.py"))
+    offenders = [p.name for p in scripts if "wrapped_data" in p.read_text(encoding="utf-8")]
+    assert offenders == []
+
+
+def test_summary_reports_storey_elevation_in_metres(sample_ifc_mm: Path, tmp_path: Path, capsys) -> None:
+    model = ifcopenshell.open(str(sample_ifc_mm))
+    level = model.by_type("IfcBuildingStorey")[0]
+    level.Elevation = 3000.0  # file unit is mm
+    path = tmp_path / "mm-elev.ifc"
+    model.write(str(path))
+    assert summary.main([str(path), "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+
+    def storeys(nodes):
+        for node in nodes:
+            if node["class"] == "IfcBuildingStorey":
+                yield node
+            yield from storeys(node.get("children", []))
+
+    (storey,) = [s for s in storeys(data["spatial_structure"]) if s["name"] == level.Name]
+    assert storey["elevation_m"] == pytest.approx(3.0)
+    assert "elevation" not in storey
+    assert summary.main([str(path)]) == 0
+    assert "@ 3 m" in capsys.readouterr().out
+
+
+def write_spec(tmp_path: Path, *facets: dict, applicability=None, version="IFC4") -> Path:
+    spec = {
+        "title": "lint test",
+        "specifications": [
+            {
+                "name": "S1",
+                "ifc_version": [version],
+                "applicability": applicability or [{"entity": "IfcWall"}],
+                "requirements": list(facets),
+            }
+        ],
+    }
+    path = tmp_path / "spec.json"
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    return path
+
+
+def test_ids_lint_catches_semantic_errors(tmp_path: Path, capsys) -> None:
+    spec = write_spec(
+        tmp_path,
+        {"property": "Pset_WallCommon.FireRatin", "datatype": "IfcLabel"},
+        {"property": "Pset_WallCommon.IsExternal", "datatype": "IfcLabel"},
+        {"property": "Pset_WallCommon.LoadBearing"},
+        {"property": "Pset_MadeUp.Thing", "datatype": "IfcLabel"},
+        applicability=[{"entity": "IfcWal"}],
+    )
+    assert ids_build.main([str(spec), "--lint", "--format", "json"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["schema"] == "bim-skills/issues@1"
+    rules = {i["data"]["rule"] for i in report["issues"]}
+    assert {
+        "unknown-entity",
+        "unknown-property",
+        "datatype-mismatch",
+        "missing-datatype",
+        "reserved-pset",
+    } <= rules
+    fire = next(i for i in report["issues"] if i["data"]["rule"] == "unknown-property")
+    assert "FireRating" in fire["description"]  # did-you-mean suggestion
+    assert all(i["data"]["key"] for i in report["issues"])
+    # building refuses to write a file that lint rejects
+    out = tmp_path / "bad.ids"
+    assert ids_build.main([str(spec), "-o", str(out)]) == 1
+    assert not out.exists()
+
+
+def test_ids_lint_passes_the_shipped_example(tmp_path: Path, capsys) -> None:
+    spec = ROOT / SKILLS / "ids-authoring/assets/ids-spec.json"
+    assert ids_build.main([str(spec), "--lint"]) == 0
+    out = tmp_path / "ok.ids"
+    assert ids_build.main([str(spec), "-o", str(out)]) == 0
+    assert ids_build.main([str(out), "--lint"]) == 0  # an .ids file is linted too
+
+
+def test_ids_bad_ifc_version_is_one_line(tmp_path: Path, capsys) -> None:
+    spec = write_spec(tmp_path, {"attribute": "Name"}, version="IFC4X3")
+    assert ids_build.main([str(spec), "-o", str(tmp_path / "x.ids")]) == 2
+    err = capsys.readouterr().err.strip()
+    assert err.count("\n") == 0 and "IFC4X3_ADD2" in err
+
+
+def test_bulk_edit_unknown_class_and_no_match(sample_ifc_copy: Path, tmp_path: Path, capsys) -> None:
+    out = tmp_path / "x.ifc"
+    assert bulk_edit.main([str(sample_ifc_copy), "IfcWal", "--delete", "-o", str(out)]) == 2
+    assert "unknown IFC class" in capsys.readouterr().err
+    assert bulk_edit.main([str(sample_ifc_copy), "IfcDoor", "--delete", "-o", str(out)]) == 0
+    assert "warning: no element matches" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_bcf_unknown_status_and_severity_warn(tmp_path: Path, capsys) -> None:
+    issue = {**ISSUES["issues"][1], "status": "weird", "severity": "blocker", "category": "oops"}
+    path, bcf = tmp_path / "i.json", tmp_path / "w.bcf"
+    path.write_text(json.dumps({**ISSUES, "issues": [issue]}), encoding="utf-8")
+    assert bcf_tool.main(["from-issues", str(path), "-o", str(bcf)]) == 0
+    err = capsys.readouterr().err
+    assert "status 'weird'" in err and "severity 'blocker'" in err and "category 'oops'" in err
+
+
+def test_bcf_validate(tmp_path: Path, capsys) -> None:
+    path, bcf = tmp_path / "i.json", tmp_path / "ok.bcf"
+    path.write_text(json.dumps(ISSUES), encoding="utf-8")
+    assert bcf_tool.main(["from-issues", str(path), "-o", str(bcf)]) == 0
+    assert bcf_tool.main(["validate", str(bcf)]) == 0
+    ext = tmp_path / "extensions.xsd"
+    ext.write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+        '<xs:simpleType name="TopicType"><xs:restriction base="xs:string">'
+        '<xs:enumeration value="Issue"/></xs:restriction></xs:simpleType>'
+        '<xs:simpleType name="TopicStatus"><xs:restriction base="xs:string">'
+        '<xs:enumeration value="Open"/></xs:restriction></xs:simpleType>'
+        "</xs:schema>",
+        encoding="utf-8",
+    )
+    capsys.readouterr()
+    assert bcf_tool.main(["validate", str(bcf), "--extensions", str(ext)]) == 1
+    out = capsys.readouterr().out
+    assert "TopicType 'Clash'" in out and "TopicStatus 'In Progress'" in out
+    broken = tmp_path / "broken.bcf"
+    with zipfile.ZipFile(bcf) as src, zipfile.ZipFile(broken, "w") as dst:
+        for name in src.namelist():
+            data = src.read(name)
+            if name.endswith("markup.bcf"):
+                data = data.replace(b"<CreationAuthor>", b"<X>").replace(b"</CreationAuthor>", b"</X>")
+            if name != "bcf.version":
+                dst.writestr(name, data)
+    assert bcf_tool.main(["validate", str(broken)]) == 1
+    out = capsys.readouterr().out
+    assert "bcf.version" in out and "CreationAuthor" in out

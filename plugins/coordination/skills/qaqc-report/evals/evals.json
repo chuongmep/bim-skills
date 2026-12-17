@@ -1,0 +1,26 @@
+{
+  "skill_name": "qaqc-report",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Merge my health, IDS and clash issues into one QA report with a score.",
+      "expected_output": "Runs build_report.py with the issues files; default pattern score mode; reports score, grade and the patterns table.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/build_report.py",
+        "Uses or explains the pattern score mode",
+        "Groups findings by pattern rather than per element"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Why does our big model always score 0?",
+      "expected_output": "Explains per-issue scoring saturates on large models; recommends --score-mode pattern or density with --elements.",
+      "files": [],
+      "assertions": [
+        "Recommends pattern or density score mode",
+        "Mentions --elements for density"
+      ]
+    }
+  ]
+}

@@ -1,16 +1,26 @@
 ---
 name: cobie-handover
-description: "Prepares COBie (Construction Operations Building information exchange) asset data for handover to facilities management - extracting COBie 2.4 Contact, Facility, Floor, Space, Zone, Type, Component, System and Attribute worksheets from IFC into Excel or CSV, finding missing values, duplicate names and unreadable durations, and mapping IFC property sets to COBie fields. Use when the user mentions COBie, FM handover in COBie format, O&M data, or AIM (asset information model) population as COBie. Not for an asset register in the client's own format or the definition of which assets are maintainable (see fm-asset-data), nor for a space inventory with area checks (see space-management)."
+description: "Prepares and checks COBie (Construction Operations Building information exchange) asset data for handover to facilities management - extracting COBie 2.4 Contact, Facility, Floor, Space, Zone, Type, Component, System and Attribute worksheets from IFC into Excel or CSV with a Gaps list, checking an existing COBie workbook from any tool (Revit COBie extension, Archicad, a contractor) for broken cross-references, duplicate names and attribute keys, dates and placeholders, mapping IFC property sets to COBie fields, and the difference between COBie 2.4 and COBie V3 (NBIMS-US V4). Use when the user mentions COBie, a COBie spreadsheet or checker, FM handover in COBie format, O&M data, or AIM (asset information model) population as COBie. Not for an asset register in the client's own format or the definition of which assets are maintainable (see fm-asset-data), nor for a space inventory with area checks (see space-management)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # COBie handover
 
-COBie is a spreadsheet-shaped subset of the model that FM systems import. In ISO 19650
-terms it is part of the **asset information model (AIM)** delivered against the AIR.
-Most failed handovers have the same cause: the geometry is fine but the manufacturer,
-serial number and space data were never captured.
+COBie is the AIM subset an FM system imports. Handovers fail on data, not geometry:
+manufacturer, serial number and space links captured too late.
+
+## Which COBie (last verified: 2026-12-17)
+
+* **COBie 2.4** (NBIMS-US V3, 2015) is what most CMMS importers and checkers still read,
+  and what `cobie_extract.py` writes.
+* **COBie V3** is a module of NBIMS-US V4 (published 2023, per NIBS). It renames Floor to
+  Level and Contact to Company, drops personal-data fields, adds tables (SpaceType,
+  Event, Package, Risk) and a PartOf field, and approves JSON and IFC beside the
+  spreadsheet. Source: [nibs.org/cobie](https://www.nibs.org/cobie).
+* UK projects may still name **BS 1192-4:2014** in the AIR. It is withdrawn and superseded
+  by BS EN ISO 19650-4:2022 (NBS catalogue). Follow the AIR, and ask which version the
+  appointing party's checker reads before the first exchange.
 
 ## Extract and review
 
@@ -21,25 +31,43 @@ uv run scripts/cobie_extract.py model.ifc -o cobie.xlsx --component-classes IfcF
 ```
 
 The workbook has the COBie 2.4 sheets Contact, Facility, Floor, Space, Zone, Type,
-Component, System and Attribute (columns in NBIMS-US V3 order; Attribute lists the
-single-value properties of floors, spaces, types and components) plus a `Gaps` sheet:
-empty required values (including space areas and AssetType), duplicate names per sheet,
-guarantors that are not e-mails and durations that could not be read. **Not produced:**
-Document, Spare, Resource, Job, Impact, Assembly, Connection, Coordinate and Issue; most
-clients require at least Document, so add it in the FM platform or by hand. Areas and
-heights come from any quantity set (Qto_* first, then IFC2X3 `BaseQuantities`). AssetType
-is never defaulted: furniture types are Movable, other types without
-`COBie_Asset.AssetType` are listed as gaps. Exit code 1 means there are gaps, 2 that the IFC could not be read.
-It is a **review tool, not a certified export**: final COBie must pass the client's
-checker (for example the COBie QC reporter or the platform the client uses). Fill the
-Contact sheet (company, phone) and the Type columns from `Shape` onwards by hand or in the
-FM platform; IFC rarely carries them.
+Component, System and Attribute (columns in NBIMS-US V3 order) plus a `Gaps` sheet:
+empty required values (space areas, AssetType...), duplicate names per sheet, guarantors
+that are not e-mails, unreadable durations, broken references between sheets
+(Space.FloorName, Component.Space), duplicate Attribute keys and extra buildings. Exit code
+1 means gaps, 2 an unreadable IFC.
 
-Which elements become components: the maintainable assets defined in `fm-asset-data`
-(§3 there), plus `IfcDoor`, `IfcWindow` and `IfcFurnishingElement`. Pipe, duct and cable
-segments, fittings and ports (`IfcFlowSegment`, `IfcFlowFitting`, `IfcDistributionPort`)
-are never components, even if you pass a parent class. Ask the client's AIR for the exact
-list and pass it with `--component-classes`.
+* **Attribute** rows are unique on Name + SheetName + RowName. Type properties go on the
+  Type row only; a Component row carries only what is set on the occurrence. (Repeating a
+  type property on every component makes the CMMS create one attribute per asset.)
+* **One workbook is one Facility.** With several `IfcBuilding` the first is written and the
+  others are listed in Gaps: split the model and write one file per building.
+* AssetType is never defaulted: furniture types are Movable, other types without
+  `COBie_Asset.AssetType` are gaps.
+
+Components are the maintainable assets defined in `fm-asset-data` plus `IfcDoor`,
+`IfcWindow` and `IfcFurnishingElement`. Segments, fittings and ports are never
+components. Take the exact list from the client's AIR and pass it with
+`--component-classes`.
+
+## Check any COBie workbook
+
+Most COBie files on a project are not produced by this script. Check every one before it
+is exchanged, not only at handover (a first COBie at practical completion typically fails
+on hundreds of rows):
+
+```bash
+uv run scripts/cobie_check.py handover.xlsx
+uv run scripts/cobie_check.py cobie_csv/ --picklist picklists.csv --format issues > cobie.issues.json
+```
+
+It reports missing sheets and key columns, Facility row count, empty key values,
+duplicate names and Attribute keys, broken references (Space.FloorName, Component.TypeName,
+Component.Space, Zone.SpaceNames, System.ComponentNames, every CreatedBy and warranty
+e-mail against Contact, Attribute.RowName), non-ISO dates, placeholder counts ("n/a",
+"tbc"; info only) and values outside the client's picklist (`sheet,column,value` CSV).
+`--format issues` gives bim-skills/issues@1 for `bcf-workflow`. A V3 workbook (a Level
+sheet) gets the generic checks only.
 
 ## Where each field comes from
 
@@ -50,42 +78,56 @@ list and pass it with `--component-classes`.
 | Type.Manufacturer | `Pset_ManufacturerTypeInformation.Manufacturer` |
 | Type.ModelNumber | `Pset_ManufacturerTypeInformation.ModelLabel`, then `.ModelReference` |
 | Type.ExpectedLife | `Pset_ServiceLife.ServiceLifeDuration` (ISO 8601 `P15Y` → 15, in years) |
-| Type.WarrantyGuarantorParts | `COBie_Warranty.WarrantyGuarantorParts`, then `Pset_Warranty.PointOfContact` (an e-mail that is on the Contact sheet) |
-| Type.WarrantyDurationParts | `COBie_Warranty.WarrantyDurationParts`, then `Pset_Warranty.WarrantyPeriod` (`P2Y6M` → 2.5 years) |
+| Type.WarrantyGuarantorParts | `COBie_Warranty.WarrantyGuarantorParts`, then `Pset_Warranty.PointOfContact` |
+| Type.WarrantyDurationParts | `COBie_Warranty.WarrantyDurationParts`, then `Pset_Warranty.WarrantyPeriod` (`P2Y6M` → 2.5) |
 | Type.WarrantyGuarantorLabor, DurationLabor | `COBie_Warranty.*` only (IFC has one warranty set) |
 | Type.WarrantyDescription | `COBie_Warranty.WarrantyDescription`, then `Pset_Warranty.WarrantyContent` |
 | Component.Space | spaces that contain or reference the component, comma separated |
 | Zone.SpaceNames, System.ComponentNames | members of each `IfcZone` and `IfcSystem` |
 | Component.SerialNumber, BarCode | `Pset_ManufacturerOccurrence.SerialNumber`, `.BarCode` |
-| Component.TagNumber | `Tag` attribute |
+| Component.TagNumber | `Tag` attribute (in a Revit export this is the ElementId: see `fm-asset-data`) |
 | ExtIdentifier | `GlobalId` (must stay stable until handover) |
 
 ## Fixing gaps
 
-1. **Components with no Space**: the authoring model contains equipment in storeys, not
-   rooms. Keep the storey containment and add a space reference in IFC with
+1. **Components with no Space**: equipment is usually contained in storeys. Keep that and
+   add a space reference with
    `ifcopenshell.api.spatial.reference_structure(model, products=[...], relating_structure=space)`
-   (`assign_container` would move the element out of its storey). In Revit, when you
-   export a 3D view with "Export only elements visible in view", tick "Export rooms in 3D
-   views" or no `IfcSpace` is written. That option exports the rooms; whether equipment is
-   then related to them depends on the exporter version (unverified), so run the script
-   and add the references for the gaps.
-2. **No Category**: classify types with Uniclass `Pr_` codes (see the
-   `uniclass-omniclass` skill in the management plugin).
-3. **Durations**: write `Pset_Warranty.WarrantyPeriod` and
+   (`assign_container` would move it out of its storey). In Revit, exporting a 3D view with
+   "Export only elements visible in view" needs "Export rooms in 3D views" or no `IfcSpace`
+   is written; whether equipment is then related to rooms depends on the exporter version
+   (unverified), so run the script and add the references for the gaps.
+2. **Components outside any room** (roof plant, external lighting): model an external
+   `IfcSpace` per floor (for example `L00-EXT`) and reference them to it. Never write the
+   floor name in Component.Space unless the client's checker accepts it.
+3. **No Category**: classify types with Uniclass `Pr_` codes (`uniclass-omniclass` skill).
+4. **Durations**: write `Pset_Warranty.WarrantyPeriod` and
    `Pset_ServiceLife.ServiceLifeDuration` as ISO 8601 durations (`P5Y`), not "5 years".
-4. **No manufacturer/serial**: these arrive late from the contractor. Agree a template
-   (the `Type` and `Component` sheets of this output work) and merge it back with
-   `ifc_bulk_edit.py` or in the authoring tool.
+5. **No manufacturer or serial**: these arrive late from the contractor. Agree a template
+   (the Type and Component sheets of this output work) and merge it back into the model
+   with `ifc_bulk_edit.py` or the authoring tool, never only in the spreadsheet: the next
+   export would overwrite it.
+
+## Limits
+
+* `cobie_extract.py` writes COBie 2.4 only: no V3, no JSON, no Document, Spare, Resource,
+  Job, Impact, Assembly, Connection, Coordinate or Issue sheets (most clients require at
+  least Document: add it in the FM platform or by hand). One Facility per run.
+* Contact company and phone, and the Type columns from `Shape` onwards, are never in IFC:
+  fill them by hand or in the FM platform.
+* Neither script validates Category or AssetType values against a client picklist unless
+  you give one, nor can it read the COBie responsibility matrix: "n/a" is allowed only
+  where that matrix says so.
+* `CreatedOn` is written with a `+00:00` offset; whether every checker accepts the offset
+  is unverified, so test one file with the client's checker early.
+* Attribute.Category holds the property set name; some templates expect a picklist value
+  there (unverified, client-specific).
+* Neither is a certified export: the final COBie must pass the client's own checker.
 
 ## Pitfalls
 
-* Duplicate names within a sheet are the most common rejection, duplicate type names
-  above all: clear the `Gaps` sheet first.
-* `CreatedBy` and every guarantor must be an e-mail on the Contact sheet, and dates ISO
-  8601; the script lists the e-mails there, but company and phone are yours to complete.
-* "n/a" or placeholders that pass a checker but break the CMMS import: use "n/a" only where
-  the client's COBie responsibility matrix allows it.
-* Fixing values in the spreadsheet only makes the model and COBie disagree at the next
-  export: merge them back into the model.
-* COBie 2.4 has a US (NBIMS) and a UK variant: check which one the client's AIR requires.
+* Duplicate type names are the most common rejection: two families with one type name
+  become one COBie Type. Clear the Gaps sheet before anything else.
+* `CreatedBy` and every guarantor must be an e-mail on the Contact sheet; the extractor
+  lists the e-mails but not company or phone.
+* Placeholders that pass a checker ("n/a" everywhere) break the CMMS import later.

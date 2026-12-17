@@ -22,7 +22,15 @@ Requirements file (JSON, see assets/requirements.json)::
       ]
     }
 
-Properties are read with type inheritance: a value on the element's type counts.
+Properties are read with type inheritance: a value on the element's type counts. Give a
+property ``"level": "occurrence"`` to count only values on the element itself, or
+``"level": "type"`` to count only values on its type.
+
+``"classification": {"system": "Uniclass", "pattern": "^Pr_"}`` on a requirement checks
+that each element has a classification reference (IfcRelAssociatesClassification, on the
+element or its type) from a system whose name contains ``system`` (case-insensitive;
+omit for any system), whose code matches ``pattern`` (optional). Its field is
+``classification[<system>]``.
 A value is missing when the property set or property is absent, or the value is
 empty/None. ``allowed`` and ``pattern`` additionally check the value; ``min``/``max``
 check numbers. Quantities (IfcQuantityLength/Area/Volume/Weight) are converted to SI
@@ -58,6 +66,8 @@ import ifcopenshell
 import ifcopenshell.ifcopenshell_wrapper as wrapper
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.unit as uu
+
+LEVELS = ("any", "occurrence", "type")
 
 SOURCE = "coordination/parameter-completeness"
 SCHEMAS = ("IFC2X3", "IFC4", "IFC4X3")
@@ -130,7 +140,7 @@ def quantity_factor(element, qset: str, name: str, factors: dict[str, float]) ->
         found = uel.get_psets(owner, qtos_only=True, should_inherit=False).get(qset)
         if not found or "id" not in found:
             continue
-        for q in element.wrapped_data.file.by_id(found["id"]).Quantities or []:
+        for q in element.file.by_id(found["id"]).Quantities or []:
             if q.Name == name:
                 unit_type = QUANTITY_UNITS.get(q.is_a())
                 return factors[unit_type] if unit_type else 1.0
@@ -168,6 +178,52 @@ def check_value(value: Any, spec: dict[str, Any], factor: float = 1.0) -> str | 
     return None
 
 
+def classification_codes(element) -> list[tuple[str, str]]:
+    """(system name, code) of every classification reference on the element or its type."""
+    found = []
+    for owner in (element, uel.get_type(element)):
+        if owner is None:
+            continue
+        for rel in getattr(owner, "HasAssociations", None) or []:
+            if not rel.is_a("IfcRelAssociatesClassification"):
+                continue
+            ref = rel.RelatingClassification
+            code = getattr(ref, "Identification", None) or getattr(ref, "ItemReference", None) or ""
+            source = ref
+            while source is not None and source.is_a("IfcClassificationReference"):
+                source = getattr(source, "ReferencedSource", None)
+            system = getattr(source, "Name", None) or "" if source is not None else ""
+            if ref.is_a("IfcClassification"):
+                system, code = ref.Name or "", ""
+            found.append((str(system), str(code)))
+    return found
+
+
+def check_classification(element, spec: dict[str, Any]) -> str | None:
+    """None when a matching reference exists, else the problem."""
+    system = str(spec.get("system") or "")
+    refs = [(s, c) for s, c in classification_codes(element) if system.lower() in s.lower()]
+    if not refs:
+        return f"no {system or 'classification'} reference"
+    pattern = spec.get("pattern")
+    if pattern and not any(re.search(pattern, c) for _, c in refs):
+        return f"code {', '.join(c or '(none)' for _, c in refs)} does not match {pattern}"
+    return None
+
+
+def property_value(element, spec: dict[str, Any]):
+    level = spec.get("level", "any")
+    if level not in LEVELS:
+        raise RequirementsError(f"property level {level!r} must be one of {', '.join(LEVELS)}")
+    if level == "any":
+        return uel.get_pset(element, spec["pset"], spec["name"])
+    owner = element if level == "occurrence" else uel.get_type(element)
+    if owner is None:
+        return None
+    pset = uel.get_psets(owner, should_inherit=False).get(spec["pset"]) or {}
+    return pset.get(spec["name"])
+
+
 def evaluate(model_path: Path, requirements: dict[str, Any]) -> dict[str, Any]:
     model = ifcopenshell.open(str(model_path))
     name = model_path.name
@@ -194,8 +250,19 @@ def evaluate(model_path: Path, requirements: dict[str, Any]) -> dict[str, Any]:
                 print(f"warning: no {cls} elements in {name}; nothing checked for it", file=sys.stderr)
         attrs = req.get("attributes", [])
         props = req.get("properties", [])
+        classification = req.get("classification")
+        if classification is not None and not isinstance(classification, dict):
+            raise RequirementsError("'classification' must be an object with 'system' and/or 'pattern'")
+        class_field = f"classification[{(classification or {}).get('system') or 'any'}]"
+        for p in props:
+            if p.get("level", "any") not in LEVELS:
+                raise RequirementsError(
+                    f"property level {p.get('level')!r} must be one of {', '.join(LEVELS)}"
+                )
         per_field = {a: 0 for a in attrs}
         per_field.update({f"{p['pset']}.{p['name']}": 0 for p in props})
+        if classification is not None:
+            per_field[class_field] = 0
         n_checks = n_pass = 0
 
         for e in elements:
@@ -210,7 +277,7 @@ def evaluate(model_path: Path, requirements: dict[str, Any]) -> dict[str, Any]:
                     per_field[attr] += 1
             for p in props:
                 key = f"{p['pset']}.{p['name']}"
-                value = uel.get_pset(e, p["pset"], p["name"])
+                value = property_value(e, p)
                 factor = (
                     quantity_factor(e, p["pset"], p["name"], factors)
                     if ("min" in p or "max" in p) and isinstance(value, (int, float))
@@ -223,6 +290,14 @@ def evaluate(model_path: Path, requirements: dict[str, Any]) -> dict[str, Any]:
                 else:
                     n_pass += 1
                     per_field[key] += 1
+            if classification is not None:
+                problem = check_classification(e, classification)
+                n_checks += 1
+                if problem:
+                    problems.append(f"{class_field}: {problem}")
+                else:
+                    n_pass += 1
+                    per_field[class_field] += 1
             if problems:
                 gaps.append(
                     {

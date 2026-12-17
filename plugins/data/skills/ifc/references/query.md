@@ -1,7 +1,8 @@
 # IFC query
 
 Two scripts cover most questions. Run them from this skill folder with `uv run` (it
-installs IfcOpenShell on first use), or with `python` if `ifcopenshell` is installed.
+installs the pinned IfcOpenShell 0.8.x on first use). Running them with a plain `python`
+skips the pin: on IfcOpenShell 0.9 other code may behave differently (see the `ifc` skill).
 
 ## 1. Always start with a summary
 
@@ -10,10 +11,13 @@ uv run scripts/ifc_summary.py model.ifc            # human-readable
 uv run scripts/ifc_summary.py model.ifc --format json
 ```
 
-It reports schema, authoring tool, units (and the scale to metres), georeferencing,
-the spatial tree with element counts per storey, counts by class, and the most used
-property sets. Read it before answering anything: it tells you which classes and Psets
-actually exist, so your queries use real names.
+It reports schema, authoring tool, units (length, area, volume, mass, angle, and the
+length scale to metres), georeferencing, the spatial tree with storey elevations in metres
+and element counts, counts by class (physical `IfcElement`s; ports, openings and virtual
+elements counted apart), the most used property sets, and `flags`: proxies, no `Qto_`
+sets, orphans, storeys without elements, tool-named property sets, duplicate GlobalIds, no
+georeferencing, IFC2X3, each with a one-line fix. Read it before answering anything: it
+tells you which classes and Psets actually exist, so your queries use real names.
 
 ## 2. Select and tabulate with `ifc_query.py`
 

@@ -19,6 +19,10 @@ Rules file (JSON, see assets/naming-rules.json)::
 The first rule whose ``ifc_class`` matches an entity (subclasses included, unless
 ``"include_subtypes": false``) applies; put specific classes before general ones.
 ``"unique": true`` also flags names used by more than one entity of that rule.
+``"attribute"`` checks another attribute than ``Name`` (``LongName``, ``ObjectType``,
+``Tag``, ``Description``), for example room names that Revit exports to
+``IfcSpace.LongName``. The rules file may be UTF-8 (with or without BOM), UTF-16 with BOM
+or cp1252; names are compared after Unicode NFC normalisation.
 Entities with no matching rule are not checked; use ``--report-unmatched`` to list them.
 A rule whose ``ifc_class`` is not an IFC class (typo) is an input error; a rule that matches
 nothing in the model is warned about on stderr, and a run that checks no name exits 1.
@@ -39,6 +43,7 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -52,6 +57,23 @@ CHECKED_ROOTS = ("IfcElement", "IfcTypeObject", "IfcSpatialElement")
 # IfcSpatialElement is IFC4+; IFC2X3 only has IfcSpatialStructureElement.
 IFC2X3_ROOTS = ("IfcElement", "IfcTypeObject", "IfcSpatialStructureElement")
 SCHEMAS = ("IFC2X3", "IFC4", "IFC4X3_ADD2")
+ATTRIBUTES = ("Name", "LongName", "ObjectType", "Tag", "Description")
+
+
+def read_text(path: Path) -> str:
+    """UTF-8 (BOM optional), UTF-16 with BOM, else cp1252; NFC-normalised."""
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = raw.decode("utf-16")
+    else:
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            try:
+                text = raw.decode("cp1252")
+            except UnicodeDecodeError as exc:
+                raise ValueError(f"{path}: cannot decode as UTF-8, UTF-16 or cp1252") from exc
+    return unicodedata.normalize("NFC", text)
 
 
 def known_in(cls: str) -> list[str]:
@@ -72,10 +94,12 @@ def finding_key(*parts: Any) -> str:
 
 
 def load_rules(path: Path) -> dict[str, Any]:
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(read_text(path))
     for rule in data.get("rules", []):
         if "ifc_class" not in rule or "pattern" not in rule:
             raise ValueError(f"rule needs 'ifc_class' and 'pattern': {rule}")
+        if rule.setdefault("attribute", "Name") not in ATTRIBUTES:
+            raise ValueError(f"rule attribute {rule['attribute']!r} must be one of {', '.join(ATTRIBUTES)}")
         if not known_in(rule["ifc_class"]):
             raise ValueError(f"{rule['ifc_class']!r} is not an IFC class (typo?)")
         rule["_regex"] = re.compile(rule["pattern"])
@@ -148,33 +172,34 @@ def check(model_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
             continue
         checked += 1
         hits[id(rule)] += 1
-        value = (e.Name or "").strip()
+        attr = rule["attribute"]
+        value = unicodedata.normalize("NFC", str(getattr(e, attr, None) or "")).strip()
         expected = rule.get("description") or rule["pattern"]
+        ident = e.GlobalId if hasattr(e, "GlobalId") else e.id()
+        # keys of Name rules stay as they were; other attributes add the attribute name
+        key_parts = (rule["ifc_class"], ident) if attr == "Name" else (rule["ifc_class"], attr, ident)
         if not value:
             violations.append(
                 {
                     "kind": "missing-name",
                     "severity": rule.get("severity", "minor"),
-                    "title": f"{e.is_a()} #{e.id()} has no Name",
+                    "title": f"{e.is_a()} #{e.id()} has no {attr}",
                     "expected": expected,
                     "elements": [ref(e, name)],
-                    "key": finding_key(
-                        "missing-name", rule["ifc_class"], e.GlobalId if hasattr(e, "GlobalId") else e.id()
-                    ),
+                    "key": finding_key("missing-name", *key_parts),
                 }
             )
             continue
         if not rule["_regex"].fullmatch(value):
+            label = "name" if attr == "Name" else attr
             violations.append(
                 {
                     "kind": "pattern",
                     "severity": rule.get("severity", "minor"),
-                    "title": f"{e.is_a()} name '{value}' does not match {rule['ifc_class']} rule",
+                    "title": f"{e.is_a()} {label} '{value}' does not match {rule['ifc_class']} rule",
                     "expected": expected,
                     "elements": [ref(e, name)],
-                    "key": finding_key(
-                        "pattern", rule["ifc_class"], e.GlobalId if hasattr(e, "GlobalId") else e.id()
-                    ),
+                    "key": finding_key("pattern", *key_parts),
                 }
             )
         if rule.get("unique"):

@@ -1,0 +1,33 @@
+{
+  "skill_name": "sqlite-bim",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Load examples/sample-model.ifc and examples/sample-model-mm.ifc into SQLite and give the wall count per model and storey.",
+      "expected_output": "ifc_to_sqlite.py on both files, then a v_counts query; numbers per model, storey names not merged across models.",
+      "files": [
+        "examples/sample-model.ifc",
+        "examples/sample-model-mm.ifc"
+      ],
+      "assertions": [
+        "Runs scripts/ifc_to_sqlite.py on both files into one database",
+        "Groups by model as well as storey",
+        "Reports 4 walls on Level 1 of sample-model and 1 wall in sample-model-mm",
+        "Quotes the files (and sha256 or timestamp) the numbers come from"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "What is the total slab net volume in examples/sample-model-mm.ifc?",
+      "expected_output": "A SUM over quantities.value (SI) filtered on NetVolume and unit m3, with the unit and row count stated.",
+      "files": [
+        "examples/sample-model-mm.ifc"
+      ],
+      "assertions": [
+        "Sums quantities.value, not raw_value",
+        "Filters on unit or kind so only m3 values are summed",
+        "States the result in m3 with the number of rows summed"
+      ]
+    }
+  ]
+}

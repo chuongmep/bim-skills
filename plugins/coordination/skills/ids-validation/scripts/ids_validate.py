@@ -47,7 +47,12 @@ def load_ids(path: Path):
 
 
 def validate(ids_path: Path, model_path: Path, filter_version: bool = False):
-    """Return (ids_object, results_dict) after validating model_path."""
+    """Return (ids_object, results_dict, model) after validating model_path.
+
+    Keep ``model`` referenced until every reporter has run: IfcTester stores entity
+    instances, and with IfcOpenShell 0.9 an instance whose file was garbage-collected
+    crashes the HTML and BCF reporters (access violation in ``get_type``).
+    """
     import ifcopenshell
     import ifctester.reporter
 
@@ -56,7 +61,7 @@ def validate(ids_path: Path, model_path: Path, filter_version: bool = False):
     specs.validate(model, should_filter_version=filter_version)
     reporter = ifctester.reporter.Json(specs)
     reporter.report()
-    return specs, json.loads(reporter.to_string())
+    return specs, json.loads(reporter.to_string()), model
 
 
 def to_issues(results: dict[str, Any], model_name: str) -> dict[str, Any]:
@@ -226,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     try:
-        specs, results = validate(args.ids, args.model, args.filter_version)
+        specs, results, model = validate(args.ids, args.model, args.filter_version)
     except Exception as exc:
         print(f"error: validation failed: {exc}", file=sys.stderr)
         return 2
@@ -251,6 +256,7 @@ def main(argv: list[str] | None = None) -> int:
         reporter.to_file(str(args.bcf))
         print(f"wrote {args.bcf}", file=sys.stderr)
 
+    del model  # held until here on purpose (see validate)
     return 0 if results["status"] else 1
 
 

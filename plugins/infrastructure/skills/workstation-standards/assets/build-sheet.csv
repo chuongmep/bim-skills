@@ -1,0 +1,2 @@
+asset_tag,tier,manufacturer_model,cpu,cores,ram_gb,gpu,gpu_driver,driver_certified_for,storage,bios_version,os_edition,os_release,image_version,built_on,built_by,notes
+WS-0142,Standard BIM,Example tower model,Example 8-core CPU 5.5 GHz boost,8,64,Example pro GPU 16 GB,Example driver 573.xx,Revit 2026; Revit 2027,1 TB NVMe,1.14,Windows 11 Enterprise,24H2,IMG-2026.11,2026-11-20,IT lead,

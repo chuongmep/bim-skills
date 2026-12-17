@@ -5,7 +5,11 @@
 """Update a clash tracker CSV from a new clash run (issues JSON), matched by stable key.
 
 * Issues whose key is not in the tracker are added (``raised`` = run date).
-* Tracker rows whose key is gone from the run are marked ``resolved`` (``closed`` = run date).
+* Tracker rows whose key is gone from the run are marked ``resolved`` (``closed`` = run date),
+  but only for tests that ran: the tests listed in the run's ``coverage`` block (written
+  by clash-detection, kept by clash-triage) or given with ``--tests``. Without either, every
+  missing key is closed and the tests with no issue in the run are named in a warning.
+* Rows whose ``notes`` start with ``example row`` (template rows) are dropped.
 * Accepted clashes stay accepted: a row with status ``approved``, or ``closed`` with a
   ``decision``, is never reopened while its key keeps appearing.
 * A ``resolved`` row (or ``closed`` without a decision) that comes back is reopened (noted
@@ -16,8 +20,9 @@
   people are kept.
 * One line per run is written to a history CSV next to the tracker
   (``<tracker>-history.csv``: date, opened, closed, reopened, open, overdue,
-  avg_open_age_days) for opened-vs-closed and age charts; a re-run on the same date
-  replaces that date's line. ``--no-history`` skips it.
+  avg_open_age_days, models, tests) for opened-vs-closed and age charts; a re-run on the
+  same date replaces that date's line. ``--no-history`` skips it. A run with fewer models
+  or tests than the previous line is warned about: its "closed" count is not comparable.
 
 The key is ``data.key`` (written by clash-detection, clash-triage and the Navisworks
 converter); issues without it fall back to their id, with a warning, because ids are
@@ -59,7 +64,18 @@ COLUMNS = [
     "notes",
 ]
 DONE = {"resolved", "closed", "approved"}
-HISTORY_COLUMNS = ["date", "opened", "closed", "reopened", "open", "overdue", "avg_open_age_days"]
+HISTORY_COLUMNS = [
+    "date",
+    "opened",
+    "closed",
+    "reopened",
+    "open",
+    "overdue",
+    "avg_open_age_days",
+    "models",
+    "tests",
+]
+EXAMPLE_NOTE = "example row"
 
 
 class InputError(Exception):
@@ -74,17 +90,25 @@ def read_tracker(path: Path) -> list[dict[str, str]]:
         missing = [c for c in ("key", "status") if c not in (reader.fieldnames or [])]
         if missing:
             raise InputError(f"{path}: missing column(s) {missing}; start from assets/clash-tracker.csv")
-        return [{c: (row.get(c) or "") for c in COLUMNS} for row in reader]
+        rows = [{c: (row.get(c) or "") for c in COLUMNS} for row in reader]
+    examples = [r for r in rows if r["notes"].strip().lower().startswith(EXAMPLE_NOTE)]
+    if examples:
+        print(f"warning: dropped {len(examples)} example row(s) from {path}", file=sys.stderr)
+    return [r for r in rows if r not in examples]
 
 
-def read_issues(path: Path) -> list[dict[str, Any]]:
+def read_run(path: Path) -> dict[str, Any]:
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise InputError(f"cannot read {path}: {exc}") from exc
     if not isinstance(doc, dict) or doc.get("schema") != "bim-skills/issues@1":
         raise InputError(f"{path} is not bim-skills/issues@1 JSON")
-    return list(doc.get("issues", []))
+    return doc
+
+
+def read_issues(path: Path) -> list[dict[str, Any]]:
+    return list(read_run(path).get("issues", []))
 
 
 def issue_key(issue: dict[str, Any]) -> tuple[str, bool]:
@@ -99,8 +123,12 @@ def accepted(row: dict[str, str]) -> bool:
 
 
 def update(
-    rows: list[dict[str, str]], issues: list[dict[str, Any]], today: str
+    rows: list[dict[str, str]],
+    issues: list[dict[str, Any]],
+    today: str,
+    tests_ran: set[str] | None = None,
 ) -> tuple[list[dict[str, str]], dict[str, int]]:
+    """Merge one run into the tracker. ``tests_ran``: only rows of these tests may close."""
     by_key = {r["key"]: r for r in rows if r["key"]}
     stats = {"opened": 0, "closed": 0, "reopened": 0}
     seen: set[str] = set()
@@ -136,16 +164,37 @@ def update(
             responsible=str(data.get("responsible") or issue.get("assigned_to") or row["responsible"]),
             status=status,
         )
-        if not row["area"] and data.get("grid"):
-            row["area"] = str(data["grid"])
+        if not row["area"] and (data.get("area") or data.get("grid")):
+            row["area"] = str(data.get("area") or data["grid"])
         if status.lower() in DONE and not row["closed"]:
             row["closed"] = today
             stats["closed"] += 1
+    run_tests = {str((i.get("data") or {}).get("test") or "") for i in issues} - {""}
+    not_run: set[str] = set()
+    silent: set[str] = set()
     for row in rows:
         if row["key"] and row["key"] not in seen and row["status"].lower() not in DONE:
+            if tests_ran is not None and row["test"] and row["test"] not in tests_ran:
+                not_run.add(row["test"])
+                continue  # its test did not run: absence proves nothing
+            if tests_ran is None and row["test"] and row["test"] not in run_tests:
+                silent.add(row["test"])
             row["status"] = "resolved"
             row["closed"] = today
             stats["closed"] += 1
+    if not_run:
+        print(
+            f"warning: rows of {len(not_run)} test(s) not run this time were kept open: "
+            + ", ".join(f"'{t}'" for t in sorted(not_run)),
+            file=sys.stderr,
+        )
+    if silent:
+        print(
+            "warning: closed rows of test(s) with no issue in this run: "
+            + ", ".join(f"'{t}'" for t in sorted(silent))
+            + ". If those tests did not run, restore the rows and pass --tests with the tests that ran",
+            file=sys.stderr,
+        )
     if unkeyed:
         print(
             f"warning: {unkeyed} issue(s) have no data.key and are matched by id, which changes "
@@ -166,11 +215,25 @@ def update(
 
 
 def write_history(path: Path, today: str, stats: dict[str, Any]) -> None:
-    """Append (or replace) this run's line in the history CSV."""
+    """Append (or replace) this run's line in the history CSV; warn when the run shrank."""
     lines: list[dict[str, str]] = []
     if path.is_file():
         with open(path, newline="", encoding="utf-8-sig") as fh:
             lines = [r for r in csv.DictReader(fh) if r.get("date") != today]
+    earlier = [r for r in lines if (r.get("date") or "") < today]
+    if earlier:
+        last = max(earlier, key=lambda r: r.get("date") or "")
+        for column, label in (("models", "models"), ("tests", "tests")):
+            try:
+                before = int(last.get(column) or 0)
+            except ValueError:
+                continue
+            if before and stats[column] < before:
+                print(
+                    f"warning: fewer {label} than on {last['date']} ({stats[column]} < {before}): "
+                    "closed counts are not comparable, and clashes of the missing ones were closed",
+                    file=sys.stderr,
+                )
     lines.append({"date": today, **{c: str(stats[c]) for c in HISTORY_COLUMNS[1:]}})
     lines.sort(key=lambda r: r.get("date") or "")
     with open(path, "w", newline="", encoding="utf-8") as fh:
@@ -186,6 +249,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--date", help="run date YYYY-MM-DD (default: today)")
     parser.add_argument("--output", type=Path, help="write the updated tracker here")
     parser.add_argument("--in-place", action="store_true", help="overwrite the tracker")
+    parser.add_argument(
+        "--tests",
+        nargs="+",
+        metavar="NAME",
+        help="clash tests that ran (default: the run's coverage block); rows of other tests stay open",
+    )
     parser.add_argument("--history", type=Path, help="history CSV (default: <tracker>-history.csv)")
     parser.add_argument("--no-history", action="store_true", help="do not write the history CSV")
     args = parser.parse_args(argv)
@@ -201,7 +270,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: --date must be YYYY-MM-DD, got {args.date!r}", file=sys.stderr)
         return 2
     try:
-        rows, stats = update(read_tracker(args.tracker), read_issues(args.issues), today)
+        doc = read_run(args.issues)
+        coverage = [c.get("test") for c in doc.get("coverage") or [] if isinstance(c, dict)]
+        tests_ran = set(args.tests) if args.tests else ({str(t) for t in coverage if t} or None)
+        rows, stats = update(read_tracker(args.tracker), list(doc.get("issues", [])), today, tests_ran)
     except InputError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -211,6 +283,12 @@ def main(argv: list[str] | None = None) -> int:
         writer = csv.DictWriter(fh, fieldnames=COLUMNS)
         writer.writeheader()
         writer.writerows(rows)
+    stats["models"] = len(doc.get("models") or [])
+    stats["tests"] = (
+        len(tests_ran)
+        if tests_ran
+        else len({str((i.get("data") or {}).get("test") or "") for i in doc.get("issues", [])} - {""})
+    )
     if not args.no_history:
         write_history(args.history or out.with_name(f"{out.stem}-history.csv"), today, stats)
     print(

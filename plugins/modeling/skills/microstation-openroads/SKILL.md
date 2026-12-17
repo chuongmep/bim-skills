@@ -7,8 +7,11 @@ compatibility: "Needs Bentley MicroStation or OpenRoads Designer."
 
 # MicroStation, OpenBuildings and OpenRoads
 
-Product names, editions and menus change (CONNECT Edition and later) - check the
-current version and the organisation's WorkSpace before applying the details below.
+Bentley names releases by year: MicroStation 2025 (version 25.00) and 2026 (26.0;
+2026.2 is the latest update, with 2027 announced), OpenRoads Designer 2025 and 2026
+(last verified: 2026-12-17, docs.bentley.com and Bentley blog). Older files and guides say
+CONNECT Edition (10.x). Menus move between releases; check the organisation's WorkSpace
+before applying the details below.
 
 ## MicroStation foundations
 
@@ -49,6 +52,12 @@ current version and the organisation's WorkSpace before applying the details bel
 5. Use **feature definitions** from the standards so every line, surface and solid
    has the right symbology and properties.
 
+* Civil geometry is rule-based: editing its graphics with plain MicroStation tools breaks
+  the rules. Edit through the civil tools or the element's properties.
+* Files carry civil data written by one product version; state one OpenRoads version for
+  the whole WorkSet, because a file saved by a newer release may not open in an older one
+  (detail per release unverified).
+
 ## Sharing: iTwin and iModels
 
 * An **iModel** is a read-mostly, versioned database of the project, hosted on the
@@ -62,8 +71,9 @@ current version and the organisation's WorkSpace before applying the details bel
 
 ## IFC exchange
 
-1. Export IFC from OpenBuildings (IFC2x3 or IFC4) or OpenRoads (IFC 4.3 for roads,
-   if your version supports it - check) with the organisation's mapping.
+1. Export IFC from OpenBuildings (IFC2x3 or IFC4) or OpenRoads (IFC 4.3 for roads;
+   which entities are written depends on the release, so check the file) with the
+   organisation's mapping.
 2. Map item types and datagroup properties to property sets; set the georeferencing.
 3. Import received IFC as a **reference**, not as converted elements, unless you need
    to edit them.
@@ -87,6 +97,15 @@ current version and the organisation's WorkSpace before applying the details bel
   GCS or global origin, so references and survey data land at the wrong size or place.
 * **Converting received IFC** into native elements when a reference would do leaves you
   with copies that no longer follow the author's updates.
+
+## Limits
+
+* iModels are for review, clash and digital twins; authoring stays in the DGNs, and a
+  change made only in an iModel is not written back.
+* Civil rules survive only inside OpenRoads; DGN or DWG for others carries graphics, and
+  IFC 4.3 carries what the release maps.
+* Reference live nesting has no per-reference filter for exports beyond the depth setting.
+* A mixed-version team breaks civil data; one version per WorkSet.
 
 ## Resources
 

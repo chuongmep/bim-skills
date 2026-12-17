@@ -13,6 +13,9 @@ Subcommands::
                  one viewpoint selecting the issue's elements, camera aimed at its location)
     list         print the topics of a .bcf
     to-issues    .bcf -> issues JSON
+    validate     check a .bcf before sending: bcf.version, required topic, comment and
+                 viewpoint fields, GUIDs, viewpoint files; with ``--extensions`` also the
+                 TopicType, TopicStatus, Priority and Labels against the project's lists
 
 Examples::
 
@@ -20,13 +23,18 @@ Examples::
         --author "coordinator@example.com"
     uv run scripts/bcf_tool.py list clashes.bcf
     uv run scripts/bcf_tool.py to-issues returned.bcf -o returned.json
+    uv run scripts/bcf_tool.py validate round-03.bcf --extensions extensions.xsd
 
 Topic GUIDs are UUID5 of (project, issue key). The key is ``data.key`` (stable across
 runs, written by clash-detection, clash-triage and qaqc-report); without it the tool falls
 back to ``source:id`` and warns, because ids such as ``CL-0001`` are renumbered every run.
 
-Exit codes: 0 success, 2 bad input (missing or unreadable file, not issues JSON, two issues
-with the same key).
+Unknown ``status``, ``severity`` or ``category`` values are written as Open, Normal and
+Issue with a warning per issue. ``validate`` is a structural check written from the BCF 2.1
+and 3.0 schemas; it does not run the official XSD.
+
+Exit codes: 0 success (validate: no problems), 1 validate found problems, 2 bad input
+(missing or unreadable file, not issues JSON, two issues with the same key).
 """
 
 from __future__ import annotations
@@ -54,6 +62,17 @@ CATEGORY_TO_TYPE = {
     "other": "Comment",
 }
 XSI = "http://www.w3.org/2001/XMLSchema-instance"
+
+
+def read_text(path: Path) -> str:
+    """UTF-8 (with or without BOM), UTF-16 with BOM, else cp1252."""
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252")
 
 
 def _now() -> str:
@@ -114,7 +133,7 @@ def markup_xml(
         markup,
         "Topic",
         Guid=topic_guid,
-        TopicType=CATEGORY_TO_TYPE.get(issue.get("category", "other"), "Issue"),
+        TopicType=CATEGORY_TO_TYPE.get(issue.get("category") or "other", "Issue"),
         TopicStatus=STATUS_TO_BCF.get(issue.get("status", "open"), "Open"),
     )
     _sub(topic, "Title", (issue.get("title") or issue.get("id") or "Issue")[:255])
@@ -192,6 +211,20 @@ def from_issues(document: dict, output: Path, author: str, project_code: str = "
     if duplicates:
         # Equal keys map to the same topic GUID (folder), so one topic would silently replace the other.
         raise ValueError(f"duplicate issue key(s): {', '.join(map(str, duplicates))}")
+    for issue in issues:
+        label = issue.get("id") or issue.get("title") or "?"
+        for field, mapping, fallback in (
+            ("status", STATUS_TO_BCF, "Open"),
+            ("severity", SEVERITY_TO_PRIORITY, "Normal"),
+            ("category", CATEGORY_TO_TYPE, "Issue"),
+        ):
+            value = issue.get(field)
+            if value is not None and value not in mapping:
+                print(
+                    f"warning: issue {label}: {field} {value!r} is not an issues@1 value; "
+                    f"written as {fallback}",
+                    file=sys.stderr,
+                )
     unstable = [str(issue.get("id")) for issue, k, stable in keyed if k and not stable]
     if unstable:
         print(
@@ -348,6 +381,94 @@ def to_issues(topics: list[dict], source: Path) -> dict:
     }
 
 
+# --------------------------------------------------------------------------- validate
+GUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+EXTENSION_FIELDS = {
+    "TopicType": "TopicType",
+    "TopicStatus": "TopicStatus",
+    "Priority": "Priority",
+    "TopicLabel": "Labels",
+    "Labels": "Labels",
+}
+
+
+def read_extensions(path: Path) -> dict[str, set[str]]:
+    """Allowed values from a BCF 2.1 extensions.xsd or a BCF 3.0 extensions.xml."""
+    root = ET.fromstring(path.read_bytes())
+    allowed: dict[str, set[str]] = {}
+    if _local(root.tag) == "schema":  # 2.1: xs:simpleType name="TopicType" > xs:enumeration
+        for simple in (e for e in root.iter() if _local(e.tag) == "simpleType"):
+            field = EXTENSION_FIELDS.get(simple.get("name") or "")
+            if field:
+                allowed.setdefault(field, set()).update(
+                    e.get("value") for e in simple.iter() if _local(e.tag) == "enumeration" and e.get("value")
+                )
+    else:  # 3.0: <Extensions><TopicTypes><TopicType>Issue</TopicType>...
+        for group, field in (
+            ("TopicTypes", "TopicType"),
+            ("TopicStatuses", "TopicStatus"),
+            ("Priorities", "Priority"),
+            ("TopicLabels", "Labels"),
+        ):
+            node = _find(root, group)
+            if node is not None:
+                allowed[field] = {(c.text or "").strip() for c in node if (c.text or "").strip()}
+    return allowed
+
+
+def validate_bcf(path: Path, extensions: dict[str, set[str]] | None = None) -> list[str]:
+    problems: list[str] = []
+    with zipfile.ZipFile(path) as bcf:
+        names = set(bcf.namelist())
+        if "bcf.version" not in names:
+            problems.append("bcf.version: missing (required in BCF 2.1 and 3.0)")
+        else:
+            version = ET.fromstring(bcf.read("bcf.version"))
+            if (version.get("VersionId") or "") not in ("2.1", "3.0"):
+                problems.append(f"bcf.version: VersionId {version.get('VersionId')!r} is not 2.1 or 3.0")
+        markups = sorted(n for n in names if n.endswith("/markup.bcf"))
+        if not markups:
+            problems.append("no topic folder with a markup.bcf")
+        for name in markups:
+            folder = name.rsplit("/", 1)[0]
+            where = f"{folder}/markup.bcf"
+            markup = ET.fromstring(bcf.read(name))
+            topic = _find(markup, "Topic")
+            if topic is None:
+                problems.append(f"{where}: no Topic")
+                continue
+            guid = topic.get("Guid") or ""
+            if not GUID.match(guid):
+                problems.append(f"{where}: Topic Guid {guid!r} is not a GUID")
+            elif guid.lower() != folder.rsplit("/", 1)[-1].lower():
+                problems.append(f"{where}: folder name differs from Topic Guid {guid}")
+            for field in ("Title", "CreationDate", "CreationAuthor"):
+                if not (_text(topic, field) or "").strip():
+                    problems.append(f"{where}: Topic has no {field}")
+            # BCF 3.0 holds comments and viewpoints under Topic; 2.1 under Markup
+            holder = topic if _find(topic, "Comments") is not None else markup
+            comments = [c for c in holder.iter() if _local(c.tag) == "Comment" and c.get("Guid")]
+            for comment in comments:
+                for field in ("Date", "Author", "Comment"):
+                    if not (_text(comment, field) or "").strip():
+                        problems.append(f"{where}: comment {comment.get('Guid')} has no {field}")
+            for vp in (v for v in markup.iter() if _local(v.tag) in ("Viewpoints", "ViewPoint")):
+                file_name = _text(vp, "Viewpoint")
+                if file_name and f"{folder}/{file_name}" not in names:
+                    problems.append(f"{where}: viewpoint file {file_name} is missing")
+            if extensions:
+                checks = [
+                    ("TopicType", topic.get("TopicType")),
+                    ("TopicStatus", topic.get("TopicStatus")),
+                    ("Priority", _text(topic, "Priority")),
+                ]
+                checks += [("Labels", c.text) for c in topic.iter() if _local(c.tag) in ("Labels", "Label")]
+                for field, value in checks:
+                    if value and field in extensions and value not in extensions[field]:
+                        problems.append(f"{where}: {field} {value!r} is not in the project's extensions")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -368,6 +489,11 @@ def main(argv: list[str] | None = None) -> int:
     p_to = sub.add_parser("to-issues", help="BCF -> issues JSON")
     p_to.add_argument("bcf", type=Path)
     p_to.add_argument("-o", "--output", type=Path)
+    p_val = sub.add_parser("validate", help="structural check of a BCF before sending (exit 1 on problems)")
+    p_val.add_argument("bcf", type=Path)
+    p_val.add_argument(
+        "--extensions", type=Path, help="the receiving project's extensions.xsd (2.1) or extensions.xml (3.0)"
+    )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -378,12 +504,24 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         if args.command == "from-issues":
-            document = json.loads(source.read_text(encoding="utf-8"))
+            document = json.loads(read_text(source))
             count = from_issues(document, args.output, args.author, args.project)
             print(f"wrote {args.output}: {count} topic(s), BCF 2.1", file=sys.stderr)
             return 0
+        if args.command == "validate":
+            extensions = read_extensions(args.extensions) if args.extensions else None
+            if args.extensions and not extensions:
+                print(
+                    f"warning: no TopicType/TopicStatus/Priority/Labels lists in {args.extensions}",
+                    file=sys.stderr,
+                )
+            problems = validate_bcf(source, extensions)
+            for problem in problems:
+                print(problem)
+            print(f"{len(problems)} problem(s) in {source.name}", file=sys.stderr)
+            return 1 if problems else 0
         topics = read_topics(source)
-    except (zipfile.BadZipFile, ET.ParseError, json.JSONDecodeError, KeyError, ValueError) as exc:
+    except (zipfile.BadZipFile, ET.ParseError, json.JSONDecodeError, KeyError, ValueError, OSError) as exc:
         print(f"error: cannot read {source}: {exc}", file=sys.stderr)
         return 2
 

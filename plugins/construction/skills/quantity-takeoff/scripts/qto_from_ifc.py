@@ -19,15 +19,24 @@ NetVolume_m3, NetWeight_kg; counts have no suffix.
 Aggregates: an element whose parts (IfcRelAggregates, e.g. a curtain wall and its plates,
 a stair and its flights, an IfcElementAssembly) are also selected is left out, so quantities
 are only counted on the leaf parts. Parts without a storey take the storey of their
-aggregate; spaces take the storey they are aggregated in. Elements without any quantity
-set are reported as ``missing-quantities``: export the IFC with base quantities, or
-compute them, before you trust the totals.
+aggregate; spaces take the storey they are aggregated in.
+
+Missing data: elements without any quantity set are reported as ``missing-quantities``
+and counted per group in ``count_missing`` (they are in ``count`` but add nothing to the
+sums, so a total can look complete while it is short). ``--require NetVolume,NetSideArea``
+also counts, per group, the elements that lack each quantity you will price
+(``missing_NetVolume``): a Qto set can exist and still miss the value. Both make the exit
+code 1. Export the IFC with base quantities, or compute them, before you trust the totals.
+
+Not summed: IfcQuantityTime and IfcQuantityNumber (IFC4X3), and dimensions. ``Length`` is
+summed for every class: meaningful for walls, beams and pipes, a mere dimension for slabs.
 
 Examples::
 
     uv run scripts/qto_from_ifc.py model.ifc
     uv run scripts/qto_from_ifc.py model.ifc --class IfcWall --class IfcSlab --group-by class,type
     uv run scripts/qto_from_ifc.py model.ifc --csv qto.csv --format json
+    uv run scripts/qto_from_ifc.py model.ifc --require NetVolume --format csv > qto.csv
 
 Exit codes: 0 every element has quantities, 1 some do not, 2 usage or read error.
 """
@@ -157,6 +166,14 @@ def element_quantities(model, qtos: dict, scales: dict[str, float]) -> dict[str,
     return values
 
 
+def strip_suffix(column: str) -> str:
+    """NetVolume_m3 -> NetVolume (the quantity name without its SI unit suffix)."""
+    for suffix in ("_m3", "_m2", "_kg", "_m"):
+        if column.endswith(suffix):
+            return column[: -len(suffix)]
+    return column
+
+
 def has_selected_parts(element, selected: set[int]) -> bool:
     for rel in getattr(element, "IsDecomposedBy", None) or []:
         if any(part.id() in selected for part in rel.RelatedObjects):
@@ -164,7 +181,7 @@ def has_selected_parts(element, selected: set[int]) -> bool:
     return False
 
 
-def take_off(path: Path, classes: list[str], group_by: list[str]) -> dict:
+def take_off(path: Path, classes: list[str], group_by: list[str], required: list[str] | None = None) -> dict:
     import ifcopenshell
     import ifcopenshell.util.element as ue
 
@@ -178,8 +195,11 @@ def take_off(path: Path, classes: list[str], group_by: list[str]) -> dict:
     elements = [e for i, e in found.items() if i not in skipped]
     scales = project_scales(model)
 
-    groups: dict[tuple, dict] = defaultdict(lambda: {"count": 0, "quantities": defaultdict(float)})
-    missing = []
+    required = required or []
+    groups: dict[tuple, dict] = defaultdict(
+        lambda: {"count": 0, "missing": 0, "lacking": defaultdict(int), "quantities": defaultdict(float)}
+    )
+    missing, missing_required = [], []
     for element in elements:
         keys = element_keys(element)
         qtos = ue.get_psets(element, qtos_only=True)
@@ -189,13 +209,31 @@ def take_off(path: Path, classes: list[str], group_by: list[str]) -> dict:
         keys["qto"] = ", ".join(qto_names)
         group = groups[tuple(keys[k] for k in group_by)]
         group["count"] += 1
-        for name, value in element_quantities(model, qtos, scales).items():
+        if not qtos:
+            group["missing"] += 1
+        values = element_quantities(model, qtos, scales)
+        names = {strip_suffix(k) for k in values}
+        for name, value in values.items():
             group["quantities"][name] += value
+        for name in required:
+            if name not in names:
+                group["lacking"][name] += 1
+                missing_required.append(
+                    {
+                        "rule": f"missing-{name}",
+                        "id": element.GlobalId,
+                        "class": element.is_a(),
+                        "name": element.Name,
+                    }
+                )
 
     rows = []
     for key, data in sorted(groups.items(), key=lambda kv: [str(k) for k in kv[0]]):
         row = dict(zip(group_by, key, strict=True))
         row["count"] = data["count"]
+        row["count_missing"] = data["missing"]
+        for name in required:
+            row[f"missing_{name}"] = data["lacking"][name]
         row.update({k: round(v, 6) for k, v in sorted(data["quantities"].items())})
         rows.append(row)
     return {
@@ -206,6 +244,8 @@ def take_off(path: Path, classes: list[str], group_by: list[str]) -> dict:
         "aggregates_skipped": [{"id": e.GlobalId, "class": e.is_a(), "name": e.Name} for e in aggregates],
         "rows": rows,
         "missing_quantities": missing,
+        "required": required,
+        "missing_required": missing_required,
     }
 
 
@@ -223,7 +263,10 @@ def main(argv: list[str] | None = None) -> int:
         "--group-by", default="class,type,storey", help=f"comma-separated keys from {', '.join(GROUP_KEYS)}"
     )
     parser.add_argument("--csv", type=Path, help="also write the grouped table to this CSV file")
-    parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument(
+        "--require", default="", help="comma-separated quantity names every element must have (NetVolume,...)"
+    )
+    parser.add_argument("--format", choices=["table", "json", "csv"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -235,16 +278,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {args.ifc} not found", file=sys.stderr)
         return 2
     try:
-        result = take_off(args.ifc, args.classes, group_by)
+        required = [n.strip() for n in args.require.split(",") if n.strip()]
+        result = take_off(args.ifc, args.classes, group_by, required)
     except Exception as exc:  # unreadable IFC, unknown class
         print(f"error: cannot take off {args.ifc}: {exc}", file=sys.stderr)
         return 2
     if not result["elements"]:
         print("warning: no elements matched the selected classes", file=sys.stderr)
 
-    columns = (
-        group_by + ["count"] + sorted({k for r in result["rows"] for k in r} - set(group_by) - {"count"})
-    )
+    fixed = group_by + ["count", "count_missing"] + [f"missing_{n}" for n in result["required"]]
+    columns = fixed + sorted({k for r in result["rows"] for k in r} - set(fixed))
     if args.csv:
         with args.csv.open("w", newline="", encoding="utf-8") as fh:
             writer = csv.DictWriter(fh, fieldnames=columns)
@@ -252,6 +295,10 @@ def main(argv: list[str] | None = None) -> int:
             writer.writerows(result["rows"])
     if args.format == "json":
         print(json.dumps(result, indent=2))
+    elif args.format == "csv":
+        writer = csv.DictWriter(sys.stdout, fieldnames=columns, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(result["rows"])
     else:
         print(f"{result['file']} ({result['schema']}), {result['elements']} element(s), values in SI")
         print(" | ".join(columns))
@@ -261,11 +308,15 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"[aggregates] {len(result['aggregates_skipped'])} parent element(s) counted by their parts"
             )
-        if result["missing_quantities"]:
-            print(
-                f"[missing-quantities] {len(result['missing_quantities'])} element(s) without quantity sets"
-            )
-    return 1 if result["missing_quantities"] else 0
+        for label, items in (
+            ("missing-quantities", result["missing_quantities"]),
+            ("missing-required", result["missing_required"]),
+        ):
+            if items:
+                names = ", ".join(f"{m['class']} {m['name'] or m['id']}" for m in items[:10])
+                more = f" (+{len(items) - 10} more, see --format json)" if len(items) > 10 else ""
+                print(f"[{label}] {len(items)}: {names}{more}")
+    return 1 if result["missing_quantities"] or result["missing_required"] else 0
 
 
 if __name__ == "__main__":

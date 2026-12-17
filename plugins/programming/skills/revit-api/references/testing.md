@@ -97,10 +97,9 @@ For assertions, timeouts, data-driven tests and hooks, use the TUnit documentati
 
 ## 4. Why this framework (and not the others)
 
-**Use Nice3point.TUnit.Revit for every new Revit test project.** It is the project's
-standard: one stack with the Nice3point templates, SDK and packages (same `RevitVersion`
-switch, same configurations), modern .NET, async TUnit tests, and it is maintained by the
-maintainer of RevitLookup.
+**Use Nice3point.TUnit.Revit for every new Revit test project.** Criterion: it shares the
+`RevitVersion` switch and configurations with the Nice3point templates and SDK used in
+[scaffold.md](scaffold.md), so one build matrix covers add-in and tests.
 
 Only reach for another framework when you inherit an existing suite: see
 [testing-alternatives.md](testing-alternatives.md) for ricaun.RevitTest,

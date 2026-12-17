@@ -8,9 +8,11 @@ compatibility: "Needs BricsCAD BIM."
 # BricsCAD BIM
 
 BricsCAD BIM is a DWG-based modeller: walls and slabs are classified 3D solids, not
-separate object types. Command names and features differ between versions and
-licence levels: `BIMSECTION` and `BIMSECTIONUPDATE` are confirmed in the current command
-reference; check the others named below in the reference for your release.
+separate object types. Current release: V27 (autumn 2026). Licence levels are Lite, Pro,
+BIM, Mechanical and Ultimate; the BIM tools come with BIM and Ultimate only, so a Pro
+licence has no BIMIFY (last verified: 2026-12-17, Bricsys licence-level help; BIMIFY's
+tier inferred from the level definitions). `BIMSECTION` and `BIMSECTIONUPDATE` are
+confirmed in the command reference; check the others named below for your release.
 
 ## Set-up for AutoCAD users
 
@@ -72,9 +74,7 @@ reference; check the others named below in the reference for your release.
 
 ## Units
 
-* Like AutoCAD, set `INSUNITS` and drawing units in the template; check them before
-  inserting blocks or attaching xrefs.
-* General unit checks: `cad-interop`.
+* As in AutoCAD (`autocad`); general unit checks: `cad-interop`.
 
 ## Pitfalls
 
@@ -87,6 +87,16 @@ reference; check the others named below in the reference for your release.
   so `BIMSECTIONUPDATE` no longer updates it; change graphics through styles.
 * **Duplicate solids** from AutoCAD imports double the quantities and clash with
   themselves; remove overlaps before running BIMIFY.
+
+## Limits
+
+* BIMIFY guesses from shape and position: sloped, curved, thin or upstand solids are often
+  misclassified, and it cannot tell intent (a wall-like column).
+* Everything is a classified solid: there are no wall or slab objects with join rules as
+  in Revit or Archicad, so edits to one solid do not update its neighbours.
+* BIM tools need the BIM or Ultimate licence; a model opened in Pro or Lite shows the
+  solids but cannot be edited as BIM.
+* Exploded section drawings no longer update from the model.
 
 ## Resources
 

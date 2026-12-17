@@ -10,11 +10,24 @@ template's own layouts instead of restyling. ``--convert`` turns a .potx into a 
 python-pptx and other tools can open.
 
 ``check DECK`` reviews a finished deck:
-  layout-not-in-template   a slide uses a layout name the template does not have
-  empty-placeholder        a text placeholder left empty on a slide
-  font-not-in-theme        a run set to a font that is not one of the theme fonts
-  sample-slide-left        a slide whose title matches a sample slide of the template
-  text-overflow            text that probably does not fit its box (rough estimate)
+  layout-not-in-template      a slide uses a layout name the template does not have
+  slide-size-mismatch         the deck's slide size differs from the template's
+  theme-font-not-in-template  the deck's theme fonts differ from the template's
+  empty-placeholder           a text placeholder left empty on a slide
+  font-not-in-theme           a run set to a font that is not one of the theme fonts
+  colour-not-in-theme         a run coloured with an RGB value that is not a theme colour
+  sample-slide-left           a slide whose title matches a sample slide of the template
+  duplicate-title             two slides with the same title (navigation, accessibility)
+  missing-alt-text            a picture, chart or other graphic without alt text
+  text-overflow               text that probably does not fit its box (estimate)
+With ``--external`` (before sending outside the company) also:
+  hidden-slide                a slide hidden from the show
+  notes-present               speaker notes that the reader of the file will see
+
+The overflow estimate uses the size the text inherits (run, paragraph, the layout and
+master placeholders, the master text styles; 18 pt otherwise), 0.5 em per character and
+1 em for East Asian wide characters, line spacing, and the autofit font scale stored in
+the file. It cannot measure real glyphs or kerning: render the deck to be sure.
 
 Examples::
 
@@ -22,6 +35,7 @@ Examples::
     uv run scripts/template_inspect.py template.pptx --format json > template.json
     uv run scripts/template_inspect.py template.potx --convert template-base.pptx
     uv run scripts/template_inspect.py check deck.pptx --template "Company Template.potx"
+    uv run scripts/template_inspect.py check deck.pptx --template template.pptx --external
 
 Exit codes: 0 success (``check``: no findings), 1 ``check`` findings, 2 usage or read error.
 """
@@ -30,16 +44,20 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import tempfile
+import unicodedata
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 TEMPLATE_TYPE = b"presentationml.template.main+xml"
 PRESENTATION_TYPE = b"presentationml.presentation.main+xml"
 EMU_PER_CM = 360000
+FILE_NAME = re.compile(r"[^\s/\\]+\.(?:png|jpe?g|gif|bmp|tiff?|svg|emf|wmf|webp)", re.IGNORECASE)
 
 
 def convert_potx(source: Path, target: Path) -> Path:
@@ -55,27 +73,49 @@ def convert_potx(source: Path, target: Path) -> Path:
     return target
 
 
+def master_theme_part(zf: zipfile.ZipFile) -> str | None:
+    """The theme part of the first slide master (not simply the first theme file by name)."""
+    names = set(zf.namelist())
+    rels = "ppt/slideMasters/_rels/slideMaster1.xml.rels"
+    if rels in names:
+        for rel in ET.fromstring(zf.read(rels)):
+            if rel.get("Type", "").endswith("/theme"):
+                target = rel.get("Target", "")
+                if target.startswith("../"):
+                    part = "ppt/" + target[3:]
+                else:
+                    part = target.lstrip("/")
+                if part in names:
+                    return part
+    themes = sorted(
+        (n for n in names if re.fullmatch(r"ppt/theme/theme\d+\.xml", n)),
+        key=lambda n: int(re.findall(r"\d+", n)[-1]),
+    )
+    return themes[0] if themes else None
+
+
 def theme(path: Path) -> dict:
-    """Colours and fonts of the first theme (the slide master's theme in normal templates)."""
+    """Colours and fonts of the first slide master's theme."""
     with zipfile.ZipFile(path) as zf:
-        names = sorted(n for n in zf.namelist() if n.startswith("ppt/theme/theme") and n.endswith(".xml"))
-        if not names:
+        name = master_theme_part(zf)
+        if name is None:
             return {}
-        root = ET.fromstring(zf.read(names[0]))
+        root = ET.fromstring(zf.read(name))
     colours: dict[str, str] = {}
     scheme = root.find(f".//{A}clrScheme")
     for slot in list(scheme) if scheme is not None else []:
         value = slot.find(f"{A}srgbClr")
         system = slot.find(f"{A}sysClr")
         if value is not None:
-            colours[slot.tag.replace(A, "")] = "#" + value.get("val", "")
+            colours[slot.tag.replace(A, "")] = "#" + value.get("val", "").upper()
         elif system is not None:
-            colours[slot.tag.replace(A, "")] = "#" + system.get("lastClr", system.get("val", ""))
+            colours[slot.tag.replace(A, "")] = "#" + system.get("lastClr", system.get("val", "")).upper()
     fonts = {}
-    for kind in ("majorFont", "minorFont"):
-        latin = root.find(f".//{A}{kind}/{A}latin")
-        if latin is not None:
-            fonts["headings" if kind == "majorFont" else "body"] = latin.get("typeface")
+    for kind, role in (("majorFont", "headings"), ("minorFont", "body")):
+        for script, suffix in (("latin", ""), ("ea", " east-asian"), ("cs", " complex-script")):
+            el = root.find(f".//{A}{kind}/{A}{script}")
+            if el is not None and el.get("typeface"):
+                fonts[role + suffix] = el.get("typeface")
     return {"name": root.get("name"), "colours": colours, "fonts": fonts}
 
 
@@ -139,8 +179,46 @@ def open_presentation(path: Path, tmp: str):
     return Presentation(str(readable)), readable
 
 
-def estimated_overflow(shape) -> bool:
-    """Rough check: average glyph width 0.5 em and line height 1.2 em."""
+def size_in(element) -> float | None:
+    """First level-1 default run size (hundredths of a point) in a list style or text style."""
+    if element is None:
+        return None
+    for path in (f".//{A}lstStyle/{A}lvl1pPr/{A}defRPr", f".//{A}lvl1pPr/{A}defRPr"):
+        for el in element.findall(path):
+            if el.get("sz"):
+                return int(el.get("sz")) / 100
+    return None
+
+
+def inherited_size(shape, slide) -> float:
+    """Font size the text of a shape gets when no run sets one."""
+    size = size_in(shape._element)
+    if size:
+        return size
+    if shape.is_placeholder:
+        fmt = shape.placeholder_format
+        layout = slide.slide_layout
+        candidates = [ph for ph in layout.placeholders if ph.placeholder_format.idx == fmt.idx]
+        master = layout.slide_master
+        candidates += [ph for ph in master.placeholders if ph.placeholder_format.type == fmt.type]
+        for ph in candidates:
+            size = size_in(ph._element)
+            if size:
+                return size
+        kind = str(fmt.type).split(" ")[0]
+        style = "titleStyle" if kind in ("TITLE", "CENTER_TITLE") else "bodyStyle"
+        size = size_in(master._element.find(f"{P}txStyles/{P}{style}"))
+        if size:
+            return size
+    return 18.0
+
+
+def char_em(ch: str) -> float:
+    return 1.0 if unicodedata.east_asian_width(ch) in ("W", "F") else 0.5
+
+
+def estimated_overflow(shape, slide=None) -> bool:
+    """Estimate: inherited size, 0.5 em per character (1 em for wide CJK), line spacing, autofit scale."""
     width, height = shape.width, shape.height
     if not width or not height:
         return False
@@ -149,21 +227,47 @@ def estimated_overflow(shape) -> bool:
     usable_h = (height - (frame.margin_top or 0) - (frame.margin_bottom or 0)) / 12700
     if usable_w <= 0 or usable_h <= 0:
         return False
+    default = inherited_size(shape, slide) if slide is not None else 18.0
+    autofit = frame._txBody.find(f"{A}bodyPr/{A}normAutofit")
+    scale = int(autofit.get("fontScale", "100000")) / 100000 if autofit is not None else 1.0
     needed = 0.0
     for paragraph in frame.paragraphs:
         sizes = [r.font.size.pt for r in paragraph.runs if r.font.size is not None]
-        size = max(sizes) if sizes else 18.0
-        chars = len(paragraph.text)
-        lines = max(1, -(-int(chars * size * 0.5) // max(1, int(usable_w))))
-        needed += lines * size * 1.2
+        if not sizes and paragraph.font.size is not None:
+            sizes = [paragraph.font.size.pt]
+        size = (max(sizes) if sizes else default) * scale
+        text_w = sum(char_em(ch) for ch in paragraph.text) * size
+        lines = max(1, -(-int(text_w) // max(1, int(usable_w))))
+        spacing = paragraph.line_spacing
+        line_h = spacing.pt if hasattr(spacing, "pt") else size * 1.2 * (spacing or 1.0)
+        needed += lines * line_h
     return needed > usable_h * 1.15
 
 
-def check_deck(path: Path, template: Path | None) -> list[dict]:
+def alt_text_missing(shape) -> bool:
+    """Pictures and graphic frames (charts, SmartArt, tables) need alt text or a decorative mark."""
+    tag = shape._element.tag
+    if not tag.endswith(("}pic", "}graphicFrame")):
+        return False
+    c_nv_pr = shape._element.find(f".//{P}cNvPr")
+    if c_nv_pr is None:
+        return False
+    if any("decorative" in child.tag for child in c_nv_pr.iter()):
+        return False
+    if tag.endswith("}graphicFrame") and getattr(shape, "has_table", False):
+        return False  # tables are read by screen readers
+    descr = (c_nv_pr.get("descr") or "").strip()
+    # python-pptx and older PowerPoint versions store the file name, which is not alt text
+    return not descr or bool(FILE_NAME.fullmatch(descr))
+
+
+def check_deck(path: Path, template: Path | None, external: bool = False) -> list[dict]:
     with tempfile.TemporaryDirectory() as tmp:
         prs, readable = open_presentation(path, tmp)
-        deck_fonts = theme(readable).get("fonts", {})
+        deck_theme = theme(readable)
+        deck_fonts = deck_theme.get("fonts", {})
         fonts = set(deck_fonts.values())
+        colours = set(deck_theme.get("colours", {}).values())
         layouts = None
         sample_titles: set[str] = set()
         findings: list[dict] = []
@@ -172,7 +276,14 @@ def check_deck(path: Path, template: Path | None) -> list[dict]:
             layouts = {layout.name for master in tpl.slide_masters for layout in master.slide_layouts}
             # With a template only its theme fonts count: a deck whose theme was swapped
             # must not pass because its own theme lists the new fonts.
-            fonts = set(theme(tpl_readable).get("fonts", {}).values())
+            tpl_theme = theme(tpl_readable)
+            fonts = set(tpl_theme.get("fonts", {}).values())
+            colours = set(tpl_theme.get("colours", {}).values()) or colours
+            if (prs.slide_width, prs.slide_height) != (tpl.slide_width, tpl.slide_height):
+                size = [round(v / EMU_PER_CM, 2) for v in (prs.slide_width, prs.slide_height)]
+                tpl_size = [round(v / EMU_PER_CM, 2) for v in (tpl.slide_width, tpl.slide_height)]
+                detail = f"{size} cm, template {tpl_size} cm"
+                findings.append({"rule": "slide-size-mismatch", "slide": None, "detail": detail})
             for role, name in deck_fonts.items():
                 if fonts and name not in fonts:
                     findings.append(
@@ -186,8 +297,19 @@ def check_deck(path: Path, template: Path | None) -> list[dict]:
         def add(rule: str, number: int, detail: str) -> None:
             findings.append({"rule": rule, "slide": number, "detail": detail})
 
+        titles: dict[str, int] = {}
         for number, slide in enumerate(prs.slides, start=1):
             layout = slide.slide_layout.name
+            if external and slide._element.get("show") in ("0", "false"):
+                add("hidden-slide", number, "hidden slide: delete it or confirm it may be sent")
+            if external and slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip():
+                add("notes-present", number, slide.notes_slide.notes_text_frame.text.strip()[:60])
+            heading = slide.shapes.title
+            if heading is not None and heading.has_text_frame and heading.text_frame.text.strip():
+                text = heading.text_frame.text.strip()
+                if text in titles:
+                    add("duplicate-title", number, f"same title as slide {titles[text]}: {text[:60]}")
+                titles.setdefault(text, number)
             if layouts is not None and layout not in layouts:
                 add("layout-not-in-template", number, layout)
             title = slide.shapes.title
@@ -197,6 +319,8 @@ def check_deck(path: Path, template: Path | None) -> list[dict]:
                 if ph.has_text_frame and not ph.text_frame.text.strip():
                     add("empty-placeholder", number, f"{ph.name} (idx {ph.placeholder_format.idx})")
             for shape in slide.shapes:
+                if alt_text_missing(shape):
+                    add("missing-alt-text", number, f"{shape.name}: add alt text or mark it decorative")
                 if not shape.has_text_frame:
                     continue
                 for paragraph in shape.text_frame.paragraphs:
@@ -204,7 +328,10 @@ def check_deck(path: Path, template: Path | None) -> list[dict]:
                         name = run.font.name
                         if name and not name.startswith("+") and fonts and name not in fonts:
                             add("font-not-in-theme", number, f"{shape.name}: {name}")
-                if shape.text_frame.text.strip() and estimated_overflow(shape):
+                        rgb = run._r.find(f"{A}rPr/{A}solidFill/{A}srgbClr")
+                        if rgb is not None and colours and "#" + rgb.get("val", "").upper() not in colours:
+                            add("colour-not-in-theme", number, f"{shape.name}: #{rgb.get('val', '').upper()}")
+                if shape.text_frame.text.strip() and estimated_overflow(shape, slide):
                     add("text-overflow", number, f"{shape.name}: {shape.text_frame.text.strip()[:40]}")
     unique = []
     for f in findings:
@@ -218,13 +345,14 @@ def main_check(argv: list[str]) -> int:
     parser.add_argument("deck", type=Path, help=".pptx deck to check")
     parser.add_argument("--template", type=Path, help=".pptx or .potx template the deck must follow")
     parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument("--external", action="store_true", help="also report hidden slides and speaker notes")
     args = parser.parse_args(argv)
     for path in [args.deck] + ([args.template] if args.template else []):
         if not path.is_file() or path.suffix.lower() not in (".pptx", ".potx"):
             print(f"error: {path} is not an existing .pptx or .potx file", file=sys.stderr)
             return 2
     try:
-        findings = check_deck(args.deck, args.template)
+        findings = check_deck(args.deck, args.template, args.external)
     except Exception as exc:  # BadZipFile, python-pptx package errors, malformed XML
         print(f"error: cannot read {args.deck}: {exc}", file=sys.stderr)
         return 2
@@ -232,7 +360,7 @@ def main_check(argv: list[str]) -> int:
         print(json.dumps({"file": str(args.deck), "findings": findings}, indent=2, ensure_ascii=False))
     else:
         for f in findings:
-            where = f"slide {f['slide']}" if f["slide"] is not None else "theme"
+            where = f"slide {f['slide']}" if f["slide"] is not None else "deck"
             print(f"  [{f['rule']}] {where}: {f['detail']}")
         print(f"{len(findings)} finding(s) in {args.deck}")
     return 1 if findings else 0
@@ -288,7 +416,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: cannot read {args.template}: {exc}", file=sys.stderr)
         return 2
     if args.format == "json":
-        print(json.dumps(info, indent=2))
+        print(json.dumps(info, indent=2, ensure_ascii=False))
     else:
         print_table(info)
     return 0

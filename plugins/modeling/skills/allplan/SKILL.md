@@ -7,8 +7,10 @@ compatibility: "Needs Nemetschek Allplan."
 
 # Allplan
 
-Allplan is used heavily for concrete and reinforcement as well as architecture. Menu
-and feature names vary by version and region - check the current version.
+Allplan is used heavily for concrete and reinforcement as well as architecture. Yearly
+releases: Allplan 2026 (with 2026-1) is documented here; Allplan 2027 was announced in
+October 2026 (last verified: 2026-12-17, help.allplan.com). Menu names vary by version
+and region.
 
 ## Project structure
 
@@ -45,7 +47,9 @@ and feature names vary by version and region - check the current version.
 * Follow the code settings (cover, bending radii, bar diameters) from the office
   standard; set concrete cover on the component.
 * Number marks consistently and generate **bending schedules** and bar lists from the
-  model; re-check after any concrete change.
+  model; re-check after any concrete change. Decide once whether bar marks count per
+  drawing file or per project (set in the options); mixing the two scopes duplicates
+  marks (option names per release unverified).
 * Clash-check rebar against embeds and openings in 3D before issue.
 
 ## Attributes
@@ -56,8 +60,9 @@ and feature names vary by version and region - check the current version.
 
 ## IFC export
 
-1. Choose the IFC version (IFC2x3, IFC4, or IFC 4.3 for infrastructure where your
-   release offers it: unverified per release) and, for IFC4, *Reference View* for
+1. Choose the IFC version: Allplan 2026 exports IFC2x3, IFC4 (also IFC4PRECAST) and
+   IFC 4.3, which first came with Allplan 2022 for infrastructure (last verified:
+   2026-12-17, Allplan 2026 data exchange formats). For IFC4, *Reference View* for
    coordination or *Design Transfer View* only when the receiver edits geometry.
 2. Use the office attribute mapping file (Allplan attributes to `Pset_*` properties) and
    the export theme for the receiver's purpose (coordination, quantities, handover).
@@ -99,6 +104,16 @@ and feature names vary by version and region - check the current version.
   geometry, not as openings, doors and windows; use the opening tools and SmartParts.
 * **Stale reinforcement:** 2D-drawn bars never reach the bending schedules, and marks lag
   behind a concrete change; renumber and regenerate the schedules before every issue.
+
+## Limits
+
+* Elements outside the building structure are invisible to IFC export and storey
+  quantities.
+* Bimplus coordinates IFC models, attributes and issues; geometry is changed only in
+  Allplan, and issue sync needs the Bimplus connection in Allplan.
+* Precast, bridge and multi-user (Allplan Share) features depend on the licence; check
+  it before planning those workflows.
+* PythonParts depend on the API of one release; re-test them after each upgrade.
 
 ## Resources
 

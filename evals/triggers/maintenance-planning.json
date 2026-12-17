@@ -9,7 +9,8 @@
     "Life-cycle costing NPV to ISO 15686-5",
     "RCM for the critical systems of a data centre",
     "spare parts for critical assets, how to plan",
-    "spread the PPM workload across the year in the CMMS"
+    "spread the PPM workload across the year in the CMMS",
+    "Build a 52-week PPM schedule levelled by trade"
   ],
   "should_not_trigger": [
     {

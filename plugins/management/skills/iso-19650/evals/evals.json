@@ -1,0 +1,39 @@
+{
+  "skill_name": "iso-19650",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Is S5 a valid suitability code for a drawing we want the client to review?",
+      "expected_output": "S5 is withdrawn in the current UK National Annex (a national annex rule, not ISO 19650 itself); use S3 for review and comment, or follow the project standard if it defines S5.",
+      "files": [],
+      "assertions": [
+        "Says S5 is withdrawn",
+        "Attributes the status codes to the UK National Annex, not to ISO 19650 itself",
+        "Suggests S3 (suitable for review and comment) or the project standard"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The client rejected our stage 3 information model. What happens now under ISO 19650-2?",
+      "expected_output": "The rejection at 5.7.4 returns the model to the delivery team: record reasons and containers, amend in WIP (5.6), then re-authorize (5.7.2) and resubmit; B codes are partial acceptance, not rejection.",
+      "files": [],
+      "assertions": [
+        "Cites 5.7.4 for acceptance or rejection",
+        "Describes amend in 5.6 then authorization 5.7.2 and resubmission",
+        "Distinguishes a B code from a rejection",
+        "Does not paste ISO text"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Can our company get ISO 19650 certified like ISO 9001?",
+      "expected_output": "ISO 19650 is not a certifiable management-system standard; third-party verification schemes exist, and any claim must name the party, part and clauses assessed.",
+      "files": [],
+      "assertions": [
+        "States ISO 19650 is not a management-system certification standard like ISO 9001",
+        "Mentions third-party verification schemes exist",
+        "Says a claim must name the party, the part and the clauses assessed"
+      ]
+    }
+  ]
+}

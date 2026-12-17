@@ -1,0 +1,30 @@
+{
+  "skill_name": "marketing-plan",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Build UTM links for our Q3 launch: LinkedIn posts, LinkedIn sponsored posts, newsletter, partner website. Landing page https://example.com/launch.",
+      "expected_output": "Four links with lower-case values: linkedin/social, linkedin/paid_social (or cpc), newsletter/email, partner/referral, utm_campaign q3-launch; predicted GA4 channels Organic Social, Paid Social, Email, Referral; uses or offers utm_build.py and the naming sheet; warns not to tag internal links.",
+      "files": [],
+      "assertions": [
+        "All utm values are lower case with no spaces",
+        "The sponsored link uses a paid medium matching the GA4 paid pattern (e.g. paid_social or cpc)",
+        "No link uses a medium that would land in Unassigned",
+        "The same utm_campaign value is used across the four links",
+        "Mentions utm_build.py or the naming sheet"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Set our marketing KPIs for next year. Last year newsletter open rate was 45% and we want 55%.",
+      "expected_output": "Builds a KPI tree linked to a business goal with baseline, source, owner and date; replaces open rate with clicks/replies/conversions because Apple MPP inflates opens; uses GA4 key events for website goals; asks for baselines where missing instead of inventing benchmarks.",
+      "files": [],
+      "assertions": [
+        "Advises against open rate as a KPI and explains Apple Mail Privacy Protection",
+        "Every proposed KPI has a data source and a baseline or a request for one",
+        "Uses the term key events for GA4 goals",
+        "Does not invent industry benchmark figures"
+      ]
+    }
+  ]
+}

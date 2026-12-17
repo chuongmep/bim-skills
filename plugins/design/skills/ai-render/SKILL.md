@@ -1,7 +1,8 @@
 ---
 name: ai-render
-description: "Guides AI-assisted rendering of architecture from model screenshots, line drawings and sketches - tool choice (Stable Diffusion with ControlNet depth, canny and lineart, ComfyUI workflows, AI features built into renderers, commercial AI render services), keeping geometry faithful with control images and denoise strength, prompt structure for architecture, consistency across a set (seeds, reference images, style models), and honesty, IP, licensing and client-confidentiality rules. Use when the user wants AI images or style variations from a 3D view or sketch, gets AI images that change the design, needs a consistent AI image set, or asks whether an AI image can be used in a presentation. Not for physically based rendering (render-engines) or retouching (photoshop)."
+description: "Guides AI-assisted rendering of architecture from model screenshots, line drawings and sketches - tool choice (Stable Diffusion and FLUX img2img with ControlNet depth, canny and lineart, ComfyUI workflows, AI features built into renderers, commercial AI render services such as Veras), keeping geometry faithful with control images and denoise strength, prompt structure for architecture, consistency across a set (seeds, reference images, style models), model licences (SDXL, SD 3.x, FLUX.1, FLUX.2), control_overlay.py to measure how well an AI image keeps the design lines, and honesty, IP, licensing and client-confidentiality rules. Use when the user wants AI images or style variations from a 3D view or sketch, gets AI images that change the design, needs a consistent AI image set, or asks whether an AI image can be used in a presentation. Not for physically based rendering (render-engines), daylight evidence (daylight-solar) or retouching (photoshop)."
 license: MIT
+compatibility: "control_overlay.py needs uv and Python 3.10+; dependencies install on first run."
 ---
 
 # AI-assisted rendering
@@ -23,27 +24,37 @@ reference for final images.
 
 ## 2. Tools
 
-| Tool | Control | Notes |
-|---|---|---|
-| Stable Diffusion + ControlNet | High (depth, canny, lineart, normal, segmentation) | Local or cloud; needs a capable GPU (see VRAM below) |
-| ComfyUI | Highest; node graphs, saved workflows | Save the workflow `.json` with the image for repeatability |
-| AI features in renderers (D5 Render, Enscape and others) | Medium; usually style, atmosphere, entourage or upscale on top of the 3D render | Geometry stays from the 3D scene; feature names change per release |
-| Commercial services (examples: Veras plug-in for Revit/SketchUp/Rhino, Krea, Midjourney, Adobe Firefly) | Low to medium; simple UI | Check data use, output rights and confidentiality first |
+Decision rule: any step that must **keep the geometry** (design review, options on a fixed
+massing) runs locally on SDXL or FLUX with ControlNet in ComfyUI, where you control
+denoise, control weights and the seed. Cloud services (Veras for Revit/SketchUp/Rhino,
+Krea, Midjourney, Adobe Firefly) are for mood and early options on data that is not
+confidential. AI features inside renderers (D5 Render, Enscape and others) keep the 3D
+geometry and only restyle atmosphere, entourage or resolution; their names change per
+release. Save the ComfyUI workflow `.json` with each image.
 
-Base models and licences (read December 2026; check the licence file of the exact version):
+Base models and licences (last verified: 2026-12-17 on the Hugging Face model cards;
+check the licence file of the exact version you download):
 
 | Model | Licence for the weights | Outputs |
 |---|---|---|
 | SDXL 1.0 | CreativeML Open RAIL++-M: commercial use allowed, with use restrictions | Yours |
-| Stable Diffusion 3.x | Stability AI Community Licence: free below USD 1 M annual revenue, enterprise licence above | Yours |
+| Stable Diffusion 3.x | Stability AI Community Licence: free below USD 1 M annual revenue, enterprise licence above (not re-checked 2026-12-17) | Yours |
 | FLUX.1 [schnell] | Apache-2.0 | Yours |
-| FLUX.1 [dev] | Non-commercial for the model; commercial hosting needs a BFL licence | May be used commercially, per its licence |
+| FLUX.1 [dev] | FLUX [dev] Non-Commercial Licence; commercial hosting needs a BFL licence | May be used commercially, per its licence |
+| FLUX.2 [dev] (32 B parameters) | FLUX Non-Commercial Licence | Model card: outputs may be used for personal, scientific and commercial purposes, as the licence describes |
+| FLUX.2 [klein] 4B | Apache-2.0 | Yours |
+| FLUX.2 [klein] 9B | FLUX Non-Commercial Licence | As for FLUX.2 [dev] |
 
-Newer open-weight image models appear every few months: check for them, and apply the
-same licence check to the exact version before use.
+The non-commercial licences restrict the **weights** (hosting a service, building a
+product, commercial fine-tunes); the model cards say outputs may be used commercially,
+but people read the licence text differently: read it, or ask the firm's counsel, before
+client work. Other open-weight models (Qwen-Image, newer SD releases) were not checked:
+apply the same licence check to the exact version before use.
 
-Rough VRAM for 1024 px images: SDXL 8 GB (12 GB comfortable), FLUX.1 12 GB with fp8
-weights, 24 GB at full precision (community figures, unverified).
+VRAM, from the model cards: FLUX.2 [klein] 4B fits in about 13 GB (RTX 3090 / 4070 and
+up); FLUX.2 [dev] is a 32 B model that the card runs 4-bit quantised on a 24-32 GB
+consumer card (RTX 4090 / 5090). Measure SDXL and FLUX.1 on your own card with your
+ControlNets loaded; ControlNets and upscalers add to the base model's memory.
 
 Minimum ComfyUI graph for faithful design images:
 
@@ -56,8 +67,16 @@ Minimum ComfyUI graph for faithful design images:
 
 ## 3. Keeping geometry faithful
 
-* Export **control images** from the model at the final camera: depth (Z-pass), lineart or
+* Export **control images** from the model at the final camera: depth, lineart or
   Make2D/hidden-line view, and optionally a material ID (segmentation) pass.
+* **Depth must be normalised** (near = bright, far = dark, 0-1 over the scene), not a raw
+  Z-pass in metres. Check by eye: the object nearest the camera must be white.
+* **ControlNets must match the base model family:** SD1.5 ControlNets do not work on
+  SDXL, SDXL ControlNets do not work on FLUX. A mismatch can still produce an image with
+  the control silently ignored and no error: test by turning the control on and off.
+* **Change one part only with inpainting:** to change facade materials, planting or sky,
+  inpaint with a mask from the material-ID pass instead of img2img on the whole image.
+  Pixels outside the mask stay as rendered.
 * Use img2img with a clean base render or screenshot plus ControlNet; set:
 
 | Parameter | Faithful (design review) | Loose (mood) |
@@ -66,8 +85,20 @@ Minimum ComfyUI graph for faithful design images:
 | ControlNet weight | 0.8-1.0 | 0.4-0.6 |
 | Control end step | 1.0 | 0.5-0.7 |
 
-* Compare output against the control image (overlay at 50%): openings, floor count, roof
-  form and structure must match. Reject images that change the design.
+* Compare output against the control image: openings, floor count, roof form and
+  structure must match. Reject images that change the design. Measure it:
+
+  ```bash
+  uv run scripts/control_overlay.py ai.png lineart.png --overlay check.png
+  uv run scripts/control_overlay.py ai.png lineart.png --tolerance-px 4 --min-recall 0.7 --format json
+  ```
+
+  It finds edges in the AI image and reports `line_recall` (share of design line pixels
+  with an AI edge within `--tolerance-px`) and `extra_edges` (share of AI edges with no
+  design line near them: invented detail), writes a red-on-image overlay, and exits 1
+  below `--min-recall`. The defaults are a starting point: calibrate them on images the
+  team has accepted. The metric cannot tell a moved window from a moved shadow; a person
+  still reviews the overlay.
 
 ## 4. Prompt structure
 
@@ -85,7 +116,9 @@ cut off.
 * Fix the **seed**, model, sampler, steps, CFG and resolution for the set; change only the
   control image and view-specific words.
 * Use reference-image methods (IP-Adapter or the tool's style reference) for one look.
-* Log settings per image (ComfyUI embeds them in PNG metadata; keep a sheet otherwise).
+* Log settings per image: ComfyUI embeds them in PNG metadata; otherwise fill
+  [assets/ai_image_log.csv](assets/ai_image_log.csv) (image, model and file hash, seed,
+  sampler, steps, CFG, denoise, ControlNets with weights, prompt, `line_recall`, reviewer).
 * Upscale and grade all images together in `photoshop`.
 
 ## 6. Video
@@ -105,6 +138,19 @@ model.
   accepts them and they are verified against the model.
 * Follow competition rules on AI imagery; some forbid or restrict it.
 
+## Limits
+
+* AI images do not keep measurable dimensions, floor-to-floor heights or window rhythm;
+  even a passing overlay is not a measured drawing.
+* Never evidence for views, shadows, daylight or overlooking: use `daylight-solar` and
+  verified views. Text and signage in AI images are nearly always wrong.
+* Results are not reproducible across model versions, samplers or hardware even with the
+  same seed; keep the image, not just the settings.
+* Copyright in purely AI-generated images may not exist or may not be registrable in
+  some jurisdictions: check the local rules before promising exclusive rights.
+* `control_overlay.py` compares edges in 2D; it needs the AI image at the control
+  image's aspect ratio and cannot judge materials, colour or depth.
+
 ## Checklist
 
 * [ ] Permission to use the project data with this tool; terms checked
@@ -119,8 +165,9 @@ model.
   with ControlNet: keep the faithful values in §3 and check every image by overlay.
 * Control images exported from another camera, crop or resolution than the base render
   shift the geometry: export depth and lineart from the same saved view and pixel size.
-* FLUX.1 [dev] weights are non-commercial: offering it as a hosted service to clients
-  needs a BFL licence, even though its outputs may be used (§2).
+* FLUX [dev] weights (FLUX.1 and FLUX.2) and FLUX.2 [klein] 9B are non-commercial:
+  offering them as a hosted service to clients needs a BFL licence, even though outputs
+  may be used (§2). FLUX.2 [klein] 4B is Apache-2.0.
 * AI upscalers and "enhance" passes invent detail (mullions, joints, railings): check the
   upscaled image against the model, not only the first output.
 * Changing model version, sampler or seed halfway through a set breaks its look; log the

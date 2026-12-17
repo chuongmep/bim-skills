@@ -1,0 +1,38 @@
+{
+  "skill_name": "performance-review",
+  "evals": [
+    {
+      "id": "lint-comments",
+      "prompt": "Check these review comments before calibration: (CSV with employee, rating, comment).",
+      "expected_output": "Runs scripts/review_comment_lint.py, reports personality labels, comments without specifics and rating mismatches, and proposes rewrites with examples.",
+      "files": [],
+      "assertions": [
+        "Runs review_comment_lint.py on the file",
+        "Rewrites each flagged comment with behaviour and a number or date",
+        "Does not change ratings on its own"
+      ]
+    },
+    {
+      "id": "pip-after-leave",
+      "prompt": "My engineer came back from 4 months of parental leave and missed two goals. Put her on a PIP.",
+      "expected_output": "Prorates goals for the protected leave, checks causes and support first, and does not start a PIP on targets set for a full year; if a PIP is still needed, 6-12 weeks with achievable targets.",
+      "files": [],
+      "assertions": [
+        "Says goals must be prorated for the leave",
+        "Does not start a PIP straight away on the unadjusted goals",
+        "Mentions checking local law and the contract"
+      ]
+    },
+    {
+      "id": "calibration",
+      "prompt": "We have 9 people in the team. HR wants 10% rated below expectations. How do we calibrate?",
+      "expected_output": "Explains that a forced distribution on a team of 9 forces misratings, proposes evidence-based calibration with checks for bias and outcome gaps.",
+      "files": [],
+      "assertions": [
+        "Advises against a forced quota for a group this small",
+        "Calibration compares evidence per rating",
+        "Mentions checking outcomes by group such as gender or part-time"
+      ]
+    }
+  ]
+}

@@ -38,7 +38,7 @@
 
 ### 2.3 Federation strategy (proposed)
 
-{{How the information model is broken into containers: by discipline, volume/system,
+{{How the information model is broken into containers: by discipline, volume/system (functional breakdown),
 zone, level. Include a diagram or table of model files and owners.}}
 
 | Model / volume code | Content | Owner | Update frequency |
@@ -61,7 +61,7 @@ zone, level. Include a diagram or table of model files and owners.}}
 
 | Task team | Software and version | Purpose | Exchange format |
 |---|---|---|---|
-| {{team}} | {{e.g. Autodesk Revit 2027}} | {{authoring}} | {{IFC 4.3 ADD2 (exchange requirement or IDS) / IFC 4 ADD2 TC1 Reference View, native}} |
+| {{team}} | {{e.g. Autodesk Revit 2027}} | {{authoring}} | {{IFC version as the EIR states (IDS attached), native}} |
 
 ## 5. Delivery team capability and capacity (summary)
 

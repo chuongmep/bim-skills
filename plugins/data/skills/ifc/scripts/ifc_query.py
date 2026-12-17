@@ -18,7 +18,12 @@ Columns are IfcOpenShell value queries: attribute names (``Name``, ``Tag``,
 
 ``--si`` converts quantity columns (``Qto_WallBaseQuantities.NetVolume``) to SI with the
 file's unit for that quantity kind (LENGTHUNIT, AREAUNIT, VOLUMEUNIT, MASSUNIT). Without
-it, quantities are printed as stored in the file.
+it, quantities are printed as stored in the file; the converted columns and their SI units
+are listed on stderr (column names stay the same, so scripts reading the JSON keep working).
+Property values (``Pset_DoorCommon.Width`` style measures in a Pset) are never converted.
+
+Exit codes: 0 done (also when nothing matches), 2 bad input (missing file, unknown IFC class,
+invalid selector).
 """
 
 from __future__ import annotations
@@ -55,6 +60,7 @@ def value(element: ifcopenshell.entity_instance, query: str):
     return result
 
 
+SI_UNIT = {"LENGTHUNIT": "m", "AREAUNIT": "m2", "VOLUMEUNIT": "m3", "MASSUNIT": "kg"}
 QUANTITY_UNITS = {
     "IfcQuantityLength": "LENGTHUNIT",
     "IfcQuantityArea": "AREAUNIT",
@@ -97,7 +103,9 @@ def si_factors(model) -> dict[str, float]:
     return {u: project_unit_scale(model, u) for u in QUANTITY_UNITS.values()}
 
 
-def quantity_factor(element, column: str, factors: dict[str, float]) -> float | None:
+def quantity_factor(
+    element, column: str, factors: dict[str, float], units: dict | None = None
+) -> float | None:
     """SI factor for a ``Qset.Quantity`` column, from the quantity's own class; else None."""
     import ifcopenshell.util.element as eu
 
@@ -110,9 +118,11 @@ def quantity_factor(element, column: str, factors: dict[str, float]) -> float | 
         qtos = eu.get_psets(owner, qtos_only=True, should_inherit=False).get(qset_name)
         if not qtos or "id" not in qtos:
             continue
-        for q in element.wrapped_data.file.by_id(qtos["id"]).Quantities or []:
+        for q in element.file.by_id(qtos["id"]).Quantities or []:
             if q.Name == name:
                 unit_type = QUANTITY_UNITS.get(q.is_a())
+                if unit_type and units is not None:
+                    units[column] = SI_UNIT[unit_type]
                 return factors[unit_type] if unit_type else None
     return None
 
@@ -136,7 +146,9 @@ def check_classes(selector: str, schema: str) -> None:
             raise UnknownClass(f"unknown IFC class {match.group(1)!r} in {schema} (typo?)") from None
 
 
-def query(path: Path, selector: str, columns: list[str], si: bool = False) -> list[dict]:
+def query(
+    path: Path, selector: str, columns: list[str], si: bool = False, units: dict | None = None
+) -> list[dict]:
     model = ifcopenshell.open(str(path))
     check_classes(selector, model.schema)
     elements = ifcopenshell.util.selector.filter_elements(model, selector)
@@ -147,7 +159,7 @@ def query(path: Path, selector: str, columns: list[str], si: bool = False) -> li
         if si:
             for col, val in row.items():
                 if isinstance(val, (int, float)) and not isinstance(val, bool):
-                    factor = quantity_factor(e, col, factors)
+                    factor = quantity_factor(e, col, factors, units)
                     if factor is not None:
                         row[col] = val * factor
         rows.append(row)
@@ -176,7 +188,11 @@ def render(rows: list[dict], columns: list[str], fmt: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog='Example: ifc_query.py model.ifc "IfcDoor" -c Name -c Qto_DoorBaseQuantities.Area --si '
+        "--format csv -o doors.csv. Exit codes: 0 done, 2 bad input.",
+    )
     parser.add_argument("ifc", type=Path, help="path to the .ifc file")
     parser.add_argument("selector", help='selector query, e.g. "IfcWall, Pset_WallCommon.IsExternal=TRUE"')
     parser.add_argument("-c", "--column", action="append", dest="columns", help="value query (repeatable)")
@@ -197,7 +213,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.group_by and args.group_by not in columns:
         columns = [*columns, args.group_by]
     try:
-        rows = query(args.ifc, args.selector, columns, args.si)
+        converted: dict[str, str] = {}
+        rows = query(args.ifc, args.selector, columns, args.si, converted)
     except UnknownClass as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -205,6 +222,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: invalid selector {args.selector!r}: {exc}", file=sys.stderr)
         return 2
 
+    if args.si:
+        note = ", ".join(f"{c} [{u}]" for c, u in converted.items()) or "none (no Qto_ quantity columns)"
+        print(f"SI columns: {note}", file=sys.stderr)
+    if not rows:
+        print(f"warning: no element matches {args.selector!r}", file=sys.stderr)
     if args.count:
         text = str(len(rows))
     elif args.group_by:

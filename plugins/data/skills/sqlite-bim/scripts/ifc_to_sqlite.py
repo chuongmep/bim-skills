@@ -7,8 +7,18 @@
 Tables: models, elements, properties, quantities, materials (one row per value, long
 format) plus views v_counts and v_props. Quantities are stored in SI (m, m2, m3, kg, s),
 each converted with the file's own unit for its kind (LENGTHUNIT, AREAUNIT, VOLUMEUNIT,
-MASSUNIT, TIMEUNIT); the raw value and the factor are kept. Power BI, Databricks, pandas
-and any SQL tool can read the result.
+MASSUNIT, TIMEUNIT); the raw value and the factor are kept. Properties keep their IFC
+measure type (``measure_type``); length, area, volume and mass measures also get ``num_si``,
+because a ``Width`` property in a Revit mm export is 900, not 0.9. Enumerated and list values
+are joined with "; ", complex properties are flattened to ``Complex.Sub``. ``models`` records
+the authoring tool, the header time stamp and the SHA-256 of each file, so a table can be
+traced back to the exact file. Power BI, Databricks, pandas and any SQL tool can read it.
+
+Not exported: geometry, placements, systems and groups, space boundaries, classification
+references, material layer thicknesses.
+
+Exit codes: 0 written, 2 bad input (missing or unreadable file, duplicate model names,
+existing output without --overwrite).
 
 Examples::
 
@@ -20,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import sqlite3
 import sys
 from pathlib import Path
@@ -27,12 +38,13 @@ from pathlib import Path
 SCHEMA = """
 CREATE TABLE models (model TEXT PRIMARY KEY, file TEXT, schema TEXT, length_unit_m REAL,
                      area_unit_m2 REAL, volume_unit_m3 REAL, mass_unit_kg REAL,
-                     exported_at TEXT DEFAULT CURRENT_TIMESTAMP);
+                     exported_at TEXT DEFAULT CURRENT_TIMESTAMP, authoring_tool TEXT,
+                     file_timestamp TEXT, file_sha256 TEXT);
 CREATE TABLE elements (model TEXT, guid TEXT, ifc_class TEXT, name TEXT, object_type TEXT,
                        predefined_type TEXT, type_name TEXT, storey TEXT, storey_elevation REAL,
                        container TEXT, PRIMARY KEY (model, guid));
 CREATE TABLE properties (model TEXT, guid TEXT, pset TEXT, name TEXT, value TEXT, num REAL,
-                         source TEXT);
+                         source TEXT, measure_type TEXT, num_si REAL);
 CREATE TABLE quantities (model TEXT, guid TEXT, qset TEXT, name TEXT, value REAL, kind TEXT,
                          unit TEXT, raw_value REAL, factor REAL);
 CREATE TABLE materials (model TEXT, guid TEXT, material TEXT);
@@ -46,6 +58,47 @@ CREATE VIEW v_props AS
   FROM elements e JOIN properties p ON p.model = e.model AND p.guid = e.guid;
 """
 TABLES = ["models", "elements", "properties", "quantities", "materials"]
+
+
+# measure type -> unit type whose project unit the value is in
+MEASURE_UNITS = {
+    "IfcLengthMeasure": "LENGTHUNIT",
+    "IfcPositiveLengthMeasure": "LENGTHUNIT",
+    "IfcNonNegativeLengthMeasure": "LENGTHUNIT",
+    "IfcAreaMeasure": "AREAUNIT",
+    "IfcVolumeMeasure": "VOLUMEUNIT",
+    "IfcMassMeasure": "MASSUNIT",
+}
+
+
+def text_value(value) -> str | None:
+    """One text cell: lists and enumerations joined with '; '."""
+    if value is None:
+        return None
+    if isinstance(value, (list, tuple)):
+        return "; ".join(str(v) for v in value)
+    return str(value)
+
+
+def flatten(name: str, value, out: dict) -> None:
+    """Complex properties come back from get_psets as dicts: Complex.Sub = value."""
+    if isinstance(value, dict):
+        for sub, inner in value.items():
+            if sub not in ("id", "type", "properties"):
+                flatten(f"{name}.{sub}", inner, out)
+        for sub, inner in (value.get("properties") or {}).items():
+            flatten(f"{name}.{sub}", inner, out)
+    else:
+        out[name] = value
+
+
+def measure_types(pset) -> dict[str, str]:
+    """Property name -> IFC measure type of its single value (IfcLengthMeasure, IfcLabel ...)."""
+    types: dict[str, str] = {}
+    for prop in getattr(pset, "HasProperties", None) or []:
+        if prop.is_a("IfcPropertySingleValue") and prop.NominalValue is not None:
+            types[prop.Name] = prop.NominalValue.is_a()
+    return types
 
 
 def as_number(value) -> float | None:
@@ -123,7 +176,7 @@ def quantity_rows(owner, factors: dict[str, float]) -> dict[tuple[str, str], tup
 
     rows: dict[tuple[str, str], tuple] = {}
     for qset_name, qtos in eu.get_psets(owner, qtos_only=True, should_inherit=False).items():
-        qset = owner.wrapped_data.file.by_id(qtos["id"]) if "id" in qtos else None
+        qset = owner.file.by_id(qtos["id"]) if "id" in qtos else None
         for q in getattr(qset, "Quantities", None) or []:
             raw = q[3] if len(q) > 3 else None
             if isinstance(raw, bool) or not isinstance(raw, (int, float)):
@@ -144,9 +197,14 @@ def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
 
     ifc = ifcopenshell.open(str(path))
     factors = project_factors(ifc)
+    try:
+        header = ifc.header.file_name
+        tool, stamp = header.originating_system or None, header.time_stamp or None
+    except Exception:  # malformed headers are common
+        tool = stamp = None
     con.execute(
         "INSERT INTO models (model, file, schema, length_unit_m, area_unit_m2, volume_unit_m3, "
-        "mass_unit_kg) VALUES (?,?,?,?,?,?,?)",
+        "mass_unit_kg, authoring_tool, file_timestamp, file_sha256) VALUES (?,?,?,?,?,?,?,?,?,?)",
         (
             model_name,
             path.name,
@@ -155,6 +213,9 @@ def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
             factors["AREAUNIT"],
             factors["VOLUMEUNIT"],
             factors["MASSUNIT"],
+            tool,
+            stamp,
+            hashlib.sha256(path.read_bytes()).hexdigest(),
         ),
     )
     spatial = "IfcSpatialStructureElement" if ifc.schema == "IFC2X3" else "IfcSpatialElement"
@@ -190,27 +251,31 @@ def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
         )
         # Instance values override type values with the same pset/qset and name. Read
         # each owner without inheritance so type values are counted (and labelled) once.
-        rows: dict[tuple[str, str], tuple[str, str]] = {}
+        rows: dict[tuple[str, str], tuple] = {}
         qtys: dict[tuple[str, str], tuple] = {}
         for source, owner in (("type", el_type), ("instance", el)):
             if owner is None:
                 continue
             for pset, props in eu.get_psets(owner, psets_only=True, should_inherit=False).items():
+                types = measure_types(ifc.by_id(props["id"])) if "id" in props else {}
+                values: dict = {}
                 for name, value in props.items():
                     if name != "id":
-                        rows[(pset, name)] = (value, source)
+                        flatten(name, value, values)
+                for name, value in values.items():
+                    rows[(pset, name)] = (value, source, types.get(name))
             qtys.update(quantity_rows(owner, factors))
         con.executemany(
             "INSERT INTO quantities VALUES (?,?,?,?,?,?,?,?,?)",
             [(model_name, guid, qset, name, *v) for (qset, name), v in qtys.items()],
         )
-        con.executemany(
-            "INSERT INTO properties VALUES (?,?,?,?,?,?,?)",
-            [
-                (model_name, guid, pset, name, None if v is None else str(v), as_number(v), src)
-                for (pset, name), (v, src) in rows.items()
-            ],
-        )
+        prop_rows = []
+        for (pset, name), (v, src, mtype) in rows.items():
+            num = as_number(v)
+            unit_type = MEASURE_UNITS.get(mtype or "")
+            num_si = num * factors[unit_type] if num is not None and unit_type else None
+            prop_rows.append((model_name, guid, pset, name, text_value(v), num, src, mtype, num_si))
+        con.executemany("INSERT INTO properties VALUES (?,?,?,?,?,?,?,?,?)", prop_rows)
         for material in eu.get_materials(el):
             label = getattr(material, "Name", None) or material.is_a()
             con.execute("INSERT INTO materials VALUES (?,?,?)", (model_name, guid, label))
@@ -235,7 +300,11 @@ def write_csv(con: sqlite3.Connection, folder: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog="Example: ifc_to_sqlite.py arch.ifc mep.ifc -o project.sqlite --csv out/. "
+        "Exit codes: 0 written, 2 bad input.",
+    )
     parser.add_argument("models", nargs="+", type=Path, help="IFC files")
     parser.add_argument("-o", "--output", type=Path, required=True, help="SQLite file to create")
     parser.add_argument("--csv", type=Path, metavar="DIR", help="also write one CSV per table")

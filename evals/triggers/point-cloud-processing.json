@@ -1,7 +1,7 @@
 {
   "skill": "point-cloud-processing",
   "should_trigger": [
-    "Check this LAS header: uv run scripts/pointcloud_summary.py scan.laz",
+    "The surveyor sent scan.laz, what CRS and units is it in and how many points?",
     "Registration report shows 4 mm mean error, is that acceptable for LOA30?",
     "Which point cloud format should we deliver, E57 or RCP?",
     "Decimate a 200 GB scan to 5 mm spacing with CloudCompare",

@@ -77,7 +77,8 @@ references/export-mapping.md.
 - [ ] Tag, dimension and schedule; check text sizes at the usual scales
 - [ ] Print to PDF and export DWG and IFC with the saved setups; check layers and properties
 - [ ] Enable worksharing; check default worksets
-- [ ] File size and load time recorded against the previous version
+- [ ] File size and load time of a new project recorded against the previous version (a
+      template above roughly 50 MB slows every project; indicative, not a norm)
 
 ## Units
 
@@ -88,11 +89,17 @@ references/export-mapping.md.
 
 * **Overwriting on upgrade:** save the upgraded template as a new file; live projects may
   still need the old one.
-* **Transfer Project Standards** overwrites same-named types and view templates and drags
-  in dependents; test on a copy (caveats above).
-* **Worksets in the template** appear only when worksharing is enabled; document the names
-  or create them with a script.
 * **Library content in the template:** large families, imported CAD and test views slow
   every new project.
 * **Expecting live projects to update:** they keep the template they started from; decide
   per change whether and how to push it.
+
+## Limits
+
+* A template (`.rte`) cannot be workshared. Worksets, links and Shared Sites exist only
+  after a project is created from it, so set them in a post-creation script or checklist.
+* Transfer Project Standards cannot move loadable families or worksets, and has no
+  dry run or difference report (caveats in section 5).
+* Revit has no built-in template diff: to write release notes, export the lists of view
+  templates, filters, line styles and parameters through the API (`revit-api`) for both
+  versions and compare them.

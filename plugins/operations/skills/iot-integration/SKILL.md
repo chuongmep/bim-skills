@@ -1,6 +1,6 @@
 ---
 name: iot-integration
-description: "Integrates building systems and IoT sensors with BIM and digital twin platforms - inventorying data sources (BMS, meters, sensors, access, lighting), building protocols (BACnet including MS/TP and BACnet/SC, Modbus, KNX, LonWorks, M-Bus) and IoT protocols (MQTT, LoRaWAN, OPC UA, HTTP APIs), gateways and edge, point naming and mapping points to assets and spaces (with a BMS point-list parser), data quality (units, gaps, timestamps), timeseries storage, and OT security. Use when the user connects sensors or a BMS to a twin or analytics platform, maps BMS points to model elements, plans a sensor deployment, or troubleshoots building data pipelines. Not for the semantic model format (brick-haystack) or the overall twin design (digital-twin-architecture)."
+description: "Integrates building systems and IoT sensors with BIM and digital twin platforms - inventorying data sources (BMS, meters, sensors, access, lighting), building protocols (BACnet including MS/TP, EDE point lists and BACnet/SC, Modbus, KNX, LonWorks, M-Bus) and IoT protocols (MQTT, LoRaWAN, OPC UA, HTTP APIs), gateways and edge, point naming and mapping points to assets and spaces (with a BMS point-list and EDE parser that flags duplicate names), timeseries data quality (gaps, flat lines, ranges, DST timestamps, COV versus interval logging) with a checker script, sensor accuracy, storage, and OT security. Use when the user connects sensors or a BMS to a twin or analytics platform, maps BMS points to model elements, checks trend data quality, plans a sensor deployment, or troubleshoots building data pipelines. Not for the semantic model format (see brick-haystack) or the overall twin design (see digital-twin-architecture)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -11,84 +11,118 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 
 | Source | Typical protocol | Data |
 |---|---|---|
-| BMS / BAS | BACnet/IP, BACnet MS/TP, BACnet/SC, Modbus, vendor APIs | HVAC points: temperatures, setpoints, status, alarms |
-| Legacy controls | LonWorks (LonTalk, ISO/IEC 14908), often via a LON/IP or LON-to-BACnet gateway | Older HVAC and lighting controllers |
+| BMS / BAS | BACnet/IP, BACnet MS/TP, BACnet/SC, Modbus, vendor APIs | HVAC temperatures, setpoints, status, alarms |
+| Legacy controls | LonWorks (ISO/IEC 14908) via a LON/IP or LON-to-BACnet gateway | Older HVAC and lighting controllers |
 | Energy meters | Modbus, M-Bus, pulse, utility APIs | kWh, kW, water and gas volume |
 | Lighting, blinds | DALI, KNX | Status, occupancy, lux |
-| Wireless IoT sensors | LoRaWAN, Zigbee, BLE, Wi-Fi via gateway, MQTT | IAQ, occupancy, temperature, leaks |
+| Wireless sensors | LoRaWAN, Zigbee, BLE, Wi-Fi via gateway, MQTT | IAQ, occupancy, temperature, leaks |
 | Industrial plant | OPC UA, Modbus | Plant status and analogues |
 | Access, booking, CMMS | REST APIs | Occupancy, bookings, work orders |
 
-For each: owner, number of points, protocol, polling or event, sample rate, and
-whether read-only access is possible.
+For each: owner, point count, protocol, polling or event, sample rate, and whether
+read-only access is possible.
 
 ## 2. Architecture
 
-* Read data through **gateways or edge devices** on the OT network, which publish to the
-  platform (MQTT or HTTPS) outbound only. Never open BMS controllers to the internet.
-* Prefer read-only. Write-back (setpoints, commands) needs the BMS contractor's
-  agreement, limits and audit logs.
-* Buffer at the edge, so network outages do not lose data.
+* Read through **gateways or edge devices** on the OT network that publish outbound only
+  (MQTT or HTTPS); buffer at the edge so outages lose no data. Never expose BMS
+  controllers to the internet.
+* Prefer read-only. In BACnet, a write to an output (AO, BO, MSO) lands in a **priority
+  array**: agree the priority level with the BMS contractor. Writing at a high priority
+  overrides operators and can stick after the twin stops relinquishing it.
+* **BACnet MS/TP** is a slow serial bus (EIA-485, typically 38.4-76.8 kbit/s, at most 32
+  unit loads per segment without repeaters; master addresses 0-127). Polling hundreds of
+  points a second through one gateway times out the trunk: prefer COV subscriptions and
+  agree poll rates with the BMS contractor.
 
 ## 3. Point mapping
 
-* Get the BMS point list (name, description, units, object type and id).
-* Parse names into **equipment, location and point type** using the naming convention;
-  where the convention is broken, map by hand and fix the convention for new points:
+* Ask for the point list as a **BACnet EDE** (Engineering Data Exchange) export or a
+  device discovery (object list) rather than a hand-typed spreadsheet: object name, type,
+  instance, units and COV support come with it.
+* Object types tell the role: AI and AV are measured or calculated values, AO and BO are
+  commands, BI is status, MSV/MSI/MSO are modes.
+* Parse names into **equipment, location and point type** with the naming convention;
+  where the convention is broken, map by hand and fix it for new points:
 
   ```bash
   uv run scripts/bms_points.py points.csv --pattern "^(?P<equip>[A-Z]+-?\d+)_(?P<point>[A-Z]+)$" \
       --point-map point_types.csv -o mapping.csv
+  uv run scripts/bms_points.py device_1001.csv --ede --pattern "^(?P<equip>AHU\d+)_(?P<point>\w+)$"
   ```
 
-  The script applies the regex (named groups `equip`, `point`, optional `space`) to the
-  `name` column, maps the point code to a point type with `--point-map`
-  (`code,point_type`, e.g. `SAT,Supply_Air_Temperature_Sensor`), writes the mapping CSV
-  and lists unparsed names and unknown codes (exit code 1). Matching is case-sensitive;
-  `--ignore-case` accepts `ahu01_sat` for `AHU01` and `SAT` when the BMS mixes cases.
+  The regex needs the named group `point` (`equip`, `space` optional) and runs on `name`
+  (`object-name` with `--ede`, which also adds `object_type_name`). `--point-map`
+  (`code,point_type`, e.g. `SAT,Supply_Air_Temperature_Sensor`) and `--equip-map`
+  (`code,asset`) map codes. Status per row: `ok`, `parsed` (no point map: type unchecked),
+  `unparsed`, `unknown-point`, `unknown-equip`, `duplicate-name` (one name on two objects,
+  a common mapping fault). Exit code 1 for anything but ok/parsed. `--ignore-case` when the
+  BMS mixes cases.
 * Link each point to its asset (asset tag, IFC GlobalId) and space; store the mapping in
   the semantic model (`brick-haystack`).
-* For new sensors, plan placement in the model (space, height, away from sun and
-  diffusers), and record each sensor as an element with its device id.
+* For new sensors, plan placement in the model (space, height, away from sun, diffusers
+  and doors) and record each as an element with its device id.
 
 ## 4. Data quality
 
-| Problem | Check |
-|---|---|
-| Units | Explicit units per point; convert at ingestion (°F/°C, kW/W) |
-| Timestamps | UTC with time zone stored; clock drift on devices |
-| Gaps and flat lines | Alert on missing data and stuck values |
-| Outliers | Physical range checks (a room at 80 °C is a sensor fault) |
-| Change of value vs interval | Know the logging method before computing averages |
+```bash
+uv run scripts/ts_quality.py trends.csv --ranges ranges.csv --format issues > ts.issues.json
+```
 
-Publish a data-quality dashboard; analytics on bad data give confident wrong answers.
+Input: `point_id,timestamp,value` (ISO 8601 or epoch seconds) and optional
+`point_id,min,max` ranges. Per point it reports `no-offset` (local times without UTC
+offset), `duplicate-time`, `gap` (step over 3× the median interval), `flatline` (same
+value for 6 h or more; 0/1 status points skipped), `out-of-range` and `non-numeric`, and
+whether logging is `interval` or `irregular` (COV or broken trends). Exit code 1 on
+findings.
+
+* Store UTC plus the site time zone; convert units at ingestion (°F/°C, W/kW).
+* **COV vs interval:** averaging change-of-value logs as if they were interval samples
+  weights the busy hours. Resample to a fixed interval (last value carried forward) first.
+* A gateway that repeats the last value while a device is offline looks like valid data:
+  alert on flat lines as well as gaps.
+* **Sensor accuracy bounds the analytics.** Typical room temperature sensors are about
+  ±0.3-0.5 K and NDIR CO₂ sensors about ±(30-50 ppm + 3 % of reading), and both drift;
+  take the figures from the installed sensor's datasheet. Fault rules tighter than the
+  accuracy raise false alarms. CO₂ sensors with automatic baseline calibration assume the
+  room reaches outdoor level daily and drift in 24/7 occupied rooms.
 
 ## 5. Storage and access
 
-Timeseries database or the platform's historian, with retention by use (raw for months,
-aggregates for years). Expose data through APIs keyed by point id, which the semantic
-model links to assets and spaces.
+A timeseries database or the platform historian, with retention by use (raw for months,
+aggregates for years), exposed through APIs keyed by point id that the semantic model
+links to assets and spaces.
 
 ## 6. Security
 
-* Network segregation (OT separate from IT and guest), firewall rules per gateway,
-  unique credentials, encrypted connections, firmware updates, an asset inventory of
-  connected devices. Follow IEC 62443 guidance and the owner's IT security policy.
-* Classic BACnet/IP and MS/TP have no encryption or authentication. **BACnet/SC**
-  (Secure Connect, added to ASHRAE 135 by Addendum bj and part of 135-2020) carries BACnet
-  over TLS-secured WebSockets through a hub with device certificates. Specify it for new
-  IP networks and gateways, and plan certificate management with the owner's IT team.
-* LonWorks and Modbus are also unauthenticated: keep them behind the gateway.
-* Occupancy and badge data are personal data: minimise, aggregate and follow privacy
-  law.
+* Network segregation (OT apart from IT and guest), firewall rules per gateway, unique
+  credentials, encrypted links, firmware updates, an inventory of connected devices;
+  IEC 62443 practices and the owner's IT security policy.
+* Classic BACnet/IP and MS/TP, LonWorks and Modbus have no encryption or authentication:
+  keep them behind the gateway.
+* **BACnet/SC** (Secure Connect: BACnet over TLS WebSockets through a hub, with device
+  certificates) was added by Addendum bj and is in 135-2020. The current edition,
+  **ANSI/ASHRAE 135-2024** (published 31 December 2024), adds BACnet/SC configuration with
+  certificate management, a file format for certificate-authority requirements, and
+  authentication and authorization (bacnet.org; last verified: 2026-12-17). Specify SC for
+  new IP networks and plan certificate renewal with the owner's IT team.
+* Occupancy and badge data are personal data: minimise and aggregate.
+
+## Limits
+
+* `bms_points.py` parses names only: it does not talk to BACnet devices, check units
+  against point types or read trend data; a regex cannot repair an inconsistent naming
+  convention. The EDE reader expects the EDE 2.x layout (header on the `# keyname` line);
+  vendor variants may need `--name-column`.
+* `ts_quality.py` finds structural faults; it cannot tell a real temperature from a
+  miscalibrated sensor within range, and it reads the whole CSV into memory (export one
+  month or one building at a time for large historians).
+* Accuracy figures above are typical classes, not specifications.
 
 ## Pitfalls
 
-* Local timestamps without an offset repeat or skip an hour at daylight-saving changes:
-  store UTC and the time zone.
-* Averaging change-of-value logs as if they were interval samples weights the busy hours:
-  resample to a fixed interval first.
-* Polling many points fast over BACnet MS/TP (a slow serial bus) through a gateway can
-  load the trunk and the controllers: agree the poll rates with the BMS contractor.
-* A gateway that repeats the last value while a device is offline looks like valid data:
-  alert on flat lines as well as on gaps.
+* Local timestamps without an offset repeat or skip an hour at daylight-saving changes.
+* Writing setpoints from analytics at the wrong BACnet priority silently overrides the
+  operator or never takes effect.
+* Trusting a point list typed from drawings: duplicate and stale names are common;
+  compare it with an EDE export or a discovery.

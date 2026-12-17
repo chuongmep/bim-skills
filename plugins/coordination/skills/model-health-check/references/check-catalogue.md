@@ -138,3 +138,34 @@ is invisible in viewers and never clashes. H06 only catches a missing representa
 
 **Fix:** re-export with a different geometry option (BRep vs extrusion), or remodel the
 element in the authoring tool.
+
+## H14 - Storey names and elevations (minor)
+
+**Why:** two storeys at the same elevation, two storeys with one name, or a storey
+without an elevation break level-based schedules, quantity take-off per level and
+clash grouping by level. Across a federation, the same storey at different elevations
+in two models means the models are not aligned (`clash-detection`,
+`federation_check.py` F04). Elevation is read from the storey placement, else from the
+`Elevation` attribute; two storeys within 10 mm count as the same elevation.
+
+**Fix:** delete unused or duplicated levels in the authoring tool, or exclude them from
+the export (Revit: only levels with the *Building Story* property ticked become
+`IfcBuildingStorey`; check the name in your version).
+
+## H15 - Site, building and true north (minor; true north info)
+
+**Why:** some checkers, viewers and CDEs expect `IfcProject > IfcSite > IfcBuilding >
+IfcBuildingStorey`; a model without a site or building is placed oddly or rejected. A
+model context without `TrueNorth` leaves north at +Y, which is wrong for solar studies
+and site plans when the project is rotated.
+
+**Fix:** export with the project site and building (Revit: project information and the
+site are exported by default; a hand-built IFC must create them); set true north in the
+authoring tool (Revit: Manage > Position > Rotate True North).
+
+## Beyond this script
+
+H11 is schema-level only. For a submission, also run the buildingSMART Validation
+Service, which checks the normative rules and implementer agreements beyond the schema
+and gives a report the receiving party can reproduce (see
+[resources.md](resources.md)).

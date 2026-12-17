@@ -1,0 +1,27 @@
+{
+  "skill_name": "daylight-solar",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We are going for LEED v5 BD+C. Here is the sDA grid sda.csv and the room outlines rooms.csv with 0.6 m grid spacing. How many daylight points do we get?",
+      "expected_output": "Uses LM-83-23, runs grid_passing.py with --cell-area 0.36 --scale leed-v5, reports the area-weighted average sDA and the points from the 40/55/65/75 % scale, and notes ASEnet above 20 % needs a glare description.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/grid_passing.py with --scale leed-v5",
+        "Uses the area-weighted total, not the mean of space percentages",
+        "Cites IES LM-83-23 for LEED v5",
+        "Mentions the ASEnet 20 % glare-description rule instead of excluding spaces"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our open-plan office has a central core. In rooms.csv I drew it as one polygon. Is the sDA right?",
+      "expected_output": "Explains that the core must be a hole ring (part column) or the grid points in the core are counted, and shows the rooms.csv format with part.",
+      "files": [],
+      "assertions": [
+        "Explains the part column for rings and holes",
+        "Says points inside the core would otherwise be counted in the space"
+      ]
+    }
+  ]
+}

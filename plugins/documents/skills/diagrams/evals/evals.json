@@ -1,0 +1,30 @@
+{
+  "skill_name": "diagrams",
+  "evals": [
+    {
+      "id": "flowchart-approval",
+      "prompt": "Draw a flowchart of our purchase approval: requests under 1,000 are approved by the team lead, larger ones by finance; rejected requests go back to the requester with a reason.",
+      "expected_output": "A Mermaid flowchart (.mmd or fenced block) with start and end shapes, two decision diamonds with labelled exits, accTitle and accDescr, rendered or checked before handover, and the source handed over with the image.",
+      "files": [],
+      "assertions": [
+        "Output contains a mermaid code block that starts with 'flowchart TD' or 'flowchart LR'",
+        "Every decision node is a diamond {..} and each of its exits is labelled",
+        "The diagram has accTitle: and accDescr: lines",
+        "No node id is the lower-case word 'end'",
+        "The diagram has at most 15 nodes",
+        "The answer says the diagram was rendered or checked (mmdc, mermaid_check.py or mermaid.live), or says it could not be"
+      ]
+    },
+    {
+      "id": "architecture-old-host",
+      "prompt": "Make a system architecture diagram of web app, API, queue and database for our wiki. The wiki runs Mermaid 11.4.",
+      "expected_output": "Uses architecture-beta or a flowchart with subgraphs, never the v13-only 'architecture' keyword, and explains the renderer-version choice.",
+      "files": [],
+      "assertions": [
+        "The diagram does not start with the bare keyword 'architecture' (without -beta)",
+        "The answer mentions the target Mermaid version or how to check it ('info' block)",
+        "All four components appear in the diagram"
+      ]
+    }
+  ]
+}

@@ -11,7 +11,9 @@ workbooks share. Reports, per sheet:
 * edits to read-only columns (``--read-only NAME``, which also matches ``NAME [unit]``, or a
   header ending in ``[RO]``);
 * duplicate or empty keys in the edited workbook;
-* rows added in the edited workbook (keys that were not exported) and rows deleted.
+* rows added in the edited workbook (keys that were not exported) and rows deleted;
+* text that came back as a number (``'001'`` -> ``1``): Excel converts numeric-looking text
+  and drops leading zeros, so Marks, room numbers and codes would be written back wrong.
 
 Sheets without the key column (a parameter-identity sheet, notes) are skipped with a note on
 stderr. Nothing is written to Revit; feed the change list to the import tool after review.
@@ -23,6 +25,12 @@ Examples::
     uv run scripts/excel_diff.py exported.xlsx edited.xlsx
     uv run scripts/excel_diff.py exported.xlsx edited.xlsx --read-only Family --read-only Area --format csv
 
+Limits: cells are read with ``data_only=True``, i.e. the values Excel cached when it last
+saved. A workbook written by a script and never opened in Excel has no cached values, so its
+formula cells read as empty (shown as cleared values). Only ``.xlsx``/``.xlsm`` are read
+(not ``.xls`` or ``.csv``). Data types and allowed values are not validated, and nothing is
+written to Revit.
+
 Exit codes: 0 no differences, 1 changes or problems found, 2 usage or input error.
 """
 
@@ -33,6 +41,7 @@ import csv
 import io
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -87,6 +96,19 @@ def same(a: Any, b: Any) -> bool:
     if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
         return math.isclose(float(a), float(b), rel_tol=1e-9, abs_tol=1e-9)
     return a == b
+
+
+NUMERIC_TEXT = re.compile(r"^[+-]?\d+([.,]\d+)?$")
+
+
+def text_became_number(before: Any, after: Any) -> bool:
+    """'001' exported as text, 1 returned as a number: Excel converted it."""
+    return (
+        isinstance(before, str)
+        and bool(NUMERIC_TEXT.match(before.strip()))
+        and isinstance(after, (int, float))
+        and not isinstance(after, bool)
+    )
 
 
 def table(rows: list[list[Any]], key: str, header_row: int, sheet: str) -> tuple[list[str], dict, list[dict]]:
@@ -153,6 +175,17 @@ def compare(
                 before, after = a[ident].get(col), b[ident].get(col)
                 if same(before, after):
                     continue
+                if text_became_number(before, after):
+                    problems.append(
+                        {
+                            "sheet": sheet,
+                            "key": ident,
+                            "parameter": col,
+                            "problem": f"text became a number: {before!r} -> {after!r} "
+                            "(format the column as Text in Excel and re-enter)",
+                        }
+                    )
+                    continue
                 if is_read_only(col, read_only):
                     problems.append(
                         {
@@ -199,7 +232,11 @@ def render(changes: list[dict], problems: list[dict], fmt: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog="Example: excel_diff.py exported.xlsx edited.xlsx --read-only Family --format csv. "
+        "Exit codes: 0 no differences, 1 changes or problems, 2 bad input.",
+    )
     parser.add_argument("exported", type=Path, help="workbook as exported from Revit")
     parser.add_argument("edited", type=Path, help="workbook after editing")
     parser.add_argument("--key", default="UniqueId", help="key column header (default UniqueId)")

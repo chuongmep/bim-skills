@@ -2,7 +2,7 @@
   "skill": "revit-families",
   "should_trigger": [
     "Build a parametric door family in Revit with reference planes and a type catalogue",
-    "Check my type catalogue: uv run scripts/catalog_check.py Door_Single.txt",
+    "Revit garbles my Door_Single.txt type catalogue when I load the family, what is wrong with it?",
     "Family flexes wrong when I change the width parameter",
     "Shared vs family parameters for tagging a fitting",
     "Set Export Type to IFC As on a Revit family",

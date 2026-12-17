@@ -14,7 +14,7 @@ change: key, validate, diff, write, verify.
 
 | Route | Export | Import | Notes |
 |---|---|---|---|
-| Revit built-in | File > Export > Reports > Schedule, with the schedule view open (`.txt`, delimited) | None | Formatted values with units; read-only snapshot |
+| Revit built-in | File > Export > Reports > Schedule, with the schedule view open (`.txt`, delimited) | None | Formatted values with units; read-only snapshot. UniqueId is not a schedulable field, so this export can never be imported back by key (true in the versions we know; unverified for Revit 2026/2027). Use one of the routes below for round trips |
 | Dynamo (`dynamo`) | `Data.ExportExcel` or an OpenXML package | `Data.ImportExcel` | No Excel install needed with OpenXML nodes (check your version) |
 | pyRevit (`pyrevit`) | Script with `openpyxl` (CPython) or CSV | Same | Full control; best for a repeatable team tool |
 | C# add-in (`revit-api`) | Any library | Same | For large models and installers |
@@ -66,7 +66,8 @@ Instance vs type, StorageType and the return value of `Set`:
    It matches rows by `UniqueId` (`--key`) on every shared sheet and also reports edits to
    read-only columns (`--read-only Area` also matches `Area [m2]`; or a header ending in
    `[RO]`), duplicate or empty keys, rows added or deleted, and columns added or removed
-   (exit 0 no differences, 1 differences, 2 bad input). `--format csv` is the import list:
+   (exit 0 no differences, 1 differences, 2 bad input). Text that came back as a number
+   (`'001'` -> `1`, Excel dropped the leading zeros) is a problem, not a change. `--format csv` is the import list:
    it is refused (exit 1, error on stderr) while any problem remains, so only a clean
    diff reaches the import.
 4. **Write** in a named transaction per batch (per category or per few thousand
@@ -77,14 +78,20 @@ Instance vs type, StorageType and the return value of `Set`:
 ## Pitfalls
 
 * Excel turns `01`, `1-2` and long numbers into numbers or dates. Format key and code
-  columns as Text before anyone types.
+  columns as Text before anyone types; `excel_diff.py` catches `'001'` -> `1`, but not
+  `1-2` turned into a date.
 * ElementId as the key: it can change on worksharing operations and copies, so rows
   land on the wrong element. Match on UniqueId.
 * Sorting one column alone breaks rows; protect the sheet or use an Excel table.
 * Two people editing exported copies: the last import wins. Export with a timestamp and
   refuse imports older than the last write, or merge by diff.
 * Elements borrowed by others in a workshared model fail to write; report them, do not
-  retry blindly.
+  retry blindly. Import only elements you own or can borrow, and check ownership
+  (`WorksharingUtils.GetCheckoutStatus`) before the write, not after.
+* `excel_diff.py` reads the values Excel cached at the last save. A workbook written by a
+  script and never opened in Excel has no cached values: its formula cells read as empty,
+  i.e. as cleared values. Open and save it in Excel first, or keep formulas out of data
+  columns.
 * Round-tripping `AsValueString()` text loses precision to display rounding; export plain
   numbers in one stated unit (see Units).
 
@@ -93,6 +100,15 @@ Instance vs type, StorageType and the return value of `Set`:
 * Export numbers as plain values in one stated unit (no unit text in cells, no rounding
   from display formats); import by converting from that unit to internal feet with
   `UnitUtils`.
+
+## Limits
+
+* `excel_diff.py` only produces the change list; writing to Revit is the add-in, Dynamo,
+  pyRevit or MCP tool's job (with its own transaction and log).
+* It reads `.xlsx`/`.xlsm` only (not `.xls` or `.csv`), and does not validate data types
+  or allowed values: step 2 (Validate) is still yours, against the parameter definitions.
+* Type versus instance, StorageType and unit conversion are checked in Revit at write
+  time, not in the workbook.
 
 ## Resources
 

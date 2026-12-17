@@ -1,88 +1,115 @@
 ---
 name: onboarding-offboarding
-description: "Manages the employee lifecycle administration - pre-boarding checklist, first day and first week, a 30-60-90 day plan, buddy, account and equipment requests, policy acknowledgements, probation review, and on leaving a knowledge handover, access removal, equipment return, exit interview and final pay items. Use when the user prepares for a new starter, writes an onboarding plan or checklist, runs a probation review, or handles a resignation or leaver. Not for role-specific tool or BIM training (training-program), hiring (recruitment) or the IT steps to create and remove accounts, licences and CDE access (help-desk)."
+description: "Manages the HR side of the employee lifecycle - pre-boarding with right-to-work checks and written terms, first day and week for on-site and remote starters, 30-60-90 plans, buddies, policy acknowledgements, probation reviews, movers, contractors and interns, and on leaving the handover, the HR triggers for access removal, involuntary exits, equipment return, exit interviews and surveys, and final pay items. Use when the user prepares for a new starter, writes an onboarding plan or checklist, runs a probation review, handles a role change, a resignation, a dismissal or a leaver. Not for role-specific tool or BIM training (training-program), hiring (recruitment), the IT steps to create and remove accounts, licences and CDE access (help-desk), or onboarding customers or clients."
 license: MIT
 ---
 
 # Onboarding and offboarding
 
-Not legal advice. Notice periods, probation, final pay and record keeping depend on the
-contract and local law: check local labour law and HR policy.
+Not legal advice. Right-to-work rules, written terms, probation, notice, final pay and
+records depend on the contract and local law: check them.
 
-## Pre-boarding (from signed offer to day one)
+## 1. Pre-boarding (signed offer to day one)
 
-* [ ] Contract signed; right-to-work and personal details collected (minimum data, `hr-policy`)
-* [ ] Payroll, tax and benefits set up
-* [ ] IT joiner request raised with start date and role; IT runs the joiner checklist in `help-desk` (accounts, email, licences, CDE, VPN, devices)
-* [ ] Desk, access badge, parking or remote kit arranged
-* [ ] Manager has a first-week schedule and a 30-60-90 plan draft
-* [ ] Buddy named and briefed
-* [ ] Welcome email with time, place, contact and what to bring (`email-writer`)
-* [ ] Team told who is joining and when
+* **Right to work** checked before the first working day, on original documents or the
+  approved digital route, recording who checked, when and how; a check after the start
+  date may give the employer no protection. Diary any expiry date for a re-check.
+* **Written terms**: the contract or written statement of main terms within the deadline
+  local law sets. EU example: Directive (EU) 2019/1152 Art. 5(1) requires the core items
+  (parties, place, title, start date, end date if fixed-term, probation, pay, working
+  time...) between the first working day and the seventh calendar day, the rest within
+  one month. Last verified: 2026-12-17 (Directive text from the EU Publications Office).
+* Payroll, tax and benefits set up; minimum personal data only (`hr-policy`).
+* IT joiner request raised with start date and role; IT runs the joiner checklist in
+  `help-desk`. Remote starters: equipment delivered at least 3 working days before day 1
+  and a login test call done beforehand.
+* Desk, badge, site induction and PPE where the role visits sites; first-week schedule
+  and 30-60-90 draft; buddy named and given time; welcome e-mail (`email-writer`);
+  team told.
 
-## First day and first week
+## 2. First day and week
 
-| When | Activity |
-|---|---|
-| Day 1 morning | Welcome by manager, tour, equipment and login check |
-| Day 1 | Meet the buddy and team; read and acknowledge key policies |
-| Week 1 | Intro meetings with key colleagues; where documents and standards live (`knowledge-management`) |
-| Week 1 | One small real task with support |
-| End of week 1 | Manager check-in: questions, blockers, what is unclear |
+Manager welcome, equipment and login check, meet the buddy and team, intro meetings,
+where documents and standards live (`knowledge-management`), one small real task with
+support, end-of-week check-in. Remote starters: camera-on welcome, a short daily check-in
+for week 1 and scheduled virtual coffees with the team instead of chance meetings.
 
-Policies to acknowledge: code of conduct, health and safety, IT and data security,
-data privacy, leave and working hours, expenses. Keep the signed record.
+Policies to acknowledge (keep the record, with evidence of where it is stored): code of
+conduct, health and safety, IT and data security, AI use, data privacy, leave and working
+hours, expenses, speak-up.
 
-## 30-60-90 day plan
+## 3. 30-60-90 plan and buddy
 
 | Period | Focus | Example outcome |
 |---|---|---|
-| 0-30 | Learn: people, processes, tools | Completed required training; shadowed key tasks |
-| 31-60 | Contribute: own tasks with review | Delivered first piece of work to standard |
-| 61-90 | Own: work independently | Agreed objectives for the year (`performance-review`) |
+| 0-30 | Learn people, processes, tools | Required training done; key tasks shadowed |
+| 31-60 | Contribute with review | First piece of work delivered to standard |
+| 61-90 | Own work independently | Objectives for the year agreed (`performance-review`) |
 
-Role-specific tool and standards training follows the path in `training-program`.
+Role-specific tool and standards training: `training-program`. The buddy is a peer, not
+the manager; weekly contact for the first month.
 
-## Buddy
+## 4. Probation
 
-A peer, not the manager. Answers everyday questions, has coffee or a call weekly for
-the first month, and flags problems early. Give the buddy time for it.
+* Criteria agreed in writing at the start; monthly check-ins with notes.
+* Formal review before the end date (some laws cap the length and require the result to
+  be notified by the end).
+* Outcome in writing: confirm, extend once with goals and support (if the contract or law
+  allows extension), or end per policy. Confirmation letter content: `hr-policy`.
 
-## Probation review
+## 5. Movers, contractors, interns
 
-* Agree criteria at the start; check in monthly.
-* Formal review before the probation end date (check the contract for the period; some
-  laws cap the length and require the result to be notified at the end).
-* Outcome in writing: confirm, extend with clear goals and support, or end per policy.
-* Use the confirmation letter template in `hr-policy`.
+* **Movers:** a role change is a leaver plus a joiner for access; remove old project and
+  CDE rights on the move date (`help-desk` mover rows) and update the 30-60-90 plan.
+* **Contractors and agency workers:** same security, H&S and policy acknowledgements;
+  access end date set at creation; equipment and IP terms in their contract.
+* **Interns:** a named supervisor, learning goals, real but supervised work.
 
-## Offboarding
+## 6. Offboarding
 
 | Step | Owner | Detail |
 |---|---|---|
-| Resignation or termination recorded | HR | Date, notice period, last working day, written acknowledgement |
-| Handover plan | Manager | Open work, contacts, files, passwords to shared vaults, recorded in `knowledge-management` |
-| Client and team communication | Manager | Who takes over what, agreed wording |
-| Access removal | IT | HR raises the leaver request; IT runs the leaver checklist in `help-desk` (accounts, licences, CDE, VPN, devices, building access) on the last day |
-| Equipment return | IT, facilities | Laptop, phone, badge, keys; checked against the asset register |
-| Exit interview | HR | Reasons for leaving, what to keep and change; confidential, summarised for trends |
-| Final pay | HR, payroll | Salary to last day, unused leave, deductions, severance where due, documents to return (deadlines and documents to return: check local law and `hr-policy`) |
-| Records | HR | Archive file, apply retention rules (`hr-policy`) |
+| Exit recorded | HR | Date, notice, last working day, written acknowledgement |
+| Handover | Manager | Open work, contacts, files, shared-vault entries, recorded in `knowledge-management` |
+| Ownership transfer | Manager, IT | Files in the leaver's personal cloud storage and mailbox, owned automations, before the account is deleted |
+| Communication | Manager | Clients and team told who takes over what, agreed wording |
+| Access removal | HR triggers, IT runs | Leaver request raised; `help-desk` leaver checklist (sessions, tokens, MFA, shared secrets) on the last day |
+| Equipment and data | IT, facilities | Laptop, phone, badge, keys against the asset register; company data removed from personal devices |
+| Reminders | HR | Confidentiality, IP and any restrictive covenants, in writing |
+| Exit interview | HR | Reasons, what to keep and change; see below |
+| Final pay | HR, payroll | Pay to last day, unused leave, deductions, severance where due, documents owed (deadlines: local law) |
+| Records | HR | Archive, retention rule applied (`hr-policy`) |
 
-Remove access the same day for involuntary leavers. Keep the offboarding checklist with
-the date and person for each step.
+**Involuntary exits.** Prepare access removal, the letter, the handover plan and the
+equipment collection before the meeting; remove access during or right after it. Do not
+ask the person to hand over passwords; reset instead. Weigh the risk before asking
+someone to work their notice; use garden leave where the contract allows it.
 
-A copyable joiner and leaver checklist with owner and date columns:
-[assets/onboarding-checklist.md](assets/onboarding-checklist.md).
+**Exit feedback.** Last-day interviews get guarded answers: add a short anonymous survey
+2-4 weeks after leaving and run stay interviews with current staff to catch reasons before
+people resign. Report trends only for groups large enough that no one can be identified.
+
+Copy [assets/onboarding-checklist.md](assets/onboarding-checklist.md) for one person's
+joiner and leaver checklist with owner, date and evidence columns.
+
+## Limits
+
+* This skill plans and tracks the HR steps. It does not create or remove accounts (that is
+  `help-desk`), cannot calculate final pay, leave payout, tax or severance (payroll and
+  local law), and cannot decide whether a probation extension or a dismissal is lawful.
+* Right-to-work rules, probation length, notice and documents owed to a leaver are
+  jurisdiction-specific: leave them as placeholders.
+* Exit-interview data is small and biased towards those willing to talk; treat trends as
+  signals.
 
 ## Pitfalls
 
-* **Access removal on IT's timetable.** HR raises the leaver request; involuntary
-  leavers lose access the same day, run through the `help-desk` checklist.
-* **Late probation review.** Some laws cap probation and require the result by its end;
-  hold the review before the end date and confirm in writing.
-* **Handover without access.** Shared vault entries, files in WIP and client contacts
-  are lost when the handover is only verbal; record it in `knowledge-management`.
-* **Manager as buddy.** New starters do not raise small problems with their manager;
-  the buddy is a peer with time allowed.
-* **Equipment not checked.** Compare returns against the asset register, not memory.
+* **Right-to-work checked on day one or later**, or a copy kept with no record of who
+  checked it.
+* **Account deleted before ownership transfer**: personal cloud files and owned flows go
+  with it.
+* **Movers keep old access**: a promotion or project change without the leaver half of
+  the mover checklist.
+* **Leaver told before access is planned**: in an involuntary exit, the meeting and the
+  access removal are scheduled together.
+* **Probation reviewed after the end date**, when some laws treat the person as confirmed.

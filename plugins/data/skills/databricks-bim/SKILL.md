@@ -1,6 +1,6 @@
 ---
 name: databricks-bim
-description: "Builds BIM data platforms on Databricks with the Databricks CLI, Unity Catalog and Lakeflow - CLI profiles, catalogs, schemas and volumes, uploading IFC files and exports with databricks fs cp, a raw/bronze/silver/gold data layer for elements, properties, quantities, issues and clashes across many projects, ETL with an IfcOpenShell parse task, Auto Loader (read_files) and Lakeflow Spark Declarative Pipelines with expectations, deployed and scheduled as a Declarative Automation Bundle (databricks.yml), and serving gold tables to Databricks SQL and Power BI. Use when the user wants to analyse BIM data across many models or projects, automate model data extraction on a schedule, set up the Databricks CLI or a bundle for BIM data, or build a company-wide BIM data platform on Databricks. Not for one model on a laptop (sqlite-bim), dataframe analysis and charts (bim-data-analysis) or report design (powerbi-bim)."
+description: "Builds BIM data platforms on Databricks with the Databricks CLI, Unity Catalog and Lakeflow - CLI profiles, catalogs, schemas and volumes, uploading IFC files and exports with databricks fs cp, a raw/bronze/silver/gold data layer for elements, properties, quantities, issues and clashes across many projects, ETL with an IfcOpenShell parse task, Auto Loader (read_files) and Lakeflow Spark Declarative Pipelines with expectations, deployed and scheduled as a Declarative Automation Bundle (databricks.yml), and serving gold tables to Databricks SQL and Power BI. Use when the data is IFC or BIM model data and the user wants it on Databricks: analysis across many models or projects, scheduled model data extraction, a CLI profile or bundle for BIM data, or a company-wide BIM data platform. Not for Databricks questions without BIM data, one model on a laptop (sqlite-bim), dataframe analysis and charts (bim-data-analysis) or report design (powerbi-bim)."
 license: MIT
 compatibility: "Needs the Databricks CLI and access to a Databricks workspace with Unity Catalog."
 ---
@@ -76,7 +76,8 @@ Declarative Pipeline ingests them with Auto Loader and builds silver and gold.
 with each kind's own unit and keeping `unit`, `raw_value` and `factor`, to
 `raw/exports/quantities/`. Code: [references/parse-task.md](references/parse-task.md).
 
-* For many files, distribute the file list across workers.
+* The sketch parses on the driver, one file at a time; for many files fan out with a
+  `for_each_task` (one task per file) or `mapInPandas`, as `parse-task.md` explains.
 * Alternative without a parse task: run `ifc_to_sqlite.py --csv` from `sqlite-bim` where
   the models are, and upload the CSVs to `/Volumes/bim/raw/exports/`.
 
@@ -155,11 +156,9 @@ databricks api post /api/2.0/sql/statements --profile bim-dev --json '{
 
 ## Units
 
-* Convert quantities in the parse step, each kind with its own unit, using `unit_to_si`
-  (in [references/parse-task.md](references/parse-task.md); the rule lives in `ifc`).
-  Never square or cube the length factor (a Revit export has mm lengths but m2 and m3),
-  and never use `calculate_unit_scale` for areas, volumes or masses: it gives 0.001 for
-  mm2 and mm3.
+* Convert quantities in the parse step, each kind with its own unit, with `unit_to_si`
+  (in [references/parse-task.md](references/parse-task.md); the rule and its pitfalls
+  live in `ifc`).
 * Keep `unit`, `raw_value` and `factor` in silver, and add an expectation that `unit` is
   not null for quantities.
 
@@ -176,6 +175,17 @@ databricks api post /api/2.0/sql/statements --profile bim-dev --json '{
   the silver view does.
 * IfcOpenShell loads the whole file in memory: size the parse task for the largest model
   and parse one file at a time per worker.
+
+## Limits
+
+* `parse-task.md` is a sketch tested in parts, not as a complete job: run it on one
+  project in a dev target before scheduling it.
+* No geometry or clash detection on Spark: IfcOpenShell geometry runs per file in Python;
+  clash runs belong to `clash-detection`.
+* IfcOpenShell cannot run in a SQL warehouse; parsing needs a job (serverless or classic
+  compute) with the package in its environment.
+* Serverless jobs are billed in DBUs: estimate the cost of a nightly parse of all projects
+  before scheduling it.
 
 ## Resources
 
