@@ -1,0 +1,30 @@
+{
+  "skill_name": "video-production",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check these Whisper subtitles before we burn them into the LinkedIn cut: captions.srt",
+      "expected_output": "Runs subtitle_check.py captions.srt (with --glossary if available); reports cues over 2 lines, over 42 characters per line, reading speed over 17 cps, durations outside 5/6-7 s, overlaps and short gaps; suggests re-splitting at phrase boundaries.",
+      "files": [],
+      "assertions": [
+        "Gives the subtitle_check.py command",
+        "Uses 42 characters per line and 2 lines as limits",
+        "Mentions reading speed in characters per second",
+        "Recommends re-splitting long cues rather than shrinking the font"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Make a vertical cut-down of our 2.5 minute product video for YouTube and verify the export.",
+      "expected_output": "States 9:16 uploads up to 3 minutes count as Shorts; 1080x1920 H.264/AAC constant frame rate; cut from the master; safe zones; loudness -14 to -16 LUFS, true peak <= -1 dBTP; verifies with check_media.py --preset vertical --max-duration 180.",
+      "files": [],
+      "assertions": [
+        "Says a 2.5 minute vertical video qualifies as a YouTube Short",
+        "Specifies 1080x1920 H.264 with AAC audio",
+        "Gives a check_media.py command with --preset vertical",
+        "States a loudness target with a true-peak limit",
+        "Does not claim YouTube publishes an official loudness target"
+      ]
+    }
+  ]
+}

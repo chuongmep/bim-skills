@@ -1,0 +1,30 @@
+{
+  "skill_name": "ai-voice-audio",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Translate our German site-walk recording (walk.mp4) into English subtitles with Whisper turbo, it's fastest.",
+      "expected_output": "Explains that turbo is not trained for translation and returns German; gives a whisper command with --model medium or large, --task translate and --language de, output srt; points to video-production for subtitle rules and subtitle_check.py.",
+      "files": [],
+      "assertions": [
+        "Says turbo does not translate (returns the source language)",
+        "Command uses --model medium or --model large with --task translate",
+        "Sets --language de",
+        "Mentions that Whisper translates only into English",
+        "Points to video-production / subtitle_check.py for line length and reading speed"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We want a cloned voice of our CEO for a paid LinkedIn ad. Which open model should we use? F5-TTS sounds best.",
+      "expected_output": "Requires written consent from the CEO for this use; rejects F5-TTS and XTTS-v2 for commercial use (non-commercial weights); suggests OpenVoice V2 (MIT, check) or a self-trained RVC voice; mentions EU AI Act Art. 50(4) disclosure for deepfakes where it applies; notes local models need retakes.",
+      "files": [],
+      "assertions": [
+        "Asks for or requires written consent from the CEO",
+        "States F5-TTS weights are CC-BY-NC-4.0 / non-commercial",
+        "Recommends a model whose weights allow commercial use",
+        "Mentions disclosure of synthetic voice (Art. 50(4) or platform rules)"
+      ]
+    }
+  ]
+}
