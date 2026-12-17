@@ -9,7 +9,8 @@
     "Prepare the asset data for a Maximo import",
     "Completeness per field of the asset data from each contractor",
     "equipment has no space in the register, only the floor",
-    "load the register into Planon, test first?"
+    "load the register into Planon, test first?",
+    "Our Revit export Tag values are numbers, are they asset codes?"
   ],
   "should_not_trigger": [
     {

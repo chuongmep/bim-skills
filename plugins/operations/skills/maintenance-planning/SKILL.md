@@ -1,100 +1,128 @@
 ---
 name: maintenance-planning
-description: "Plans building maintenance with asset data - maintenance strategies (reactive, planned preventive, condition-based, predictive, reliability-centred), criticality and risk ranking, task libraries and frequencies (manufacturer data, SFG20, statutory inspections), building the planned maintenance schedule in a CMMS, spare parts, lifecycle and replacement forecasting with a cost-per-year script, KPIs (PPM compliance, MTBF, MTTR, backlog), the standards behind them (ISO 15686, EN 13306, EN 15341). Use when the user sets up planned maintenance from an asset register, chooses maintenance strategies, forecasts lifecycle replacement costs, or defines FM KPIs. Not for collecting the asset data (fm-asset-data) or sensor data pipelines (iot-integration)."
+description: "Plans building maintenance with asset data - choosing strategies (run to failure, time-based, condition-based with the P-F interval, predictive, RCM to SAE JA1011), criticality ranking, task libraries and frequencies (manufacturer data, SFG20, statutory inspections), a levelled 52-week PPM schedule script with hours per trade, spare parts, lifecycle replacement forecasting with escalation, NPV and phased backlog, KPIs (PPM and statutory compliance, MTBF, MTTR, backlog) and the frameworks behind them (ISO 55001, ISO 41001, ISO 15686-5, EN 13306, EN 15341). Use when the user sets up planned maintenance from an asset register, builds a PPM schedule, chooses maintenance strategies, forecasts lifecycle replacement costs, writes an asset management plan, or defines FM KPIs. Not for collecting the asset data (see fm-asset-data) or sensor data pipelines (see iot-integration)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Maintenance planning
 
-## 1. Strategy per asset type
+## 1. Choose a strategy per asset type
 
-| Strategy | When it fits |
-|---|---|
-| Reactive (run to failure) | Low criticality, cheap, redundant (e.g. a single light fitting) |
-| Planned preventive (time-based) | Statutory items, wear with predictable intervals (filters, belts) |
-| Condition-based | Condition can be measured (pressure drop across filter, vibration, oil analysis) |
-| Predictive | Enough sensor data and history to forecast failure (large rotating plant) |
-| Reliability-centred maintenance (RCM) | Critical systems: analyse failure modes and choose tasks per mode |
+Decide by **criticality** (`fm-asset-data`: highest of safety, service, compliance, cost)
+and **failure behaviour**, not by habit:
 
-Choose by **criticality** (consequence of failure on safety, operation, compliance and
-cost) and failure behaviour, not by habit.
+* **Run to failure** only when failure is cheap, safe and visible, and not statutory.
+* **Time-based** only for wear-out failures with a known life (filters, belts, lamps) and
+  for statutory tasks. Most failures of complex equipment are random, not age-related:
+  time-based overhaul of such equipment adds infant-mortality risk after each
+  intervention without reducing failures.
+* **Condition-based** pays only when the **P-F interval** (from the first detectable sign
+  P to functional failure F) is longer than the inspection interval plus the time needed
+  to act. Inspect at no more than half the P-F interval (vibration on large fans: weeks to
+  months; filter pressure drop: continuous).
+* **Predictive** needs failure history and sensor data per failure mode; without both it
+  is condition monitoring with a dashboard.
+* **RCM** for critical systems: a real RCM meets the SAE JA1011 criteria (functions,
+  functional failures, failure modes, effects, consequences, task selection, by trained
+  people). A spreadsheet that skips failure modes is a PM review, not RCM.
 
 ## 2. Task library
 
-* Each asset type gets tasks with frequency, duration, skills, tools, and the source:
-  manufacturer O&M manual, an industry standard library (for example SFG20 in the UK),
-  and **statutory requirements** (fire systems, lifts, pressure vessels, electrical
-  testing) from local regulations.
-* Statutory tasks are never optional and their frequency comes from the regulation, not
-  from cost optimisation. Cite the regulation for each. Where the law requires a
-  maintenance procedure for the building or periodic inspection of equipment with strict
-  safety requirements (lifts, escalators, pressure vessels, boilers, cranes) by an
-  accredited body, put each item in the task library as a statutory task and keep the
-  certificates with the asset.
-* Use EN 13306 terms (preventive, corrective, condition-based, failure, availability) in
-  the strategy and the CMMS, so contracts and KPIs mean the same thing to everyone.
-* Group tasks into routes (by location and trade) to reduce travel time.
+* Each asset type gets tasks with frequency, duration, trade, tools and source:
+  manufacturer O&M manual, an industry library (for example SFG20 in the UK) and
+  **statutory requirements** (fire systems, lifts, pressure systems, electrical testing).
+* Statutory frequencies come from the jurisdiction's regulation, never from cost
+  optimisation and never from this skill: cite the regulation per task and keep
+  inspection certificates with the asset. Lifts, escalators, pressure vessels, boilers and
+  cranes typically need inspection by an accredited body.
+* Use **EN 13306:2017** terms (preventive, corrective, condition-based, failure,
+  availability) in the strategy, contracts and CMMS so KPIs mean the same to everyone.
 
 ## 3. Build the schedule
 
-1. Asset register (`fm-asset-data`) with types, locations and criticality.
-2. Task library mapped to asset types.
-3. The CMMS generates work orders by frequency; spread the start dates to level the
-   workload across the year.
-4. Spare parts: critical spares on site for critical assets, with lead times from
-   suppliers.
+```bash
+uv run scripts/ppm_schedule.py register.csv tasks.csv -o schedule.csv
+```
+
+`register.csv`: `asset`, `asset_type`, and `criticality` or the four scores `safety`,
+`service`, `compliance`, `cost`. `tasks.csv`: `asset_type`, `task`, `frequency` (ISO
+8601 `P1W`, `P3M`, `P1Y`, `P2Y`), `duration_h`, `trade`, `statutory`, `reference`. Output:
+one row per visit and week, hours per trade (total, mean and peak week). Start weeks are
+levelled per trade, longest tasks first; a P2Y task falls on half the assets of its type
+this year. Findings (exit code 1): `no-task`, `critical-no-task`,
+`statutory-no-reference`, `bad-frequency` (including sub-weekly tasks, which belong on a
+route) and `bad-duration`. Load the levelled plan into the CMMS; group visits into routes
+by location and trade.
+
+Spare parts: critical spares on site for criticality 4-5 assets, sized on supplier lead
+time, not on purchase price.
 
 ## 4. Lifecycle and replacement
 
 * Expected life per asset type from manufacturer data and service life tables, adjusted
-  for conditions of use with the **ISO 15686** series (service life planning; part 1 sets
-  the principles and the factor method, part 8 covers reference service life data), then by condition surveys.
-* A 10-30 year replacement forecast: asset, year due, replacement cost (from the cost
-  data, `cost-estimation` in the construction plugin), escalation basis:
+  for conditions of use with the **ISO 15686** series (part 1: principles and the factor
+  method; part 8: reference service life data), then by condition surveys.
+* A 10-30 year replacement forecast (cost data: `cost-estimation`):
 
   ```bash
   uv run scripts/replacement_forecast.py assets.csv --start-year 2027 --years 30 \
-      --escalation 0.03 --discount 0.05 --detail events.csv
+      --escalation 0.03 --discount 0.05 --phase-overdue 3 --currency EUR --detail events.csv
   ```
 
-  The CSV needs `asset`, `install_date` (date or year), `expected_life` (years or `P20Y`)
-  and `replacement_cost` (rename with `--*-column`; the `fm-asset-data` register or the
-  COBie Type sheet ExpectedLife and ReplacementCost give them). Assets past their life are
-  counted in the first year; rows with missing data are listed (exit code 1). An event
-  falls in the calendar year of install date + life (the install month counts).
-* For life-cycle costing (**ISO 15686-5**) give `--discount`: each event gets a present
-  value at the start year and the forecast an NPV.
-* Review the forecast yearly with condition data; it is a plan, not a commitment.
+  Columns `asset`, `install_date` (date or year), `expected_life` (years or `P20Y`),
+  `replacement_cost` (rename with `--*-column`; from the `fm-asset-data` register or the
+  COBie Type sheet). An event falls in the calendar year of install date + life (to the
+  month). Numbers are read strictly: `1,234.50` is fine, `1.234,50` is refused unless you
+  pass `--decimal-comma`. Rows with unreadable values are listed (exit code 1).
+* Life-cycle costing to **ISO 15686-5:2017**: `--discount` gives each event a present value
+  and the forecast an NPV, discounted in whole years from the start year (events in the
+  start year are not discounted).
+* Assets already past their life are the backlog: by default they all fall in the first
+  year; `--phase-overdue N` spreads them over N years, oldest first. Present the backlog
+  separately and phase it by condition survey, not by the script's order.
 
 ## 5. KPIs
 
 | KPI | Meaning |
 |---|---|
 | PPM compliance | Planned tasks completed on time / planned tasks due |
-| Statutory compliance | Statutory tasks completed on time (target 100 %) |
+| Statutory compliance | Statutory tasks completed on time: target 100 %; any miss is an incident, reported item by item, never a KPI dip |
 | Reactive ratio | Reactive work orders / all work orders |
-| MTBF / MTTR | Mean time between failures / to repair, for critical assets |
+| MTBF / MTTR | Mean time between failures / to repair, per asset population |
 | Backlog | Open work orders by age and priority |
 
-Define them as in **EN 15341** (maintenance key performance indicators) when the owner
-benchmarks against others. Report them monthly with trends, and use them to move asset
-types between strategies.
+* Define KPIs as in **EN 15341:2019+A1:2022** when the owner benchmarks (last verified:
+  2026-12-17, BSI and AFNOR catalogues).
+* MTBF from fewer than about 5 failures per asset type is noise: report it per population,
+  not per asset, and do not change a strategy on it.
 
-## 6. Link to BIM and the twin
+## 6. Management system and BIM link
 
-* Work orders and history reference the asset tag and the model element (GlobalId), so
-  technicians can locate assets in the model and see history by location.
-* Condition and sensor data (`iot-integration`) feed condition-based and predictive
-  tasks.
+* Where the owner runs an asset management system, align the plan with **ISO 55001:2024**
+  (requirements; ISO TC 251, last verified: 2026-12-17): the asset management plan,
+  criticality and lifecycle decisions are its evidence. For FM-wide management systems
+  the frame is **ISO 41001:2018** (Amendment 1:2024 adds climate-change considerations;
+  a revision was at DIS stage in 2026; last verified: 2026-12-17).
+* Work orders reference the asset tag and the model element (GlobalId), so technicians
+  find assets in the model and history by location. Condition and sensor data
+  (`iot-integration`) feed condition-based tasks.
+
+## Limits
+
+* `replacement_forecast.py` is a deterministic like-for-like plan: no condition or risk
+  adjustment, no residual value, no partial refurbishment, no uncertainty range, and one
+  escalation rate for every asset type. One currency; `--currency` only labels it.
+* `ppm_schedule.py` levels hours per trade per week; it does not model technician
+  calendars, travel, access windows, shutdown dependencies or tasks shorter than a week.
+* Neither derives statutory frequencies: they come from the jurisdiction's regulation.
+* Standards are cited by number and scope only; read the purchased text for definitions.
 
 ## Pitfalls
 
 * Mixing a real discount rate with nominal escalation (or the reverse) skews the NPV: pair
   nominal with nominal, or a real rate with `--escalation 0`.
-* Assets already past their life all land in the first forecast year: present that
-  backlog separately and phase it by condition, not as one year's budget.
-* Starting every planned task on the same date gives workload peaks: spread start dates
-  across the year.
-* Statutory inspection frequencies come from the regulation, never from cost
-  optimisation; cite the regulation for each.
+* A decimal-comma register read as decimal-point gives costs 1000 times too small: the
+  script refuses such values instead of guessing; do not strip the separators by hand.
+* Copying manufacturer frequencies for every asset regardless of duty and criticality
+  over-maintains the many and under-maintains the few.

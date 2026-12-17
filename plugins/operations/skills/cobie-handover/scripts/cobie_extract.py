@@ -17,6 +17,8 @@ other types are left blank and listed in Gaps (never a placeholder).
 
 The Attribute sheet lists the single-value properties of every Floor, Space, Type and
 Component (one row per property; Category and ExtIdentifier are the property set name).
+A Component row carries only the properties set on the occurrence: type properties stay on
+the Type row (COBie attributes are keyed on Name + SheetName + RowName).
 
 Durations (Pset_Warranty.WarrantyPeriod, Pset_ServiceLife.ServiceLifeDuration) are ISO
 8601 strings such as ``P5Y`` and are converted to years; a plain number is read as seconds
@@ -26,6 +28,12 @@ Components are maintainable assets only (the list owned by the ``fm-asset-data``
 plus doors, windows and furniture for COBie). Pipe, duct and cable segments, fittings and
 ports are never components, even when a parent class such as IfcDistributionElement is
 passed with ``--component-classes``.
+
+One workbook is one Facility: with several IfcBuilding the first is written and the others
+are listed in Gaps (split the model, one COBie file per building). Gaps also checks the
+references between sheets (Space.FloorName on the Floor sheet, Component.Space on the
+Space sheet) and the Attribute key Name + SheetName + RowName (two property sets with the
+same property name on one row).
 
 This is a workbook to *review and complete* before handover, not a certified COBie export:
 confirm the result with the appointing party's COBie checker.
@@ -356,7 +364,18 @@ def extract(
         return {"ExtSystem": authoring, "ExtObject": entity.is_a(), "ExtIdentifier": entity.GlobalId}
 
     project = (model.by_type("IfcProject") or [None])[0]
-    building = (model.by_type("IfcBuilding") or [None])[0]
+    buildings = model.by_type("IfcBuilding")
+    building = (buildings or [None])[0]
+    for other in buildings[1:]:
+        problems.append(
+            {
+                "Sheet": "Facility",
+                "Name": other.Name or other.GlobalId,
+                "Field": "Name",
+                "Problem": f"second IfcBuilding not written (only {building.Name!r}): one file per building",
+                "ExtIdentifier": other.GlobalId,
+            }
+        )
     site = (model.by_type("IfcSite") or [None])[0]
     if building is not None:
         sheets["Facility"].append(
@@ -553,7 +572,10 @@ def attributes(model, sheets: dict[str, list[dict]], base: dict, authoring: str)
                 entity = model.by_guid(row["ExtIdentifier"])
             except (KeyError, RuntimeError):
                 continue
-            for pset_name, props in sorted(ue.get_psets(entity, psets_only=True).items()):
+            # A type's properties belong on its Type row only: get_psets inherits them by default,
+            # which would repeat every type property on each Component (one CMMS attribute per asset).
+            own = ue.get_psets(entity, psets_only=True, should_inherit=False)
+            for pset_name, props in sorted(own.items()):
                 for name, value in props.items():
                     if name == "id" or value in (None, "") or isinstance(value, (list, tuple, dict)):
                         continue
@@ -595,7 +617,50 @@ def gaps(sheets: dict[str, list[dict]], problems: list[dict] | None = None) -> l
                 rows.append(
                     {"Sheet": sheet, "Name": name, "Field": "Name", "Problem": f"duplicate ({n} rows)"}
                 )
+    rows += cross_references(sheets)
     return rows + list(problems or [])
+
+
+def cross_references(sheets: dict[str, list[dict]]) -> list[dict]:
+    """Values that must name a row of another sheet, and the Attribute key."""
+    out = []
+    floors = {r.get("Name") for r in sheets["Floor"]}
+    spaces = {r.get("Name") for r in sheets["Space"]}
+    for row in sheets["Space"]:
+        if row.get("FloorName") and row["FloorName"] not in floors:
+            out.append(
+                {
+                    "Sheet": "Space",
+                    "Name": row.get("Name"),
+                    "Field": "FloorName",
+                    "Problem": f"{row['FloorName']!r} is not on the Floor sheet",
+                    "ExtIdentifier": row.get("ExtIdentifier", ""),
+                }
+            )
+    for row in sheets["Component"]:
+        for name in filter(None, (row.get("Space") or "").split(",")):
+            if name not in spaces:
+                out.append(
+                    {
+                        "Sheet": "Component",
+                        "Name": row.get("Name"),
+                        "Field": "Space",
+                        "Problem": f"{name!r} is not on the Space sheet",
+                        "ExtIdentifier": row.get("ExtIdentifier", ""),
+                    }
+                )
+    keys = Counter((a["Name"], a["SheetName"], a["RowName"]) for a in sheets["Attribute"])
+    for (name, sheet, row_name), n in keys.items():
+        if n > 1:
+            out.append(
+                {
+                    "Sheet": "Attribute",
+                    "Name": f"{sheet} {row_name}",
+                    "Field": name,
+                    "Problem": f"duplicate attribute key ({n} property sets): rename or drop one",
+                }
+            )
+    return out
 
 
 def write_xlsx(sheets: dict[str, list[dict]], issues: list[dict], path: Path) -> None:

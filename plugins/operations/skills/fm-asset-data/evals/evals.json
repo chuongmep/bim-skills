@@ -1,0 +1,27 @@
+{
+  "skill_name": "fm-asset-data",
+  "evals": [
+    {
+      "id": "revit-tags",
+      "prompt": "Build an asset register from our Revit IFC export; every asset already has a Tag so tagging is done, right?",
+      "expected_output": "Explains the Revit exporter writes the ElementId into IfcElement.Tag; runs asset_register.py with --tag on the agreed property.",
+      "files": [],
+      "assertions": [
+        "States the IFC Tag of a Revit export is the Revit ElementId, not an asset code",
+        "Runs scripts/asset_register.py with --tag Pset.Prop (or recommends mapping IfcTag)",
+        "Does not report tagging as complete based on numeric tags"
+      ]
+    },
+    {
+      "id": "serial-uniqueness",
+      "prompt": "Check that every pump in model.ifc has a unique serial number and send the findings to BCF.",
+      "expected_output": "Runs asset_register.py with --unique Pset_ManufacturerOccurrence.SerialNumber --format issues and passes the JSON to the BCF tool.",
+      "files": [],
+      "assertions": [
+        "Uses --unique Pset_ManufacturerOccurrence.SerialNumber",
+        "Uses --format issues (bim-skills/issues@1)",
+        "Explains a serial number on the type would repeat on every occurrence"
+      ]
+    }
+  ]
+}

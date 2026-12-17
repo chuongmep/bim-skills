@@ -9,7 +9,8 @@
     "Is AWS IoT TwinMaker still a good choice?",
     "Governance and security for a twin with BMS write-back",
     "weighted scoring matrix for twin platform selection",
-    "what maturity level should our first twin target"
+    "what maturity level should our first twin target",
+    "Rank the twin platforms from our filled-in scoring matrix"
   ],
   "should_not_trigger": [
     {

@@ -9,7 +9,8 @@
     "Add feeds relationships AHU to VAV to zone in the Brick model",
     "What is ASHRAE 223P and should we use it?",
     "Haystack tags for an AHU discharge air temperature point",
-    "Brick 1.4 deprecated brick:Floor? what do I use instead"
+    "Brick 1.4 deprecated brick:Floor? what do I use instead",
+    "Validate building.ttl against the Brick SHACL shapes"
   ],
   "should_not_trigger": [
     {
