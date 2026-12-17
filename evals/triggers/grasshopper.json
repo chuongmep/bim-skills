@@ -1,0 +1,53 @@
+{
+  "skill": "grasshopper",
+  "should_trigger": [
+    "My Grasshopper definition gives too many results after I grafted one input",
+    "Clean up this .gh file so the team can use it: groups, inputs, naming",
+    "How do I use Path Mapper to fix my data tree structure?",
+    "Set up a Hops component that calls a Python function with numpy",
+    "Run a Grasshopper definition headless on Rhino.Compute",
+    "The Python 3 script component works for me but fails on my colleague's machine",
+    "Grasshopper is very slow, which components take the time?",
+    "Should we save .gh or .ghx files in Git?",
+    "write a C# script component in Rhino 8 Grasshopper that reads list access inputs",
+    "ghhops_server example for a point on curve component"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Push Grasshopper walls into Revit as native elements",
+      "better": "rhino-inside-revit"
+    },
+    {
+      "query": "Which optimisation method should we use for the massing study?",
+      "better": "computational-design"
+    },
+    {
+      "query": "Write a RhinoCommon plug-in command in C#",
+      "better": "rhino-api"
+    },
+    {
+      "query": "My Dynamo graph has a lacing problem with nested lists",
+      "better": "dynamo"
+    },
+    {
+      "query": "Set Rhino units and tolerance before starting the facade model",
+      "better": "rhino-modeling"
+    },
+    {
+      "query": "Read a .3dm file in Python on a server without Rhino",
+      "better": "rhino-api"
+    },
+    {
+      "query": "Send the Grasshopper geometry to Speckle and on to Power BI",
+      "better": "speckle"
+    },
+    {
+      "query": "What does a tree data structure mean in computer science?",
+      "better": null
+    },
+    {
+      "query": "Make2D the Rhino model and export it to Illustrator",
+      "better": "rhino-modeling"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "skill": "web-ui-components",
+  "should_trigger": [
+    "Add animated components from Magic UI to our shadcn landing page",
+    "Recharts, ECharts or visx for a React dashboard with large data sets?",
+    "Which animation library should I use in React, Motion or anime.js?",
+    "Is React Bits OK to use in a commercial app? What does Commons Clause mean?",
+    "My vibe-coded Next.js app looks like every other shadcn app, help me restyle it",
+    "Add a Konva canvas where users can drag and transform markup shapes",
+    "Set up Playwright screenshot tests and axe accessibility checks for the UI",
+    "anime.js v4 broke my import anime from 'animejs' code",
+    "lazy load the heavy Lottie animations and respect prefers-reduced-motion"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Plan the user research and the information architecture for the app",
+      "better": "ui-ux-design"
+    },
+    {
+      "query": "Choose chart types for clash statistics from the BIM model",
+      "better": "bim-data-analysis"
+    },
+    {
+      "query": "Render an explainer video from React components with Remotion",
+      "better": "programmatic-video"
+    },
+    {
+      "query": "Show the Revit model in a web page with the APS viewer",
+      "better": "aps-api"
+    },
+    {
+      "query": "Build a Databricks app for our data team",
+      "better": "databricks-bim"
+    },
+    {
+      "query": "Set up a CI pipeline for our web app",
+      "better": "devops-ci-cd"
+    },
+    {
+      "query": "Design the empty and error states for our forms",
+      "better": "ui-ux-design"
+    },
+    {
+      "query": "What is the difference between React and Vue?",
+      "better": null
+    },
+    {
+      "query": "Build a Power BI dashboard for the project",
+      "better": "powerbi-bim"
+    }
+  ]
+}

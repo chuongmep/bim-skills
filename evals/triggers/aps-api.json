@@ -1,0 +1,53 @@
+{
+  "skill": "aps-api",
+  "should_trigger": [
+    "Get a 2-legged token from APS and list the hubs my app can see",
+    "Upload model.rvt to an OSS bucket and translate it to SVF2",
+    "I get 403 when I call the ACC issues API with my client id",
+    "How do I show a translated model in the Autodesk Viewer on my web page?",
+    "Read all element properties from a Model Derivative URN into a CSV",
+    "Query Revit model parameters with the AEC Data Model GraphQL API",
+    "Run a Revit Design Automation work item to export IFC in the cloud",
+    "Forge webhooks for new file versions in a BIM 360 folder",
+    "429 Too Many Requests from developer.api.autodesk.com, how should I retry?",
+    "our data is in the EMEA region, the manifest call returns 404"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write a Revit add-in in C# that exports schedules",
+      "better": "revit-api"
+    },
+    {
+      "query": "Write a Navisworks plug-in that exports clash results",
+      "better": "navisworks-api"
+    },
+    {
+      "query": "Set up folder permissions and naming in our Autodesk Forma project as admin",
+      "better": "cde-administration"
+    },
+    {
+      "query": "Send clash issues to BCF for the coordination meeting",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Push the model to Speckle and read it in Python",
+      "better": "speckle"
+    },
+    {
+      "query": "Batch-process DWG files with accoreconsole on my workstation",
+      "better": "autocad-api"
+    },
+    {
+      "query": "Load model data into Databricks tables",
+      "better": "databricks-bim"
+    },
+    {
+      "query": "What does REST mean in web APIs?",
+      "better": null
+    },
+    {
+      "query": "Check license usage of Autodesk products across the office",
+      "better": "license-management"
+    }
+  ]
+}

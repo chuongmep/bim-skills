@@ -1,0 +1,52 @@
+{
+  "skill": "illustrator",
+  "should_trigger": [
+    "Import the DWG floor plan into Illustrator at 1:100",
+    "Clean up the CAD linework in Illustrator: clipping masks, duplicate paths, fonts",
+    "Set up an office Illustrator template with layers, swatches and graphic styles for plans",
+    "Make a circulation diagram over the ground floor plan",
+    "Export the site analysis diagrams as PDF/X-4 for the board and SVG for the web",
+    "Lineweights look too heavy when I scale the section down in Illustrator",
+    "Turn the Rhino Make2D axonometric into an exploded presentation axo",
+    "How should I set up artboards so the plans drop straight into InDesign frames?",
+    "programme diagram with one colour per use and a legend, in Illustrator"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Add people and sky to the exterior render",
+      "better": "photoshop"
+    },
+    {
+      "query": "Lay out the A1 competition boards with a baseline grid",
+      "better": "indesign"
+    },
+    {
+      "query": "Run Make2D in Rhino with clipping planes for the section",
+      "better": "rhino-modeling"
+    },
+    {
+      "query": "Set up AutoCAD layers and plot styles for the drawing set",
+      "better": "autocad"
+    },
+    {
+      "query": "Draw a flowchart of our approval process in Mermaid",
+      "better": "diagrams"
+    },
+    {
+      "query": "Design the UI of our dashboard web app in Figma",
+      "better": "ui-ux-design"
+    },
+    {
+      "query": "Create a slide deck for the design review",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "What is the difference between vector and raster images?",
+      "better": null
+    },
+    {
+      "query": "Set up Revit sheets and view templates for the planning drawings",
+      "better": "revit-documentation"
+    }
+  ]
+}

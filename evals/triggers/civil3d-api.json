@@ -1,0 +1,52 @@
+{
+  "skill": "civil3d-api",
+  "should_trigger": [
+    "Get station and offset of a point from a Civil 3D alignment in C#",
+    "Export all COGO points to CSV with a .NET command",
+    "List pipe networks with diameters and lengths from Civil 3D code",
+    "Create a TIN surface from points and breaklines through the API",
+    "Dynamo for Civil 3D Python node that reads alignment names",
+    "GetAlignmentIds misses some alignments, why?",
+    "Rebuild the corridors after changing the profile in my add-in",
+    "Sample surface elevations along an alignment every 20 m in C#",
+    "station equations make my labels wrong in the Civil 3D API"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Check the alignment design criteria and LandXML for minimum radii",
+      "better": "alignment-corridor"
+    },
+    {
+      "query": "Set up Civil 3D styles, label sets and data shortcuts for a road project",
+      "better": "civil3d"
+    },
+    {
+      "query": "Write a plain AutoCAD .NET command that draws polylines",
+      "better": "autocad-api"
+    },
+    {
+      "query": "Calculate cut and fill volumes between two surfaces",
+      "better": "earthworks"
+    },
+    {
+      "query": "Export the road model to IFC 4.3 alignment entities",
+      "better": "ifc-infrastructure"
+    },
+    {
+      "query": "Bring GIS data and the terrain into the BIM model",
+      "better": "gis-bim"
+    },
+    {
+      "query": "Build a Dynamo graph for Revit that places families",
+      "better": "dynamo"
+    },
+    {
+      "query": "What is a clothoid curve in road design?",
+      "better": null
+    },
+    {
+      "query": "Model bridge girders and bearings for the BIM handover",
+      "better": "bridge-bim"
+    }
+  ]
+}

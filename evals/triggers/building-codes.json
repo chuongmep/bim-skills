@@ -1,0 +1,52 @@
+{
+  "skill": "building-codes",
+  "should_trigger": [
+    "Start a code analysis for a six-storey office building with retail on the ground floor",
+    "Which codes and editions apply to a permit filed next month in the US?",
+    "Build a code-analysis sheet: occupancy, fire compartments, egress, fire ratings",
+    "How do I calculate occupant load and exit widths for the assembly hall?",
+    "Turn the fire rating requirements into model checks on our Revit walls and doors",
+    "Prepare the code report and life-safety plans for the building permit submission",
+    "Classify this building: occupancy groups, construction type and sprinklers",
+    "Make a compliance checklist from the UK Approved Documents for this housing scheme",
+    "set up an assumptions log for code interpretations we still need to confirm"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Calculate the gross floor area per level for the planning application",
+      "better": "area-calculation"
+    },
+    {
+      "query": "Write an IDS file that requires FireRating on all doors",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Validate the IFC against the client's IDS requirements",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Run a daylight factor study for the classrooms",
+      "better": "daylight-solar"
+    },
+    {
+      "query": "Size the ventilation ducts and check pressure drop",
+      "better": "mep-calculations"
+    },
+    {
+      "query": "Which LEED credits can we target for this office?",
+      "better": "green-certification"
+    },
+    {
+      "query": "Export the structural model to the analysis software",
+      "better": "structural-analysis-exchange"
+    },
+    {
+      "query": "What is the history of building regulations in Europe?",
+      "better": null
+    },
+    {
+      "query": "Check the BIM execution plan against ISO 19650 requirements",
+      "better": "iso-19650"
+    }
+  ]
+}

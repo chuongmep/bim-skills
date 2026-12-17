@@ -1,0 +1,52 @@
+{
+  "skill": "pyrevit",
+  "should_trigger": [
+    "Create a pyRevit pushbutton that renumbers selected doors",
+    "Set up a pyRevit extension with a tab, panel and pulldown",
+    "Deploy our pyRevit extension to the team from git",
+    "Show results in the pyRevit output window with clickable element links",
+    "Use forms.SelectFromList to pick sheets in a pyRevit script",
+    "Run a pyRevit script with CPython and pandas",
+    "Connect Claude Code to Revit through the pyRevit Agent Runtime MCP",
+    "My pyRevit button breaks on Revit 2026 with IntegerValue",
+    "bundle.yaml layout hides my new button after updating pyRevit"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write a Dynamo graph with a Python node to set parameters",
+      "better": "dynamo"
+    },
+    {
+      "query": "Build a C# Revit add-in with a dockable pane and an installer",
+      "better": "revit-api"
+    },
+    {
+      "query": "Design the tool schema for an LLM agent that works with BIM data",
+      "better": "llm-bim-agents"
+    },
+    {
+      "query": "Check Revit model health: warnings, links, file size",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "Install Revit and add-ins on all workstations with Intune",
+      "better": "software-deployment"
+    },
+    {
+      "query": "Scan a skill folder for prompt injection before installing it",
+      "better": "prompt-injection-scan"
+    },
+    {
+      "query": "Automate AutoCAD with AutoLISP",
+      "better": "autocad-api"
+    },
+    {
+      "query": "What is the difference between Python 2 and Python 3?",
+      "better": null
+    },
+    {
+      "query": "Set up Revit sheets and view templates",
+      "better": "revit-documentation"
+    }
+  ]
+}

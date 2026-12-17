@@ -1,0 +1,52 @@
+{
+  "skill": "rhino-api",
+  "should_trigger": [
+    "Write a RhinoCommon Python script that adds breps with layer and user text",
+    "Read a .3dm file in Python on a server without Rhino",
+    "Inspect massing.3dm: units, layers, user text keys before the BIM handover",
+    "My Brep.CreateBooleanUnion returns None, how do I handle it?",
+    "Let Claude model directly in Rhino through an MCP server",
+    "Build a C# Rhino plug-in command for the team",
+    "Prepare the Rhino model for Revit and IFC: user text, layers, solids",
+    "rhinoscriptsyntax vs RhinoCommon for a quick script in Rhino 8",
+    "install numpy in the Rhino 8 ScriptEditor Python 3"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set units and tolerance and clean naked edges in my Rhino model by hand",
+      "better": "rhino-modeling"
+    },
+    {
+      "query": "My Grasshopper tree has extra branches",
+      "better": "grasshopper"
+    },
+    {
+      "query": "Push Rhino geometry into Revit as native walls with Rhino.Inside",
+      "better": "rhino-inside-revit"
+    },
+    {
+      "query": "Optimise the facade panels for planarity",
+      "better": "computational-design"
+    },
+    {
+      "query": "Write a Revit add-in in C#",
+      "better": "revit-api"
+    },
+    {
+      "query": "Send the model to Speckle and read it in Power BI",
+      "better": "speckle"
+    },
+    {
+      "query": "Script Blender with Python to build a scene",
+      "better": "blender"
+    },
+    {
+      "query": "What is a NURBS surface?",
+      "better": null
+    },
+    {
+      "query": "Design the tool schema for an AI agent that edits BIM models",
+      "better": "llm-bim-agents"
+    }
+  ]
+}
