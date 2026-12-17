@@ -34,7 +34,7 @@ What the script writes, per issue:
 
 | Issue field | BCF |
 |---|---|
-| `data.key` (+ `--project`) | Topic GUID = UUID5 of project and key, and a `key: ...` line at the end of the description, so the next round updates the same topic and `to-issues` recovers the key. `clash-detection`, `clash-triage` and `qaqc-report` write a stable `key` |
+| `data.key` (+ `--project`) | Topic GUID = UUID5 of project and key, and a `key: ...` line at the end of the description, so the next round updates the same topic and `to-issues` recovers the key. `clash-detection`, `clash-triage`, the QA/QC checks, `model-diff` and `qaqc-report` write a stable `key` |
 | `id` | `[id]` at the start of the description. Without `data.key` the GUID falls back to `source:id` with a warning: ids such as `CL-0001` are renumbered every run, so round 2 could overwrite an unrelated round-1 topic |
 | `title` | `Title` (max 255 chars) |
 | `status` open / in-progress / resolved / closed | `TopicStatus` Open / In Progress / Resolved / Closed |
@@ -43,11 +43,15 @@ What the script writes, per issue:
 | `labels` | `Labels` |
 | `elements[].guid` | viewpoint `Selection` components |
 | `location` | perspective camera 6.4 m away looking at the point; `to-issues` recovers it from the camera |
+| `data.comments` (`[{author, date, text}]`, as `to-issues` writes them) | `Comment` entries, GUIDs derived from their content, so a returned BCF keeps its discussion when you write it again |
 | `models` (document level) | `Header/File` entries |
 
 ## Coordination round routine
 
-1. Run checks (`clash-detection`, `ids-validation`, `model-health-check`) and produce issues JSON.
+1. Run checks (`clash-detection`, `ids-validation --issues`, `model-health-check`,
+   `naming-convention-check`, `parameter-completeness`) and produce issues JSON; all of
+   them write `data.key`. To send one BCF for the whole round, merge them first with
+   `qaqc-report --merged` (it keeps the keys and drops findings two checks share).
 2. Triage and assign: remove false positives, set `assigned_to` and `severity` (see the
    `clash-triage` skill).
 3. `from-issues` and send the `.bcf` with the models it refers to. Name it with the

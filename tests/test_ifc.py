@@ -506,3 +506,34 @@ def test_summary_sorts_storeys_by_elevation(tmp_path: Path, capsys: pytest.Captu
     assert summary.main([str(path), "--format", "json"]) == 0
     tree = json.loads(capsys.readouterr().out)["spatial_structure"][0]["children"][0]["children"]
     assert [s["name"] for s in tree] == ["Level 1", "Level 2"]
+
+
+def test_bcf_comments_round_trip_and_new_folders(tmp_path: Path) -> None:
+    doc = json.loads(json.dumps(ISSUES))
+    comment = {"author": "mep@example.com", "date": "2026-12-10T09:00:00Z", "text": "Duct lowered 100 mm"}
+    for n, issue in enumerate(doc["issues"]):
+        issue.setdefault("data", {})["key"] = f"k{n}"
+    doc["issues"][0]["data"]["comments"] = [comment]
+    src = tmp_path / "i.json"
+    src.write_text(json.dumps(doc), encoding="utf-8")
+    bcf_path = tmp_path / "new" / "round2.bcf"  # folder does not exist yet
+    assert bcf_tool.main(["from-issues", str(src), "-o", str(bcf_path)]) == 0
+    back = tmp_path / "also-new" / "back.json"
+    assert bcf_tool.main(["to-issues", str(bcf_path), "-o", str(back)]) == 0
+    restored = {i["id"]: i for i in json.loads(back.read_text(encoding="utf-8"))["issues"]}
+    assert restored["CL-0001"]["data"]["comments"] == [comment]
+    # writing the returned issues again keeps one copy of the comment, with the same GUID
+    again = tmp_path / "again.bcf"
+    assert bcf_tool.main(["from-issues", str(back), "-o", str(again)]) == 0
+    with zipfile.ZipFile(bcf_path) as a, zipfile.ZipFile(again) as b:
+
+        def markup(z: zipfile.ZipFile) -> bytes:
+            return next(
+                z.read(n) for n in z.namelist() if n.endswith("markup.bcf") and b"Duct lowered" in z.read(n)
+            )
+
+        def guid(m: bytes) -> bytes:
+            return m.split(b'<Comment Guid="')[1].split(b'"')[0]
+
+        assert markup(a).count(b"<Comment Guid=") == 1 and markup(b).count(b"<Comment Guid=") == 1
+        assert guid(markup(a)) == guid(markup(b))
