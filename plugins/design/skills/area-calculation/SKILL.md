@@ -27,6 +27,13 @@ Record the standard, edition and scheme on every area schedule. Never mix bases 
   document the basis; RICS Property Measurement 2nd edition is archived; a 7th edition of
   the Code was a consultation draft (consultation closed October 2026), not in force. Check
   rics.org for the edition in force before you cite one.
+* **BOMA (last verified: 2026-12-17, BOMA and ANSI webstore):** the current office
+  standard is BOMA 2024 for Office Buildings, ANSI/BOMA Z65.1-2024 (replaces the 2017
+  edition). Other BOMA standards cover other building types; cite the one used.
+* **ISO 9836** (definition and calculation of area and space indicators) was withdrawn on
+  2024-03-22 with no replacement named by ISO (last verified: 2026-12-17, iso.org). Do not
+  cite it as current; if a brief still names it, record that it was withdrawn and agree
+  the basis with the client.
 * **Local rules:** take the definitions of gross floor area, density and saleable area,
   and every threshold, from the current regulation text the user supplies, never from memory.
 
