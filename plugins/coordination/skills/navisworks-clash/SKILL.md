@@ -82,20 +82,17 @@ sample and adjust `parse_object()`.
 
 ## Pitfalls
 
-* Selection sets frozen to old element IDs after a model refresh: use search sets.
+* Selection sets stay frozen to old element IDs after a model refresh: use search sets.
 * "Hard" on curved MEP is slow and noisy; "Hard (Conservative)" reports more but misses
   less. Decide per test.
 * Resolved clashes reappear as New when models are re-exported with new element IDs.
   Track by GUID (IFC) or by stable clash grouping, not by clash name.
-* Units: the report `units` attribute drives the conversion (m, cm, mm, ft, in and long
-  names such as `Feet`). An unknown value stops the converter; a missing attribute is read
-  as metres with a warning. Pass `--units ft` when you know better. `ft-in` is read as
-  decimal feet, which is unverified: compare one clash point with the model before
-  trusting such a report.
-* Item Type is often "Solid", "Geometry" or a Revit family name, not an IFC class, so
-  `clash-triage` cannot infer the discipline from it. Tick an IFC Entity property in the
-  report when the models came from IFC, or give `clash-triage` rules by model name or
-  element name keywords.
-* Coordinates: clash points are in the NWF's coordinates, which can differ from the IFC
-  coordinates a BCF viewer uses (shared vs internal origin, NWC transforms). Check one clash
-  point against the IFC before publishing BCF cameras.
+* Units: the report `units` attribute drives the conversion; an unknown value stops the
+  converter and a missing one is read as metres with a warning (`--units ft` overrides).
+  `ft-in` is read as decimal feet (unverified): check one clash point against the model.
+* Item Type is often "Solid", "Geometry" or a family name, so `clash-triage` cannot infer
+  the discipline. Tick an IFC Entity property in the report, or give `clash-triage`
+  rules by model name or name keywords.
+* Clash points are in the NWF's coordinates, which can differ from the IFC coordinates a
+  BCF viewer uses (shared vs internal origin, NWC transforms). Check one clash point
+  against the IFC before publishing BCF cameras.

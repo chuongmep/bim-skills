@@ -52,8 +52,6 @@ A diff is only meaningful when the same element keeps its GlobalId between expor
   them. Before reviewing, diff one element you know did not change.
 * Archicad, Tekla and others keep GUIDs per element; deleting and redrawing creates a new
   one.
-* If almost everything shows as removed and added, the export changed the GUIDs; fix the
-  export before reviewing.
 
 ## 4. Review a revised model
 
@@ -74,6 +72,18 @@ chart) and `sqlite-bim` (`ATTACH` two databases) only chart or query the result.
   every quantity as changed. Other property values are compared as stored.
 * Elements whose placement cannot be resolved (for example `IfcGridPlacement`) get no
   placement comparison instead of stopping the run.
+
+## Pitfalls
+
+* Almost everything removed and added means the export regenerated GlobalIds (section 3).
+  Fix the export instead of reviewing the diff.
+* "Moved" compares the placement origin only: a rotated element, or a shape changed
+  inside the same bounding box, is not reported. Add `--geometry` and compare `Qto_*`
+  net quantities.
+* Type and container are compared by name: renaming a storey or a type reports every
+  element on it as changed. Check the name change first, then filter it out.
+* Values in custom property sets are compared as stored, so a unit change in the
+  exporter shows as a changed value on every element.
 
 ## Resources
 

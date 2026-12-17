@@ -60,8 +60,7 @@ in
     Issues
 ```
 
-Use `key` (stable across runs) to follow one issue over time, not `id` (renumbered every
-run). Expand `elements` into a separate `issue_elements` table (key, guid, model) to
+Expand `elements` into a separate `issue_elements` table (key, guid, model) to
 relate issues to the `elements` dimension.
 
 ## 3. DAX measures
@@ -85,8 +84,7 @@ Net Volume m3 = CALCULATE ( SUM ( quantities[value] ),
 ```
 
 Statuses are the `bim-skills/issues@1` values (`open`, `in-progress`, `resolved`,
-`closed`); map Navisworks `new`/`active`/`reviewed`/`approved` in Power Query first.
-Issues JSON has no resolved date: take it from the `closed` column of the clash tracker
+`closed`). Issues JSON has no resolved date: take it from the `closed` column of the clash tracker
 that `coordination-meeting` (`update_tracker.py`) keeps, which stamps the run date when an
 issue's key disappears (`approved` = accepted clash). Its `clash-tracker-history.csv`
 has one row per run (opened, closed, reopened, open, overdue, average open age) for
@@ -110,6 +108,18 @@ converted per quantity kind; never derive volume factors by cubing `length_unit_
 * Use row-level security when the report is shared across companies.
 * Publish to a workspace and schedule the refresh after the model export. Hand over
   with a short data dictionary listing each table, its source and refresh time.
+
+## Pitfalls
+
+* `USERELATIONSHIP ( tracker[closed], 'Date'[Date] )` needs that relationship drawn and
+  inactive (section 2). A closed-count measure without it counts closures by the raised
+  date.
+* Following issues by `id` breaks every run (ids are renumbered); relate and count by
+  `key`.
+* Navisworks statuses (`new`, `active`, `reviewed`, `approved`) fall outside the
+  `Open Issues` filter until Power Query maps them to the issues@1 values.
+* An SQLite or Python script source refreshes in Desktop but fails in the service
+  without a gateway. Pick the source by how it refreshes (section 1) before building.
 
 ## Units
 

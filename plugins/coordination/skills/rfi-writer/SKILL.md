@@ -93,11 +93,13 @@ contract** and send a separate formal notice when it requires one. Examples:
 
 Late answers that delay work feed `delay-analysis` (planning); keep dates exact.
 
-## 7. Common bad RFIs
+## Pitfalls
 
-* Several questions in one, or "please review attached" with no question.
-* No reference to drawing revision, so the answer applies to an old issue.
-* Vague location ("in the plant room") with no gridlines or view.
-* Asking for information already in the documents, or for design the sender owns.
-* Unrealistic required-by dates, or none.
-* Used to argue or to record a claim; write a letter (`email-writer` for the cover email).
+* Several questions in one, or "please review attached" with no question: one gets
+  answered, the rest are lost. Split them into separate RFIs.
+* No drawing revision cited, so the answer applies to a superseded issue.
+* Vague location ("in the plant room"): give level, gridlines and a marked-up view.
+* Asking what the documents already answer, or for design the sender owns.
+* No required-by date, or one that ignores the response period in the contract.
+* An RFI used to argue or to record a claim, or treated as the contract notice. Write a
+  letter or a separate notice (section 6; `email-writer` for the cover email).

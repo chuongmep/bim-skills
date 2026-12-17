@@ -71,8 +71,7 @@ goes to stderr.
   hard and clearance.
 * Clearance results for pairs that are already hard clashes are dropped (one finding per
   pair). Pass `--keep-overlaps` to keep both.
-* Duplicates are detected by bounding box, not by the clash engine: two identical solids
-  are not reported as an intersection by IfcOpenShell. In issues JSON they have category
+* Duplicates are detected by bounding box, not by the clash engine. In issues JSON they have category
   `geometry`, like `model-health-check` H05. H05 is the check for one model; use
   `--mode duplicates` across a federation (double-loaded links). Pass only one of them to
   `qaqc-report` for the same model.
@@ -120,15 +119,16 @@ matrix lives in the `clash-matrix` skill (`assets/clash-matrix.json`).
 
 * Coordinates: IFC from different tools may use different base points. Compare a known
   element (a grid intersection or a column) in each model before trusting results.
-* Beam-column and wall-slab joints in the structural model are connections, not
-  clashes. Do not run "everything against everything" in one discipline model; clash
-  discipline sets against each other.
-* Insulation, sleeves and openings: modelled insulation overlaps its host duct or pipe by
-  design. Exclude it with the query, or clash the host only.
-* Large models: geometry generation dominates run time and only the selected elements
-  are triangulated. Narrow the queries, and split very large federations into per-storey
-  or per-zone exports.
-* Report every number in metres. The script works in SI metres regardless of the IFC length unit.
+* Beam-column and wall-slab joints in a structural model are connections, not clashes.
+  Never run "everything against everything" in one discipline model; clash discipline
+  sets against each other.
+* Modelled insulation overlaps its host duct or pipe by design. Exclude it with the
+  query, or clash the host only.
+* Identical solids are not an intersection for IfcOpenShell: find copies with
+  `--mode duplicates`, not with a hard test.
+* Large models: geometry generation dominates run time and only selected elements are
+  triangulated. Narrow the queries, or split the federation per storey or zone.
+* Distances and locations are in metres whatever the IFC length unit; do not rescale them.
 
 ## Other engines
 

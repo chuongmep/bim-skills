@@ -56,10 +56,7 @@ With `--output`, the summary table is also printed to stderr.
    `data.members` and `data.member_keys`, the responsible discipline in `assigned_to`
    (majority of members) and the deepest penetration in `data.max_distance`.
 6. **Stable keys**: every output issue has `data.key`. Single clashes keep the clash's own
-   key; a group's key is a hash of its anchor element (or cell). `CG-nnnn` ids are
-   renumbered every run, so trackers and `bcf-workflow` (topic GUIDs) use `key`. A group's
-   anchor can change when clashes come and go; for one tracker row per clash, use
-   `--group-by none`.
+   key; a group's key is a hash of its anchor element (or cell).
 
 Non-clash issues in the input (QA findings) are left out, with a count on stderr. Exit
 codes: 0 nothing to triage, 1 issues written, 2 bad input or bad `--rules`.
@@ -79,9 +76,6 @@ Override any part with `--rules rules.json` (merged into the defaults; your
 }
 ```
 
-Navisworks items often have no IFC class ("Solid", a family name); give them disciplines
-by model name or by name keywords in the rules.
-
 Take the ranks from the BEP or the clash matrix (`clash-matrix` skill) so automated
 triage matches what was agreed.
 
@@ -96,3 +90,19 @@ Automation proposes; the coordinator decides. Before sending issues out:
 * Merge groups that are one design decision (a duct run hitting five beams).
 * Then export to BCF (`bcf-workflow` skill in `data`, if installed) or to the tracker
   in `coordination-meeting`.
+
+## Pitfalls
+
+* `CG-nnnn` ids are renumbered every run: trackers and BCF topic GUIDs must follow
+  `data.key`, never `id`.
+* A group's anchor element can change when clashes come and go, and its key with it. For
+  exactly one tracker row per clash, use `--group-by none`.
+* Navisworks items often have no IFC class ("Solid", a family name). Without a name
+  keyword or a discipline token in the model file name they become OTHER, the lowest
+  rank, and every clash they touch is assigned to OTHER. Add keywords in `--rules`.
+* Walls and slabs are ARC unless the model file name carries a discipline token
+  (`PRJ-STR-01.ifc`); a structural model named without one hands its walls to ARC.
+* The severity set per test in the clash matrix is overwritten. Put project thresholds
+  and `critical_classes` in `--rules`.
+* Non-clash issues (QA findings) are dropped from the output with only a count on
+  stderr; merge them back after triage, not before.

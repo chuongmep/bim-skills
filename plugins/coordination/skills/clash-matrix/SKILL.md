@@ -24,8 +24,6 @@ A good matrix keeps reports small enough that teams actually fix the clashes.
    system stays). Record them in the BEP so triage is not argued in every meeting.
 6. **Encode it** as `assets/clash-matrix.json` (runs directly with
    `ifc_clash.py --config`) or as a Navisworks test list (see the `navisworks-clash` skill).
-   A test's `severity` is only the starting value: `clash-triage` recomputes severity
-   from penetration depth (and its `critical_classes` rule).
 7. **Stage it** by project phase: fewer tests and larger tolerances at concept/schematic
    design, the full matrix with tight tolerances from developed design onwards.
 
@@ -60,8 +58,15 @@ file and the BEP table in sync; the config is the source of truth for automation
 
 ## Pitfalls
 
-* Testing everything against everything: thousands of results, nobody reads them.
-* Zero tolerance: every touching joint becomes a clash.
-* No clearance tests: hard-clash-free MEP can still be impossible to install or maintain.
-* Mixing phases: temporary works and demolition elements in the same run as new build.
-* Forgetting coordinates: align models before trusting any matrix.
+* Everything against everything gives thousands of results nobody reads. Test discipline
+  pairs from the discipline matrix, STR x MEP and MEP x MEP first.
+* Zero tolerance turns every touching joint into a clash. Keep 10 mm hard tests for
+  coordination and go tighter only for fabrication checks.
+* Hard-clash-free MEP can still be impossible to install or maintain: add clearance
+  tests for access, insulation and maintenance zones.
+* Temporary works and demolition elements in a new-build run produce false clashes; keep
+  them in their own test or out of the export.
+* A test's `severity` is only a starting value: `clash-triage` recomputes it from
+  penetration depth, so put severity rules in its `--rules`, not only in the matrix.
+* Models that are not aligned make every result meaningless: check one grid
+  intersection in each model before the first run.

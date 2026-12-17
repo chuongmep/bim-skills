@@ -37,7 +37,7 @@ What the script writes, per issue:
 | Issue field | BCF |
 |---|---|
 | `data.key` (+ `--project`) | Topic GUID = UUID5 of project and key, and a `key: ...` line at the end of the description, so the next round updates the same topic and `to-issues` recovers the key. `clash-detection`, `clash-triage`, the QA/QC checks, `model-diff` and `qaqc-report` write a stable `key` |
-| `id` | `[id]` at the start of the description. Without `data.key` the GUID falls back to `source:id` with a warning: ids such as `CL-0001` are renumbered every run, so round 2 could overwrite an unrelated round-1 topic |
+| `id` | `[id]` at the start of the description; the topic GUID only when `data.key` is missing (see Pitfalls) |
 | `title` | `Title` (max 255 chars) |
 | `status` open / in-progress / resolved / closed | `TopicStatus` Open / In Progress / Resolved / Closed |
 | `severity` critical / major / minor / info | `Priority` Critical / Major / Minor / Normal |
@@ -59,24 +59,17 @@ What the script writes, per issue:
 3. `from-issues` and send the `.bcf` with the models it refers to. Name it with the
    project's ISO 19650 container naming, for example `PRJ-ABC-ZZ-ZZ-CO-X-0003.bcf`.
 4. When it comes back, `to-issues` and compare by `data.key`: closed, still open, new comments.
-5. Keep one BCF per round as the audit trail. Do not reuse topic GUIDs for different
-   problems: always export issues that carry `data.key`, and pass the same `--project` code
-   every round (a different code gives new GUIDs).
+5. Keep one BCF per round as the audit trail.
 
 `to-issues` restores id, key, status, priority, labels, assignee, element GUIDs and the
-location. It cannot restore `ifc_class`, `name` or `model` of the elements (BCF stores only
-the GUID); join them back from the models (`ifc`) when you need them.
+location.
 
 ## Interoperability notes
 
 * Status and priority vocabularies are project settings in most platforms (BIMcollab,
   Revizto, ACC). Agree them in the BEP; edit the maps at the top of the script if they differ.
-* Viewpoints without a camera still select elements, but some viewers then open at the
-  default view. Always pass `location` when you have it.
 * Snapshots are optional. If you need them, add `snapshot.png` to each topic folder and
   a `<Snapshot>` element next to `<Viewpoint>` in the markup.
-* Autodesk Construction Cloud imports BCF into Issues but maps fields its own way;
-  check a test topic before sending hundreds.
 * For full read/write of BCF 2.1 and 3.0 including the BCF API (OpenCDE), use the
   `bcf-client` package from IfcOpenShell (`pip install bcf-client`).
 
@@ -85,3 +78,17 @@ the GUID); join them back from the models (`ifc`) when you need them.
 * BCF viewpoint camera positions are in metres in project coordinates; when a viewer jumps
   to an empty place, check the model's units and coordinate base. Navisworks clash points
   can be in a different base than the IFC (see `navisworks-clash`).
+
+## Pitfalls
+
+* Issues without `data.key` get the topic GUID from `source:id` (with a warning). Ids such
+  as `CL-0001` are renumbered every run, so round 2 can overwrite an unrelated round-1
+  topic. Export only issues that carry `data.key`.
+* A different `--project` code gives every topic a new GUID: pass the same code every
+  round, or the returned BCF no longer matches.
+* BCF stores only element GUIDs: `to-issues` cannot restore `ifc_class`, `name` or
+  `model`. Join them back from the models (`ifc`) when you need them.
+* Viewpoints without a camera still select elements, but some viewers then open at the
+  default view. Pass `location` whenever you have it.
+* Autodesk Construction Cloud (ACC) Issues maps BCF fields its own way: import one test
+  topic before sending hundreds.

@@ -71,25 +71,25 @@ Value forms: exact string, `{"pattern": regex}`, `{"enumeration": [...]}`,
 `{"min": x, "max": y}` (also `min_exclusive`/`max_exclusive`), `{"length": n}`,
 `{"min_length": n, "max_length": n}`.
 
-## Pitfalls (they cause most "everything fails" reports)
+## Pitfalls
+
+They cause most "everything fails" reports.
 
 * **Data types must match the model.** `FireRating` is `IfcLabel`, `IsExternal` is
-  `IfcBoolean`, `ThermalTransmittance` is `IfcThermalTransmittanceMeasure`. A wrong type
-  fails every element. Use the table in the `ifc` skill's
-  `references/common-psets.md`.
-* **Patterns are XML Schema regex**: implicitly anchored, no `^`/`$`, no lookarounds,
-  use `[0-9]` rather than relying on `\d` across tools.
-* **Booleans** are the uppercase strings `TRUE`/`FALSE`. The buildingSMART IDS test cases
-  fail lower-case booleans, even though IfcTester accepts them. The script upper-cases
-  `true`/`false` (and JSON `true`/`false`) when `datatype` is `IfcBoolean`.
-* **Numeric restrictions** (`min`/`max`, numeric enumerations) on any single-number
-  `*Measure` type (`IfcPowerMeasure`, `IfcMassMeasure`, `IfcPlaneAngleMeasure` ...) are
-  written with an `xs:double` base.
-* **Numeric values are in SI units** (metres, m²), whatever the model unit.
-* **Property sets from Revit exports** are often named after the parameter group
-  (`Dimensions`, `Identity Data`) unless a mapping file was used. Require the standard
-  Pset and fix the export mapping (`ifc`), do not chase tool-specific names.
-* `ifc_version` must include the schema of the delivered model (`IFC2X3`, `IFC4`, `IFC4X3_ADD2`).
+  `IfcBoolean`, `ThermalTransmittance` is `IfcThermalTransmittanceMeasure`; a wrong type
+  fails every element. Look them up in the `ifc` skill's `references/common-psets.md`.
+* **Patterns are XML Schema regex**: implicitly anchored, no `^`/`$`, no lookarounds; use
+  `[0-9]` rather than `\d` across tools.
+* **Booleans** are the uppercase strings `TRUE`/`FALSE`; the buildingSMART test cases fail
+  lower case even though IfcTester accepts it. The script upper-cases them when
+  `datatype` is `IfcBoolean`.
+* **Numeric restrictions** (`min`/`max`, numeric enumerations) on single-number
+  `*Measure` types are written with an `xs:double` base; numbers are SI (see Units).
+* **Revit property sets** are often named after the parameter group (`Dimensions`,
+  `Identity Data`) unless a mapping file was used. Require the standard Pset and fix the
+  export mapping (`ifc`); do not chase tool-specific names.
+* `ifc_version` must include the schema of the delivered model (`IFC2X3`, `IFC4`,
+  `IFC4X3_ADD2`), or the specification is skipped or fails.
 
 ## Hand-editing XML
 

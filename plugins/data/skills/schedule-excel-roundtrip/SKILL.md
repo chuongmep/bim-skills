@@ -76,18 +76,23 @@ Instance vs type, StorageType and the return value of `Set`:
 
 ## Pitfalls
 
-* Excel turns `01`, `1-2` and long numbers into numbers or dates; format key and code
-  columns as Text before typing.
+* Excel turns `01`, `1-2` and long numbers into numbers or dates. Format key and code
+  columns as Text before anyone types.
+* ElementId as the key: it can change on worksharing operations and copies, so rows
+  land on the wrong element. Match on UniqueId.
 * Sorting one column alone breaks rows; protect the sheet or use an Excel table.
-* Two people editing exported copies: last import wins. Export with a timestamp and
+* Two people editing exported copies: the last import wins. Export with a timestamp and
   refuse imports older than the last write, or merge by diff.
-* Worksharing: elements borrowed by others fail to write; report them, do not retry blindly.
+* Elements borrowed by others in a workshared model fail to write; report them, do not
+  retry blindly.
+* Round-tripping `AsValueString()` text loses precision to display rounding; export plain
+  numbers in one stated unit (see Units).
 
 ## Units
 
 * Export numbers as plain values in one stated unit (no unit text in cells, no rounding
   from display formats); import by converting from that unit to internal feet with
-  `UnitUtils`. Never round-trip `AsValueString()` text.
+  `UnitUtils`.
 
 ## Resources
 

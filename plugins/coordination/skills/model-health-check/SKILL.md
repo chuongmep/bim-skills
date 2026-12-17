@@ -37,7 +37,7 @@ final report and the `bcf-workflow` skill can turn into BCF topics.
 | H01 | Project length unit assigned | critical | broken exporter, hand-written IFC |
 | H02 | Georeferencing: IfcMapConversion to an IfcProjectedCRS passes; site lat/long only is `info` (approximate, Revit always writes it); lat/long 0,0 or nothing fails | minor | survey point/shared coordinates not exported |
 | H03 | Unique GlobalIds | critical | copy-pasted files merged, exporter bug |
-| H04 | Every physical element contained in a storey/space | major | "Export only elements visible in view", elements hosted to nothing |
+| H04 | Every physical element contained in a storey/space (follows aggregates, nests and door/window fills) | major | "Export only elements visible in view", elements hosted to nothing |
 | H05 | No two same-class elements whose bounding boxes match within `--tolerance` | major | duplicated copies, linked file exported twice |
 | H06 | Physical elements have geometry (assemblies whose parts have geometry are skipped) | minor | exporter filters, empty families |
 | H07 | Physical elements have a type object (same skip for assemblies) | minor | in-place families, generic exporters |
@@ -60,23 +60,20 @@ Rationale, false positives and fixes per check: [references/check-catalogue.md](
 3. For a deliverable, write `--format issues` and pass it to `qaqc-report`.
 4. Re-run after fixes and compare counts.
 
-## Judgement calls
+## Pitfalls
 
-- H05 compares world bounding boxes, so it also catches *different* elements that
-  occupy the same box (e.g. a beam modelled twice in two disciplines). Check names
-  and GlobalIds before calling them duplicates. H05 is the duplicate check for one
-  model; `clash-detection --mode duplicates` is for federations (a link loaded twice).
-  Both write category `geometry`; pass only one of them per model to `qaqc-report`.
-  Their tolerances differ on purpose: H05 uses 10 mm to catch copies nudged by a few
-  millimetres in one model, the federation check 1 mm because a double-loaded link is
-  an exact copy. Set `--tolerance 0.001` here if you need the two to agree.
-- H07 is noise for some deliverables (e.g. survey models). Say so instead of
-  inflating the issue list; drop the finding from the report if the BEP does not
-  require types.
-- H04 follows aggregates, nests and door/window fills, so stair flights and windows
-  are not reported when their host is contained.
-- Geometry (H05, H12, H13) is the slow part. On models over ~200 MB start with
-  `--no-geometry`; H11 also reads every entity (`--no-validate` to skip it).
+- H05 compares world bounding boxes, so it also flags *different* elements in the same
+  box (a beam modelled by two disciplines). Check names and GlobalIds before calling
+  them duplicates.
+- H05 (one model, 10 mm) and `clash-detection --mode duplicates` (federation, 1 mm) both
+  write category `geometry`: pass only one of them per model to `qaqc-report`. Set
+  `--tolerance 0.001` here if the two must agree.
+- H07 is noise for some deliverables (survey models). Drop it from the report when the
+  BEP does not require types, instead of inflating the issue list.
+- H02 `info` for site latitude/longitude only is not georeferencing: Revit always writes
+  it. Only IfcMapConversion to an IfcProjectedCRS passes.
+- Geometry (H05, H12, H13) and H11 are the slow parts. On models over ~200 MB start
+  with `--no-geometry` and `--no-validate`, and say which checks were skipped.
 
 ## Going further
 
