@@ -1,0 +1,48 @@
+{
+  "skill": "transmittal",
+  "should_trigger": [
+    "Write a transmittal for the Stage 4 drawing issue",
+    "Check the issue folder against the document register before sending",
+    "Set up a distribution matrix for drawings and models",
+    "Build a document register with revisions and suitability codes",
+    "Run check_issue_set.py on the issue folder and register CSV",
+    "Which suitability code goes on drawings issued for coordination?",
+    "Make sure no superseded revisions are in the issue set",
+    "Issue the IFC and PDF set to the contractor with a transmittal",
+    "Should we issue through the CDE or by email?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Define the status and suitability codes for our project",
+      "better": "iso-19650"
+    },
+    {
+      "query": "What naming fields should our drawing numbers have?",
+      "better": "naming-convention"
+    },
+    {
+      "query": "Set up folders and permissions in our CDE",
+      "better": "cde-administration"
+    },
+    {
+      "query": "Check element names in the IFC against the BEP",
+      "better": "naming-convention-check"
+    },
+    {
+      "query": "Set up revision schedules on Revit sheets",
+      "better": "revit-documentation"
+    },
+    {
+      "query": "What changed between the last two model issues?",
+      "better": "model-diff"
+    },
+    {
+      "query": "Draft an RFI about the missing door schedule",
+      "better": "rfi-writer"
+    },
+    {
+      "query": "Plan the MIDP and TIDP deliverables for the project",
+      "better": "midp-tidp"
+    }
+  ]
+}

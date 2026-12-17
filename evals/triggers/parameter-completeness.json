@@ -1,0 +1,48 @@
+{
+  "skill": "parameter-completeness",
+  "should_trigger": [
+    "How complete is the data in this IFC model?",
+    "Check that walls and doors carry the properties in our LOIN checklist",
+    "Which elements are missing FireRating or AcousticRating?",
+    "Percent filled per class and per property for the Stage 4 model",
+    "Is the model COBie-ready in terms of required parameters?",
+    "Run check_completeness.py with requirements.json and fail below 95 %",
+    "Build a requirements JSON from the EIR property matrix and check the model",
+    "Give me a gap list of missing parameters per class",
+    "Track the information completeness of each submission"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Validate the model against the client's .ids file",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Write an IDS from our property checklist",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Check that type names follow the BEP",
+      "better": "naming-convention-check"
+    },
+    {
+      "query": "Produce the COBie handover workbook",
+      "better": "cobie-handover"
+    },
+    {
+      "query": "Explain what LOIN means and how to define it per stage",
+      "better": "lod-loin-guide"
+    },
+    {
+      "query": "Show a completeness heatmap from the SQLite export as a PNG",
+      "better": "bim-data-analysis"
+    },
+    {
+      "query": "Fill in missing Revit parameters from Excel",
+      "better": "schedule-excel-roundtrip"
+    },
+    {
+      "query": "Audit the IFC for duplicates and orphans",
+      "better": "model-health-check"
+    }
+  ]
+}

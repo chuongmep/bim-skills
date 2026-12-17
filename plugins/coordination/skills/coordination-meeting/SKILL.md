@@ -16,7 +16,7 @@ and a tracker that carries actions to the next meeting.
 1. Run the clash matrix on the latest shared models (`clash-detection`, or Navisworks).
 2. Triage (`clash-triage`) and keep only groups that need a decision. Internal clashes
    go straight to the owning team; they do not need meeting time.
-3. Update the tracker (copy `assets/clash-tracker.csv` once, delete the example row):
+3. Update the tracker (copy `assets/clash-tracker.csv` once):
 
    ```bash
    uv run scripts/update_tracker.py clash-tracker.csv triaged.json --in-place
@@ -29,8 +29,6 @@ and a tracker that carries actions to the next meeting.
    a `decision`). It keeps `decision`, `due`, `assigned_to` and `notes`, prints opened /
    closed / reopened / open / overdue / average open age, and appends that line to
    `clash-tracker-history.csv` (`--no-history` to skip).
-   `clash-triage` gives every issue a key; a group's key follows its anchor element, so
-   use `--group-by none` when you want exactly one row per clash.
 4. Fill `assets/agenda.md`: one line per decision needed, owner, time box.
 5. Send the agenda, the tracker and the viewpoints/BCF at least one working day before.
 
@@ -81,3 +79,15 @@ and a tracker that carries actions to the next meeting.
 
 Keep the meeting under an hour. If the pack has more than about 25 decisions, split it by
 area or discipline.
+
+## Pitfalls
+
+* A row whose key is missing from the run is marked `resolved`. Run the same tests on the
+  full model set before updating: a model or test left out closes its clashes falsely.
+* A group's key follows its anchor element, so grouped triage output can close one row
+  and open another for the same problem. Use `clash-triage --group-by none` for exactly
+  one row per clash.
+* A false positive left as `resolved` reopens when it comes back. Set it to `approved`
+  with the reason in `decision`, and fix the clash matrix.
+* The copied `assets/clash-tracker.csv` holds an example row; delete it before the first
+  update, or the first run marks it resolved and counts it as closed.

@@ -1,0 +1,48 @@
+{
+  "skill": "bcf-workflow",
+  "should_trigger": [
+    "Turn clashes.json into a BCF file for the architect",
+    "What's in this .bcfzip the contractor sent back? List topics and statuses",
+    "Convert the returned BCF to JSON so I can compare with last round",
+    "Make BCF 2.1 topics with viewpoints and element selections from our QA issues",
+    "We use BIMcollab and Revizto, how do we exchange issues between them?",
+    "Track issue status across coordination rounds without creating duplicate topics",
+    "Run bcf_tool.py from-issues on triaged.json for project P001",
+    "Import issues into ACC from a BCF file, what gets mapped?",
+    "The BCF viewpoint opens in an empty place in Solibri, why?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Group and assign the clash results before we send them",
+      "better": "clash-triage"
+    },
+    {
+      "query": "Update the clash tracker CSV before the meeting",
+      "better": "coordination-meeting"
+    },
+    {
+      "query": "Run IFC clash detection between structure and MEP",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Write an RFI to the architect about the stair headroom",
+      "better": "rfi-writer"
+    },
+    {
+      "query": "Merge health and IDS outputs into a scored QA report",
+      "better": "qaqc-report"
+    },
+    {
+      "query": "Call the ACC Issues REST API from Python",
+      "better": "aps-api"
+    },
+    {
+      "query": "Explain IFC GlobalIds and why they must stay stable",
+      "better": "ifc"
+    },
+    {
+      "query": "Set up Clash Detective tests in Navisworks",
+      "better": "navisworks-clash"
+    }
+  ]
+}

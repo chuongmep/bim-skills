@@ -1,0 +1,49 @@
+{
+  "skill": "clash-matrix",
+  "should_trigger": [
+    "Help me plan which clash tests to run on a hospital project",
+    "Which discipline pairs should we test against each other, and how strict?",
+    "Write the clash detection section of our BEP",
+    "Our clash reports are too noisy, how do we cut the false positives?",
+    "Set tolerances per element pair: ducts vs beams, pipes vs walls, cable trays vs ducts",
+    "Build a clash matrix table with hard and clearance tests for ARC, STR, MEP",
+    "Turn our agreed test plan into a config file for ifc_clash.py",
+    "What clearance zones should we test around MEP equipment for maintenance access?",
+    "Which discipline moves when MEP clashes with structure? We need priority rules",
+    "Define a coordination strategy for clash testing from concept to construction stage"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Run the clash tests on our IFC models now",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Group these 400 clashes by beam and assign owners",
+      "better": "clash-triage"
+    },
+    {
+      "query": "How do I create search sets in Navisworks Manage?",
+      "better": "navisworks-clash"
+    },
+    {
+      "query": "Draft the full BIM execution plan for the appointment",
+      "better": "bep-builder"
+    },
+    {
+      "query": "Export the clash results to BCF for Revizto",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Track open vs closed clashes per discipline across meetings",
+      "better": "coordination-meeting"
+    },
+    {
+      "query": "What level of information need applies at stage 3?",
+      "better": "lod-loin-guide"
+    },
+    {
+      "query": "Size the supply duct for 2000 l/s",
+      "better": "mep-calculations"
+    }
+  ]
+}

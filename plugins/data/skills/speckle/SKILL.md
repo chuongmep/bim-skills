@@ -22,7 +22,7 @@ Older docs, scripts and SpecklePy versions use the old terms.
 
 Revit, Rhino, Grasshopper, AutoCAD, Civil 3D, Archicad, Tekla, Blender, Power BI, Excel
 and more; check the current list. Connector generations (v2 and v3 "next gen") differ in
-object model: **use the same generation on both sides**. Speckle has moved development to
+object model (see Pitfalls). Speckle has moved development to
 the v3 connectors; treat v2 connectors as legacy and check their support status for your
 server before a new project relies on them (unverified, last checked: 2026-12).
 
@@ -37,8 +37,8 @@ server before a new project relies on them (unverified, last checked: 2026-12).
 * `displayValue`: the mesh used for viewing and as the fallback on receive.
 * Properties: authoring data (parameters, user text, IFC properties) attached under a
   `properties` member in newer connectors; older connectors used `parameters` and other
-  names. Inspect a real object in the web viewer before writing code against it.
-* A model is a tree of collections; walk it, do not assume depth.
+  names.
+* A model is a tree of collections.
 
 ## SpecklePy
 
@@ -108,6 +108,19 @@ for obj, d in walk(root):
 | Data to dashboards and code | Validation against IDS, regulators, other parties without Speckle |
 
 Many teams do both: Speckle for iterations, IFC at milestones.
+
+## Pitfalls
+
+* Sending with a v2 connector and receiving with v3 (or the reverse) loses or garbles
+  objects: the object models differ. Use the same connector generation on both sides.
+* Parameters sit under `properties` in newer connectors and under `parameters` or other
+  names in older ones. Inspect a real object in the web viewer before writing code.
+* A model is a tree of collections with detached children: walk it recursively, never
+  assume a fixed depth.
+* SpecklePy names changed between releases (stream/branch/commit to
+  project/model/version, `client.version.get` argument order). Pin the version you tested.
+* A public or link-shared project exposes all geometry and parameter values; check the
+  sharing setting before sending client data.
 
 ## Units
 

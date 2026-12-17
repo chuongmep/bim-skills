@@ -1,0 +1,48 @@
+{
+  "skill": "navisworks-clash",
+  "should_trigger": [
+    "How do I set up Clash Detective tests in Navisworks Manage?",
+    "Convert our Navisworks clash report XML to issues JSON",
+    "Create search sets per discipline in the NWF",
+    "Hard vs Hard (Conservative) in Navisworks: which one for curved ducts?",
+    "Resolved clashes come back as New after refreshing the NWC files",
+    "Which report options should I tick in Clash Detective for BCF export?",
+    "Group clash results in Navisworks by level and grid",
+    "Run navisworks_xml_to_issues.py on report.xml and show status counts per test",
+    "Reuse the same clash tests across federations in Navisworks"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write a Navisworks .NET plug-in that exports clash data",
+      "better": "navisworks-api"
+    },
+    {
+      "query": "Run clash detection on IFC files without Navisworks",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Which discipline pairs and tolerances belong in the clash matrix?",
+      "better": "clash-matrix"
+    },
+    {
+      "query": "Group these clash results and assign responsibility",
+      "better": "clash-triage"
+    },
+    {
+      "query": "Read model coordination clashes from ACC through the API",
+      "better": "aps-api"
+    },
+    {
+      "query": "Make a BCF file from the clash issues JSON",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Link a 4D schedule to the model in Navisworks TimeLiner",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Convert DWG to DGN for the civil consultant",
+      "better": "cad-interop"
+    }
+  ]
+}

@@ -93,8 +93,16 @@ link, not loose attachments.
 * Note issues returned with comments and link them to the next revision.
 * Write the cover note or issue report with `document-writer` when it is more than a line.
 
-## 7. Revision consistency
+## Pitfalls
 
-Revision letter/number scheme, cloud style and revision description wording come from
-the project standard. A cloud without a schedule entry, or a schedule entry without a
-visible change, is the most common issue error; check both before every issue.
+* A revision cloud without a schedule entry, or a schedule entry without a visible
+  change, is the most common issue error. Check both on every sheet; the scheme, cloud
+  style and description wording come from the project standard.
+* Two revisions of one document in the issue folder: the recipient builds from the wrong
+  one. Remove superseded files; `check_issue_set.py` flags them.
+* `S0` (work in progress) on a register line issued for construction: S0 is never
+  issued. Fix the code or the purpose of issue.
+* `check_issue_set.py` cannot see a blank or cropped PDF or an unbound DWG xref. Open a
+  sample of every format before sending.
+* Loose email attachments multiply copies and lose the audit trail. Send the
+  transmittal PDF with a CDE link instead.

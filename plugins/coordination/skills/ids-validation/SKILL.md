@@ -68,17 +68,18 @@ finds the wall without `Pset_WallCommon.FireRating`.
 
 ## Pitfalls
 
-- Data types are IFC types in capitals: `IFCLABEL`, `IFCBOOLEAN`, `IFCLENGTHMEASURE`.
+- Data types are IFC types in capitals (`IFCLABEL`, `IFCBOOLEAN`, `IFCLENGTHMEASURE`).
   A Revit text parameter exported as `IfcText` fails an `IFCLABEL` requirement.
-- IDS values for measures are SI (a 200 mm thickness is `0.2`); the checker converts the
-  model's values to SI before comparing (IfcTester 0.8 does this for property values with
-  a unit). Never rewrite the IDS in mm: if a 0.2 m requirement fails on a mm model, check
-  the checker and the property's unit, not the IDS.
-  Source: [IDS user manual, units](https://github.com/buildingSMART/IDS/blob/development/Documentation/UserManual/units.md).
-- Boolean values in IDS are uppercase `TRUE`/`FALSE`; lower case fails in conformant
-  checkers even where IfcTester accepts it.
-- Property facets match properties on the element *and* inherited from its type.
-- Large models: IfcTester loads the full model into memory; allow ~5-10x the file size.
+- IDS measure values are SI (200 mm is `0.2`) and the checker converts the model's values
+  before comparing. Never rewrite the IDS in mm: if 0.2 m fails on a mm model, check the
+  property's unit. Source: [IDS user manual, units](https://github.com/buildingSMART/IDS/blob/development/Documentation/UserManual/units.md).
+- Booleans are uppercase `TRUE`/`FALSE`; lower case fails in conformant checkers even
+  where IfcTester accepts it.
+- Property facets match values on the element *and* inherited from its type, so a value
+  on the type passes every occurrence.
+- `--bcf` gives random topic GUIDs, so every round creates new topics. For tracked rounds
+  write `--issues` and build the BCF with `bcf-workflow`.
+- IfcTester loads the full model into memory; allow about 5-10x the file size.
 
 ## Other engines
 

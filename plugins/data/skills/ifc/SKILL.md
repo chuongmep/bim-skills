@@ -62,22 +62,18 @@ Edits always go to a copy first and are verified with a new summary.
 | IFC4 ADD2 TC1 | Default for buildings: better types, materials, quantities, IDS support |
 | IFC4X3 ADD2 | Infrastructure (roads, rail, bridges, ports) and alignment; ISO 16739-1:2024 |
 
-IFC2X3 differences that break scripts: `IfcWallStandardCase` exists in IFC2X3 and IFC4
-(deprecated there) and is removed in IFC4X3, so select `IfcWall` (it includes subclasses);
-`IfcDoorStyle`/`IfcWindowStyle` instead of `IfcDoorType`/`IfcWindowType`, no
-`IfcMapConversion` (georeferencing via `IfcSite.RefLatitude` or property sets), and
-`PredefinedType` is missing on many classes.
+IFC2X3 differences that break scripts: `IfcDoorStyle`/`IfcWindowStyle` instead of
+`IfcDoorType`/`IfcWindowType`, no `IfcMapConversion` (georeferencing via
+`IfcSite.RefLatitude` or property sets), and `PredefinedType` is missing on many classes.
 
 ## Property sets and quantities
 
 * `Pset_*` and `Qto_*` names are **reserved for buildingSMART standard sets**. Company
   data goes in a project prefix (`ACME_Common`) or `CPset_` (`CPset_Project`); this is the
-  one rule other skills point to. Avoid `ePset_`/`EPset_`: Revit's exporter uses that prefix
-  for its own sets. Never invent a `Pset_` name.
+  one rule other skills point to. Never invent a `Pset_` name.
 * Look up the standard property for a requirement before creating a custom one. Common
   ones are listed in [references/common-psets.md](references/common-psets.md).
-* Quantities live in `IfcElementQuantity` (`Qto_WallBaseQuantities.NetVolume`). Many
-  exporters omit them unless "export base quantities" is enabled.
+* Quantities live in `IfcElementQuantity` (`Qto_WallBaseQuantities.NetVolume`).
 
 ## GlobalId rules
 
@@ -108,6 +104,18 @@ stripping it.
   always read units instead of assuming mm or m.
 * Quantity sets can come from different tools with different units in a federated set;
   normalise to SI before summing (`ifc_query.py --si`).
+
+## Pitfalls
+
+* Select `IfcWall`, never `IfcWallStandardCase`: it is deprecated in IFC4 and removed in
+  IFC4X3, and `IfcWall` already includes subclasses.
+* Empty `Qto_*` sums: many exporters omit quantities unless "export base quantities" is
+  on. Check that the sets exist before reporting a total.
+* Avoid the `ePset_`/`EPset_` prefix for custom sets: Revit's exporter uses it for its own.
+* `ObjectPlacement` is relative to the container's placement. Get world coordinates with
+  `ifcopenshell.util.placement.get_local_placement`, then scale from the file's length unit.
+* Site latitude/longitude alone is approximate, not georeferencing; IFC4 and later need
+  `IfcMapConversion` to an `IfcProjectedCRS`.
 
 ## References
 

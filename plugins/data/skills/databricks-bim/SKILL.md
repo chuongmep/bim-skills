@@ -13,8 +13,7 @@ a nightly pipeline. The work has three parts: the **CLI** to set up and deploy, 
 
 ## 1. CLI
 
-Install the Databricks CLI (current releases, not the legacy `pip install databricks-cli`)
-and log in once per workspace with OAuth:
+Install the current Databricks CLI and log in once per workspace with OAuth:
 
 ```bash
 databricks auth login --host https://<workspace>.cloud.databricks.com --profile bim-dev
@@ -35,7 +34,7 @@ databricks volumes create bim raw exports MANAGED --profile bim-dev
 databricks tables list bim gold --profile bim-dev
 ```
 
-* Upload models and exports into the volume. `dbfs:` is required for volume paths:
+* Upload models and exports into the volume:
 
 ```bash
 databricks fs cp -r ./P001/2026-12-16 dbfs:/Volumes/bim/raw/models/P001/2026-12-16 --profile bim-dev
@@ -77,8 +76,7 @@ Declarative Pipeline ingests them with Auto Loader and builds silver and gold.
 with each kind's own unit and keeping `unit`, `raw_value` and `factor`, to
 `raw/exports/quantities/`. Code: [references/parse-task.md](references/parse-task.md).
 
-* IfcOpenShell loads the whole file in memory: size the task for the largest model, and
-  parse one file at a time. For many files, distribute the file list across workers.
+* For many files, distribute the file list across workers.
 * Alternative without a parse task: run `ifc_to_sqlite.py --csv` from `sqlite-bim` where
   the models are, and upload the CSVs to `/Volumes/bim/raw/exports/`.
 
@@ -115,8 +113,6 @@ FROM filled f JOIN totals t USING (project, model, revision, export_date, ifc_cl
 Quantities land in `raw/exports/quantities/` and become `bronze.quantities` and
 `silver.quantities` the same way (already SI, with `unit`).
 
-* Use `CREATE OR REFRESH`, not `CREATE OR REPLACE`, and `FROM STREAM read_files(...)` for
-  incremental ingestion. Without `STREAM` it is a one-off batch read.
 * Expectations are the data checks: `guid` not null, one row per `(project, model,
   revision, guid)`, units recorded. Warn by default, `DROP ROW` for bad rows,
   `FAIL UPDATE` when a whole export is unusable.
@@ -166,6 +162,20 @@ databricks api post /api/2.0/sql/statements --profile bim-dev --json '{
   mm2 and mm3.
 * Keep `unit`, `raw_value` and `factor` in silver, and add an expectation that `unit` is
   not null for quantities.
+
+## Pitfalls
+
+* `pip install databricks-cli` installs the legacy CLI: no `bundle` commands and a
+  different syntax. Install the current Databricks CLI.
+* Pipelines use `CREATE OR REFRESH`, not `CREATE OR REPLACE`, and `FROM STREAM
+  read_files(...)`: without `STREAM` the table is a one-off batch read that never picks
+  up new files.
+* Volume paths in `databricks fs` need the `dbfs:` prefix (`dbfs:/Volumes/...`); a bare
+  `/Volumes/...` is read as a local path.
+* Property names may contain dots: split the `Pset.Name` key at the first dot only, as
+  the silver view does.
+* IfcOpenShell loads the whole file in memory: size the parse task for the largest model
+  and parse one file at a time per worker.
 
 ## Resources
 

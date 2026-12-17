@@ -57,9 +57,7 @@ Start from [assets/requirements.json](assets/requirements.json):
   on the type counts for every occurrence.
 - Empty strings and `None` count as missing. `allowed` and `pattern` also validate
   the value; `min`/`max` check numbers. Quantities are converted to SI (m, m2, m3, kg)
-  with the file's own unit for their kind before the range check; property values
-  (U-value, thickness in a custom Pset) are compared as stored, so state their unit in
-  the requirement or use an IDS range (`ids-authoring`), where values are SI.
+  with the file's own unit for their kind before the range check.
 
 ## Building requirements from a LOIN table
 
@@ -77,3 +75,17 @@ Start from [assets/requirements.json](assets/requirements.json):
 - Group gaps by field, not by element: "FireRating missing on 37 of 120 walls,
   mostly on Level 03" is actionable; 37 rows are not.
 - Track the overall % per submission to show progress.
+
+## Pitfalls
+
+- Placeholders such as `-`, `TBC` or `n/a` are not empty, so they count as filled. Add
+  an `allowed` list or a `pattern` to fields where people type placeholders.
+- A value on the type counts for every occurrence: one filled type parameter can lift a
+  field to 100 %. Say so when the BEP wants the value per occurrence.
+- Property values (U-value, thickness in a custom Pset) are compared as stored, not
+  converted like quantities. State their unit in the requirement, or use an IDS range
+  (`ids-authoring`), where values are SI.
+- A class from another schema or with no elements is only reported on stderr; read it
+  before quoting a percentage.
+- IDS validation and this check often flag the same missing property. Pass only one of
+  them to `qaqc-report`.

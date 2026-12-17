@@ -1,0 +1,53 @@
+{
+  "skill": "clash-detection",
+  "should_trigger": [
+    "Find clashes between STR.ifc and MEP.ifc",
+    "Check if any ducts hit beams or columns in these two IFC models",
+    "run a clash check on arch.ifc, str.ifc and mep.ifc without Navisworks",
+    "Are there duplicate elements in ARC.ifc? I think a link was loaded twice",
+    "I need a clearance check: pipes closer than 50 mm to slabs in our IFC exports",
+    "Federate the discipline IFC files and run the clash matrix config, output issues JSON",
+    "Detect interferences between sprinkler pipes and ceilings in the IFC",
+    "Which elements overlap in this .ifc? Looking for hard collisions",
+    "Run ifc_clash.py with our clash-matrix.json against all models in the folder",
+    "MEP vs structure collision check on IFC4 files, give me a table of clashes"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set up Clash Detective tests and search sets in our NWF",
+      "better": "navisworks-clash"
+    },
+    {
+      "query": "What tolerances should we use for STR x HVAC clash tests in the BEP?",
+      "better": "clash-matrix"
+    },
+    {
+      "query": "This clash report has 900 results, group them and tell me who fixes what",
+      "better": "clash-triage"
+    },
+    {
+      "query": "Convert our Navisworks clash XML report to issues JSON",
+      "better": "navisworks-clash"
+    },
+    {
+      "query": "Turn clashes.json into a BCF file for the architect",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Audit this IFC for duplicate GlobalIds and orphaned elements",
+      "better": "model-health-check"
+    },
+    {
+      "query": "What changed between arch_v03.ifc and arch_v04.ifc?",
+      "better": "model-diff"
+    },
+    {
+      "query": "Write a Navisworks plug-in in C# that runs clash tests automatically",
+      "better": "navisworks-api"
+    },
+    {
+      "query": "Prepare the agenda for Thursday's clash review meeting",
+      "better": "coordination-meeting"
+    }
+  ]
+}
