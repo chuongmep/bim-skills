@@ -62,3 +62,13 @@ Keep it under about 150 words. If it needs more, attach a document and summarise
 * [ ] Names, dates, numbers and amounts are correct
 * [ ] The subject matches the body, and the ask and deadline are explicit
 * [ ] There is no confidential content meant for other people (check forwarded threads)
+
+## Pitfalls
+
+* Relative dates ("tomorrow", "next Friday") go wrong when the email is read later or in
+  another time zone; write the date with the weekday, and the time zone for meetings.
+* Several unrelated asks in one email: usually only the first gets answered. Number them
+  or send separate emails.
+* Mentioning an attachment you cannot attach: list the files for the user to add.
+* Replying to a long thread: earlier messages may hold content not meant for the new
+  recipients; trim the quoted thread.

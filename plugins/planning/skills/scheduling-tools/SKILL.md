@@ -25,21 +25,6 @@ Licensing, pricing and editions change: check vendor terms and the current versi
 Pick the tool the contract or client requires first, then the one the team can run
 well. A spreadsheet Gantt is not a CPM schedule: no float, no driving logic.
 
-## Conversion pitfalls
-
-| Item | What goes wrong | Check |
-|---|---|---|
-| Calendars | Hours per day, holidays and exceptions lost or renamed; tasks fall back to the default calendar | Calendar list and assignments per activity |
-| Lags | Stored in hours or minutes; converted with a different hours-per-day; lag calendar differs (P6 has a scheduling option for it) | Sample of SS/FF lags in days |
-| Constraints | Types map imperfectly (P6 primary/secondary vs one MS Project constraint; mandatory vs start-on) | Constraint count by type |
-| Activity IDs | MS Project ID renumbers; P6 Activity ID is text; MSPDI may carry only Unique ID | Map IDs to a stable text field before export |
-| WBS and codes | Outline becomes WBS or flat list; activity codes become custom fields or vanish | WBS levels and code values |
-| Summary tasks | MS Project summaries with logic become P6 WBS (logic lost) or dummy activities | No logic on summaries before export |
-| Resources and costs | Units, rates, curves and roles differ; often worth re-creating | Totals of units and cost |
-| Progress | % complete types (duration, physical, units) map to one type; actuals and remaining duration shift | Data date, actual dates, remaining duration |
-| Relationships to other projects | External links dropped | Count of external links |
-| Float settings | Critical defined by total float or longest path; open ends handled differently | Critical path list |
-
 ## Linear scheduling
 
 For roads, rail, pipelines and tunnels, plan in time-location (chainage on one axis,
@@ -59,8 +44,7 @@ uv run scripts/schedule_compare.py source.xer converted.xer --format json > comp
 `--match code` pairs P6 Activity ID with Activity ID, or MS Project ID with ID; use
 `--match name` across tools, where IDs change. `--tolerance-days` (default 1) sets what
 counts as a difference; `--project` picks one project in a multi-project XER. Names used
-more than once on a side ("Pour slab") are not paired: the script warns and lists them as
-`unmatched_duplicates`, so check those by hand or rename them first. Constraints are
+more than once on a side are not paired (see Pitfalls). Constraints are
 counted in one vocabulary (P6 Start On and Mandatory Start both count as must-start-on;
 secondary constraints included), so a correct conversion shows no constraint difference. Exit code 0
 means no differences, 1 differences found, 2 a read error. The same script compares two
@@ -76,6 +60,26 @@ updates of one schedule (`schedule-updating`).
 8. Codes, WBS and resource totals present.
 9. Run `schedule-quality-check` on both and compare the results.
 10. Record the conversion settings and the differences accepted.
+
+## Pitfalls
+
+What goes wrong when a schedule moves between tools:
+
+| Item | What goes wrong | Check |
+|---|---|---|
+| Calendars | Hours per day, holidays and exceptions lost or renamed; tasks fall back to the default calendar | Calendar list and assignments per activity |
+| Lags | Stored in hours or minutes; converted with a different hours-per-day; lag calendar differs (P6 has a scheduling option for it) | Sample of SS/FF lags in days |
+| Constraints | Types map imperfectly (P6 primary/secondary vs one MS Project constraint; mandatory vs start-on) | Constraint count by type |
+| Activity IDs | MS Project ID renumbers; P6 Activity ID is text; MSPDI may carry only Unique ID | Map IDs to a stable text field before export |
+| WBS and codes | Outline becomes WBS or flat list; activity codes become custom fields or vanish | WBS levels and code values |
+| Summary tasks | MS Project summaries with logic become P6 WBS (logic lost) or dummy activities | No logic on summaries before export |
+| Resources and costs | Units, rates, curves and roles differ; often worth re-creating | Totals of units and cost |
+| Progress | % complete types (duration, physical, units) map to one type; actuals and remaining duration shift | Data date, actual dates, remaining duration |
+| Relationships to other projects | External links dropped | Count of external links |
+| Float settings | Critical defined by total float or longest path; open ends handled differently | Critical path list |
+
+Also: `--match name` cannot pair names used more than once ("Pour slab"); rename them or
+check `unmatched_duplicates` by hand.
 
 ## Resources
 

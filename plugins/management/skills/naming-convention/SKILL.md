@@ -78,15 +78,24 @@ Copy [assets/naming-config.json](assets/naming-config.json), then:
 * change `delimiter` or add/remove fields for non-UK schemes (the last field is always
   treated as the sequential number by `next`).
 
-Many national and company standards adopt the UK NA
-structure with local code lists. Always confirm the project's information standard.
-
 ## Checking names in other places
 
 * Revit sheets/views and model file names: export lists from Revit and run
   `validate --file`. Names of elements, types, levels and rooms inside a model are
   checked by `naming-convention-check`.
 * CDE: most platforms can export a document register to CSV; pass the name column.
+
+## Pitfalls
+
+* Appending status or revision to the name (`...-0001-S2-P01`, `...-0001.P01`): both are
+  metadata, so the name fails validation; keep them in register columns.
+* Using S5: it is withdrawn in the current UK National Annex and the script rejects it.
+* Patterns alone let typos through (`ABD` for `ABC`); load the project's agreed code
+  lists into `codes`.
+* Mixed number widths (`0008` and `008`) for one prefix; `next` keeps the width already
+  used, so fix stray widths in the register first.
+* Assuming the UK NA fields: many national and company standards change the field order,
+  delimiter or code lists, so confirm the project's information standard first.
 
 ## Related skills
 

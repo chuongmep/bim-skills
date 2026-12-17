@@ -58,8 +58,7 @@ Look up each item for the target locale; the columns below are examples.
 | Forms of address | Dear Ms Smith | Dear Ms. Smith | Sehr geehrte Frau Schmidt | Madame, |
 
 * ISO `2026-12-16` is safe in technical documents in any locale.
-* Convert number and date formats when the target audience is in the other locale. Keep
-  amounts unchanged; never convert currencies unless asked.
+* Convert number and date formats when the target audience is in the other locale.
 * Keep addresses as written in the source (official names and administrative units),
   and translate only the labels around them.
 
@@ -86,6 +85,18 @@ the numbers, names and dates with the source.
 
 Hand over the translated file, the updated glossary (with new terms added), the open
 `[TBC]` items and the check result.
+
+## Pitfalls
+
+* A sentence is often split across several runs (formatting, spell-check marks);
+  translating run by run breaks the grammar. Translate the paragraph, then reapply the
+  formatting to the matching words.
+* Text inside formulas (`="Total "&A1`) is neither translated by cell edits nor read by
+  the check; review formulas by hand.
+* Translated sheet names over 31 characters are rejected by Excel; shorten them.
+* Converting amounts or currencies: keep amounts unchanged unless the user asks.
+* `missing-translation` on inflected target languages: set `--plural-suffixes` for the
+  target, then review the remaining findings by hand.
 
 ## Resources
 

@@ -24,7 +24,7 @@ skill is how to do them well in MS Project desktop.
 
 * **Outline = WBS:** summary tasks by zone, level and trade; indent with Alt+Shift+Right.
   Show the WBS code (or a custom outline code) and keep a stable activity ID in a text
-  field, because MS Project *ID* renumbers when rows move; *Unique ID* does not.
+  field (see Pitfalls).
 * **Links on detail tasks only**, never on summary tasks. Every task has a predecessor
   and a successor except start and finish milestones.
 * **Link types:** FS by default; SS/FF with a lag where work overlaps. Lags are in
@@ -91,15 +91,18 @@ Last verified: 2026-12.
 Use the desktop .mpp or MSPDI XML for contract schedules; most contract submissions
 require them.
 
-## Common errors
+## Pitfalls
 
-| Symptom | Cause / fix |
-|---|---|
-| Task does not move with its predecessor | Manually scheduled, or a constraint; set Auto and ASAP |
-| Strange durations like 0.6d | Hours per day in Options does not match the calendar |
-| Critical path breaks | Open ends, constraints, or *Mark on track* used instead of actuals |
-| Dates jump after assigning resources | Effort-driven task type; set Fixed Duration |
-| Progress in the future / work left in the past | Status date missing; reschedule incomplete work after status date |
+* Task does not move with its predecessor: it is manually scheduled or constrained; set
+  Auto Scheduled and *As Soon As Possible*.
+* Durations like 0.6d: hours per day in Options do not match the project calendar.
+* Critical path breaks after an update: open ends, constraints, or *Mark on Track* used
+  instead of actual dates and remaining duration.
+* Dates jump when resources are assigned: the task is effort driven; set Fixed Duration
+  and clear *Effort driven*.
+* Progress in the future or work left in the past: no status date, or the reschedule
+  options in Calculation are off.
+* Referencing tasks by *ID*: it renumbers when rows move; use *Unique ID* or a text field.
 
 ## Resources
 

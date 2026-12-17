@@ -36,8 +36,7 @@ uv run scripts/template_inspect.py template.potx                 # size, theme f
 uv run scripts/template_inspect.py template.potx --convert base.pptx
 ```
 
-Map every planned slide to a layout name and placeholder indices. python-pptx cannot
-open a `.potx` file, which is why `--convert` exists.
+Map every planned slide to a layout name and placeholder indices.
 
 ## Step 2: storyline first
 
@@ -97,6 +96,18 @@ Content rules:
    Check that the logo and footer come from the master.
 3. Check that the numbers match their sources, and that dates and names are right.
 4. Hand over the file path, the template used, and the open points to confirm.
+
+## Pitfalls
+
+* python-pptx cannot open a `.potx`; run `--convert` first and build on `base.pptx`.
+* Text boxes added on top of a layout instead of its placeholders escape the theme fonts
+  and the layout grid; fill placeholders by `placeholder_format.idx`.
+* LibreOffice substitutes fonts that are not installed, so overflow in the rendered
+  images may differ from PowerPoint; install the template fonts or confirm in PowerPoint.
+* Charts pasted as pictures cannot be updated or checked; use native charts with their
+  data.
+* A logo or footer placed on each slide instead of coming from the master drifts in
+  position and size.
 
 ## Resources
 

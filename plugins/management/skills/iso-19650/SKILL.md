@@ -56,8 +56,6 @@ role owns. Point to the matching skills: `eir-air-oir` (requirements), `bep-buil
 
 **"Which status/suitability code should this file have?"** Use the CDE state and the
 status-code table in [references/process-and-cde.md](references/process-and-cde.md#uk-national-annex-status-codes).
-Remember codes are metadata on the container, not part of its file name under the UK
-National Annex.
 
 **"Who is responsible for X?"** Use [references/roles.md](references/roles.md). The
 appointing party always keeps accountability for its own information requirements
@@ -76,6 +74,22 @@ authorises and the appointing party accepts it, it becomes **Published** (contra
 Superseded and historic containers go to **Archived**, which keeps the audit trail.
 Revisions are preliminary (P01, P02 ...) until published, then contractual (C01 ...);
 B-codes (published with comments) keep P revisions.
+
+## Pitfalls
+
+* Presenting UK National Annex rules (status codes, naming fields) as ISO 19650 itself;
+  label the layer every time (see Ground rules).
+* Adding the status code to the file name: under the UK National Annex status and revision
+  are metadata on the container, not part of its name.
+* Using S5: withdrawn in the current UK National Annex, though older guidance still lists
+  it (see [references/process-and-cde.md](references/process-and-cde.md)).
+* Treating Shared as contractual: only Published containers, authorised by the lead
+  appointed party and accepted by the appointing party, carry contractual weight. B codes
+  keep P revisions.
+* Citing the draft revision (merged whole-life process) as current; the 2018/2020 editions
+  apply until the new ones are published.
+* Reading delegation as transfer: the appointing party stays accountable for its
+  requirements and for acceptance even when a third party does the work.
 
 ## Verification
 

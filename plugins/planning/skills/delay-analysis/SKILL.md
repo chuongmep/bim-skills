@@ -17,8 +17,7 @@ and, if disputed, a tribunal. Say so in every output.
   employer's risk events, concurrent delay and float. Check your contract's clauses;
   standard forms (for example the FIDIC families, NEC, JCT, AIA) differ by edition and
   are often amended.
-* Note the **notice periods** and form (to whom, how, by when). A missed time bar can
-  lose entitlement regardless of the analysis.
+* Note the **notice periods** and form (to whom, how, by when).
 * Note what the contract says about the programme the analysis must use (accepted
   programme, updates) and any required method.
 
@@ -60,6 +59,19 @@ Choose by contract requirements, the records available, the time of analysis
 * **Float ownership:** check whether the contract says who owns float; if silent,
   practice differs. Show float consumed by each event.
 * **Mitigation and acceleration:** record what was done and its cost.
+
+## Pitfalls
+
+* A missed notice time bar can lose entitlement whatever the analysis shows; diarise each
+  notice period from the date the event became known.
+* Correcting logic in the contemporaneous updates: analyse a copy, list every correction
+  with its reason, and keep the originals unchanged as evidence.
+* Impacted as-planned used retrospectively ignores actual progress; once reliable updates
+  or as-built records exist, use windows, TIA or collapsed as-built.
+* Counting delay to activities with float as delay to completion: only delay to the
+  critical path (or the path it makes critical) moves completion.
+* Stating concurrency or float ownership as a conclusion: give the facts per window and
+  leave the finding to the contract and the parties.
 
 ## References
 

@@ -68,6 +68,18 @@ into https://mermaid.live to check the syntax and export the image there.
 Hand over the source (`.mmd` or `.drawio`) together with the image, so the diagram can be
 updated later.
 
+## Pitfalls
+
+* Labels with parentheses, brackets or quotes break Mermaid parsing; quote the label
+  (`A["Review (draft)"]`).
+* A node id written `end` in lower case breaks a flowchart; capitalise it or use another
+  id.
+* In a swimlane, a `direction` set inside a subgraph is ignored once its nodes link to
+  nodes outside it; set the direction on the whole flowchart.
+* Newer diagram types (`architecture-beta`) may not render in the Mermaid version a wiki
+  or Git host embeds; render on the target, or fall back to a flowchart with subgraphs.
+* Mermaid lays nodes out itself; when the user needs exact positions, use draw.io.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
