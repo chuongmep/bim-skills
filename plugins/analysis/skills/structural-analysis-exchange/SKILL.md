@@ -1,6 +1,6 @@
 ---
 name: structural-analysis-exchange
-description: Exchanges structural models between BIM and analysis software without losing or corrupting data - the physical vs analytical model, preparing the Revit analytical model (nodes, alignment, releases, supports, loads), exchange routes (Revit to Robot, ETABS, SAP2000 and SAFE through CSiXRevit, midas Gen through midas Link for Revit, Dlubal RFEM, Tekla Structural Designer, SCIA, SAF format, IFC2x3 structural analysis view and IFC4 structural analysis entities), mapping sections and materials, round-tripping results and design changes, and checks after every exchange. Use when the user sends a structural model to analysis software, brings analysis changes back to Revit or Tekla, fixes a broken analytical model, or sets up a structural BIM-analysis workflow. Not for structural design checks themselves or detailing (tekla-structures).
+description: Exchanges structural models between BIM and analysis software without losing or corrupting data - the physical vs analytical model, preparing the Revit analytical model (nodes, alignment, releases, supports, loads), exchange routes (Revit to Robot, ETABS, SAP2000 and SAFE through CSiXRevit, midas Gen through midas Link for Revit, Dlubal RFEM, Tekla Structural Designer, SCIA, SAF format, IFC2x3 structural analysis view and IFC4 structural analysis entities), mapping sections and materials, round-tripping results and design changes, and checks after every exchange (a script that counts and compares IFC structural analysis entities). Use when the user sends a structural model to analysis software, brings analysis changes back to Revit or Tekla, fixes a broken analytical model, or sets up a structural BIM-analysis workflow. Not for structural design checks themselves or detailing (tekla-structures).
 ---
 
 # Structural analysis exchange
@@ -37,13 +37,13 @@ description: Exchanges structural models between BIM and analysis software witho
 | ETABS / SAP2000 / SAFE | CSiXRevit (CSI plug-in): Revit to CSI and CSI back to Revit (new model or update) |
 | midas Gen / midas Civil | midas Link for Revit (midas plug-in) |
 | Dlubal RFEM / RSTAB | Dlubal's Revit interface (add-on), or SAF |
-| Tekla Structures to ETABS, SAP2000, Robot and others | Tekla Analysis & Design links (check which tools your Tekla version supports, unverified) |
+| Tekla Structures analysis model to other tools | A direct link installed per analysis application, file export, or the Tekla Open API; the supported applications are listed in the Tekla user assistance page "About analysis applications" for your version (Last verified: 2026-12, Tekla Structures 2025) |
 | Tekla Structural Designer | Integration with Revit and Tekla Structures |
 | SCIA, others | **SAF** (Structural Analysis Format, an open Excel-based format), or vendor links |
 | Any (IFC) | IFC2x3 with the **Structural Analysis View** MVD, or IFC4 with `IfcStructuralAnalysisModel` and its members, supports and loads. IFC4 has no certified analysis MVD, and few tools read IFC4 analysis entities: test first |
 
-ETABS, SAFE and midas are common in Vietnam and other Asian markets; agree the version of
-the plug-in with the engineer, as plug-ins follow specific Revit and solver versions.
+Agree the version of the plug-in with the engineer, as plug-ins follow specific Revit and
+solver versions.
 
 Agree the route at the start, with a test exchange of a small part of the model.
 
@@ -56,7 +56,15 @@ Agree the route at the start, with a test exchange of a small part of the model.
 
 ## 5. Check every exchange
 
-1. Counts of members, panels, supports and load cases before and after.
+1. Counts of members, panels, supports and load cases before and after. For IFC
+   exchanges the script counts them and compares two files:
+
+   ```bash
+   uv run scripts/structural_counts.py sent.ifc returned.ifc
+   ```
+
+   It lists every count that changed and the member names found in only one file (exit 1).
+   For native links, compare the counts in each tool's model summary.
 2. A few key members: section, material, length, end releases.
 3. Total self-weight and total applied loads per load case (sum of reactions = loads).
 4. Model geometry overlaid on the physical model: nothing moved or lost.
