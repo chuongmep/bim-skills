@@ -125,9 +125,9 @@ def test_xlsx_array_formula_and_copied_constants(tmp_path: Path, capsys: pytest.
 def write_glossary(path: Path) -> Path:
     path.write_text(
         "term,translation,avoid\n"
-        "báo cáo tài chính,financial statements,financial report\n"
-        "phòng nhân sự,HR department,personnel room\n"
-        "hợp đồng,contract,\n",
+        "Jahresabschluss,financial statements,financial report\n"
+        "Personalabteilung,HR department,personnel room\n"
+        "Vertrag,contract,\n",
         encoding="utf-8",
     )
     return path
@@ -136,7 +136,9 @@ def write_glossary(path: Path) -> Path:
 def test_glossary_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     terms = write_glossary(tmp_path / "glossary.csv")
     source = tmp_path / "source.md"
-    source.write_text("Phòng nhân sự gửi báo cáo tài chính. Hợp đồng đã ký.", encoding="utf-8")
+    source.write_text(
+        "Die Personalabteilung sendet den Jahresabschluss. Der Vertrag ist unterschrieben.", encoding="utf-8"
+    )
     doc = Document()
     doc.add_paragraph("The personnel room sends the financial statements.")
     target = tmp_path / "target.docx"
@@ -152,7 +154,7 @@ def test_glossary_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
 def test_glossary_avoided_term_inside_approved_translation(tmp_path: Path) -> None:
     terms = tmp_path / "glossary.csv"
     terms.write_text(
-        "term,translation,avoid\nmô hình thông tin công trình,building information model,model\n",
+        "term,translation,avoid\nBauwerksinformationsmodell,building information model,model\n",
         encoding="utf-8",
     )
     target = tmp_path / "target.txt"
@@ -207,3 +209,32 @@ def test_glossary_reads_hidden_text(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert glossary.main([str(book), "--glossary", str(terms), "--format", "json"]) == 1
     found = [f["term"] for f in json.loads(capsys.readouterr().out)["findings"]]
     assert found == ["financial report"]
+
+
+def test_glossary_matches_decomposed_accents(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A source typed in NFD (e + combining accent) still matches the NFC glossary term."""
+    import unicodedata
+
+    terms = tmp_path / "glossary.csv"
+    terms.write_text(
+        "term,translation,avoid\nmaîtrise d'œuvre,design team,\nBauprüfung,building inspection,\n", "utf-8"
+    )
+    source = tmp_path / "source.txt"
+    source.write_text(unicodedata.normalize("NFD", "La maîtrise d'œuvre et la Bauprüfung."), encoding="utf-8")
+    assert "\u0302" in source.read_text(encoding="utf-8")  # really decomposed
+    target = tmp_path / "target.txt"
+    target.write_text("The design team is appointed.", encoding="utf-8")
+    args = [str(target), "--glossary", str(terms), "--source", str(source), "--format", "json"]
+    assert glossary.main(args) == 1
+    found = [f["term"] for f in json.loads(capsys.readouterr().out)["findings"]]
+    assert found == ["building inspection"]
+
+
+def test_glossary_plural_suffix_only_on_target_terms(tmp_path: Path) -> None:
+    entries = [{"term": "Bau", "translation": "building", "avoid": ["house"]}]
+    # "Baus" in the source is not the term "Bau": no plural ending on source terms
+    assert glossary.check("A tower.", entries, "Des Baus.") == []
+    assert glossary.check("A tower.", entries, "Der Bau.")[0]["rule"] == "missing-translation"
+    assert glossary.check("Two buildings.", entries, "Der Bau.") == []
+    assert glossary.check("Two buildings.", entries, "Der Bau.", plurals=()) != []
+    assert glossary.check("Two houses.", entries, None)[0]["rule"] == "avoided-term"

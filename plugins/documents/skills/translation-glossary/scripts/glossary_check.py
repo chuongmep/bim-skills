@@ -16,12 +16,17 @@ Findings:
 Reads .docx (body, tables, every header and footer, text boxes, footnotes, endnotes,
 comments), .pptx (text frames, tables and grouped shapes, speaker notes), .xlsx (text
 cells and sheet names; formulas are skipped), .txt and .md. Matching ignores case and
-respects word boundaries.
+respects word boundaries. Glossary, source and target are normalised to Unicode NFC first,
+so text typed with decomposed accents (NFD, as some input methods and macOS file names
+produce) still matches. Target-side terms (translations and avoided terms) also match
+with the plural endings of --plural-suffixes (default ``s,es`` for an English target;
+give ``""`` to switch them off); source terms match as written.
 
 Examples::
 
     uv run scripts/glossary_check.py report-en.docx --glossary glossary.csv
-    uv run scripts/glossary_check.py deck-en.pptx --glossary glossary.csv --source deck-vi.pptx
+    uv run scripts/glossary_check.py deck-en.pptx --glossary glossary.csv --source deck-de.pptx
+    uv run scripts/glossary_check.py bericht-de.docx --glossary glossary.csv --plural-suffixes "e,en,n"
 
 Exit codes: 0 no findings, 1 findings, 2 usage or read error.
 """
@@ -33,6 +38,7 @@ import csv
 import json
 import re
 import sys
+import unicodedata
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
@@ -79,7 +85,7 @@ def pptx_shapes_text(shapes) -> list[str]:
 def read_text(path: Path) -> str:
     suffix = path.suffix.lower()
     if suffix in (".txt", ".md"):
-        return path.read_text(encoding="utf-8")
+        return path.read_text(encoding="utf-8-sig")
     if suffix == ".docx":
         return docx_text(path)
     if suffix == ".xlsx":
@@ -102,9 +108,18 @@ def read_text(path: Path) -> str:
     return "\n".join(parts)
 
 
-def pattern(term: str) -> re.Pattern:
-    # \w is Unicode-aware, so Vietnamese diacritics count as word characters.
-    return re.compile(rf"(?<!\w){re.escape(term.strip())}(?:s|es)?(?!\w)", re.IGNORECASE)
+def nfc(text: str) -> str:
+    """Composed Unicode form, so 'é' typed as e + combining accent matches 'é'."""
+    return unicodedata.normalize("NFC", text)
+
+
+PLURALS: tuple[str, ...] = ("s", "es")
+
+
+def pattern(term: str, plurals: tuple[str, ...] = ()) -> re.Pattern:
+    # \w is Unicode-aware, so accented letters count as word characters.
+    ending = "(?:" + "|".join(map(re.escape, plurals)) + ")?" if plurals else ""
+    return re.compile(rf"(?<!\w){re.escape(nfc(term.strip()))}{ending}(?!\w)", re.IGNORECASE)
 
 
 def load_glossary(path: Path) -> list[dict]:
@@ -114,30 +129,36 @@ def load_glossary(path: Path) -> list[dict]:
             raise ValueError("glossary needs the columns term,translation[,avoid]")
         return [
             {
-                "term": row["term"].strip(),
-                "translation": row["translation"].strip(),
-                "avoid": [a.strip() for a in (row.get("avoid") or "").split(";") if a.strip()],
+                "term": nfc(row["term"].strip()),
+                "translation": nfc(row["translation"].strip()),
+                "avoid": [nfc(a.strip()) for a in (row.get("avoid") or "").split(";") if a.strip()],
             }
             for row in reader
             if row["term"].strip()
         ]
 
 
-def without_approved(target: str, bad: str, translations: list[str]) -> str:
+def without_approved(
+    target: str, bad: str, translations: list[str], plurals: tuple[str, ...] = PLURALS
+) -> str:
     """Blank out approved translations that contain ``bad``, e.g. 'model' in 'building information model'."""
-    rx = pattern(bad)
+    rx = pattern(bad, plurals)
     for approved in sorted(translations, key=len, reverse=True):
         if approved.casefold() != bad.casefold() and rx.search(approved):
-            target = pattern(approved).sub(" ", target)
+            target = pattern(approved, plurals).sub(" ", target)
     return target
 
 
-def check(target: str, entries: list[dict], source: str | None) -> list[dict]:
+def check(
+    target: str, entries: list[dict], source: str | None, plurals: tuple[str, ...] = PLURALS
+) -> list[dict]:
     findings = []
+    target = nfc(target)
+    source = nfc(source) if source is not None else None
     translations = [e["translation"] for e in entries if e["translation"]]
     for e in entries:
         for bad in e["avoid"]:
-            hits = len(pattern(bad).findall(without_approved(target, bad, translations)))
+            hits = len(pattern(bad, plurals).findall(without_approved(target, bad, translations, plurals)))
             if hits:
                 findings.append(
                     {
@@ -149,7 +170,7 @@ def check(target: str, entries: list[dict], source: str | None) -> list[dict]:
         if (
             source is not None
             and pattern(e["term"]).search(source)
-            and not pattern(e["translation"]).search(target)
+            and not pattern(e["translation"], plurals).search(target)
         ):
             findings.append(
                 {
@@ -166,8 +187,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("target", type=Path, help="translated document")
     parser.add_argument("--glossary", type=Path, required=True, help="CSV: term,translation[,avoid]")
     parser.add_argument("--source", type=Path, help="original document, to find missing translations")
+    parser.add_argument(
+        "--plural-suffixes",
+        default="s,es",
+        help='endings allowed after target terms, comma-separated (default "s,es"; "" for none)',
+    )
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
+    plurals = tuple(s.strip() for s in args.plural_suffixes.split(",") if s.strip())
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     for path in [args.target] + ([args.source] if args.source else []):
@@ -181,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # missing file, bad CSV, unreadable document
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    findings = check(target, entries, source)
+    findings = check(target, entries, source, plurals)
     if args.format == "json":
         print(json.dumps({"file": str(args.target), "findings": findings}, indent=2, ensure_ascii=False))
     else:
