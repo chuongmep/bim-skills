@@ -1,0 +1,28 @@
+{
+  "skill_name": "devops-ci-cd",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Set up GitHub Actions for our Revit add-in (2024-2027) with signed releases.",
+      "expected_output": "Provides the matrix workflow with correct target frameworks, CI versions, timestamped signing behind an environment approval, OIDC and provenance.",
+      "files": [],
+      "assertions": [
+        "Builds one configuration per Revit year with the right .NET target",
+        "Signs with a timestamp, in a job behind an environment approval",
+        "Uses OIDC or a managed signing service, no certificate in the repo",
+        "Warns against self-hosted runners on public repositories"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our firm is in a country not on the Artifact Signing list. How do we sign the add-in?",
+      "expected_output": "Explains the Public Trust eligibility limits and recommends an OV certificate in a cloud HSM with timestamping and yearly renewal.",
+      "files": [],
+      "assertions": [
+        "States that Artifact Signing Public Trust is limited to listed countries",
+        "Recommends an OV certificate in a cloud HSM or key vault",
+        "Mentions the 460-day maximum validity and timestamping"
+      ]
+    }
+  ]
+}

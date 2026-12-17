@@ -1,0 +1,27 @@
+{
+  "skill_name": "it-governance",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check risk-register.csv before tomorrow's IT steering group.",
+      "expected_output": "Runs risk_register_check.py, lists wrong ratings, high risks without owners, overdue and stale items.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/risk_register_check.py",
+        "Lists every finding with risk id and action",
+        "Notes that the script checks arithmetic and dates, not whether scores are right"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We have no certification requirement but clients keep sending security questionnaires. Which framework should we map to?",
+      "expected_output": "Recommends NIST CSF 2.0 as the free backbone with ISO/IEC 27001 or CIS mapped on top when asked, a control mapping table, and a master questionnaire with evidence.",
+      "files": [],
+      "assertions": [
+        "Recommends NIST CSF 2.0 or explains why another framework fits better",
+        "Uses one control mapping table with evidence and owners",
+        "Suggests keeping one answered master questionnaire"
+      ]
+    }
+  ]
+}

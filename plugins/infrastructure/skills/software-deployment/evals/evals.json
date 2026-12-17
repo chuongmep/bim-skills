@@ -1,0 +1,28 @@
+{
+  "skill_name": "software-deployment",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Roll out Revit 2026.5 to 120 workstations with our three in-house add-ins.",
+      "expected_output": "A ring-based plan: package with detection rule, .NET 10 runtime dependency, supersedence, ring 0 tests with the add-ins, pilot, broad, rollback.",
+      "files": [],
+      "assertions": [
+        "Uses deployment rings with a pilot before broad rollout",
+        "Notes that 2026.5 runs on .NET 10 and the add-ins must be tested on it in ring 0",
+        "Defines a detection rule on file version or product code, not a folder",
+        "Includes a rollback plan"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "After upgrading to Revit 2027 our firm add-in no longer appears on any machine.",
+      "expected_output": "Identifies the Program Files add-in path change for 2027, suggests addin_inventory.py to find manifests left in ProgramData, and fixes the package path and detection rule.",
+      "files": [],
+      "assertions": [
+        "States that Revit 2027 reads all-users add-ins from Program Files, not ProgramData",
+        "Suggests running scripts/addin_inventory.py",
+        "Updates both the install path and the detection rule"
+      ]
+    }
+  ]
+}
