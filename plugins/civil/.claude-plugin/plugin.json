@@ -1,6 +1,6 @@
 {
   "name": "civil",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Civil and infrastructure BIM: IFC 4.3 alignments and facilities, GIS and georeferencing, alignments and corridors, bridges and earthworks, with alignment, georeferencing and cut/fill check scripts.",
   "author": {
     "name": "bim-skills contributors"

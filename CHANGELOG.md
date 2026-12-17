@@ -5,6 +5,57 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-17
+
+Fixes from the full audit of v0.10.0 (16 P0 and 38 P1 findings, most severe first). All 16
+plugins move to 0.10.1. Every functional fix has a regression test; the suite now runs 1,242
+tests on Python 3.10 and 3.12.
+
+### Fixed
+
+* Wrong-result and safety-critical gates: Speckle 2026.9 versions now load through
+  `operations.receive3` with `specklepy[bundle]==2026.9.3` and Python 3.11+;
+  `qsra.py` compares the target by calendar date and recomputes the finish per iteration;
+  `sla_report.py` counts unanswered tickets as first-response breaches and open tickets past
+  target in resolution; `scorecard_summary.py` flags unscored must-haves and incomplete
+  candidates; `bep_check.py` reads the Appendix A Compliance column, fails `No`/`Partial`
+  and requires the template sections; `egress_calc.py` excludes nested and GFA spaces;
+  `cobie_extract.py` limits rows to one building, handles hand-fill Contact gaps and uses
+  the IFC square-metre default when AREAUNIT is missing; `space_inventory.py` does the same
+  and reads type-level classification; `setting_out.py` reads IFC2X3 `ePSet_MapConversion`
+  on project or site with its MapUnit; `grid_passing.py` reports spaces with no grid points;
+  `ifc_alignment_info.py` compares ALB012 in metres and requires a valid Axis; and
+  `alignment_compare.py` no longer passes a 2D IFC against a profile.
+* Coordination: clash groups keep `test`, mode and distance, `clash-run` does not run
+  duplicates twice, and an empty coverage list no longer closes tracker rows. Federation
+  F02 compares effective scale and CRS. Model health accepts both ePSet spellings and
+  `IfcRigidOperation`, and marks H12/H13 skipped when geometry fails. Transmittal flags a
+  missing revision suffix.
+* Data and checks: SQLite and charts no longer count openings and virtual elements as
+  physical; BCF enforces a title and rejects malformed fields; IDS/BCF document no-id
+  support; the area comparison refuses a different basis; xlsx literal `#N/A` text is no
+  longer an error cell; modular COBie and space units are consistent; APS webhooks request
+  `data:write` and paginate correctly; IFC2X3 pset spelling is consistent across GIS and
+  model health.
+* Planning: MSPDI inactive tasks are excluded; calendar comparison matches XER/MSPDI;
+  failed BEI emits an issue; monthly PPM is 12 visits; milestone gaps stop rebasing total
+  slip; the CPM finish test uses open ends; `schedule-updating` no longer calls a sibling
+  skill's script by relative path.
+* Documents and office: PowerPoint checks recurse into groups, rendering clears stale slide
+  images, DOCX placeholders are read from text boxes, tracked property changes are counted,
+  and review/performance checks handle blank comments and Markdown headings.
+* Facts and wording: LOD 2026 with LOD 250, Primavera P6 Version 26, ANSI/ASHRAE 223-2026,
+  Speckle 2026.9, Autodesk Forma/ACC naming, prompt-injection corpus count, CDE
+  end-of-life wording.
+* Misc: unhandled output paths return `error:` + exit 2; README data count is 9; UI/UX
+  sections are back in order; `ifc_clash.py` no longer uses `wrapped_data`.
+
+### Added
+
+* Output-quality evals for `navisworks-clash`, `workstation-standards` and `ms-project`.
+* Regression coverage for every P0/P1 fix, including cross-format schedule comparison,
+  Python 3.10 UTC timestamps, multi-building COBie, missing AREAUNIT and IFC2X3 setting-out.
+
 ## [0.10.0] - 2026-12-17
 
 Fixes from the expert review of v0.9.1 (one report per plugin: 55 critical, 198 major,

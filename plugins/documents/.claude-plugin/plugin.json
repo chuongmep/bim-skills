@@ -1,6 +1,6 @@
 {
   "name": "documents",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Office work on an organisation's own templates: Word documents, PowerPoint decks, Excel workbooks, work emails, diagrams and glossary-checked translations, each with a final quality check.",
   "author": {
     "name": "bim-skills contributors"
