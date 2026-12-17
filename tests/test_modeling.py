@@ -315,9 +315,10 @@ def test_warnings_summary_counts_and_baseline(tmp_path: Path, capsys: pytest.Cap
     assert info["title"] == "Model Error Report (17/12/2026 09:30:00)"
     assert (info["warnings"], info["types"], info["elements_involved"]) == (3, 2, 5)
     assert info["per_1000_elements"] == 3.0
-    assert info["top"][0] == {"message": WALLS, "count": 2, "element_ids": [1, 2, 3, 4]}
+    assert info["top"][0] == {"message": WALLS, "count": 2, "severity": "major", "element_ids": [1, 2, 3, 4]}
 
-    assert warnings_summary.main([str(after), "--baseline", str(before), "--format", "json"]) == 0
+    # same total, but one message type grew: a regression (type-increase), not a pass
+    assert warnings_summary.main([str(after), "--baseline", str(before), "--format", "json"]) == 1
     comparison = json.loads(capsys.readouterr().out)["comparison"]
     assert comparison["fixed"] == {WALLS: 1} and comparison["new_or_more"] == {ROOMS: 1}
 
@@ -595,3 +596,51 @@ def test_cad_interop_does_not_square_the_length_factor() -> None:
     text = (SKILLS / "cad-interop" / "SKILL.md").read_text(encoding="utf-8")
     assert "square and cube of the length factor" not in text
     assert "AREAUNIT" in text and "VOLUMEUNIT" in text
+
+
+# --- v0.9.1 review fixes ------------------------------------------------------------------
+
+
+def test_warnings_summary_flags_new_type_at_equal_total(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = tmp_path / "before.html"
+    before.write_text(warnings_html([(WALLS, [1, 2]), (WALLS, [3, 4]), (ROOMS, [9])]), encoding="utf-8")
+    after = tmp_path / "after.html"
+    after.write_text(warnings_html([(WALLS, [1, 2]), (ROOMS, [9]), (ROOMS, [10])]), encoding="utf-8")
+    assert warnings_summary.main([str(after), "--baseline", str(before), "--format", "json"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert rules == {"type-increase"}
+    assert warnings_summary.main([str(after), "--baseline", str(before), "--totals-only"]) == 0
+    capsys.readouterr()
+    new = tmp_path / "new.html"
+    new.write_text(warnings_html([(WALLS, [1, 2]), ("Elements have duplicate Mark values", [5, 6])]), "utf-8")
+    assert warnings_summary.main([str(new), "--baseline", str(before), "--format", "json"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert rules == {"new-type"}
+
+
+def test_warnings_summary_issues_and_severity(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    export = tmp_path / "w.html"
+    export.write_text(warnings_html([(WALLS, [2, 1]), ("Wall and floor joined", [7])]), encoding="utf-8")
+    assert warnings_summary.main([str(export), "--format", "issues"]) == 1
+    first = json.loads(capsys.readouterr().out)
+    assert first["schema"] == "bim-skills/issues@1"
+    by_title = {i["title"]: i for i in first["issues"]}
+    assert by_title[WALLS]["severity"] == "major" and by_title[WALLS]["data"]["element_ids"] == [1, 2]
+    assert by_title["Wall and floor joined"]["severity"] == "minor"
+    assert all(i["category"] == "model-health" for i in first["issues"])
+    assert warnings_summary.main([str(export), "--format", "issues"]) == 1
+    again = json.loads(capsys.readouterr().out)
+    assert [i["data"]["key"] for i in again["issues"]] == [i["data"]["key"] for i in first["issues"]]
+
+    rules = tmp_path / "sev.json"
+    rules.write_text('{"floor joined": "critical"}', encoding="utf-8")
+    assert warnings_summary.main([str(export), "--severity-map", str(rules), "--format", "json"]) == 1
+    top = {t["message"]: t["severity"] for t in json.loads(capsys.readouterr().out)["top"]}
+    assert top["Wall and floor joined"] == "critical"
+    rules.write_text('{"x": "urgent"}', encoding="utf-8")
+    assert warnings_summary.main([str(export), "--severity-map", str(rules)]) == 2
+    bad = tmp_path / "bad.html"
+    bad.write_bytes(b"\x81\x8d\x8f")  # undefined in cp1252 and not UTF-8
+    assert warnings_summary.main([str(bad)]) == 2

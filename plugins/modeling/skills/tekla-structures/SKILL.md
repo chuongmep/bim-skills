@@ -59,14 +59,23 @@ compatibility: "Needs Tekla Structures."
   carry the coordination issues (`bcf-workflow`). Platform set-up: `cde-administration`.
 * Use **IFC** to and from design models: reference the architectural and structural
   design IFC as reference models.
-* IFC export (*File > Export > IFC*):
-  * IFC4 *Reference view* for coordination, *Design transfer view* only when the receiver
-    edits geometry;
+* IFC export (*File > Export > IFC*). Since **Tekla Structures 2026** (released March
+  2026) one *Export IFC* dialog covers IFC2x3, IFC4 and IFC 4.3 (buildingSMART 4.3.2, the
+  `IFC4X3_ADD2` release); earlier versions had separate IFC2x3 and IFC4 dialogs. Last
+  verified: 2026-12-17 against the Tekla 2026 release notes
+  (help.trimble.com/doc/tekla-structures/2026/rel_int_enhanced_ifc_interoperability).
+  * Schema: IFC4 *Reference view* for coordination, *Design transfer view* only when the
+    receiver edits geometry; IFC 4.3 when the receiver asks for it (infrastructure,
+    bridges). Check the receiver can read 4.3 before switching.
+  * Entity mapping: 2026 adds `IfcCovering`, `IfcCurtainWall`, `IfcRampFlight` and
+    `IfcStairFlight`, a choosable entity for rebar, and *None* for assemblies (parts
+    exported without an `IfcElementAssembly`). Older versions map these to
+    `IfcBuildingElementProxy` or plates.
   * property sets from the property set definition files (`.xml`, *Additional property
     sets*), mapping UDAs to `Pset_*` names;
   * *Location by*: model origin, work plane or a named base point; use the same base
     point as `shared-coordinates` on every export.
-  Details: `ifc`, references/export-mapping.md.
+  Mapping rules and checks: `ifc` (its references/export-mapping.md).
 * Use **Organizer** for categories, property reports and model quantity checks before
   issue.
 
