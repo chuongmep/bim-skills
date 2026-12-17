@@ -497,15 +497,23 @@ def test_replacement_forecast_dates_and_npv(tmp_path: Path, capsys: pytest.Captu
 # --- v0.9.1 review: severe bugs -------------------------------------------------------
 
 
-def test_cobie_attribute_type_properties_not_repeated_on_components(sample_ifc_copy: Path, tmp_path: Path) -> None:
+def test_cobie_attribute_type_properties_not_repeated_on_components(
+    sample_ifc_copy: Path, tmp_path: Path
+) -> None:
     path = cobie_model(sample_ifc_copy)
     out = tmp_path / "cobie"
     cobie.main([str(path), "-o", str(out), "--format", "csv"])
     attrs = read_sheet(out, "Attribute")
-    fan_rows = {(a["Category"], a["Name"]) for a in attrs if a["SheetName"] == "Component" and a["RowName"] == "FAN-01"}
+    fan_rows = {
+        (a["Category"], a["Name"])
+        for a in attrs
+        if a["SheetName"] == "Component" and a["RowName"] == "FAN-01"
+    }
     assert ("Pset_Warranty", "WarrantyIdentifier") not in fan_rows  # a type property, on the Type row only
     assert ("Pset_ManufacturerTypeInformation", "Manufacturer") in fan_rows  # set on the occurrence itself
-    assert ("Type", "FAN-TYPE-A", "WarrantyIdentifier") in {(a["SheetName"], a["RowName"], a["Name"]) for a in attrs}
+    assert ("Type", "FAN-TYPE-A", "WarrantyIdentifier") in {
+        (a["SheetName"], a["RowName"], a["Name"]) for a in attrs
+    }
 
 
 def test_replacement_forecast_number_formats(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -519,7 +527,7 @@ def test_replacement_forecast_number_formats(tmp_path: Path, capsys: pytest.Capt
     assert forecast.parse_number("1,234.50", decimal_comma=True) is None
     reg = tmp_path / "assets.csv"
     reg.write_text(
-        "asset,install_date,expected_life,replacement_cost\nA,2000,10,\"1.234,50\"\nB,2000,10,\"1,234.50\"\n",
+        'asset,install_date,expected_life,replacement_cost\nA,2000,10,"1.234,50"\nB,2000,10,"1,234.50"\n',
         encoding="utf-8",
     )
     args = [str(reg), "--start-year", "2027", "--years", "1", "--format", "json"]
@@ -543,7 +551,9 @@ def test_ifc_to_brick_15(sample_ifc_copy: Path, tmp_path: Path) -> None:
     assert (names["CHW"], rdflib.RDF.type, B.System) in g
 
 
-def test_asset_register_tag_property_and_revit_ids(sample_ifc_copy: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_asset_register_tag_property_and_revit_ids(
+    sample_ifc_copy: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = fm_model(sample_ifc_copy)
     m = ifcopenshell.open(str(path))
     for i, e in enumerate(m.by_type("IfcFlowMovingDevice")):
@@ -554,6 +564,8 @@ def test_asset_register_tag_property_and_revit_ids(sample_ifc_copy: Path, capsys
     assets.main([str(path), "--class", "IfcFlowMovingDevice", "--format", "json"])
     captured = capsys.readouterr()
     assert "ElementId" in captured.err
-    assets.main([str(path), "--class", "IfcFlowMovingDevice", "--tag", "CPset_FM.AssetTag", "--format", "json"])
+    assets.main(
+        [str(path), "--class", "IfcFlowMovingDevice", "--tag", "CPset_FM.AssetTag", "--format", "json"]
+    )
     r = json.loads(capsys.readouterr().out)
     assert {a["Tag"] for a in r["assets"]} == {"B1-HVAC-000", "B1-HVAC-001", "B1-HVAC-002"}

@@ -236,9 +236,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("ifc", type=Path)
     parser.add_argument("--class", dest="classes", action="append", help="asset class (repeatable)")
     parser.add_argument("--require", action="append", default=[], help="required Pset.Property (repeatable)")
-    parser.add_argument("--tag", metavar="PSET.PROP", help="read the asset tag from this property, not IFC Tag")
     parser.add_argument(
-        "--unique", action="append", default=[], help="Pset.Property whose values must differ per asset (repeatable)"
+        "--tag", metavar="PSET.PROP", help="read the asset tag from this property, not IFC Tag"
+    )
+    parser.add_argument(
+        "--unique",
+        action="append",
+        default=[],
+        help="Pset.Property whose values must differ per asset (repeatable)",
     )
     parser.add_argument("--csv", type=Path, help="write the register to this CSV")
     parser.add_argument("--format", choices=["table", "json", "issues"], default="table")

@@ -252,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("output", type=Path, help="Turtle file to write (.ttl)")
     parser.add_argument(
         "--namespace",
-        help=f"IRI prefix for the building's entities, e.g. https://example.org/bldg-a# (default {DEFAULT_NAMESPACE})",
+        help=f"IRI prefix for the entities, e.g. https://example.org/bldg-a# (default {DEFAULT_NAMESPACE})",
     )
     parser.add_argument("--map", type=Path, help="CSV ifc_class,brick_class to extend or override the map")
     parser.add_argument(
@@ -295,7 +295,9 @@ def main(argv: list[str] | None = None) -> int:
         f"{stats['unlocated']} without a location"
     )
     if stats["gfa_spaces"]:
-        print(f"note: {stats['gfa_spaces']} GFA space(s) left out (area boundaries, not rooms)", file=sys.stderr)
+        print(
+            f"note: {stats['gfa_spaces']} GFA space(s) left out (area boundaries, not rooms)", file=sys.stderr
+        )
     if stats["skipped"]:
         print(
             f"note: {stats['skipped']} unmapped distribution element(s) left out "

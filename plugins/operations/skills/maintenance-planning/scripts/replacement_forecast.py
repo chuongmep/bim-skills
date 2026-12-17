@@ -157,7 +157,9 @@ def forecast(
             reasons.append("missing or unreadable expected life")
         if cost is None:
             hint = "" if decimal_comma else "; pass --decimal-comma if the file uses decimal commas"
-            reasons.append(f"cost {raw_cost!r} is not a readable number{hint}" if raw_cost else "missing cost")
+            reasons.append(
+                f"cost {raw_cost!r} is not a readable number{hint}" if raw_cost else "missing cost"
+            )
         elif cost < 0:
             reasons.append("negative cost")
         if reasons:
@@ -216,10 +218,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--detail", type=Path, help="write one row per replacement event to this CSV")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     parser.add_argument(
-        "--decimal-comma", action="store_true", help="numbers use a decimal comma (1.234,50); default decimal point"
+        "--decimal-comma",
+        action="store_true",
+        help="numbers use a decimal comma (1.234,50); default decimal point",
     )
     parser.add_argument(
-        "--phase-overdue", type=int, default=1, metavar="N", help="spread overdue assets over the first N years"
+        "--phase-overdue",
+        type=int,
+        default=1,
+        metavar="N",
+        help="spread overdue assets over the first N years",
     )
     parser.add_argument("--currency", default="", help="currency label for the output, e.g. EUR")
     args = parser.parse_args(argv)
@@ -286,7 +294,9 @@ def main(argv: list[str] | None = None) -> int:
         overdue = sum(1 for e in result["events"] if e["overdue"])
         if overdue:
             span = result["start_year"] + args.phase_overdue - 1
-            years_text = str(result["start_year"]) if args.phase_overdue == 1 else f"{result['start_year']}-{span}"
+            years_text = (
+                str(result["start_year"]) if args.phase_overdue == 1 else f"{result['start_year']}-{span}"
+            )
             print(f"  {overdue} asset(s) overdue, counted in {years_text}")
     for s in result["skipped"]:
         print(f"skipped: {s['asset']}: {s['reason']}", file=sys.stderr)
