@@ -51,13 +51,12 @@ running automation.
 ```python
 # pip install specklepy  (or: uv add specklepy). API names changed between versions;
 # check the specklepy docs for yours.
-import os
 from specklepy.api.client import SpeckleClient
 from specklepy.api import operations
 from specklepy.transports.server import ServerTransport
 
 client = SpeckleClient(host="app.speckle.systems")
-client.authenticate_with_token(os.environ["SPECKLE_TOKEN"])  # personal access token
+client.authenticate_with_token("YOUR_SPECKLE_TOKEN")  # personal access token; never commit a real one
 project_id, version_id = "abc123", "def456"
 version = client.version.get(version_id, project_id)  # argument order differs between
                                                        # specklepy releases (unverified)

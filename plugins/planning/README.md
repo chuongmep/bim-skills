@@ -12,4 +12,4 @@ Project planning and scheduling: CPM fundamentals, Primavera P6, Microsoft Proje
 | [scheduling-fundamentals](skills/scheduling-fundamentals/SKILL.md) | Builds sound critical path method (CPM) schedules in any tool | template: basis of schedule |
 | [scheduling-tools](skills/scheduling-tools/SKILL.md) | Helps choose a scheduling tool, move schedules between tools and compare two schedules | `schedule_compare.py` |
 
-Install: `/plugin install planning@bim-skills`. Roadmap: [docs/catalog.md](../../docs/catalog.md).
+Install: `/plugin install bim-planning@bim-skills`. Roadmap: [docs/catalog.md](../../docs/catalog.md).

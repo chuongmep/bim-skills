@@ -16,4 +16,4 @@ IT infrastructure for AEC offices: DevOps and CI/CD, IT support for BIM/CAD work
 | [software-deployment](skills/software-deployment/SKILL.md) | Packages and mass-deploys design software on Windows | – |
 | [workstation-standards](skills/workstation-standards/SKILL.md) | Defines hardware and OS baselines for BIM, CAD, rendering and visualisation workstations | – |
 
-Install: `/plugin install infrastructure@bim-skills`.
+Install: `/plugin install bim-infrastructure@bim-skills`.

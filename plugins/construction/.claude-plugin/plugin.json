@@ -1,5 +1,5 @@
 {
-  "name": "construction",
+  "name": "bim-construction",
   "version": "0.9.0",
   "description": "Construction with BIM: quantity takeoff from IFC, 5D cost estimation, 4D scheduling with a task-link checker, site logistics, field BIM, progress tracking and as-built verification.",
   "author": {

@@ -39,7 +39,7 @@ query Walls($elementGroupId: ID!, $cursor: String) {
 }
 ```
 
-Run it with `aps.py graphql walls.graphql --var elementGroupId=... --token "$APS_TOKEN"`.
+Run it with `aps.py graphql walls.graphql --var elementGroupId=... --token YOUR_APS_TOKEN`.
 Repeat with the returned `cursor` until it is null.
 
 ## When to use what

@@ -3,9 +3,10 @@
 # ///
 """Build the plugin folders submitted to the Claude plugin directory.
 
-The directory takes scripts and other code only from Verified organizations, so this build
-copies each plugin without its code files (Python scripts, C# and installer templates) and
-points every mention of a removed file at its copy on GitHub, pinned to one commit or tag:
+The directory takes only Markdown, text, JSON, YAML and images from organizations that are
+not Verified, so this build copies each plugin without its other files (Python scripts, C# and
+installer templates, CSV/XML/IDS data, CI workflows) and points every mention of a removed
+file at its copy on GitHub, pinned to one commit or tag:
 
     uv run scripts/build_directory.py --out dist/directory --ref v0.9.0
 
@@ -27,18 +28,22 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CODE_SUFFIXES = {".py", ".cs", ".iss", ".ps1", ".sh", ".bat", ".cmd", ".js", ".ts", ".vb", ".lsp"}
-ALLOWED_SUFFIXES = {".md", ".txt", ".json", ".yml", ".yaml", ".csv", ".xml", ".ids", ".png", ".svg"}
-IMAGE_SUFFIXES = {".png", ".svg"}
+# Bundled as is. YAML is allowed too, but the only YAML in the plugins is a CI workflow,
+# which the directory counts as a build file, so YAML is linked like the code.
+BUNDLED_SUFFIXES = {".md", ".txt", ".json", ".png"}
+IMAGE_SUFFIXES = {".png"}
+MAX_FILE = 256 * 1024
+MAX_TEXT_TOTAL = 500 * 1024  # files other than images, together
 NOTE = (
-    "> **Directory build.** The scripts and code templates of this skill are not bundled here;"
-    " the commands below run them from {repo} at `{ref}`. Installing from GitHub"
+    "> **Directory build.** The scripts, code templates and data files of this skill are not"
+    " bundled here; the links below point at them in {repo} at `{ref}`. Installing from GitHub"
     " (`/plugin marketplace add {repo}`) keeps them in the plugin.\n\n"
 )
 
 
-def is_code(path: Path) -> bool:
-    if path.suffix.lower() in CODE_SUFFIXES:
+def held_back(path: Path) -> bool:
+    """True for a file the directory build links to on GitHub instead of bundling."""
+    if path.suffix.lower() not in BUNDLED_SUFFIXES:
         return True
     try:
         return path.read_bytes()[:2] == b"#!"
@@ -70,7 +75,7 @@ def insert_note(text: str, note: str) -> str:
 
 
 def build_plugin(plugin: Path, out: Path, repo: str, ref: str) -> list[str]:
-    """Copy one plugin without code files; return the removed paths (plugin-relative)."""
+    """Copy one plugin without held-back files; return the removed paths (plugin-relative)."""
     target = out / plugin.name
     if target.exists():
         shutil.rmtree(target)
@@ -79,7 +84,7 @@ def build_plugin(plugin: Path, out: Path, repo: str, ref: str) -> list[str]:
         rel = src.relative_to(plugin)
         if "__pycache__" in rel.parts:
             continue
-        if is_code(src):
+        if held_back(src):
             in_skill = rel.parts[0] == "skills" and len(rel.parts) > 2
             skill_dir = plugin / "skills" / rel.parts[1] if in_skill else plugin
             removed.setdefault(skill_dir, []).append(src)
@@ -115,12 +120,17 @@ def build_plugin(plugin: Path, out: Path, repo: str, ref: str) -> list[str]:
 def check_plugin(folder: Path) -> list[str]:
     problems = []
     files = [p for p in folder.rglob("*") if p.is_file()]
+    text_total = 0
     for p in files:
         rel = p.relative_to(folder).as_posix()
-        if p.suffix.lower() not in ALLOWED_SUFFIXES or is_code(p):
+        if held_back(p):
             problems.append(f"{folder.name}/{rel}: file type the directory holds back")
-        elif p.suffix.lower() not in IMAGE_SUFFIXES and p.stat().st_size > 256 * 1024:
-            problems.append(f"{folder.name}/{rel}: over 256 KiB")
+        elif p.suffix.lower() not in IMAGE_SUFFIXES:
+            text_total += p.stat().st_size
+            if p.stat().st_size > MAX_FILE:
+                problems.append(f"{folder.name}/{rel}: over {MAX_FILE // 1024} KiB")
+    if text_total > MAX_TEXT_TOTAL:
+        problems.append(f"{folder.name}: {text_total // 1024} KiB of files other than images (over 500)")
     if len(files) > 512:
         problems.append(f"{folder.name}: {len(files)} files (over 512)")
     manifest = json.loads((folder / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
@@ -156,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     for plugin in plugins:
         removed = build_plugin(plugin, args.out, repo, ref)
         problems += check_plugin(args.out / plugin.name)
-        print(f"{plugin.name}: {len(removed)} code file(s) linked to GitHub instead of bundled")
+        print(f"{plugin.name}: {len(removed)} file(s) linked to GitHub instead of bundled")
     for problem in problems:
         print(f"problem: {problem}", file=sys.stderr)
     print(f"built {len(plugins)} plugin(s) in {args.out} for {repo}@{ref}", file=sys.stderr)

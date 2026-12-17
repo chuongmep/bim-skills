@@ -47,7 +47,7 @@ skills folder. Pick agents or plugins with `--agent` and `--plugin`
 
 | Agent | How |
 |---|---|
-| **Claude Code** | `/plugin marketplace add chuongmep/bim-skills` then `/plugin install coordination@bim-skills` (adds commands and agents) |
+| **Claude Code** | `/plugin marketplace add chuongmep/bim-skills` then `/plugin install bim-coordination@bim-skills` (adds commands and agents) |
 | **Claude.ai / Desktop** | Turn on code execution, then upload a `<skill>.zip` from [Releases](https://github.com/chuongmep/bim-skills/releases/latest) in *Customize > Skills* (or *Plugins > Add > Upload plugin*) — [details](docs/installation.md#claudeai-and-claude-desktop) |
 | **Codex · Gemini CLI · Copilot · Cursor · OpenCode** | `npx skills add chuongmep/bim-skills -a codex`, or the installer, e.g. `… \| bash -s -- --agent codex --agent gemini` |
 
@@ -61,7 +61,7 @@ Update the same way you installed. See what changed in [CHANGELOG.md](CHANGELOG.
 |---|---|
 | **`npx skills`** | `npx skills update -g` (user) or `npx skills update -p` (project) |
 | **Installer** | Run the install command again with the same options; bim-skills folders are replaced, other skills are left alone. Add `--version v0.5.0` (`-Version v0.5.0`) to pin a release |
-| **Claude Code plugin** | `/plugin marketplace update bim-skills`, then `/plugin update coordination@bim-skills` for each installed plugin, then restart Claude Code. Check versions with `/plugin` or `claude plugin list` |
+| **Claude Code plugin** | `/plugin marketplace update bim-skills`, then `/plugin update bim-coordination@bim-skills` for each installed plugin, then restart Claude Code. Check versions with `/plugin` or `claude plugin list` |
 | **Claude.ai / Desktop** | Remove the old skill in *Customize > Skills*, then upload the new `<skill>.zip` from [Releases](https://github.com/chuongmep/bim-skills/releases/latest) |
 
 Restart your agent after updating so it loads the new skills.
@@ -72,9 +72,9 @@ Restart your agent after updating so it loads the new skills.
 |---|:-:|---|
 | [**modeling**](plugins/modeling/README.md) | 24 | Revit, AutoCAD, Civil 3D, Archicad, Tekla, SketchUp, Bonsai, Blender, FreeCAD, Bentley, Allplan, Vectorworks, BricsCAD; coordinates and CAD/BIM exchange; point clouds, scan-to-BIM, LOD/LOIN, templates |
 | [**design**](plugins/design/README.md) | 13 | Grasshopper, Rhino.Inside.Revit, computational design, rendering and AI rendering, Adobe presentation graphics, UI/UX and web components; areas and building codes |
-| [**management**](plugins/management/README.md) | 6 | ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming, Uniclass/OmniClass. Command `/management:bep` |
-| [**coordination**](plugins/coordination/README.md) | 13 | Model health, IDS validation, naming and completeness, clash detection and triage, scored QA/QC report. Commands `/coordination:clash-run`, `/coordination:qaqc-check`; agents `bim-auditor`, `clash-coordinator`; model diff, RFIs, transmittals |
-| [**data**](plugins/data/README.md) | 8 | Query, edit and create IFC; IDS authoring, BCF; SQLite, Power BI, Databricks. Command `/data:ifc-summary`; Speckle, Revit schedule-Excel round trip |
+| [**management**](plugins/management/README.md) | 6 | ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming, Uniclass/OmniClass. Command `/bim-management:bep` |
+| [**coordination**](plugins/coordination/README.md) | 13 | Model health, IDS validation, naming and completeness, clash detection and triage, scored QA/QC report. Commands `/bim-coordination:clash-run`, `/bim-coordination:qaqc-check`; agents `bim-auditor`, `clash-coordinator`; model diff, RFIs, transmittals |
+| [**data**](plugins/data/README.md) | 8 | Query, edit and create IFC; IDS authoring, BCF; SQLite, Power BI, Databricks. Command `/bim-data:ifc-summary`; Speckle, Revit schedule-Excel round trip |
 | [**analysis**](plugins/analysis/README.md) | 6 | Embodied carbon, energy, daylight, green certification, structural exchange, MEP sizing |
 | [**planning**](plugins/planning/README.md) | 7 | CPM, Primavera P6, MS Project, DCMA checks, updates, delay analysis |
 | [**construction**](plugins/construction/README.md) | 7 | Quantity takeoff, 5D cost, 4D links, site logistics, field BIM, progress, as-built |

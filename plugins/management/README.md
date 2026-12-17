@@ -11,6 +11,6 @@ Information management: ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming and class
 | [naming-convention](skills/naming-convention/SKILL.md) | Validates and generates ISO 19650 container names; checks status/revision pairs in a register |
 | [uniclass-omniclass](skills/uniclass-omniclass/SKILL.md) | Uniclass 2015 and OmniClass classification in models |
 
-* Commands: `/management:bep`
+* Commands: `/bim-management:bep`
 
-Install: `/plugin install management@bim-skills`. Roadmap: [docs/catalog.md](../../docs/catalog.md).
+Install: `/plugin install bim-management@bim-skills`. Roadmap: [docs/catalog.md](../../docs/catalog.md).
