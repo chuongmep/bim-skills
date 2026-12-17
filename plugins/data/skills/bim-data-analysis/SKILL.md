@@ -25,8 +25,8 @@ uv run scripts/bim_charts.py v1.sqlite diff --against v2.sqlite --out change.svg
 
 | Chart | Shows | Notes |
 |---|---|---|
-| `counts` | Elements per IFC class, split by `--by storey` or `--by model`, stacked bars | Physical elements only (`--all-classes` adds site, storeys, spaces); orphans show as `(no storey)`; with several models storeys are `model: storey` (both models have a "Level 1"), ordered by elevation |
-| `completeness` | Heatmap, % of elements per class with a non-empty value | Without `--property`, takes the `--top` most used properties and leaves a cell blank when no element of that class has the property; with `--property`, missing is 0 % |
+| `counts` | Elements per IFC class, split by `--by storey` or `--by model`, stacked bars | Physical elements only, matching `ifc_summary` (`--all-classes` adds site, storeys, spaces and feature elements such as openings); orphans show as `(no storey)`; with several models storeys are `model: storey` (both models have a "Level 1"), ordered by elevation |
+| `completeness` | Heatmap, % of elements per class with a non-empty value | Physical elements only (`--all-classes` adds spatial and feature elements); without `--property`, takes the `--top` most used properties and leaves a cell blank when no element of that class has the property; with `--property`, missing is 0 % |
 | `diff` | Elements removed, added and kept per class, by GlobalId | "kept" means the GlobalId exists in both, not that nothing changed; attribute and property changes: `model-diff`. Warns when no GlobalId is shared (exporter regenerated GUIDs) |
 
 The data behind every chart goes to stdout (`--format table|csv|json`), so quote numbers

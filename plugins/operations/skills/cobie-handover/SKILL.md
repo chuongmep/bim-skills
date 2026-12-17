@@ -34,14 +34,16 @@ The workbook has the COBie 2.4 sheets Contact, Facility, Floor, Space, Zone, Typ
 Component, System and Attribute (columns in NBIMS-US V3 order) plus a `Gaps` sheet:
 empty required values (space areas, AssetType...), duplicate names per sheet, guarantors
 that are not e-mails, unreadable durations, broken references between sheets
-(Space.FloorName, Component.Space), duplicate Attribute keys and extra buildings. Exit code
-1 means gaps, 2 an unreadable IFC.
+(Space.FloorName, Component.Space), duplicate Attribute keys and extra buildings. Contact
+Category, Company and Phone are marked `hand-fill` (never in IFC) and do not fail the exit
+code. Exit code 1 means model/data gaps, 2 an unreadable IFC.
 
 * **Attribute** rows are unique on Name + SheetName + RowName. Type properties go on the
   Type row only; a Component row carries only what is set on the occurrence. (Repeating a
   type property on every component makes the CMMS create one attribute per asset.)
-* **One workbook is one Facility.** With several `IfcBuilding` the first is written and the
-  others are listed in Gaps: split the model and write one file per building.
+* **One workbook is one Facility.** With several `IfcBuilding` the first is written and its
+  elements only; the others are listed in Gaps: split the model and write one file per
+  building.
 * AssetType is never defaulted: furniture types are Movable, other types without
   `COBie_Asset.AssetType` are gaps.
 
@@ -113,8 +115,9 @@ sheet) gets the generic checks only.
 * `cobie_extract.py` writes COBie 2.4 only: no V3, no JSON, no Document, Spare, Resource,
   Job, Impact, Assembly, Connection, Coordinate or Issue sheets (most clients require at
   least Document: add it in the FM platform or by hand). One Facility per run.
-* Contact company and phone, and the Type columns from `Shape` onwards, are never in IFC:
-  fill them by hand or in the FM platform.
+* Contact category, company and phone, and the Type columns from `Shape` onwards, are
+  never in IFC: fill them by hand or in the FM platform. The Contact ones appear in Gaps
+  as `hand-fill` and do not fail the exit code.
 * Neither script validates Category or AssetType values against a client picklist unless
   you give one, nor can it read the COBie responsibility matrix: "n/a" is allowed only
   where that matrix says so.

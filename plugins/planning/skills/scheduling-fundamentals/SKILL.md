@@ -78,13 +78,14 @@ levels up into higher ones through the WBS and codes, never by keeping two sched
 ### Recalculate and test the network
 
 ```
-uv run scripts/cpm_calc.py update07.xer                       # driving path, zero-float list, open ends
+uv run scripts/cpm_calc.py update07.xer                       # driving path, zero-float, open ends, dangling
 uv run scripts/cpm_calc.py update07.xer --delay A1040=10      # critical path test
 uv run scripts/cpm_calc.py project.xml --finish 120 --format json
 ```
 
 `scripts/cpm_calc.py` redoes the forward and backward pass in working days and reports the
-driving path to the finish. The **critical path test** delays an activity by N days and
+driving path to the finish (the latest open-end activity unless `--finish` names a
+milestone; a dangling SS/FF-only activity does not drive that finish). The **critical path test** delays an activity by N days and
 checks that the finish moves by N less its float; a critical activity that does not move
 the finish has broken logic (dangling SS/FF, open end). Exit code 1 when a test fails.
 Run it before issue and after any big logic change; confirm the result in the native tool.
@@ -93,7 +94,7 @@ Run it before issue and after any big logic change; confirm the result in the na
 
 | Symptom | Likely cause | Check |
 |---|---|---|
-| Path stops mid-project or jumps | Open ends, or an activity with only SS in or only FF out (dangling) | `cpm_calc.py` open ends; `schedule-quality-check` dangling |
+| Path stops mid-project or jumps | Open ends, or an activity with only SS in or only FF out (dangling) | `cpm_calc.py` open ends/dangling; `schedule-quality-check` dangling |
 | Path driven by a date, not work | Hard constraint, or finish-on-or-before used for a contract date | Constraint list; replace with a deadline |
 | Float jumps between neighbours | Mixed calendars (activity or lag on a 7-day vs 5-day calendar) | Calendar per activity and lag calendar setting |
 | Level of effort or summary on the path | LOE or hammock linked into the network | LOE must not drive; remove logic to it |

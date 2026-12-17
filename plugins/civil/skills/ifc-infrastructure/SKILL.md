@@ -50,9 +50,13 @@ report names a rule).
   distance, horizontal length, start height and start/end gradient as ratios (0.02, not
   2 %). PARABOLICARC carries RadiusOfCurvature = HorizontalLength / (EndGradient -
   StartGradient), negative on a crest; other non-arc types leave it empty (ALB012).
+  The radius comparison is made in metres with a 1 mm tolerance, so mm exports are not
+  rejected for 0.001 mm rounding.
 * **End segment.** Every layout ends with a segment of length 0 (ALB015), and every
   representation curve with a zero-length DISCONTINUOUS segment (ALS015).
-* **Business logic and geometry agree.** The Axis curve type fits the layouts (ALB021),
+* **Business logic and geometry agree.** An Axis representation exists (an empty or
+  FootPrint-only shape fails), its type fits the layouts, its `RepresentationType` is
+  Curve2D/Curve3D, and vertical/cant layouts also have a FootPrint (ALB021),
   has as many segments (ALB022) of the matching curve types (ALB023), and is continuous
   (ALS016, ALS017). Viewers draw the geometry, not the business logic.
 * **Stations.** IfcReferent with PredefinedType STATION nested to the alignment, with

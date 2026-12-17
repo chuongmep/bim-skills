@@ -32,7 +32,9 @@ Examples::
 ``--register`` reads a CSV document register and also checks each row's status
 (suitability) code, revision code and the pairing between them, using ``status_rules``
 from the config (UK NA defaults: S0 with WIP versions P01.01, S1-S4/S6/S7 and B with
-preliminary revisions P01, A and CR with contractual revisions C01).
+preliminary revisions P01, A and CR with contractual revisions C01). Give either or both
+of ``--status-col`` and ``--revision-col``: a supplied code is validated on its own, and
+the pairing is checked when both columns are present.
 
 Container names must be unique: a name listed twice is flagged (in a ``--file`` list only
 when the extension repeats too, since ``.pdf`` and ``.dwg`` renditions share one ID; in a
@@ -256,23 +258,41 @@ def next_name(values: dict[str, str], existing: list[str], config: dict[str, Any
     return candidate
 
 
-def check_status_revision(status: str, revision: str, config: dict[str, Any]) -> list[str]:
-    """Errors for a status (suitability) code and revision that do not fit or do not pair."""
+def check_status_revision(
+    status: str,
+    revision: str,
+    config: dict[str, Any],
+    *,
+    check_status: bool = True,
+    check_revision: bool = True,
+) -> list[str]:
+    """Errors for the status (suitability) code and revision supplied.
+
+    Each supplied field is validated even when the other column is absent; pairing is only
+    checked when both are present.
+    """
     status, revision = status.strip(), revision.strip()
     rules = config["status_rules"]
     errors = []
-    if not status:
+    if check_status and not status:
         errors.append("status: missing")
-    if not revision:
+    if check_revision and not revision:
         errors.append("revision: missing")
     if errors:
         return errors
-    rule = next((r for r in rules if re.fullmatch(r["status"].strip("^$"), status)), None)
-    if rule is None:
-        return [f"status: '{status}' is not an allowed status code"]
-    if not any(re.fullmatch(r["revision"].strip("^$"), revision) for r in rules):
+    rule = None
+    if check_status:
+        rule = next((r for r in rules if re.fullmatch(r["status"].strip("^$"), status)), None)
+        if rule is None:
+            return [f"status: '{status}' is not an allowed status code"]
+    if check_revision and not any(re.fullmatch(r["revision"].strip("^$"), revision) for r in rules):
         return [f"revision: '{revision}' is not a valid revision code"]
-    if not re.fullmatch(rule["revision"].strip("^$"), revision):
+    if (
+        rule is not None
+        and check_revision
+        and revision
+        and not re.fullmatch(rule["revision"].strip("^$"), revision)
+    ):
         return [f"status {status} ({rule.get('state', '')}) does not pair with revision {revision}"]
     return []
 
@@ -331,12 +351,12 @@ def validate_register(
         result["line"] = line_no
         if status_col or revision_col:
             extra = check_status_revision(
-                row.get(status_col or "", "") or "", row.get(revision_col or "", "") or "", config
+                row.get(status_col or "", "") or "",
+                row.get(revision_col or "", "") or "",
+                config,
+                check_status=bool(status_col),
+                check_revision=bool(revision_col),
             )
-            if not status_col:
-                extra = [e for e in extra if not e.startswith("status")]
-            if not revision_col:
-                extra = [e for e in extra if not e.startswith("revision")]
             result["errors"].extend(extra)
             result["status"] = (row.get(status_col or "") or "").strip()
             result["revision"] = (row.get(revision_col or "") or "").strip()

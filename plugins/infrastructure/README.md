@@ -16,7 +16,7 @@ IT infrastructure for AEC offices: DevOps and CI/CD, IT support for BIM/CAD work
 | [software-deployment](skills/software-deployment/SKILL.md) | Packages and mass-deploys design software on Windows | `addin_inventory.py` |
 | [workstation-standards](skills/workstation-standards/SKILL.md) | Defines hardware and OS baselines for BIM, CAD, rendering and visualisation workstations | – |
 
-Every skill has a `## Limits` section (what it cannot do and how accurate it is); ten
-skills also ship output-quality test cases in `evals/evals.json`.
+Every skill has a `## Limits` section (what it cannot do and how accurate it is); every
+skill also ships output-quality test cases in `evals/evals.json`.
 
 Install: `/plugin install infrastructure@bim-skills`.

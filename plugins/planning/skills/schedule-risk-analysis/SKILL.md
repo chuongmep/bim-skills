@@ -45,8 +45,11 @@ uv run scripts/qsra.py project.xml --ranges ranges.csv --format json --seed 7 > 
 backward pass per iteration and reports the deterministic finish and its percentile,
 P10/P50/P80/P90 finish (working days and approximate dates), the chance of meeting
 `--target`, risk occurrence and the **criticality index** (share of iterations an
-activity is on the driving path). `ranges.csv`: `code,min,most_likely,max` in working
-days (or `min_factor,ml_factor,max_factor`); `risks.csv`:
+activity is on the driving path). The finish is the latest open-end activity (one with
+no successor) unless `--finish` names a milestone; a dangling SS/FF-only activity does
+not drive it. A finish on the `--target` date counts as meeting it; `--target` needs a
+data date in the schedule. `ranges.csv`: `code,min,most_likely,max` in working days (or
+`min_factor,ml_factor,max_factor`); `risks.csv`:
 `id,code,probability,min,most_likely,max`. Use 1,000-5,000 iterations; fix `--seed` so a
 reviewer can reproduce the run.
 

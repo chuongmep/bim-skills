@@ -14,6 +14,22 @@ license: MIT
   information architecture → wireframes (grey boxes) → clickable prototype of the key
   flows → high fidelity on the design system.
 
+## 2. BIM and model-viewer interfaces
+
+* The usual layout is a 3D viewer with a model tree and a property panel. **Two-way
+  selection sync** is the core requirement: selecting a row highlights the element in 3D
+  and picking in 3D selects the row, with the selection count visible.
+* A WebGL or canvas viewer is not reachable by keyboard or screen reader: every task done
+  in the viewer must also be possible from a list or table (WCAG 1.1.1, 2.1.1).
+* Show values in the project's units and precision (mm, m², 2 decimals as set), with the
+  unit in the column header; never round silently. GUIDs, element ids and names must be
+  selectable and copyable.
+* Add-in dialogs (Revit and others) follow the host's light or dark theme (Revit has a
+  dark UI theme since 2024; test both), never freeze the host for more than a few
+  seconds, and show progress with **Cancel** for long runs.
+* Filters and colour-by legends: state what is filtered and how many elements are hidden,
+  so an empty view is not mistaken for "no issues".
+
 ## 3. Visual system
 
 * **Spacing:** one scale (4 or 8 px base); consistent padding inside components.
@@ -42,22 +58,6 @@ permission-denied states. Long names, many items and no items must not break the
 | Dashboards | One question per view, key numbers first, consistent units and dates |
 | AI and chat | Show what the AI can do, stream output, show sources and actions taken, easy undo, confirm destructive actions |
 | Dialogs (add-ins) | One purpose, default button is the safe action, remember last settings |
-
-## 2. BIM and model-viewer interfaces
-
-* The usual layout is a 3D viewer with a model tree and a property panel. **Two-way
-  selection sync** is the core requirement: selecting a row highlights the element in 3D
-  and picking in 3D selects the row, with the selection count visible.
-* A WebGL or canvas viewer is not reachable by keyboard or screen reader: every task done
-  in the viewer must also be possible from a list or table (WCAG 1.1.1, 2.1.1).
-* Show values in the project's units and precision (mm, m², 2 decimals as set), with the
-  unit in the column header; never round silently. GUIDs, element ids and names must be
-  selectable and copyable.
-* Add-in dialogs (Revit and others) follow the host's light or dark theme (Revit has a
-  dark UI theme since 2024; test both), never freeze the host for more than a few
-  seconds, and show progress with **Cancel** for long runs.
-* Filters and colour-by legends: state what is filtered and how many elements are hidden,
-  so an empty view is not mistaken for "no issues".
 
 ## 6. Accessibility
 

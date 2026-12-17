@@ -153,6 +153,8 @@ def read_msp(path: Path) -> dict:
     for t in root.iter(q("Task")):
         if text(t, "Summary") == "1" or text(t, "IsNull") == "1" or text(t, "UID") == "0":
             continue
+        if text(t, "Active") == "0":
+            continue  # inactive tasks do not schedule; they stay in the XML
         uid = text(t, "UID")
         slack = num(text(t, "TotalSlack"))
         acts.append(
@@ -239,7 +241,10 @@ def trend(updates: list[dict], milestone: str | None, near: float, baseline: dic
         open_acts = [a for a in acts if not a["complete"]]
         floats = [a["float_days"] for a in open_acts if a["float_days"] is not None]
         finish = completion(s, milestone)
-        first_finish = first_finish or finish
+        if prev is None:
+            # Total slip is measured from the first update. If it lacks the milestone,
+            # there is no base to measure from: leave slip_total_days empty, do not rebase.
+            first_finish = finish
         codes = {a["code"] for a in acts}
         crit = critical_codes(s)
         row = {
@@ -294,9 +299,16 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ET.ParseError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    if args.milestone and not any(completion(s, args.milestone) for s in updates):
+    missing = [s["path"].name for s in updates if args.milestone and not completion(s, args.milestone)]
+    if args.milestone and len(missing) == len(updates):
         print(f"error: milestone {args.milestone!r} not found in any update", file=sys.stderr)
         return 2
+    if missing:
+        print(
+            f"warning: milestone {args.milestone!r} missing in {', '.join(missing)}; "
+            "slip columns for those updates are empty",
+            file=sys.stderr,
+        )
     rows = trend(updates, args.milestone, args.near, baseline)
     if args.format == "json":
         print(json.dumps(rows, indent=2))

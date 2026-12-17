@@ -119,8 +119,12 @@ stripping it.
 
 ## Pitfalls
 
-* Count `IfcElement`, not `IfcProduct`: ports, virtual elements, openings and structural
-  analysis items are products too, and an MEP model can hold several ports per element.
+* Count **physical** elements: `IfcElement` excluding `IfcFeatureElement` (openings,
+  projections, voiding features) and `IfcVirtualElement`, not `IfcProduct`: ports,
+  structural analysis items and virtual elements are products too, and an MEP model can
+  hold several ports per element. A plain `IfcElement` selector still includes
+  `IfcOpeningElement`; `ifc_query.py "IfcElement"` therefore counts openings unless you
+  filter them (`!IfcOpeningElement` or attributes).
 * Select `IfcWall`, never `IfcWallStandardCase`: it is deprecated in IFC4 and removed in
   IFC4X3, and `IfcWall` already includes subclasses.
 * Empty `Qto_*` sums: many exporters omit quantities unless "export base quantities" is

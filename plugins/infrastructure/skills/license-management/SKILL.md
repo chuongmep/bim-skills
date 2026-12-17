@@ -40,6 +40,7 @@ Run the monthly check with [scripts/licence_usage_report.py](scripts/licence_usa
 ```bash
 uv run scripts/licence_usage_report.py licence-register.csv
 uv run scripts/licence_usage_report.py licence-register.csv --usage seat-usage.csv --idle-days 45 --format json
+uv run scripts/licence_usage_report.py licence-register.csv --usage seat-usage.csv --date-format mdy
 ```
 
 From the register alone it flags lines with more seats assigned than entitled, renewal
@@ -49,6 +50,11 @@ deadline (`term_end` minus `notice_period_days`) falls in that window or has pas
 `last_access`, such as an Autodesk seat usage export), it lists users idle for more than
 `--idle-days`. Exit `1` when anything needs action. Vendor exports change their column
 names: map them with `--usage-columns user=Email,product=Product,last_used="Last access"`.
+Dates may be ISO or slash/dot dates. `--date-format auto` (the default) infers DD/MM from
+unambiguous dates such as `31/12/2026` and MM/DD from `12/31/2026`, and warns when every
+date is ambiguous (`12/01/2026`) while reading DD/MM; pass `--date-format mdy` for a US
+export so active users are not reported as idle. Mixed DD/MM and MM/DD dates are an input
+error.
 
 ## 3. Named-user assignment
 
@@ -125,4 +131,6 @@ Never share accounts, modify licence files or use unofficial tools to extend usa
 * Vendor usage reports differ in what they count and how long they keep it; an idle user
   in one report may be active in another product.
 * `licence_usage_report.py` reads CSV exports; it does not log in to vendor portals, and
-  column names of vendor exports change without notice.
+  column names of vendor exports change without notice. Date order is inferred from
+  unambiguous rows only; keep `--date-format` in scheduled jobs and check the first
+  report against a known user's last access.

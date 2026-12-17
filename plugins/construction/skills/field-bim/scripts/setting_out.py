@@ -149,17 +149,78 @@ def collect(
     return points
 
 
+def _get_pset(owner, *names: str) -> dict | None:
+    """Property set by name, accepting the ePSet_/ePset_ spelling variants."""
+    import ifcopenshell.util.element as ue
+
+    psets = ue.get_psets(owner)
+    for name in names:
+        if psets.get(name):
+            return psets[name]
+    return None
+
+
+def _ifc2x3_owners(model) -> list:
+    return list(model.by_type("IfcProject")) + list(model.by_type("IfcSite"))
+
+
+def _ifc2x3_map_conversion(model):
+    """Helmert parameters from ePSet_MapConversion on IfcProject or IfcSite (IFC2X3)."""
+    import ifcopenshell.util.geolocation as geo
+
+    for owner in _ifc2x3_owners(model):
+        mc = _get_pset(owner, "ePSet_MapConversion", "ePset_MapConversion")
+        if not mc:
+            continue
+        xaa = mc.get("XAxisAbscissa", 0.0) or 0.0
+        xao = mc.get("XAxisOrdinate", 0.0) or 0.0
+        if not xaa and not xao:
+            xaa, xao = 1.0, 0.0
+        return geo.HelmertTransformation(
+            float(mc.get("Eastings") or 0.0),
+            float(mc.get("Northings") or 0.0),
+            float(mc.get("OrthogonalHeight") or 0.0),
+            float(xaa),
+            float(xao),
+            float(mc.get("Scale") or 1.0),
+            1.0,
+            1.0,
+            1.0,
+        )
+    return None
+
+
+def _unit_name_scale(text: str | None) -> float | None:
+    """Metres per unit for an ePSet_ProjectedCRS.MapUnit label such as MILLIMETRE."""
+    import ifcopenshell.util.unit as uu
+
+    if not text:
+        return None
+    label = str(text).upper().replace("METER", "METRE").replace("_", " ").strip()
+    if label.endswith("METRE"):
+        prefix = label[: -len("METRE")].strip()
+        return 1.0 if not prefix else uu.prefixes.get(prefix)
+    return uu.si_conversions.get(label.lower()) if label.lower() in ("inch", "foot", "mile") else None
+
+
+def _ifc2x3_map_unit(model) -> float | None:
+    for owner in _ifc2x3_owners(model):
+        crs = _get_pset(owner, "ePSet_ProjectedCRS", "ePset_ProjectedCRS")
+        if crs and crs.get("MapUnit"):
+            return _unit_name_scale(str(crs["MapUnit"]))
+    return None
+
+
 def map_conversion_scale(model) -> float:
     """IfcMapConversion.Scale (IFC4+) or ePSet_MapConversion.Scale (IFC2X3); 1.0 when not set."""
-    import ifcopenshell.util.element as ue
 
     if model.schema != "IFC2X3":
         conversions = model.by_type("IfcMapConversion")
         if conversions and conversions[0].Scale is not None:
             return float(conversions[0].Scale)
         return 1.0
-    for owner in model.by_type("IfcProject") + model.by_type("IfcSite"):
-        mc = ue.get_psets(owner).get("ePSet_MapConversion")
+    for owner in _ifc2x3_owners(model):
+        mc = _get_pset(owner, "ePSet_MapConversion", "ePset_MapConversion")
         if mc and mc.get("Scale"):
             return float(mc["Scale"])
     return 1.0
@@ -180,12 +241,19 @@ def export(
     model = ifcopenshell.open(str(path))
     length = uu.calculate_unit_scale(model)
     params = None if local else geo.get_helmert_transformation_parameters(model)
+    if params is None and not local and model.schema == "IFC2X3":
+        # IfcOpenShell only reads ePSet_MapConversion from IfcProject; the IFC2X3
+        # georeferencing agreement also allows it on IfcSite.
+        params = _ifc2x3_map_conversion(model)
     map_scale = length
     if params is not None:
-        crs = model.by_type("IfcProjectedCRS")
-        unit = getattr(crs[0], "MapUnit", None) if crs else None
-        if unit is not None:
-            map_scale = unit_to_si(unit)
+        if model.schema == "IFC2X3":
+            map_scale = _ifc2x3_map_unit(model) or length
+        else:
+            crs = model.by_type("IfcProjectedCRS")
+            unit = getattr(crs[0], "MapUnit", None) if crs else None
+            if unit is not None:
+                map_scale = unit_to_si(unit)
         scale = map_conversion_scale(model)
         effective = scale * map_scale / length
         if abs(effective - 1.0) > 0.01:
@@ -200,7 +268,16 @@ def export(
     rows = []
     for ident, (x, y, z), desc in collect(model, classes, grids, prefix_storey):
         if params is not None:
-            e, n, h = geo.auto_xyz2enh(model, x, y, z)  # map units
+            if model.schema == "IFC2X3":
+                # Mirror auto_xyz2enh, using the parameters resolved above.
+                import numpy as np
+
+                wcs = geo.get_wcs(model)
+                if wcs is not None:
+                    x, y, z = (np.linalg.inv(wcs) @ np.array((x, y, z, 1.0)))[:3]
+                e, n, h = geo.xyz2enh(x, y, z, *params)  # map units
+            else:
+                e, n, h = geo.auto_xyz2enh(model, x, y, z)  # map units
             e, n, h = e * map_scale, n * map_scale, h * map_scale
         else:
             e, n, h = x * length, y * length, z * length
@@ -293,10 +370,15 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
     if args.out:
-        with args.out.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=columns, extrasaction="ignore")
-            writer.writeheader()
-            writer.writerows(rows)
+        try:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            with args.out.open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(fh, fieldnames=columns, extrasaction="ignore")
+                writer.writeheader()
+                writer.writerows(rows)
+        except OSError as exc:
+            print(f"error: cannot write {args.out}: {exc}", file=sys.stderr)
+            return 2
         print(f"{len(rows)} point(s) written to {args.out}", file=sys.stderr)
     else:
         writer = csv.DictWriter(sys.stdout, fieldnames=columns, extrasaction="ignore", lineterminator="\n")

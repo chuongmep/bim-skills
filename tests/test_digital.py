@@ -224,8 +224,40 @@ def test_run_eval_scores(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     assert per["Q006"]["passes"] == 1 and "without a pass/fail verdict" in captured.err
     assert "Q005: no answers" in captured.err
     assert report["wrong_confident"] == 3
-    assert report["pass_k"] == 0.2  # only Q006 (single scored run) passed every run
+    assert report["pass_k"] == 0.0  # Q006 has an unscored run, so it is not correct in every run
     assert report["mean_tool_calls"] is not None
+
+
+def test_run_eval_zero_count_words(tmp_path: Path, capsys) -> None:
+    questions = write(tmp_path / "eval.csv", EVAL_SET.read_text(encoding="utf-8"))
+    answers = write(
+        tmp_path / "a.csv",
+        "id,run,answer,verdict\n"
+        "Q005,1,There are no doors in the model.,\n"
+        "Q005,2,Zero doors.,\n"
+        "Q005,3,None.,\n",
+    )
+    assert run_eval.main([str(questions), str(answers), "--format", "json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    per = {p["id"]: p for p in report["per_question"]}
+    assert (per["Q005"]["passes"], per["Q005"]["wrong_confident"], per["Q005"]["pass_all"]) == (
+        3,
+        0,
+        True,
+    )
+    assert report["pass_rate"] == 1.0 and report["pass_k"] == 1.0
+
+
+def test_run_eval_zero_answer_refusal_is_not_a_false_pass(tmp_path: Path, capsys) -> None:
+    questions = write(tmp_path / "eval.csv", EVAL_SET.read_text(encoding="utf-8"))
+    answers = write(
+        tmp_path / "a.csv",
+        "id,run,answer,verdict\nQ005,1,I cannot determine the door count from these tools.,\n",
+    )
+    assert run_eval.main([str(questions), str(answers), "--format", "json"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    per = {p["id"]: p for p in report["per_question"]}
+    assert (per["Q005"]["refusals"], per["Q005"]["wrong_confident"], per["Q005"]["passes"]) == (1, 0, 0)
 
 
 def test_run_eval_thresholds_pass(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -364,3 +396,14 @@ def test_flow_register_bad_input(tmp_path: Path) -> None:
     assert flows.main([str(write(tmp_path / "f.csv", "flow,owner\nA,B\n"))]) == 2
     bad_date = FLOW_HEAD + "A,x,B,C,Power Automate,t,s,svc-a,Internal,f,a,off,next week,2027-01-01,live\n"
     assert flows.main([str(write(tmp_path / "g.csv", bad_date))]) == 2
+
+
+def test_flow_register_n8n_cloud_is_external(tmp_path: Path, capsys) -> None:
+    row = (
+        "Fee alerts,x,Anna Berg,Ben Cole,n8n.cloud,t,s,svc-fee,Restricted,f,a,off,"
+        "2026-11-01,2027-01-01,live\n"
+    )
+    path = write(tmp_path / "n8n.csv", FLOW_HEAD + row)
+    assert flows.main([str(path), "--today", "2026-12-17", "--format", "issues"]) == 1
+    checks = {i["data"]["check"] for i in json.loads(capsys.readouterr().out)["issues"]}
+    assert checks == {"restricted-external"}

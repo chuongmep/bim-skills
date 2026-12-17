@@ -111,6 +111,71 @@ def test_batch_rejects_bad_flow(row: str, tmp_path: Path) -> None:
     assert mep.main(["batch", str(rows)]) == 2
 
 
+def test_grid_passing_empty_space_fails_and_withholds_leed_points(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rooms = tmp_path / "rooms.csv"
+    rooms.write_text(
+        "space,x,y\nA,0,0\nA,2,0\nA,2,2\nA,0,2\nB,10,0\nB,12,0\nB,12,2\nB,10,2\n", encoding="utf-8"
+    )
+    sda = tmp_path / "sda.csv"
+    sda.write_text("x,y,value\n0.5,0.5,80\n1.5,0.5,80\n", encoding="utf-8")
+    assert (
+        grid.main(
+            [
+                str(sda),
+                "--spaces",
+                str(rooms),
+                "--threshold",
+                "50",
+                "--min-percent",
+                "55",
+                "--cell-area",
+                "0.36",
+                "--scale",
+                "leed-v5",
+                "--format",
+                "json",
+            ]
+        )
+        == 1
+    )
+    captured = capsys.readouterr()
+    assert "1 space(s) have no grid points" in captured.err and "B" in captured.err
+    out = json.loads(captured.out)
+    assert out["incomplete"] is True and out["empty_spaces"] == ["B"]
+    rows = {r["space"]: r for r in out["spaces"]}
+    assert rows["B"] == {
+        "space": "B",
+        "points": 0,
+        "meeting": 0,
+        "percent": None,
+        "pass": False,
+        "area_m2": None,
+        "area_meeting_m2": None,
+    }
+    assert "points_scored" not in out["total"] and out["total"]["incomplete"] is True
+    # CSV output stays rectangular even when an empty space has no area values
+    assert (
+        grid.main(
+            [
+                str(sda),
+                "--spaces",
+                str(rooms),
+                "--threshold",
+                "50",
+                "--cell-area",
+                "0.36",
+                "--format",
+                "csv",
+            ]
+        )
+        == 1
+    )
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("space,points,meeting,percent,pass,area_m2,area_meeting_m2")
+
+
 def _tonne_model(path: Path) -> Path:
     """Model in tonnes and mm2/mm3 with a curtain wall made of two plates."""
     api = ifcopenshell.api
@@ -683,6 +748,43 @@ def test_structural_deep_compare_and_issues(tmp_path: Path, capsys: pytest.Captu
     assert structural.main([str(a), "--deep"]) == 2
 
 
+def test_structural_duplicate_names_are_kept(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    api = ifcopenshell.api
+    m = ifcopenshell.file(schema="IFC4")
+    api.root.create_entity(m, ifc_class="IfcProject", name="P")
+    for name in ("B1", "B1"):
+        api.root.create_entity(m, ifc_class="IfcStructuralCurveMember", name=name)
+    for load in (10.0, 12.0):
+        case = api.root.create_entity(m, ifc_class="IfcStructuralLoadCase", name="Live")
+        case.PredefinedType = "LOAD_CASE"
+        action = api.root.create_entity(m, ifc_class="IfcStructuralPointAction", name="F")
+        action.AppliedLoad = m.createIfcStructuralLoadSingleForce("F", 0.0, 0.0, -load * 1000.0)
+        m.createIfcRelAssignsToGroup(ifcopenshell.guid.new(), None, None, None, [action], None, case)
+    path = tmp_path / "dup.ifc"
+    m.write(str(path))
+    model = ifcopenshell.open(str(path))
+    members = structural.member_details(model)
+    assert len(members) == 2 and len({v["guid"] for v in members.values()}) == 2
+    assert sorted(members) == sorted(
+        f"B1 [{entry.GlobalId}]" for entry in model.by_type("IfcStructuralCurveMember")
+    )
+    totals = structural.load_totals(model)
+    assert len(totals) == 2 and sorted(v[2] for v in totals.values()) == [-12.0, -10.0]
+
+
+def test_carbon_url_floor_area_and_output_path_validation(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    factors = tmp_path / "f.csv"
+    factors.write_text("material,unit,factor,density\nConcrete*,m3,300,\n", encoding="utf-8")
+    assert carbon.main([str(sample_ifc), str(factors), "--floor-area", "-5"]) == 2
+    assert "floor-area" in capsys.readouterr().err
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    assert carbon.main([str(sample_ifc), str(factors), "--elements-csv", str(blocker / "el.csv")]) == 2
+    assert "cannot write" in capsys.readouterr().err
+
+
 def test_pipe_water_temperature_preset(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     mep.main(["pipe", "--flow", "2.5", "--format", "json"])
     cold = json.loads(capsys.readouterr().out)[0]
@@ -828,7 +930,9 @@ def test_factors_check(tmp_path: Path, capsys: pytest.CaptureFixture[str], sampl
         "Concrete*,m3,10,,,A4,\n"  # no source
         "Mineral wool,kg,1.2,,ICE v4.1,A1-A3,\n"  # kg without density; no A4 (warning)
         "Glulam,m3,150,470,EPD,A1-A3,700\n"  # wrong biogenic sign
-        "Steel*,kg,1.5,7850,EPD,D,\n",
+        "Steel*,kg,1.5,7850,EPD,D,\n"  # module D is allowed
+        "Rebar*,kg,-1.5,7850,EPD,D,\n"  # negative D credit is allowed too
+        "Steel*,kg,-2,7850,EPD,A1-A3,\n",  # negative outside D is still bad
         encoding="cp1252",
     )
     assert factors_check.main([str(factors), "--model", str(path), "--format", "json"]) == 1
@@ -839,9 +943,10 @@ def test_factors_check(tmp_path: Path, capsys: pytest.CaptureFixture[str], sampl
         "no-source",
         "kg-no-density",
         "biogenic-sign",
-        "module-d-in-table",
+        "bad-number",
         "unmatched-material",
     }
+    assert "module-d-in-table" not in rules
     assert rules["unmatched-material"] == ["Timber"]
     warnings = {w["rule"]: w["detail"] for w in r["warnings"]}
     assert "'mineral wool': no A4" in warnings["module-gap"]

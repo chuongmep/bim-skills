@@ -9,9 +9,11 @@ exists, redirect) counted through nested includes, and an ``-all`` or ``~all`` e
 DKIM: a TXT record with a non-empty ``p=`` key at ``<selector>._domainkey.<domain>`` for
 each ``--selector`` (selectors cannot be discovered from DNS: read them from the email
 platform's set-up page or from the DKIM-Signature ``s=`` tag of a sent message).
-DMARC: one ``v=DMARC1`` record at ``_dmarc.<domain>`` with a ``p=`` policy; ``p=none`` is
-reported because Google gives bulk senders with p=none no delivery support or mitigation;
-a missing ``rua=`` (aggregate reports) is reported as info.
+DMARC: one ``v=DMARC1`` record with a ``p=`` policy, looked up at ``_dmarc.<domain>`` and,
+when that name has none, at the organizational domain (``_dmarc.example.com`` for
+``news.example.com``); ``p=none`` is reported because Google gives bulk senders with
+p=none no delivery support or mitigation; a missing ``rua=`` (aggregate reports) is
+reported as info.
 
 This reads public DNS only. It does not check alignment of a real message, the spam
 complaint rate or one-click unsubscribe headers: send a test message to a Gmail inbox and
@@ -36,6 +38,23 @@ from datetime import datetime, timezone
 
 LOOKUP_TERMS = re.compile(r"^[+?~-]?(include:|a\b|a:|a/|mx\b|mx:|mx/|ptr\b|ptr:|exists:)|^redirect=", re.I)
 DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$", re.I)
+# Common two-label public suffixes: the organizational domain keeps the label before them.
+MULTI_PART_SUFFIXES = {
+    "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "ltd.uk", "plc.uk", "net.uk", "sch.uk",
+    "com.au", "net.au", "org.au", "edu.au", "gov.au", "co.nz", "net.nz", "org.nz", "govt.nz",
+    "co.jp", "ne.jp", "or.jp", "ac.jp", "go.jp", "com.br", "com.cn", "com.hk", "com.sg",
+    "com.my", "com.tr", "com.mx", "com.ar", "co.in", "co.za", "co.kr", "co.il", "com.pl",
+    "com.es", "com.fr", "com.pt", "com.gr", "com.ua", "com.vn", "com.ph", "com.tw",
+}  # fmt: skip
+
+
+def organizational_domain(domain: str) -> str:
+    """The DMARC fallback domain: example.com for news.example.com, example.co.uk for a.co.uk."""
+    parts = domain.lower().strip(".").split(".")
+    if len(parts) >= 3 and ".".join(parts[-2:]) in MULTI_PART_SUFFIXES:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:]) if len(parts) >= 2 else domain
+
 
 Resolver = Callable[[str], list[str]]
 
@@ -125,12 +144,26 @@ def check(domain: str, selectors: list[str], resolve: Resolver) -> list[dict]:
                 records[0],
             )
     dmarc = [r for r in resolve(f"_dmarc.{domain}") if r.lower().replace(" ", "").startswith("v=dmarc1")]
+    dmarc_at = domain
     if not dmarc:
-        add("dmarc-missing", "major", f"no DMARC record at _dmarc.{domain}")
+        org = organizational_domain(domain)
+        if org != domain:
+            inherited = [
+                r for r in resolve(f"_dmarc.{org}") if r.lower().replace(" ", "").startswith("v=dmarc1")
+            ]
+            if inherited:
+                dmarc, dmarc_at = inherited, org
+    if not dmarc:
+        where = f"_dmarc.{domain}"
+        org = organizational_domain(domain)
+        if org != domain:
+            where += f" or _dmarc.{org}"
+        add("dmarc-missing", "major", f"no DMARC record at {where}")
     elif len(dmarc) > 1:
         add("dmarc-multiple", "major", f"{len(dmarc)} DMARC records: receivers ignore DMARC then")
     else:
         policy = tags(dmarc[0])
+        record_note = f" (record at _dmarc.{dmarc_at})" if dmarc_at != domain else ""
         p = policy.get("p", "").lower()
         if p not in {"none", "quarantine", "reject"}:
             add("dmarc-policy", "major", "DMARC record without a valid p= policy", dmarc[0])
@@ -139,7 +172,7 @@ def check(domain: str, selectors: list[str], resolve: Resolver) -> list[dict]:
                 "dmarc-none",
                 "minor",
                 "DMARC p=none meets the minimum, but Google gives bulk senders with p=none no delivery "
-                "support or mitigation; move to quarantine or reject once reports are clean",
+                f"support or mitigation; move to quarantine or reject once reports are clean{record_note}",
                 dmarc[0],
             )
         if "rua" not in policy:

@@ -8,8 +8,10 @@ Reads each model's header and spatial structure (no geometry, so it is fast on l
 files) and compares the models with the first one (the reference):
 
   F01 schema          all models use the same IFC schema
-  F02 map-conversion  IfcMapConversion (eastings, northings, height, rotation, scale)
-                      is the same in every model that has one, and present in all or none
+  F02 map-conversion  IfcMapConversion is the same in every model that has one, and present
+                      in all or none: eastings/northings/height in metres, rotation, CRS
+                      name, and the effective scale Scale x map unit / project unit (so a
+                      mm project with Scale 0.001 and a metre project with Scale 1.0 pass)
   F03 extents         the placement extents of the elements overlap, allowing --gap m
                       (default 50); two models that do not overlap use different origins
   F04 storeys         storeys with the same name have the same elevation within
@@ -70,19 +72,48 @@ def header_info(model: Any) -> dict[str, str | None]:
     return {"originating_system": system, "preprocessor": preprocessor, "mvd": mvd}
 
 
-def map_conversion(model: Any) -> dict[str, Any] | None:
+def _length_unit_metres(unit) -> float | None:
+    """Metres per map unit for IfcProjectedCRS.MapUnit (None when not a length unit)."""
+    import ifcopenshell.util.unit as uu
+
+    scale = 1.0
+    while unit is not None and unit.is_a("IfcConversionBasedUnit"):
+        scale *= unit.ConversionFactor.ValueComponent.wrappedValue
+        unit = unit.ConversionFactor.UnitComponent
+    if unit is None or not unit.is_a("IfcSIUnit") or unit.Name != "METRE":
+        return None
+    return scale * uu.get_prefix_multiplier(unit.Prefix)
+
+
+def map_conversion(model: Any, project_scale: float = 1.0) -> dict[str, Any] | None:
     if model.schema == "IFC2X3":
         return None
     for conv in model.by_type("IfcMapConversion"):
         abscissa = conv.XAxisAbscissa if conv.XAxisAbscissa is not None else 1.0
         ordinate = conv.XAxisOrdinate if conv.XAxisOrdinate is not None else 0.0
         crs = conv.TargetCRS
+        raw_scale = float(conv.Scale) if conv.Scale is not None else 1.0
+        factors = [1.0, 1.0, 1.0]
+        if conv.is_a("IfcMapConversionScaled"):
+            factors = [float(conv.FactorX), float(conv.FactorY), float(conv.FactorZ)]
+        map_unit = _length_unit_metres(getattr(crs, "MapUnit", None))
+        map_unit = project_scale if map_unit is None else map_unit
+        effective = raw_scale * map_unit / project_scale
         return {
             "eastings": float(conv.Eastings),
             "northings": float(conv.Northings),
             "height": float(conv.OrthogonalHeight),
+            # placements and offsets are compared in metres
+            "eastings_m": float(conv.Eastings) * map_unit,
+            "northings_m": float(conv.Northings) * map_unit,
+            "height_m": float(conv.OrthogonalHeight) * map_unit,
             "rotation_rad": round(math.atan2(ordinate, abscissa), 9),
-            "scale": float(conv.Scale) if conv.Scale is not None else 1.0,
+            "scale": raw_scale,
+            "map_unit_m": map_unit,
+            "project_unit_m": project_scale,
+            # Scale x map unit / project unit = 1 when Scale converts the project unit
+            "effective_scale": round(effective, 9),
+            "effective_scale_xyz": [round(effective * f, 9) for f in factors],
             "crs": getattr(crs, "Name", None),
         }
     return None
@@ -138,7 +169,7 @@ def describe(path: Path) -> dict[str, Any]:
         "schema": model.schema,
         **header_info(model),
         "length_unit": unit_name,
-        "map_conversion": map_conversion(model),
+        "map_conversion": map_conversion(model, scale),
         "elements": len(points),
         "extent": [[round(v, 3) for v in corner] for corner in extent] if extent else None,
         "storeys": storeys,
@@ -150,10 +181,13 @@ def _overlap(a: list[list[float]], b: list[list[float]], gap: float) -> bool:
 
 
 def _same_conversion(a: dict[str, Any], b: dict[str, Any]) -> bool:
-    keys = ("eastings", "northings", "height", "scale")
-    return all(math.isclose(a[k], b[k], abs_tol=1e-3) for k in keys) and math.isclose(
-        a["rotation_rad"], b["rotation_rad"], abs_tol=1e-6
+    offsets = all(math.isclose(a[k], b[k], abs_tol=1e-3) for k in ("eastings_m", "northings_m", "height_m"))
+    effective = math.isclose(a["effective_scale"], b["effective_scale"], abs_tol=1e-6) and all(
+        math.isclose(x, y, abs_tol=1e-6)
+        for x, y in zip(a["effective_scale_xyz"], b["effective_scale_xyz"], strict=True)
     )
+    crs = str(a.get("crs") or "").strip().casefold() == str(b.get("crs") or "").strip().casefold()
+    return offsets and effective and crs and math.isclose(a["rotation_rad"], b["rotation_rad"], abs_tol=1e-6)
 
 
 def compare(infos: list[dict[str, Any]], gap: float, storey_tolerance: float) -> list[dict[str, Any]]:

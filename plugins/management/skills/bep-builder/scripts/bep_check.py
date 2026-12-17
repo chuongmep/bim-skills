@@ -9,10 +9,13 @@ Checks:
 * ``{{placeholders}}`` left from the template (each one reported with its line numbers);
 * ``TBC`` items: ``minor`` in a pre-appointment BEP, ``major`` in a post-appointment BEP,
   where every proposal must have become a commitment;
+* the sections of the bundled template for the BEP type (roles, delivery strategy,
+  federation, exchange, CDE, mobilization, change control and so on) are present;
 * post-appointment BEP: every row of the information management roles table names a
   person and an e-mail contact;
-* with ``--eir-csv`` (the requirements CSV from the eir-air-oir skill): every
-  ``requirement_id`` appears in the BEP's Appendix A (compliance matrix);
+* with ``--eir-csv`` (the requirements CSV from the eir-air-oir skill): Appendix A (the
+  compliance matrix) is required, every ``requirement_id`` appears in it, and its
+  Compliance cell is not ``No``, ``Partial`` or blank (a ``No`` fails the BEP);
 * with ``--naming-config`` (a naming-convention config JSON): every code in the first
   column of the federation-strategy table is allowed by the config's volume /
   functional-breakdown field.
@@ -47,6 +50,29 @@ PLACEHOLDER = re.compile(r"\{\{\s*([^}]*?)\s*\}\}")
 TBC = re.compile(r"\bTBC\b")
 EMAIL = re.compile(r"[^@\s|]+@[^@\s|]+\.[^@\s|]+")
 FUNCTIONAL_FIELDS = ("volume", "functional")
+REQUIRED_SECTIONS = {
+    "pre": [
+        ("information management roles", ("roles",)),
+        ("information delivery strategy", ("delivery strategy",)),
+        ("federation strategy", ("federation",)),
+        ("software, hardware and IT", ("software",)),
+        ("mobilization plan", ("mobilization",)),
+        ("information delivery risks", ("risk",)),
+    ],
+    "post": [
+        ("information delivery strategy", ("delivery strategy",)),
+        ("federation strategy", ("federation",)),
+        ("information standard", ("information standard",)),
+        ("information production methods and procedures", ("production methods", "information production")),
+        ("information exchange", ("exchange",)),
+        ("common data environment", ("common data environment", "cde")),
+        ("software, hardware and IT", ("software",)),
+        ("mobilization and production tests", ("mobilization",)),
+        ("risks", ("risk",)),
+        ("handover and asset information", ("handover",)),
+        ("BEP change control", ("change control",)),
+    ],
+}
 
 
 class InputError(ValueError):
@@ -95,6 +121,67 @@ def find_section(secs: list[tuple[str, int, int]], *words: str) -> tuple[str, in
     return next((s for s in secs if all(w in s[0].lower() for w in words)), None)
 
 
+def has_section(secs: list[tuple[str, int, int]], *alternatives: str) -> bool:
+    """True when any heading contains one of the alternative phrases."""
+    return any(any(term in heading.lower() for term in alternatives) for heading, _, _ in secs)
+
+
+def compliance_value(raw: str) -> str:
+    """Classify an Appendix A compliance cell: yes, partial, no, empty or unknown."""
+    value = re.sub(r"[*_`]", "", raw or "").strip().lower()
+    if not value or value in {"n/a", "na", "n.a.", "-", "tbd", "tbc"}:
+        return "empty"
+    first = re.match(r"[a-z]+", value)
+    word = first.group(0) if first else ""
+    if word in {"yes", "y", "compliant", "met", "complete", "completed", "done", "satisfied"}:
+        return "yes"
+    if word in {"partial", "partially", "partly"}:
+        return "partial"
+    if word in {"no", "n", "not", "non", "noncompliant", "fail", "failed", "unmet"}:
+        return "no"
+    if "non-compliant" in value or "not compliant" in value or "not met" in value:
+        return "no"
+    if "partial" in value:
+        return "partial"
+    return "unknown"
+
+
+def appendix_rows(
+    lines: list[str], appendix: tuple[str, int, int], eir_ids: list[str]
+) -> tuple[dict[str, list[str]], bool, bool]:
+    """Read the compliance matrix.
+
+    Returns ({requirement_id: [compliance cells]}, table found, compliance column found).
+    """
+    by_id: dict[str, list[str]] = {}
+    found_table = False
+    has_compliance = False
+    for table in tables(lines, appendix[1], appendix[2]):
+        if not table:
+            continue
+        header = [h.lower() for h in table[0]]
+        id_cols = [i for i, h in enumerate(header) if any(key in h for key in ("eir", "clause", "ref", "id"))]
+        if not id_cols:
+            id_cols = [i for i, h in enumerate(header) if "requirement" in h]
+        if not id_cols:
+            continue
+        id_col = id_cols[0]
+        found_table = True
+        comp_col = next((i for i, h in enumerate(header) if "complian" in h or h in ("status", "met")), None)
+        if comp_col is None:
+            continue
+        has_compliance = True
+        for row in table[1:]:
+            if not row or not any(cell.strip() for cell in row):
+                continue
+            ident_cell = row[id_col] if id_col < len(row) else " ".join(row)
+            comp = row[comp_col] if comp_col < len(row) else ""
+            for rid in eir_ids:
+                if re.search(rf"(?<![\w.-]){re.escape(rid)}(?![\w-])", ident_cell):
+                    by_id.setdefault(rid, []).append(comp)
+    return by_id, found_table, has_compliance
+
+
 def issue_key(kind: str, subject: str) -> str:
     """Stable identity of a finding across runs (conventions section 4)."""
     return hashlib.sha1(f"{kind}|{subject}".encode()).hexdigest()[:12]
@@ -136,6 +223,16 @@ def check(
         severity = "major" if bep_type == "post" else "minor"
         add("tbc", "tbc", severity, f"{len(tbc_lines)} TBC item(s)", f"lines {tbc_lines}")
 
+    for label, alternatives in REQUIRED_SECTIONS.get(bep_type, []):
+        if not has_section(secs, *alternatives):
+            add(
+                "section",
+                label,
+                "major",
+                f"Missing section: {label}",
+                f"add the {label} section of the {bep_type}-appointment BEP template",
+            )
+
     if bep_type == "post":
         roles = find_section(secs, "roles")
         if roles is None:
@@ -174,17 +271,77 @@ def check(
 
     if eir_ids:
         appendix = find_section(secs, "appendix a") or find_section(secs, "compliance")
-        scope = "\n".join(lines[appendix[1] : appendix[2]]) if appendix else text
-        where = "Appendix A" if appendix else "the BEP"
-        for rid in eir_ids:
-            if not re.search(rf"(?<![\w.-]){re.escape(rid)}(?![\w-])", scope):
+        if appendix is None:
+            add(
+                "no-appendix",
+                "appendix a",
+                "major",
+                "No EIR compliance matrix (Appendix A)",
+                "add Appendix A with a row and a Compliance value for every EIR requirement",
+            )
+        else:
+            scope = "\n".join(lines[appendix[1] : appendix[2]])
+            by_id, found_table, has_compliance = appendix_rows(lines, appendix, eir_ids)
+            if not found_table or not has_compliance:
                 add(
-                    "eir-missing",
-                    rid,
+                    "compliance-unparsed",
+                    "appendix a",
                     "major",
-                    f"EIR requirement not answered: {rid}",
-                    f"{rid} is not in {where}",
+                    "EIR compliance matrix not readable",
+                    "Appendix A needs a table with an EIR clause column and a Compliance column",
                 )
+                # Fall back to presence in the appendix so a missing requirement is still reported.
+                for rid in eir_ids:
+                    if not re.search(rf"(?<![\w.-]){re.escape(rid)}(?![\w-])", scope):
+                        add(
+                            "eir-missing",
+                            rid,
+                            "major",
+                            f"EIR requirement not answered: {rid}",
+                            f"{rid} is not in Appendix A",
+                        )
+            else:
+                for rid in eir_ids:
+                    cells = by_id.get(rid)
+                    if not cells:
+                        add(
+                            "eir-missing",
+                            rid,
+                            "major",
+                            f"EIR requirement not answered: {rid}",
+                            f"{rid} is not in Appendix A",
+                        )
+                        continue
+                    values = [cell for cell in cells if not PLACEHOLDER.search(cell)]
+                    if not values:
+                        continue  # unresolved placeholder is reported by the placeholder check
+                    classes = [compliance_value(cell) for cell in values]
+                    worst = max(classes, key=["yes", "partial", "unknown", "empty", "no"].index)
+                    raw = values[classes.index(worst)].strip()
+                    if worst == "no":
+                        add(
+                            "eir-not-compliant",
+                            rid,
+                            "major",
+                            f"EIR requirement not compliant: {rid}",
+                            f"Compliance is {raw!r}: a 'No' on an EIR requirement fails the BEP",
+                        )
+                    elif worst == "partial":
+                        add(
+                            "eir-partial",
+                            rid,
+                            "major",
+                            f"EIR requirement only partially compliant: {rid}",
+                            f"Compliance is {raw!r}: resolve the gap or agree it with the appointing party",
+                        )
+                    elif worst in {"empty", "unknown"}:
+                        add(
+                            "eir-compliance",
+                            rid,
+                            "major",
+                            f"EIR compliance not stated: {rid}",
+                            f"Compliance is {raw!r}: state Yes, Partial or No and explain any gap",
+                        )
 
     if functional is not None:
         federation = find_section(secs, "federation")

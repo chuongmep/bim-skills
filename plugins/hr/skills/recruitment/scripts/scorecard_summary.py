@@ -11,14 +11,16 @@ per interviewer x competency x question. Required columns: ``candidate``, ``inte
 
 Summary per candidate: per competency the number of scores, mean, min and max; a
 weighted mean over competencies; a no-hire flag when any must-have competency got a 1
-from any interviewer (no averaging across must-haves); each interviewer's recommendation.
+from any interviewer (no averaging across must-haves); an ``incomplete`` flag when a
+competency (in particular a must-have) has no score; each interviewer's recommendation.
 
 Checks (each one finding):
   score-range        score is not a whole number from 1 to 4
   no-evidence        a score with no evidence written down
+  no-score           evidence written down but no score: the row was not scored
   vague-evidence     evidence made of impressions ("seems", "culture fit", "gut feel"...)
   unscored           a row with neither score nor evidence (interview not written up)
-  rater-spread       interviewers differ by 2 or more on one competency: calibrate
+  rater-spread       interviewers' mean scores differ by 2 or more on one competency: calibrate
   question-mismatch  candidates in the same role and stage were asked different questions
   late-score         submitted_at is after panel_at: scored after the group discussion
   bad-timestamp      submitted_at or panel_at is not an ISO 8601 date or date-time
@@ -63,6 +65,7 @@ VAGUE = re.compile(
 SEVERITY = {
     "score-range": "major",
     "no-evidence": "major",
+    "no-score": "major",
     "late-score": "major",
     "vague-evidence": "minor",
     "rater-spread": "minor",
@@ -145,6 +148,7 @@ def analyse(rows: list[dict]) -> tuple[list[dict], list[dict]]:
         )
 
     scores: dict[tuple, list[tuple[str, int]]] = defaultdict(list)
+    rater_scores: dict[tuple, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
     meta: dict[tuple, dict] = {}
     questions: dict[tuple, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     recommendations: dict[str, dict[str, str]] = defaultdict(dict)
@@ -158,6 +162,8 @@ def analyse(rows: list[dict]) -> tuple[list[dict], list[dict]]:
         if not raw_score and not evidence:
             add("unscored", row, f"{who} / {comp}: no score and no evidence", *ident)
             continue
+        if not raw_score:
+            add("no-score", row, f"{who} / {comp}: evidence recorded but score is empty", *ident)
         score = None
         if raw_score:
             try:
@@ -207,13 +213,16 @@ def analyse(rows: list[dict]) -> tuple[list[dict], list[dict]]:
             info["weight"] = weight
         if score is not None:
             scores[group].append((who, score))
+            rater_scores[group][who].append(score)
         if row.get("question"):
             questions[(role, stage, comp)][cand].add(row["question"].casefold())
 
-    for (cand, stage, comp), given in scores.items():
-        values = [s for _, s in given]
-        if len(values) > 1 and max(values) - min(values) >= 2:
-            detail = ", ".join(f"{w}={s}" for w, s in given)
+    for (cand, stage, comp), by_rater in rater_scores.items():
+        # Compare each interviewer's mean for the competency, so one interviewer scoring
+        # several questions differently is not reported as disagreement between raters.
+        means = {who: round(sum(vals) / len(vals), 2) for who, vals in by_rater.items() if vals}
+        if len(means) > 1 and max(means.values()) - min(means.values()) >= 2:
+            detail = ", ".join(f"{who}={value:g}" for who, value in sorted(means.items()))
             add(
                 "rater-spread",
                 {"_where": "", "candidate": cand},
@@ -258,6 +267,13 @@ def analyse(rows: list[dict]) -> tuple[list[dict], list[dict]]:
         total_w = sum(c["weight"] for c in scored)
         weighted = round(sum(c["weight"] * c["mean"] for c in scored) / total_w, 2) if total_w else None
         failed = [c["competency"] for c in comps if c["must_have"] and c["min"] == 1]
+        unscored = [c["competency"] for c in comps if c["n"] == 0]
+        must_unscored = [c["competency"] for c in comps if c["must_have"] and c["n"] == 0]
+        incomplete_reason = ""
+        if must_unscored:
+            incomplete_reason = f"must-have not scored: {', '.join(must_unscored)}"
+        elif unscored:
+            incomplete_reason = f"competencies not scored: {', '.join(unscored)}"
         summary.append(
             {
                 "candidate": cand,
@@ -265,7 +281,9 @@ def analyse(rows: list[dict]) -> tuple[list[dict], list[dict]]:
                 "weighted_mean": weighted,
                 "no_hire": bool(failed),
                 "no_hire_reason": f"must-have scored 1: {', '.join(failed)}" if failed else "",
-                "unscored_competencies": [c["competency"] for c in comps if c["n"] == 0],
+                "incomplete": bool(unscored),
+                "incomplete_reason": incomplete_reason,
+                "unscored_competencies": unscored,
                 "recommendations": dict(sorted(recommendations.get(cand, {}).items())),
                 "competencies": comps,
             }
@@ -305,6 +323,8 @@ def issues_doc(findings: list[dict], paths: list[Path]) -> dict:
 def print_table(summary: list[dict], findings: list[dict]) -> None:
     for cand in summary:
         flag = f"  NO HIRE ({cand['no_hire_reason']})" if cand["no_hire"] else ""
+        if cand["incomplete"]:
+            flag += f"  INCOMPLETE ({cand['incomplete_reason']})"
         print(f"{cand['candidate']}  {cand['role']}  weighted mean {cand['weighted_mean']}{flag}")
         for c in cand["competencies"]:
             must = " [must]" if c["must_have"] else ""
@@ -345,7 +365,19 @@ def main(argv: list[str] | None = None) -> int:
     elif args.format == "csv":
         writer = csv.writer(sys.stdout, lineterminator="\n")
         writer.writerow(
-            ["candidate", "stage", "competency", "must_have", "weight", "n", "mean", "min", "max", "no_hire"]
+            [
+                "candidate",
+                "stage",
+                "competency",
+                "must_have",
+                "weight",
+                "n",
+                "mean",
+                "min",
+                "max",
+                "no_hire",
+                "incomplete",
+            ]
         )
         for cand in summary:
             for c in cand["competencies"]:
@@ -361,6 +393,7 @@ def main(argv: list[str] | None = None) -> int:
                         c["min"],
                         c["max"],
                         cand["no_hire"],
+                        cand["incomplete"],
                     ]
                 )
     else:

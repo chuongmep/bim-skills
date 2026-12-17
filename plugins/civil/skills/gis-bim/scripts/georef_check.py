@@ -211,9 +211,19 @@ def read_crs(crs, project_scale: float) -> dict:
     }
 
 
+def _get_pset(owner, *names: str) -> dict | None:
+    """Property set by name, accepting the ePSet_/ePset_ spelling variants."""
+    import ifcopenshell.util.element as ue
+
+    psets = ue.get_psets(owner)
+    for name in names:
+        if psets.get(name):
+            return psets[name]
+    return None
+
+
 def read(path: Path) -> dict:
     import ifcopenshell
-    import ifcopenshell.util.element as ue
     import ifcopenshell.util.unit as uu
 
     model = ifcopenshell.open(str(path))
@@ -279,8 +289,8 @@ def read(path: Path) -> dict:
                 info["crs"] = read_crs(op.TargetCRS, project_scale)
     else:
         for owner in model.by_type("IfcProject") + model.by_type("IfcSite"):
-            psets = ue.get_psets(owner)
-            mc, crs = psets.get("ePSet_MapConversion"), psets.get("ePSet_ProjectedCRS")
+            mc = _get_pset(owner, "ePSet_MapConversion", "ePset_MapConversion")
+            crs = _get_pset(owner, "ePSet_ProjectedCRS", "ePset_ProjectedCRS")
             if mc and info["map_conversion"] is None:
                 info["map_conversion"] = {
                     "kind": "ePSet_MapConversion",
@@ -434,13 +444,29 @@ def compare(
                     pair,
                 )
             )
-        sa, sb = map_unit_scale(ref), map_unit_scale(i)
-        if sa is None or sb is None:  # unknown or angular unit: compare as written
-            sa = sb = 1.0
-            unit = " (CRS units; unit not known)"
+        geographic = all((info.get("crs") or {}).get("class") == "IfcGeographicCRS" for info in (ref, i))
+        if geographic:
+            # Coordinates are degrees; convert to metres with the reference latitude so
+            # --offset-tolerance (metres) is not applied to degrees.
+            lat = (ref.get("site") or {}).get("latitude")
+            lat_m = 111_320.0
+            lon_m = lat_m * math.cos(math.radians(lat)) if lat is not None else lat_m
+            deltas = [
+                abs((a["eastings"] or 0.0) - (b["eastings"] or 0.0)) * lon_m,
+                abs((a["northings"] or 0.0) - (b["northings"] or 0.0)) * lat_m,
+                abs((a["height"] or 0.0) - (b["height"] or 0.0)),
+            ]
+            unit = " m (approx from degrees)"
         else:
-            unit = " m"
-        deltas = [abs((a[k] or 0.0) * sa - (b[k] or 0.0) * sb) for k in ("eastings", "northings", "height")]
+            sa, sb = map_unit_scale(ref), map_unit_scale(i)
+            if sa is None or sb is None:  # unknown or angular unit: compare as written
+                sa = sb = 1.0
+                unit = " (CRS units; unit not known)"
+            else:
+                unit = " m"
+            deltas = [
+                abs((a[k] or 0.0) * sa - (b[k] or 0.0) * sb) for k in ("eastings", "northings", "height")
+            ]
         if max(deltas) > offset_tol:
             findings.append(
                 finding("offset-mismatch", i["file"], f"differs by up to {max(deltas):.4f}{unit}", pair)

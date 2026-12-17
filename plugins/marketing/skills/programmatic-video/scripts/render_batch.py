@@ -387,9 +387,16 @@ def main(argv: list[str] | None = None) -> int:
 
     data_dir = args.data_dir.resolve()
     out_dir = args.out_dir.resolve()
-    data_dir.mkdir(parents=True, exist_ok=True)
-    if render or args.emit_node_script:
-        out_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        data_dir.mkdir(parents=True, exist_ok=True)
+        if render or args.emit_node_script:
+            out_dir.mkdir(parents=True, exist_ok=True)
+        args.log.parent.mkdir(parents=True, exist_ok=True)
+        if args.emit_node_script:
+            args.emit_node_script.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        print(f"error: cannot create output folder: {exc}", file=sys.stderr)
+        return 2
     seen: set[str] = set()
     log_rows: list[dict[str, str]] = []
     manifest: list[dict[str, str]] = []
@@ -460,7 +467,11 @@ def main(argv: list[str] | None = None) -> int:
             )
         else:
             failed += 1
-            full = stderr or stdout
+            if stdout.strip() and stderr.strip():
+                # Keep both streams: the cause is usually in stderr, progress and context in stdout.
+                full = f"--- stdout ---\n{stdout.rstrip()}\n--- stderr ---\n{stderr.rstrip()}\n"
+            else:
+                full = stdout or stderr
             (out_dir / f"{row_id}.log").write_text(full, encoding="utf-8")
             log_rows.append(
                 {
@@ -474,17 +485,21 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.emit_node_script:
         manifest_path = data_dir / "manifest.json"
-        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-        args.emit_node_script.write_text(
-            NODE_SCRIPT.format(
-                name=args.emit_node_script.name,
-                manifest=json.dumps(str(manifest_path)),
-                entry=json.dumps(args.entry_point),
-                composition=json.dumps(args.composition),
-                codec=json.dumps(CODECS.get(args.extension.lower(), "h264")),
-            ),
-            encoding="utf-8",
-        )
+        try:
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            args.emit_node_script.write_text(
+                NODE_SCRIPT.format(
+                    name=args.emit_node_script.name,
+                    manifest=json.dumps(str(manifest_path)),
+                    entry=json.dumps(args.entry_point),
+                    composition=json.dumps(args.composition),
+                    codec=json.dumps(CODECS.get(args.extension.lower(), "h264")),
+                ),
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            print(f"error: cannot write {args.emit_node_script}: {exc}", file=sys.stderr)
+            return 2
         print(
             f"wrote {args.emit_node_script} and {manifest_path}; run: node {args.emit_node_script}",
             file=sys.stderr,
@@ -496,10 +511,14 @@ def main(argv: list[str] | None = None) -> int:
         redone = {e["id"]: e for e in log_rows}
         kept = [{k: r.get(k, "") for k in LOG_FIELDS} for r in previous if r["id"] not in redone]
         log_rows = kept + log_rows
-    with args.log.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=LOG_FIELDS)
-        writer.writeheader()
-        writer.writerows(log_rows)
+    try:
+        with args.log.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=LOG_FIELDS)
+            writer.writeheader()
+            writer.writerows(log_rows)
+    except OSError as exc:
+        print(f"error: cannot write {args.log}: {exc}", file=sys.stderr)
+        return 2
     verb = "rendered" if render else "validated"
     if args.format == "json":
         summary = {

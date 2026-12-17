@@ -18,6 +18,17 @@ SKILLS = "plugins/infrastructure/skills"
 ADDIN = f"{SKILLS}/software-deployment/scripts/addin_inventory.py"
 
 
+def test_every_infrastructure_skill_has_output_quality_evals() -> None:
+    for skill in sorted((ROOT / SKILLS).iterdir()):
+        path = skill / "evals" / "evals.json"
+        assert path.is_file(), f"{skill.name} has no evals/evals.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert data["skill_name"] == skill.name and data["evals"]
+        for case in data["evals"]:
+            assert set(case) == {"id", "prompt", "expected_output", "files", "assertions"}
+            assert case["prompt"].strip() and case["expected_output"].strip() and case["assertions"]
+
+
 # ---------------------------------------------------------------- addin_inventory
 
 
@@ -138,6 +149,49 @@ def test_addin_inventory_copies_are_identical():
     assert filecmp.cmp(ROOT / ADDIN, other, shallow=False)
 
 
+def bundle_manifest(root: Path, name: str, years: tuple[str, str] | None) -> Path:
+    contents = root / "ProgramData" / "Autodesk" / "ApplicationPlugins" / f"{name}.bundle" / "Contents"
+    contents.mkdir(parents=True)
+    if years is None:
+        (contents / "PackageContents.xml").write_text("<ApplicationPackage/>", encoding="utf-8")
+    else:
+        (contents / "PackageContents.xml").write_text(
+            "<ApplicationPackage><Components><RuntimeRequirements "
+            f'SeriesMin="R{years[0]}" SeriesMax="R{years[1]}" />'
+            "</Components></ApplicationPackage>",
+            encoding="utf-8",
+        )
+    dll(contents / f"{name}.dll", ".NETCoreApp,Version=v8.0")
+    manifest(contents / f"{name}.addin", name, "55555555-5555-5555-5555-555555555555", f"{name}.dll")
+    return contents
+
+
+def test_addin_inventory_bundle_reads_package_contents_years(inventory, tmp_path, capsys):
+    bundle_manifest(tmp_path, "Firm Tools", ("2025", "2027"))
+    expect = tmp_path / "standard.json"
+    expect.write_text(json.dumps({"2027": ["Firm Tools"]}), encoding="utf-8")
+    code = inventory.main(["--root", str(tmp_path), "--expect", str(expect), "--format", "json"])
+    assert code == 1
+    rows = json.loads(capsys.readouterr().out)
+    firm = next(r for r in rows if r["name"] == "Firm Tools")
+    assert firm["year"] == "bundle" and firm["years"] == ["2025", "2026", "2027"]
+    assert any(f.startswith("programdata-2027") for f in firm["flags"])
+    assert not any(f.startswith("missing-standard") for f in firm["flags"])
+
+
+def test_addin_inventory_bundle_without_year_is_unknown_not_missing(inventory, tmp_path, capsys):
+    bundle_manifest(tmp_path, "Firm Tools", None)
+    expect = tmp_path / "standard.json"
+    expect.write_text(json.dumps({"2027": ["Firm Tools"]}), encoding="utf-8")
+    code = inventory.main(["--root", str(tmp_path), "--expect", str(expect), "--format", "json"])
+    assert code == 1
+    rows = json.loads(capsys.readouterr().out)
+    firm = next(r for r in rows if r["name"] == "Firm Tools")
+    assert firm["year"] == "bundle" and firm["years"] == []
+    assert any(f.startswith("bundle-year-unknown") for f in firm["flags"])
+    assert not any(f.startswith("missing-standard") for f in firm["flags"])
+
+
 # ---------------------------------------------------------------- sla_report
 
 SLA = f"{SKILLS}/help-desk/scripts/sla_report.py"
@@ -198,6 +252,75 @@ def test_sla_report_override_table_and_errors(sla, tmp_path, capsys):
     capsys.readouterr()
 
 
+def test_sla_unanswered_tickets_count_as_first_response_breach(sla, tmp_path, capsys):
+    path = tickets_csv(
+        tmp_path,
+        [
+            "1,P1,Design software,2026-12-01 09:00,2026-12-01 09:05,,,,Answered fast",
+            "2,P1,Design software,2026-12-01 09:00,,,,,Never answered",
+            "3,P1,Design software,2026-12-01 09:00,,,,,Never answered",
+            "4,P1,Design software,2026-12-01 09:00,,,,,Never answered",
+        ],
+    )
+    assert sla.main([str(path), "--format", "json", "--as-of", "2026-12-03"]) == 0
+    p1 = json.loads(capsys.readouterr().out)["per_priority"]["P1"]
+    assert p1["eligible"] == 4 and p1["unanswered"] == 3
+    assert p1["first_response_within_pct"] == 25.0  # only the answered ticket is within 15 minutes
+    assert p1["open_past_target"] == 4
+    assert p1["resolution_within_pct"] == 0.0
+
+
+def test_sla_open_tickets_past_target_count_against_resolution(sla, tmp_path, capsys):
+    path = tickets_csv(
+        tmp_path,
+        [
+            "1,P1,Network,2026-12-01 09:00,2026-12-01 09:05,2026-12-01 12:00,,,On time",
+            "2,P1,Network,2026-12-01 09:00,2026-12-01 09:05,,,,Still open",
+            "3,P1,Network,2026-12-03 20:00,2026-12-03 20:05,,,,Not due yet",
+        ],
+    )
+    assert sla.main([str(path), "--format", "json", "--as-of", "2026-12-03"]) == 0
+    p1 = json.loads(capsys.readouterr().out)["per_priority"]["P1"]
+    assert p1["eligible"] == 3 and p1["resolved"] == 1
+    assert p1["first_response_within_pct"] == 100.0
+    assert p1["open_past_target"] == 1  # only ticket 2 is past the 8 h resolution target
+    assert p1["resolution_within_pct"] == 50.0
+
+
+def test_sla_date_only_as_of_includes_that_day(sla, tmp_path, capsys):
+    path = tickets_csv(
+        tmp_path,
+        ["1,P1,Network,2026-12-17 09:00,2026-12-17 09:10,,,5,Same-day ticket"],
+    )
+    assert sla.main([str(path), "--format", "json", "--as-of", "2026-12-17"]) == 0
+    p1 = json.loads(capsys.readouterr().out)["per_priority"]["P1"]
+    assert p1["eligible"] == 1 and p1["unanswered"] == 0
+    assert p1["first_response_within_pct"] == 100.0
+
+
+def test_sla_report_reads_semicolon_csv(sla, tmp_path, capsys):
+    path = tmp_path / "tickets.csv"
+    path.write_text(
+        "ID;Priority;Category;Created;First_Response;Resolved;Reopened;CSAT;Summary\n"
+        "1;P1;Network;2026-12-01 09:00;2026-12-01 09:10;;;5;VPN\n",
+        encoding="utf-8",
+    )
+    assert sla.main([str(path), "--format", "json", "--as-of", "2026-12-02"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["tickets"] == 1
+    assert report["per_priority"]["P1"]["first_response_within_pct"] == 100.0
+
+
+def test_sla_report_unwritable_output_is_an_error(sla, tmp_path, capsys):
+    path = tickets_csv(
+        tmp_path,
+        ["1,P1,Network,2026-12-01 09:00,2026-12-01 09:10,,,5,VPN"],
+    )
+    out = tmp_path / "missing-folder" / "report.json"
+    assert sla.main([str(path), "--output", str(out)]) == 2
+    assert "error: cannot write" in capsys.readouterr().err
+
+
 # ---------------------------------------------------------------- ai_register_check
 
 AIREG = f"{SKILLS}/ai-security/scripts/ai_register_check.py"
@@ -250,6 +373,69 @@ def test_ai_register_errors(aireg, tmp_path, capsys):
     assert "error:" in capsys.readouterr().err
 
 
+def test_ai_register_kill_switch_no_or_unknown_counts_as_missing(aireg, tmp_path, capsys):
+    path = tmp_path / "reg.csv"
+    path.write_text(
+        "tool,owner,data_classes_allowed,trains_on_customer_data,dpa_signed,approval_status,"
+        "review_date,agent_permissions,kill_switch,notes\n"
+        "Agent No,IT,Internal,No,Yes,Approved,2027-06-01,write,No,\n"
+        "Agent Unknown,IT,Internal,No,Yes,Approved,2027-06-01,write,unknown,\n"
+        "Agent NA,IT,Internal,No,Yes,Approved,2027-06-01,send,n/a,\n"
+        "Agent Colon,IT,Internal,No,Yes,Approved,2027-06-01,write,Kill switch: No,\n"
+        "Agent OK,IT,Internal,No,Yes,Approved,2027-06-01,write,Disable the enterprise app in Entra ID,\n",
+        encoding="utf-8",
+    )
+    assert aireg.main([str(path), "--as-of", "2026-12-17", "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    flagged = {i["data"]["tool"] for i in issues if i["labels"][-1] == "no-kill-switch"}
+    assert flagged == {"Agent No", "Agent Unknown", "Agent NA", "Agent Colon"}
+
+
+def test_ai_register_dpa_na_only_accepted_on_premises(aireg, tmp_path, capsys):
+    path = tmp_path / "reg.csv"
+    path.write_text(
+        "tool,owner,data_classes_allowed,trains_on_customer_data,dpa_signed,data_storage_and_region,"
+        "approval_status,review_date,agent_permissions,kill_switch,notes\n"
+        "Cloud NA,IT,Confidential,No,N/A,EU tenant,Approved,2027-06-01,read,,\n"
+        "Cloud NotApplicable,IT,Confidential,No,not applicable,Vendor cloud,Approved,2027-06-01,read,,\n"
+        "OnPrem NA,IT,Confidential,No,n/a,On-premises,Approved,2027-06-01,read,,\n",
+        encoding="utf-8",
+    )
+    assert aireg.main([str(path), "--as-of", "2026-12-17", "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    flagged = {i["data"]["tool"] for i in issues if i["labels"][-1] == "no-dpa"}
+    assert flagged == {"Cloud NA", "Cloud NotApplicable"}
+
+
+def test_ai_register_restricted_needs_affirmative_approval(aireg, tmp_path, capsys):
+    path = tmp_path / "reg.csv"
+    path.write_text(
+        "tool,owner,data_classes_allowed,trains_on_customer_data,dpa_signed,approval_status,"
+        "review_date,agent_permissions,kill_switch,notes\n"
+        "Negated,IT,Restricted,No,Yes,Approved,2027-06-01,read,,Not approved by the director\n"
+        "Pending,IT,Restricted,No,Yes,Approved,2027-06-01,read,,Approval pending\n"
+        "Required,IT,Restricted,No,Yes,Approved,2027-06-01,read,,Requires approval from the DPO\n"
+        "Approved,IT,Restricted,No,Yes,Approved,2027-06-01,read,,Approved in writing by director 2026-11\n",
+        encoding="utf-8",
+    )
+    assert aireg.main([str(path), "--as-of", "2026-12-17", "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    flagged = {i["data"]["tool"] for i in issues if i["labels"][-1] == "restricted-unapproved"}
+    assert flagged == {"Negated", "Pending", "Required"}
+
+
+def test_ai_register_unwritable_output_is_an_error(aireg, tmp_path, capsys):
+    path = tmp_path / "reg.csv"
+    path.write_text(
+        "tool,owner,data_classes_allowed,trains_on_customer_data,dpa_signed,approval_status,review_date\n"
+        "Chat,IT,Internal,No,Yes,Approved,2027-06-01\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "missing-folder" / "out.json"
+    assert aireg.main([str(path), "--output", str(out)]) == 2
+    assert "error: cannot write" in capsys.readouterr().err
+
+
 # ---------------------------------------------------------------- risk_register_check
 
 RISK = f"{SKILLS}/it-governance/scripts/risk_register_check.py"
@@ -293,6 +479,31 @@ def test_risk_register_flags(risk, tmp_path, capsys):
     bad.write_text("id,risk\n", encoding="utf-8")
     assert risk.main([str(bad)]) == 2
     capsys.readouterr()
+
+
+def test_risk_register_bad_due_date_is_reported(risk, tmp_path, capsys):
+    path = tmp_path / "risks.csv"
+    path.write_text(
+        "id,risk,likelihood_1_5,impact_1_5,rating,owner,actions,due_date,status,last_reviewed\n"
+        "R-1,Old server,5,5,25,IT lead,Replace,31/12/2026,Open,2026-12-01\n",
+        encoding="utf-8",
+    )
+    assert risk.main([str(path), "--as-of", "2026-12-17", "--format", "json"]) == 1
+    got = {(f["id"], f["check"]) for f in json.loads(capsys.readouterr().out)}
+    assert ("R-1", "bad-date") in got
+    assert ("R-1", "overdue") not in got
+
+
+def test_risk_register_unwritable_output_is_an_error(risk, tmp_path, capsys):
+    path = tmp_path / "risks.csv"
+    path.write_text(
+        "id,risk,likelihood_1_5,impact_1_5,rating,owner,actions,due_date,status,last_reviewed\n"
+        "R-1,Old server,2,2,4,IT,Monitor,2027-01-01,Open,2026-12-01\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "missing-folder" / "risks.json"
+    assert risk.main([str(path), "--as-of", "2026-12-17", "--output", str(out)]) == 2
+    assert "error: cannot write" in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------- licence_usage_report
@@ -342,6 +553,63 @@ def test_licence_report_over_assigned_and_notice(licence, tmp_path, capsys):
     capsys.readouterr()
 
 
+def test_licence_usage_ambiguous_date_warns_and_mdy_flag_fixes_it(licence, tmp_path, capsys):
+    reg = tmp_path / "reg.csv"
+    reg.write_text("vendor,product,quantity,term_end\nV,Revit,5,2027-12-31\n", encoding="utf-8")
+    usage = tmp_path / "usage.csv"
+    usage.write_text("Email,Product,Last access\nann@example.com,Revit,12/01/2026\n", encoding="utf-8")
+    args = [str(reg), "--usage", str(usage), "--as-of", "2026-12-17", "--idle-days", "45"]
+    # Ambiguous: read as 12 January, so the user looks idle; the warning says how to change it.
+    assert licence.main(args) == 1
+    captured = capsys.readouterr()
+    assert "idle" in captured.out and "ambig" in captured.err
+    assert licence.main([*args, "--date-format", "mdy"]) == 0
+    assert "idle" not in capsys.readouterr().out
+
+
+def test_licence_usage_auto_detects_us_dates_from_unambiguous_rows(licence, tmp_path, capsys):
+    reg = tmp_path / "reg.csv"
+    reg.write_text("vendor,product,quantity,term_end\nV,Revit,5,2027-12-31\n", encoding="utf-8")
+    usage = tmp_path / "usage.csv"
+    usage.write_text(
+        "Email,Product,Last access\nann@example.com,Revit,12/01/2026\nbob@example.com,Revit,12/31/2026\n",
+        encoding="utf-8",
+    )
+    args = [str(reg), "--usage", str(usage), "--as-of", "2026-12-17", "--idle-days", "45"]
+    assert licence.main(args) == 0
+    captured = capsys.readouterr()
+    assert "idle" not in captured.out and "ambig" not in captured.err
+
+
+def test_licence_usage_mixed_date_orders_is_an_input_error(licence, tmp_path, capsys):
+    reg = tmp_path / "reg.csv"
+    reg.write_text("vendor,product,quantity,term_end\nV,Revit,5,2027-12-31\n", encoding="utf-8")
+    usage = tmp_path / "usage.csv"
+    usage.write_text(
+        "Email,Product,Last access\nann@example.com,Revit,31/12/2026\nbob@example.com,Revit,12/31/2026\n",
+        encoding="utf-8",
+    )
+    assert licence.main([str(reg), "--usage", str(usage), "--as-of", "2026-12-17"]) == 2
+    assert "mixed DD/MM and MM/DD" in capsys.readouterr().err
+
+
+def test_licence_empty_usage_export_is_a_warning_not_an_error(licence, tmp_path, capsys):
+    reg = tmp_path / "reg.csv"
+    reg.write_text("vendor,product,quantity,term_end\nV,Revit,5,2027-12-31\n", encoding="utf-8")
+    usage = tmp_path / "usage.csv"
+    usage.write_text("Email,Product,Last access\n", encoding="utf-8")
+    assert licence.main([str(reg), "--usage", str(usage), "--as-of", "2026-12-17"]) == 0
+    assert "has no rows" in capsys.readouterr().err
+
+
+def test_licence_unwritable_output_is_an_error(licence, tmp_path, capsys):
+    reg = tmp_path / "reg.csv"
+    reg.write_text("vendor,product,quantity,term_end\nV,Revit,5,2027-12-31\n", encoding="utf-8")
+    out = tmp_path / "missing-folder" / "licences.json"
+    assert licence.main([str(reg), "--output", str(out)]) == 2
+    assert "error: cannot write" in capsys.readouterr().err
+
+
 # ---------------------------------------------------------------- cde_access_review
 
 CDE = f"{SKILLS}/cde-administration/scripts/cde_access_review.py"
@@ -381,3 +649,19 @@ def test_cde_access_review(cde, tmp_path, capsys):
     }
     assert cde.main([str(members), str(tmp_path / "none.csv")]) == 2
     capsys.readouterr()
+
+
+def test_cde_unwritable_output_is_an_error(cde, tmp_path, capsys):
+    members = tmp_path / "members.csv"
+    members.write_text(
+        "Name,Email,Company,Permission,Granted_via\nAnn,ann@firm.example,Firm,View,role\n",
+        encoding="utf-8",
+    )
+    directory = tmp_path / "directory.csv"
+    directory.write_text(
+        "email,company,role,end_date\nann@firm.example,Firm,Information manager,\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "missing-folder" / "access.json"
+    assert cde.main([str(members), str(directory), "--output", str(out)]) == 2
+    assert "error: cannot write" in capsys.readouterr().err

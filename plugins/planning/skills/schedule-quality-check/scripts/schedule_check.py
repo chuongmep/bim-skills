@@ -233,6 +233,8 @@ def read_msp(path: Path, default_hpd: float | None = None) -> dict:
     for t in root.iter(q("Task")):
         if text(t, "Summary") == "1" or text(t, "IsNull") == "1" or text(t, "UID") == "0":
             continue
+        if text(t, "Active") == "0":
+            continue  # inactive tasks do not schedule; they stay in the XML
         uid = text(t, "UID")
         slack = num(text(t, "TotalSlack"))  # tenths of a minute
         baseline_end = baseline_dur = None
@@ -530,6 +532,31 @@ def to_issues(s: dict, results: list[dict], path: Path) -> dict:
                     },
                 }
             )
+    # A failed metric with no activity item (BEI is a ratio) still needs a finding in the
+    # issues output, otherwise a QA report fed by --format issues loses it.
+    for r in results:
+        if r["pass"] or r["items"]:
+            continue
+        key = hashlib.sha1(f"{r['metric']}|{s['project']}|".encode()).hexdigest()[:12]
+        issues.append(
+            {
+                "id": f"SQ-{len(issues) + 1:04d}",
+                "title": f"{r['metric']}: {r['value']} {r['unit']} (threshold {r['threshold']})".strip(),
+                "description": f"metric {r['value']} {r['unit']}, threshold {r['threshold']}",
+                "category": "model-health",
+                "severity": "major" if r["metric"] in MAJOR else "minor",
+                "status": "open",
+                "elements": [],
+                "labels": ["schedule", r["metric"]],
+                "assigned_to": None,
+                "data": {
+                    "key": key,
+                    "metric": r["metric"],
+                    "activity": "",
+                    "metric_pass": False,
+                },
+            }
+        )
     return {
         "schema": "bim-skills/issues@1",
         "source": "planning/schedule-quality-check",

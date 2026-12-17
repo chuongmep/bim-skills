@@ -803,7 +803,11 @@ def test_ppm_schedule(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
     assert len([v for v in visits if v["task"] == "Coil clean"]) == 2  # P2Y: half the assets this year
     assert r["per_trade"]["HVAC"]["hours"] == pytest.approx(16 * 2 + 2 * 4)
     assert len(out.read_text(encoding="utf-8").splitlines()) == len(visits) + 1
-    assert ppm.period_weeks("P1M") == 4 and ppm.period_weeks("P1Y") == 52 and ppm.period_weeks("P1D") is None
+    assert (
+        ppm.period_weeks("P1M") == pytest.approx(52 / 12)
+        and ppm.period_weeks("P1Y") == 52
+        and ppm.period_weeks("P1D") is None
+    )
     assert ppm.main([str(reg), str(tmp_path / "none.csv")]) == 2
 
 
@@ -881,3 +885,169 @@ def test_location_rule_is_the_same_in_three_scripts(sample_ifc_copy: Path) -> No
         cobie_space = cobie._spaces_of(e)
         assert (located.Name if located is not None else "") == (room or storey)
         assert cobie_space.split(",")[0] == room
+
+
+# --- P0/P1 review fixes: COBie building scope/hand-fill, area-unit fallback, space type,
+# --- utilisation denominator/timezone, P1M frequencies ---------------------------------
+
+
+def test_cobie_extract_limits_rows_to_first_building(sample_ifc_copy: Path, tmp_path: Path) -> None:
+    path = fm_model(sample_ifc_copy)
+    m = ifcopenshell.open(str(path))
+    site = m.by_type("IfcSite")[0]
+    b2 = ifcopenshell.api.root.create_entity(m, ifc_class="IfcBuilding", name="Building B")
+    ifcopenshell.api.aggregate.assign_object(m, products=[b2], relating_object=site)
+    level2 = ifcopenshell.api.root.create_entity(m, ifc_class="IfcBuildingStorey", name="B-L1")
+    ifcopenshell.api.aggregate.assign_object(m, products=[level2], relating_object=b2)
+    space2 = ifcopenshell.api.root.create_entity(m, ifc_class="IfcSpace", name="B-S1")
+    ifcopenshell.api.aggregate.assign_object(m, products=[space2], relating_object=level2)
+    fan2 = ifcopenshell.api.root.create_entity(m, ifc_class="IfcFan", name="B-FAN-01")
+    ifcopenshell.api.spatial.assign_container(m, products=[fan2], relating_structure=space2)
+    zone2 = ifcopenshell.api.system.add_system(m, ifc_class="IfcZone")
+    zone2.Name = "B-ZONE"
+    ifcopenshell.api.group.assign_group(m, products=[space2], group=zone2)
+    system2 = ifcopenshell.api.system.add_system(m, ifc_class="IfcDistributionSystem")
+    system2.Name = "B-SYS"
+    ifcopenshell.api.system.assign_system(m, products=[fan2], system=system2)
+    m.write(str(path))
+    m = ifcopenshell.open(str(path))
+    problems: list[dict] = []
+    sheets = cobie.extract(m, "fm@example.com", ["IfcFan"], problems)
+    names = lambda sheet: {r.get("Name") for r in sheets[sheet]}  # noqa: E731
+    assert "FAN-01" in names("Component") and "B-FAN-01" not in names("Component")
+    assert "L1-01" in names("Space") and "B-S1" not in names("Space")
+    assert "B-L1" not in names("Floor")
+    assert "B-ZONE" not in names("Zone") and "B-SYS" not in names("System")
+    assert any("second IfcBuilding" in p["Problem"] for p in problems)
+
+
+def test_cobie_main_exits_zero_when_only_hand_fill_gaps(
+    sample_ifc_copy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    sheets: dict[str, list[dict]] = {name: [] for name in cobie.SHEETS}
+    sheets["Contact"] = [{"Email": "fm@example.com", "Category": "", "Company": "", "Phone": ""}]
+    monkeypatch.setattr(cobie, "extract", lambda *args, **kwargs: sheets)
+    out = tmp_path / "cobie-clean"
+    out.mkdir()
+    assert cobie.main([str(sample_ifc_copy), "-o", str(out), "--format", "csv"]) == 0
+    assert "0 model/data gap(s), 3 hand-fill" in capsys.readouterr().err
+    assert {g["Problem"] for g in read_sheet(out, "Gaps")} == {cobie.HAND_FILL_PROBLEM}
+
+
+def test_cobie_hand_fill_gaps_do_not_count_as_data_gaps() -> None:
+    sheets: dict[str, list[dict]] = {name: [] for name in cobie.SHEETS}
+    sheets["Contact"] = [{"Email": "fm@example.com"}]
+    issues = cobie.gaps(sheets)
+    assert {g["Field"] for g in issues} == {"Category", "Company", "Phone"}
+    assert all(g["Problem"].startswith("hand-fill") for g in issues)
+    assert cobie.data_gap_count(issues) == 0
+    sheets["Floor"] = [{"Name": "L1"}]
+    sheets["Space"] = [{"Name": "S1", "Category": "", "FloorName": "L1", "GrossArea": 10.0, "NetArea": 10.0}]
+    issues = cobie.gaps(sheets)
+    assert cobie.data_gap_count(issues) == 1
+    assert any(g["Field"] == "Category" and g["Problem"] == "missing" for g in issues)
+
+
+def no_area_unit_model(sample_ifc_mm: Path, tmp_path: Path) -> Path:
+    """Millimetre lengths, no AREAUNIT, one space area given in the IFC SI default (m2)."""
+    path = tmp_path / "no-area-unit.ifc"
+    path.write_bytes(sample_ifc_mm.read_bytes())
+    m = ifcopenshell.open(str(path))
+    project = m.by_type("IfcProject")[0]
+    project.UnitsInContext.Units = [
+        u for u in project.UnitsInContext.Units if getattr(u, "UnitType", None) != "AREAUNIT"
+    ]
+    level = next(s for s in m.by_type("IfcBuildingStorey") if s.Name == "Level 1")
+    space = ifcopenshell.api.root.create_entity(m, ifc_class="IfcSpace", name="S-50")
+    ifcopenshell.api.aggregate.assign_object(m, products=[space], relating_object=level)
+    qto = ifcopenshell.api.pset.add_qto(m, product=space, name="Qto_SpaceBaseQuantities")
+    ifcopenshell.api.pset.edit_qto(m, qto=qto, properties={"NetFloorArea": 50.0})
+    m.write(str(path))
+    return path
+
+
+def test_area_without_areaunit_uses_si_default(tmp_path: Path, sample_ifc_mm: Path) -> None:
+    path = no_area_unit_model(sample_ifc_mm, tmp_path)
+    assert spaces.area_scale(ifcopenshell.open(str(path))) == 1.0
+    inv = spaces.inventory(path, None, None, "net")
+    row = next(s for s in inv["spaces"] if s["Number"] == "S-50")
+    assert row["Area_m2"] == pytest.approx(50.0)
+    m = ifcopenshell.open(str(path))
+    assert cobie.area_scale(m) == 1.0
+    sheets = cobie.extract(m, "fm@example.com", ["IfcFan"])
+    space = next(r for r in sheets["Space"] if r["Name"] == "S-50")
+    assert float(space["NetArea"]) == pytest.approx(50.0)
+
+
+def test_space_inventory_classification_from_space_type(sample_ifc_copy: Path) -> None:
+    path = fm_model(sample_ifc_copy)
+    m = ifcopenshell.open(str(path))
+    space = next(s for s in m.by_type("IfcSpace") if s.Name == "L1-01")
+    space_type = ifcopenshell.api.root.create_entity(m, ifc_class="IfcSpaceType", name="Office")
+    cls = ifcopenshell.api.classification.add_classification(m, classification="Uniclass")
+    ifcopenshell.api.classification.add_reference(
+        m, products=[space_type], classification=cls, identification="SL_20_15", name="Offices"
+    )
+    ifcopenshell.api.type.assign_type(m, related_objects=[space], relating_type=space_type)
+    m.write(str(path))
+    inv = spaces.inventory(path, None, None, "net")
+    row = next(s for s in inv["spaces"] if s["Number"] == "L1-01")
+    assert row["Classification"] == "SL_20_15"
+    assert not [f for f in inv["findings"] if f["rule"] == "no-classification" and "L1-01" in f["space"]]
+
+
+def test_utilisation_per_space_dates_and_mixed_timezone(tmp_path: Path, capsys) -> None:
+    spaces_csv = tmp_path / "spaces.csv"
+    spaces_csv.write_text("space_id,capacity,type\nM1,10,Meeting\nM2,10,Meeting\n", encoding="utf-8")
+    obs = tmp_path / "obs.csv"
+    obs.write_text(
+        "space_id,start,end,count\n"
+        "M1,2026-03-02T09:00:00Z,2026-03-02T10:00:00Z,1\n"  # M1 observed on one date only
+        "M2,2026-03-02T09:00:00Z,2026-03-02T10:00:00Z,1\n"
+        "M2,2026-03-03T09:00:00Z,2026-03-03T10:00:00Z,1\n"
+        "M1,2026-03-03T09:00:00,2026-03-03T10:00:00Z,1\n",  # naive start vs aware end
+        encoding="utf-8",
+    )
+    assert util.main([str(obs), str(spaces_csv), "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    # M1's 1 h is 1/10 h of its own observed date, not 1/20 h diluted by M2's second date.
+    assert r["spaces"]["M1"]["available_hours"] == 10
+    assert r["spaces"]["M1"]["frequency"] == pytest.approx(0.1)
+    assert r["spaces"]["M2"]["available_hours"] == 20
+    assert r["spaces"]["M2"]["frequency"] == pytest.approx(0.1)
+    assert r["available_hours"] == 20
+    assert any(f["rule"] == "bad-row" and f["space"] == "M1" for f in r["findings"])
+
+
+def test_brick_skill_and_eval_report_ashrae_223_2026_published() -> None:
+    root = Path(__file__).resolve().parents[1] / "plugins" / "operations" / "skills" / "brick-haystack"
+    skill = (root / "SKILL.md").read_text(encoding="utf-8")
+    evals = (root / "evals" / "evals.json").read_text(encoding="utf-8")
+    assert "ANSI/ASHRAE Standard 223-2026" in skill
+    assert "not published as of December 2026" not in skill
+    assert "223-2026 is published" in evals
+    assert "not yet published" not in evals
+
+
+def test_ppm_monthly_is_twelve_visits_and_periods(tmp_path: Path, capsys) -> None:
+    reg = tmp_path / "reg.csv"
+    reg.write_text("asset,asset_type\nAHU-1,AHU\n", encoding="utf-8")
+    tasks = tmp_path / "tasks.csv"
+    tasks.write_text(
+        "asset_type,task,frequency,duration_h,trade,statutory,reference\n"
+        "AHU,Monthly filter,P1M,2,HVAC,no,\n"
+        "AHU,Four-monthly,P4M,1,HVAC,no,\n",
+        encoding="utf-8",
+    )
+    assert ppm.main([str(reg), str(tasks), "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    monthly = [v for v in r["visits"] if v["task"] == "Monthly filter"]
+    four = [v for v in r["visits"] if v["task"] == "Four-monthly"]
+    assert len(monthly) == 12
+    assert len({v["week"] for v in monthly}) == 12
+    assert len(four) == 3  # 52 / (4*52/12) = 3; not 4 from a floating 3 x 17.33 = 51.99
+    assert r["per_trade"]["HVAC"]["hours"] == pytest.approx(24.0 + 3.0)
+    assert ppm.period_weeks("P1M") == pytest.approx(52 / 12)
+    assert ppm.period_weeks("P4M") == pytest.approx(4 * 52 / 12)
+    assert ppm.period_weeks("P1Y") == 52.0
+    assert ppm.period_weeks("P1D") is None and ppm.period_weeks("P6D") is None

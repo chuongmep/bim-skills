@@ -189,12 +189,18 @@ def main(argv: list[str] | None = None) -> int:
         "method": "average end area; haul = area under the mass curve; overhaul = average-haul estimate",
     }
     if args.output:
-        with args.output.open("w", newline="", encoding="utf-8") as fh:
-            w = csv.writer(fh, lineterminator="\n")
-            w.writerow(["station", "cut_usable", "fill_bank", "ordinate"])
-            w.writerows(
-                (r["station"], round(r["cut"], 3), round(r["fill"], 3), round(r["ordinate"], 3)) for r in rows
-            )
+        try:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            with args.output.open("w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh, lineterminator="\n")
+                w.writerow(["station", "cut_usable", "fill_bank", "ordinate"])
+                w.writerows(
+                    (r["station"], round(r["cut"], 3), round(r["fill"], 3), round(r["ordinate"], 3))
+                    for r in rows
+                )
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:

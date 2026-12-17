@@ -11,7 +11,9 @@ add them in the FM platform or by hand if the client's responsibility matrix nee
 
 Lengths and areas come from quantity sets (Qto_* first, then any other set such as the
 IFC2X3 ``BaseQuantities``), converted to metres and square metres with the quantity's own
-unit or the project unit. A space without GrossArea or NetArea is listed in Gaps.
+unit or the project unit. When the project declares no AREAUNIT, the IFC SI default
+(square metre) is assumed; a millimetre length unit does not make areas mm2. A space
+without GrossArea or NetArea is listed in Gaps.
 AssetType comes from ``COBie_Asset.AssetType``; furniture types without it are Movable,
 other types are left blank and listed in Gaps (never a placeholder).
 
@@ -30,10 +32,12 @@ ports are never components, even when a parent class such as IfcDistributionElem
 passed with ``--component-classes``.
 
 One workbook is one Facility: with several IfcBuilding the first is written and the others
-are listed in Gaps (split the model, one COBie file per building). Gaps also checks the
-references between sheets (Space.FloorName on the Floor sheet, Component.Space on the
-Space sheet) and the Attribute key Name + SheetName + RowName (two property sets with the
-same property name on one row).
+are listed in Gaps; rows are limited to the first building's spatial decomposition
+(split the model, one COBie file per building). Gaps also checks the references between
+sheets (Space.FloorName on the Floor sheet, Component.Space on the Space sheet) and the
+Attribute key Name + SheetName + RowName (two property sets with the same property name
+on one row). Contact Category, Company and Phone are never in IFC: Gaps marks them
+``hand-fill`` and they do not make the exit code fail.
 
 This is a workbook to *review and complete* before handover, not a certified COBie export:
 confirm the result with the appointing party's COBie checker.
@@ -44,7 +48,8 @@ Examples::
     uv run scripts/cobie_extract.py model.ifc -o cobie_csv/ --format csv
     uv run scripts/cobie_extract.py model.ifc -o cobie.xlsx --component-classes IfcDoor IfcFlowTerminal
 
-Exit codes: 0 written with no gaps, 1 written with gaps, 2 usage or read error.
+Exit codes: 0 written with no model/data gaps (hand-fill Contact fields do not count),
+1 written with model/data gaps, 2 usage or read error.
 """
 
 from __future__ import annotations
@@ -212,6 +217,10 @@ NOT_PRODUCED = [
     "Issue",
 ]
 GAP_COLUMNS = ["Sheet", "Name", "Field", "Problem", "ExtIdentifier"]
+# Contact fields IFC never carries: they belong to the handover author to fill by hand.
+# They stay in the Gaps sheet but do not make a clean model fail the exit-code gate.
+HAND_FILL = {("Contact", "Category"), ("Contact", "Company"), ("Contact", "Phone")}
+HAND_FILL_PROBLEM = "hand-fill (not in IFC; fill in the FM platform)"
 # Fields that a COBie checker treats as required: empty values are reported.
 REQUIRED = {
     "Contact": ["Category", "Company", "Phone"],
@@ -269,15 +278,20 @@ def unit_to_si(unit) -> float:
     return scale
 
 
-def area_scale(model, length_scale: float) -> float:
-    """Factor from model area units to m2. An SI prefix applies to the metre, so MILLI = mm2."""
+def area_scale(model) -> float:
+    """Factor from model area units to m2.
+
+    An SI prefix applies to the metre, so MILLI = mm2. When the project declares no
+    AREAUNIT, IFC's SI default is the square metre: use 1.0, never the squared length
+    scale (a millimetre length unit does not make an area quantity mm2).
+    """
     project = (model.by_type("IfcProject") or [None])[0]
     context = getattr(project, "UnitsInContext", None)
     unit = next(
         (u for u in (context.Units if context else []) if getattr(u, "UnitType", None) == "AREAUNIT"), None
     )
     if unit is None:
-        return length_scale**2
+        return 1.0
     return unit_to_si(unit)
 
 
@@ -322,7 +336,7 @@ def duration_years(value) -> float | None:
     return round(n["Y"] + n["M"] / 12 + days / 365.25, 2)
 
 
-def _spaces_of(element) -> str:
+def _spaces_of(element, allowed_spaces: set[int] | None = None) -> str:
     """Space names that contain or reference the element (comma separated, as COBie allows)."""
     import ifcopenshell.util.element as ue
 
@@ -331,6 +345,8 @@ def _spaces_of(element) -> str:
     if container is not None and container.is_a("IfcSpace"):
         spaces.append(container)
     spaces += [s for s in ue.get_referenced_structures(element) if s.is_a("IfcSpace")]
+    if allowed_spaces is not None:
+        spaces = [s for s in spaces if s.id() in allowed_spaces]
     names = dict.fromkeys(s.Name or s.GlobalId for s in spaces)
     return ",".join(names)
 
@@ -354,7 +370,7 @@ def extract(
     created_on = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     base = {"CreatedBy": created_by, "CreatedOn": created_on}
     scale = uu.calculate_unit_scale(model)
-    a_scale = area_scale(model, scale)
+    a_scale = area_scale(model)
     authoring = getattr(model.header.file_name, "originating_system", "") or ""
     sheets: dict[str, list[dict]] = {name: [] for name in SHEETS}
     if problems is None:
@@ -366,13 +382,22 @@ def extract(
     project = (model.by_type("IfcProject") or [None])[0]
     buildings = model.by_type("IfcBuilding")
     building = (buildings or [None])[0]
+    # One workbook is one Facility: with several buildings, restrict the rows to the chosen
+    # building's spatial decomposition. A single-building model keeps the permissive path
+    # (components referenced outside the decomposition are still written).
+    building_scope = None
+    if building is not None and len(buildings) > 1:
+        building_scope = {building.id()} | {e.id() for e in ue.get_decomposition(building)}
     for other in buildings[1:]:
         problems.append(
             {
                 "Sheet": "Facility",
                 "Name": other.Name or other.GlobalId,
                 "Field": "Name",
-                "Problem": f"second IfcBuilding not written (only {building.Name!r}): one file per building",
+                "Problem": (
+                    f"second IfcBuilding not written (only {building.Name!r}); its elements are "
+                    "excluded: one file per building"
+                ),
                 "ExtIdentifier": other.GlobalId,
             }
         )
@@ -404,7 +429,10 @@ def extract(
             }
         )
 
-    for storey in sorted(model.by_type("IfcBuildingStorey"), key=lambda s: s.Elevation or 0.0):
+    storeys = [
+        s for s in model.by_type("IfcBuildingStorey") if building_scope is None or s.id() in building_scope
+    ]
+    for storey in sorted(storeys, key=lambda s: s.Elevation or 0.0):
         psets = ue.get_psets(storey)
         sheets["Floor"].append(
             {
@@ -418,7 +446,9 @@ def extract(
             }
         )
 
-    for space in model.by_type("IfcSpace"):
+    spaces = [s for s in model.by_type("IfcSpace") if building_scope is None or s.id() in building_scope]
+    selected_space_ids = {s.id() for s in spaces}
+    for space in spaces:
         psets = ue.get_psets(space)
         parent = ue.get_aggregate(space)
         sheets["Space"].append(
@@ -437,7 +467,14 @@ def extract(
         )
 
     for zone in model.by_type("IfcZone"):
-        members = [o for rel in zone.IsGroupedBy or [] for o in rel.RelatedObjects if o.is_a("IfcSpace")]
+        members = [
+            o
+            for rel in zone.IsGroupedBy or []
+            for o in rel.RelatedObjects
+            if o.is_a("IfcSpace") and o.id() in selected_space_ids
+        ]
+        if building_scope is not None and not members:
+            continue  # a zone of another building
         sheets["Zone"].append(
             {
                 **base,
@@ -456,6 +493,8 @@ def extract(
         except RuntimeError:
             print(f"warning: {ifc_class} is not in schema {model.schema}", file=sys.stderr)
     components = [c for c in components if not any(c.is_a(x) for x in EXCLUDED_CLASSES)]
+    if building_scope is not None:
+        components = [c for c in components if c.id() in building_scope]
     components = sorted({c.id(): c for c in components}.values(), key=lambda c: (c.is_a(), c.Name or ""))
 
     def years(row: dict, field: str, raw) -> float | str:
@@ -524,7 +563,7 @@ def extract(
                 **ext(component),
                 "Name": component.Name or f"{component.is_a()}-{component.id()}",
                 "TypeName": seen_types.get(element_type.id(), "") if element_type is not None else "",
-                "Space": _spaces_of(component),
+                "Space": _spaces_of(component, selected_space_ids),
                 "Description": component.Description or component.Name or "",
                 "SerialNumber": _prop(psets, "Pset_ManufacturerOccurrence.SerialNumber"),
                 "InstallationDate": _prop(
@@ -544,6 +583,8 @@ def extract(
         members = [
             o for rel in system.IsGroupedBy or [] for o in rel.RelatedObjects if o.id() in component_ids
         ]
+        if building_scope is not None and not members:
+            continue  # a system of another building
         sheets["System"].append(
             {
                 **base,
@@ -607,7 +648,7 @@ def gaps(sheets: dict[str, list[dict]], problems: list[dict] | None = None) -> l
                             "Sheet": sheet,
                             "Name": row.get("Name") or row.get("Email"),
                             "Field": field,
-                            "Problem": "missing",
+                            "Problem": HAND_FILL_PROBLEM if (sheet, field) in HAND_FILL else "missing",
                             "ExtIdentifier": row.get("ExtIdentifier", ""),
                         }
                     )
@@ -619,6 +660,11 @@ def gaps(sheets: dict[str, list[dict]], problems: list[dict] | None = None) -> l
                 )
     rows += cross_references(sheets)
     return rows + list(problems or [])
+
+
+def data_gap_count(issues: list[dict]) -> int:
+    """Gaps that indicate a model/data error, excluding hand-fill-only Contact fields."""
+    return sum(1 for g in issues if not str(g.get("Problem", "")).startswith("hand-fill"))
 
 
 def cross_references(sheets: dict[str, list[dict]]) -> list[dict]:
@@ -736,11 +782,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
         return 2
     counts = ", ".join(f"{name}: {len(rows)}" for name, rows in sheets.items())
-    print(f"wrote {args.output} ({counts}; {len(issues)} gap(s))", file=sys.stderr)
+    data_gaps = data_gap_count(issues)
+    hand_fill = len(issues) - data_gaps
+    print(
+        f"wrote {args.output} ({counts}; {len(issues)} gap(s), {data_gaps} model/data gap(s), "
+        f"{hand_fill} hand-fill)",
+        file=sys.stderr,
+    )
     print(f"not produced (complete them elsewhere if required): {', '.join(NOT_PRODUCED)}", file=sys.stderr)
     if not sheets["Component"]:
         print("warning: no components matched the component classes", file=sys.stderr)
-    return 1 if issues else 0
+    return 1 if data_gaps else 0
 
 
 if __name__ == "__main__":

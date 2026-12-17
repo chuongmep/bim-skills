@@ -217,6 +217,54 @@ def test_triage_element_grouping(triage, tmp_path):
     assert len(cells["issues"]) == 2
 
 
+def test_triage_group_keeps_test_provenance_and_person(triage, tmp_path):
+    beam = {"guid": "B1", "ifc_class": "IfcBeam", "name": "B1", "model": "s.ifc"}
+    issues = []
+    for i, (person, test) in enumerate(
+        (("Alice", "01 STR x HVAC"), ("Alice", "01 STR x HVAC"), ("Bob", "02 STR x PLU"))
+    ):
+        issues.append(
+            {
+                "id": f"CL-{i}",
+                "title": f"clash {i}",
+                "category": "clash",
+                "severity": "major",
+                "status": "open",
+                "location": [i, 0, 0],
+                "elements": [
+                    beam,
+                    {"guid": f"D{i}", "ifc_class": "IfcDuctSegment", "name": f"D{i}", "model": "m.ifc"},
+                ],
+                "labels": [],
+                "assigned_to": person,
+                "data": {"mode": "intersection", "test": test, "distance": 0.03},
+            }
+        )
+    src = _write_issues(tmp_path / "in.json", issues)
+    _, doc = _run_json(triage, [str(src)], tmp_path / "grouped.json")
+    group = next(i for i in doc["issues"] if i["id"].startswith("CG-"))
+    assert group["data"]["test"] == "01 STR x HVAC; 02 STR x PLU"
+    assert group["data"]["tests"] == ["01 STR x HVAC", "02 STR x PLU"]
+    assert group["data"]["mode"] == "intersection" and group["data"]["distance"] == pytest.approx(0.03)
+    assert group["assigned_to"] == "Alice"  # person from the source is kept, not replaced by the discipline
+
+    duplicates = [
+        {
+            **_clash(
+                f"DUP-{i}",
+                [beam, {"guid": f"C{i}", "ifc_class": "IfcColumn", "name": f"C{i}", "model": "s.ifc"}],
+            ),
+            "category": "geometry",
+            "data": {"mode": "duplicates", "test": "10 Duplicates (all disciplines)", "key": f"dup{i}"},
+        }
+        for i in (1, 2)
+    ]
+    dup_src = _write_issues(tmp_path / "dup.json", duplicates)
+    _, dup_doc = _run_json(triage, [str(dup_src)], tmp_path / "dup-grouped.json")
+    dup = next(i for i in dup_doc["issues"] if i["id"].startswith("CG-"))
+    assert dup["category"] == "geometry" and dup["data"]["test"] == "10 Duplicates (all disciplines)"
+
+
 def _clash(cid: str, elements: list[dict], status: str = "open", distance: float = 0.03, loc=None) -> dict:
     return {
         "id": cid,

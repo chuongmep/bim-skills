@@ -18,10 +18,13 @@ uv run scripts/ifc_to_sqlite.py arch.ifc str.ifc mep.ifc -o project.sqlite
 uv run scripts/ifc_to_sqlite.py model.ifc -o model.sqlite --csv out/ --overwrite
 ```
 
+The output folder is created if missing. An existing SQLite file or CSV set is not
+replaced without `--overwrite`.
+
 | Table / view | Grain | Key columns |
 |---|---|---|
 | `models` | One row per file | `model` (the file stem), `schema`, `length_unit_m`, `area_unit_m2`, `volume_unit_m3`, `mass_unit_kg` (factors from the file's own units), `authoring_tool`, `file_timestamp` (IFC header), `file_sha256`, `exported_at` (when this script ran) |
-| `elements` | One row per element or spatial element | `model, guid`, `ifc_class`, `name`, `type_name`, `storey` (the IfcBuildingStorey, found through spaces and assemblies), `storey_elevation` (m), `container` (direct spatial container, may be a space) |
+| `elements` | One row per physical element or spatial element (`IfcFeatureElement` such as openings, and `IfcVirtualElement`, are left out; same count as `ifc_summary.py`) | `model, guid`, `ifc_class`, `name`, `type_name`, `storey` (the IfcBuildingStorey, found through spaces and assemblies), `storey_elevation` (m), `container` (direct spatial container, may be a space) |
 | `properties` | One row per property value | `pset`, `name`, `value` (text; lists and enumerations joined with `; `, complex properties as `Complex.Sub` rows), `num` (numeric or boolean as 0/1, as stored), `source` (instance/type), `measure_type` (`IfcLengthMeasure`, `IfcLabel` ...), `num_si` (length, area, volume and mass measures in SI) |
 | `quantities` | One row per quantity | `qset`, `name`, `value` in SI, `kind` (length/area/volume/mass/time/count), `unit` (m, m2, m3, kg, s), `raw_value` and `factor` as stored in the file |
 | `materials` | One row per element and material | `material` |

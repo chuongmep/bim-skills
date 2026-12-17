@@ -1277,6 +1277,167 @@ def test_alignment_compare_landxml_and_ifc(tmp_path: Path, capsys: pytest.Captur
     assert cmp.main([str(lx), str(tmp_path / "none.ifc")]) == 2
 
 
+def test_landxml_pi_curve_without_center_is_accepted(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    """LandXML 1.2 allows Start + PI + End without Center; both scripts must evaluate it."""
+    xml = write_landxml(
+        tmp_path / "pi.xml",
+        """<Line length="100"><Start>2000 900</Start><End>2000 1000</End></Line>
+   <Curve length="157.0796" radius="100" rot="ccw"><Start>2000 1000</Start>
+     <PI>2000 1100</PI><End>2100 1100</End></Curve>
+   <Line length="100"><Start>2100 1100</Start><End>2200 1100</End></Line>""",
+    )
+    assert lxa.main([str(xml), "--format", "json"]) == 0, capsys.readouterr().out
+    capsys.readouterr()
+    f = ifcopenshell.file(schema="IFC4X3_ADD2")
+    add_units(f, mm=False, degrees=False)
+    g = ifcopenshell.guid.new
+    origin = f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0)))
+    ctx = f.createIfcGeometricRepresentationContext(
+        ContextType="Model", CoordinateSpaceDimension=3, Precision=1e-5, WorldCoordinateSystem=origin
+    )
+    f.by_type("IfcProject")[0].RepresentationContexts = [ctx]
+    f.createIfcMapConversion(
+        SourceCRS=ctx,
+        TargetCRS=f.createIfcProjectedCRS(Name="EPSG:25832"),
+        Eastings=900.0,
+        Northings=2000.0,
+        OrthogonalHeight=0.0,
+    )
+    al = f.createIfcAlignment(GlobalId=g(), Name="ML")
+    f.createIfcRelAggregates(GlobalId=g(), RelatingObject=f.by_type("IfcProject")[0], RelatedObjects=[al])
+
+    def h(pt, d, r1, r2, length, kind):
+        return f.createIfcAlignmentSegment(
+            GlobalId=g(),
+            DesignParameters=f.createIfcAlignmentHorizontalSegment(
+                StartPoint=f.createIfcCartesianPoint(pt),
+                StartDirection=d,
+                StartRadiusOfCurvature=r1,
+                EndRadiusOfCurvature=r2,
+                SegmentLength=length,
+                PredefinedType=kind,
+            ),
+        )
+
+    hz = f.createIfcAlignmentHorizontal(GlobalId=g())
+    f.createIfcRelNests(
+        GlobalId=g(),
+        RelatingObject=hz,
+        RelatedObjects=[
+            h((0.0, 0.0), 0.0, 0.0, 0.0, 100.0, "LINE"),
+            h((100.0, 0.0), 0.0, 100.0, 100.0, 157.0796, "CIRCULARARC"),
+            h((200.0, 100.0), math.pi / 2, 0.0, 0.0, 100.0, "LINE"),
+            h((200.0, 200.0), math.pi / 2, 0.0, 0.0, 0.0, "LINE"),
+        ],
+    )
+    f.createIfcRelNests(GlobalId=g(), RelatingObject=al, RelatedObjects=[hz])
+    ifc = tmp_path / "pi.ifc"
+    f.write(str(ifc))
+    assert cmp.main([str(xml), str(ifc), "--step", "10"]) == 0, capsys.readouterr().out
+    capsys.readouterr()
+    pts = tmp_path / "p.csv"
+    pts.write_text("id,station,offset\nA,150,0\n", encoding="utf-8")
+    out = tmp_path / "p-out.csv"
+    assert station.main([str(xml), str(pts), "--output", str(out)]) == 0
+    row = next(csv.DictReader(out.open(encoding="utf-8")))
+    assert float(row["easting"]) == pytest.approx(1047.942, abs=0.01)
+    assert float(row["northing"]) == pytest.approx(2012.242, abs=0.01)
+
+
+def test_alignment_compare_reports_missing_profile(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    lx, ifc = compare_files(tmp_path)
+    m = ifcopenshell.open(str(ifc))
+    al = m.by_type("IfcAlignment")[0]
+    for rel in list(al.IsNestedBy):
+        rel.RelatedObjects = [o for o in rel.RelatedObjects if not o.is_a("IfcAlignmentVertical")]
+    if al.Representation:
+        for rep in al.Representation.Representations:
+            rep.Items = [i for i in rep.Items if not i.is_a("IfcGradientCurve")]
+    m.write(str(ifc))
+    assert cmp.main([str(lx), str(ifc), "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    assert [i["data"]["rule"] for i in issues] == ["no-profile"]
+
+
+def test_landxml_profile_finding_keys_are_unique(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    profile = """<Profile name="P"><ProfAlign name="prof">
+      <PVI>0 10</PVI><ParaCurve length="50">100 20</ParaCurve>
+      <PVI>200 10</PVI><ParaCurve length="50">300 20</ParaCurve>
+      <PVI>400 10</PVI><ParaCurve length="50">500 20</ParaCurve>
+      <PVI>600 10</PVI></ProfAlign></Profile>"""
+    xml = write_landxml(tmp_path / "k.xml", "<Line><Start>0 0</Start><End>0 600</End></Line>", profile)
+    assert lxa.main([str(xml), "--min-k-crest", "20", "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    assert len(issues) == 3 and len({i["data"]["key"] for i in issues}) == 3
+
+
+def test_spiral_zero_radius_does_not_crash(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    xml = write_landxml(
+        tmp_path / "zero.xml",
+        """<Line length="100"><Start>0 0</Start><End>0 100</End></Line>
+   <Spiral length="50" radiusStart="0" radiusEnd="100" rot="ccw">
+     <Start>0 100</Start><PI>50 100</PI><End>50 150</End></Spiral>""",
+    )
+    assert lxa.main([str(xml), "--format", "json"]) in (0, 1)
+    capsys.readouterr()
+    pts = tmp_path / "p.csv"
+    pts.write_text("id,station,offset\nA,125,0\n", encoding="utf-8")
+    assert station.main([str(xml), str(pts)]) in (0, 1)
+
+
+def test_ifc_alignment_alb012_mm_tolerance_and_missing_axis(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+):
+    path = alignment_model(tmp_path / "mm.ifc", mm=True)
+    m = ifcopenshell.open(str(path))
+    arc = next(x for x in m.by_type("IfcAlignmentVerticalSegment") if x.PredefinedType == "PARABOLICARC")
+    arc.RadiusOfCurvature = arc.RadiusOfCurvature + 0.5  # 0.5 mm: inside the 1 mm tolerance
+    m.write(str(path))
+    assert align.main([str(path)]) == 0
+    capsys.readouterr()
+    arc.RadiusOfCurvature = arc.RadiusOfCurvature + 2.0  # 2.5 mm: outside the 1 mm tolerance
+    m.write(str(path))
+    assert align.main([str(path), "--format", "json"]) == 1
+    assert [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]] == ["vertical-radius"]
+
+    import ifcopenshell.api.alignment as api
+
+    f = ifcopenshell.file(schema="IFC4X3_ADD2")
+    add_units(f, mm=False, degrees=False)
+    origin = f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0)))
+    ctx = f.createIfcGeometricRepresentationContext(
+        ContextType="Model", CoordinateSpaceDimension=3, Precision=1e-5, WorldCoordinateSystem=origin
+    )
+    f.by_type("IfcProject")[0].RepresentationContexts = [ctx]
+    api.create_by_pi_method(
+        f, "PI", [(0.0, 0.0), (1000.0, 0.0)], [], [(0.0, 100.0), (500.0, 110.0), (1000.0, 105.0)], [80.0]
+    )
+    al = f.by_type("IfcAlignment")[0]
+    al.Representation.Representations = [
+        r for r in al.Representation.Representations if r.RepresentationIdentifier != "Axis"
+    ]
+    path = tmp_path / "no-axis.ifc"
+    f.write(str(path))
+    assert align.main([str(path), "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    assert any(i["data"].get("rule_id") == "ALB021" for i in issues)
+
+
+def test_georef_geographic_offsets_compare_in_metres(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    a = georef_rigid(tmp_path / "a.ifc", geographic=True)
+    b = georef_rigid(tmp_path / "b.ifc", geographic=True)
+    assert georef.main([str(a), str(b)]) == 0
+    capsys.readouterr()
+    m = ifcopenshell.open(str(b))
+    op = m.by_type("IfcRigidOperation")[0]
+    op.FirstCoordinate = m.createIfcPlaneAngleMeasure(op.FirstCoordinate.wrappedValue + 0.00005)
+    m.write(str(b))
+    assert georef.main([str(a), str(b), "--format", "json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [f["rule"] for f in findings] == ["offset-mismatch"]
+    assert "approx from degrees" in findings[0]["detail"]
+
+
 def test_crs_probe_factors() -> None:
     # Elevation factor R / (R + h): 100 m above the ellipsoid shortens grid distances by ~15.7 mm/km.
     r = probe.gaussian_radius(51.5)
@@ -1293,3 +1454,44 @@ def test_crs_probe_with_pyproj(capsys: pytest.CaptureFixture[str]) -> None:
     assert r["origin"]["point_scale_factor"] == pytest.approx(0.9996, abs=1e-6)
     assert probe.main(["EPSG:999999"]) == 1
     assert "crs-unknown" in capsys.readouterr().out
+
+
+def test_civil_output_path_errors_return_two(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    xml = (
+        '<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2"><Surfaces>'
+        + plane_surface("EG", lambda e, n: 10.0)
+        + plane_surface("FG", lambda e, n: 11.0)
+        + "</Surfaces></LandXML>"
+    )
+    site = tmp_path / "site.xml"
+    site.write_text(xml, encoding="utf-8")
+    assert (
+        cutfill.main(
+            [
+                str(site),
+                str(site),
+                "--existing-surface",
+                "EG",
+                "--design-surface",
+                "FG",
+                "--grid-csv",
+                str(blocker / "cells.csv"),
+            ]
+        )
+        == 2
+    )
+    assert "cannot write" in capsys.readouterr().err
+    sections = tmp_path / "s.csv"
+    sections.write_text("station,cut_area,fill_area\n0,10,0\n100,0,10\n", encoding="utf-8")
+    assert haul.main([str(sections), "--output", str(blocker / "ordinates.csv")]) == 2
+    assert "cannot write" in capsys.readouterr().err
+    lx, ifc = compare_files(tmp_path)
+    assert cmp.main([str(lx), str(ifc), "--output", str(blocker / "samples.csv")]) == 2
+    assert "cannot write" in capsys.readouterr().err
+    road = write_landxml(tmp_path / "r.xml", "<Line><Start>0 0</Start><End>100 0</End></Line>")
+    pts = tmp_path / "p.csv"
+    pts.write_text("id,station,offset\nA,50,0\n", encoding="utf-8")
+    assert station.main([str(road), str(pts), "--output", str(blocker / "out.csv")]) == 2
+    assert "cannot write" in capsys.readouterr().err

@@ -50,7 +50,7 @@ REQUIRED = {
     "status",
 }
 SERVICE = re.compile(r"svc|service|automation|managed identity|app registration|\bsp-|serviceprincipal", re.I)
-EXTERNAL = re.compile(r"zapier|\bmake\b|make\.com|n8n cloud|ifttt", re.I)
+EXTERNAL = re.compile(r"zapier|\bmake\b|make\.com|n8n\s*cloud|n8n\.cloud|ifttt", re.I)
 SEVERITY = {
     "no-owner": "major",
     "no-deputy": "minor",

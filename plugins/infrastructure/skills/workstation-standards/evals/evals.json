@@ -1,0 +1,41 @@
+{
+  "skill_name": "workstation-standards",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Spec new workstations for our Revit modellers. The largest central model is 1.2 GB with linked models, and some users also do CPU rendering. What should we buy?",
+      "expected_output": "Sizes RAM from measurement with the roughly 20x model-size rule for Revit (about 24 GB for Revit plus OS and other apps, so 64 GB for heavy users), prioritises single-thread CPU speed for authoring and cores for rendering, requires a GPU on the vendor-certified list, and gives criteria rather than a fixed model or price.",
+      "files": [],
+      "assertions": [
+        "Uses the roughly 20x largest-model-size rule for Revit RAM and asks to measure peak memory on a pilot machine",
+        "Prioritises high single-thread CPU speed for authoring and more cores for rendering",
+        "Requires a GPU on the software vendor's certified list (with enough VRAM for rendering)",
+        "Gives selection criteria, not a product pick or price, and points to the vendor's current system requirements"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We still have 20 Windows 10 machines used by CAD technicians. What are our options and what should we do?",
+      "expected_output": "States Windows 10 end of support on 2025-10-14, that commercial Extended Security Updates run at most three years to October 2028 and cost more each year, keeps a Windows 10 machine only under paid ESU with a written retirement date, and moves users to a Windows 11 release still in servicing and supported by the design software vendor.",
+      "files": [],
+      "assertions": [
+        "States Windows 10 reached end of support on 2025-10-14",
+        "Mentions commercial ESU (up to three years, to October 2028) and its rising cost",
+        "Requires a written retirement date in the asset register for any Windows 10 machine kept",
+        "Checks the Windows 11 release is still in servicing and supported by the BIM/CAD vendors"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Should we move our remote BIM team to VDI or cloud workstations?",
+      "expected_output": "Weighs the fits (remote/global teams, data staying in one place, short-term staff) against poor fits (high latency, heavy GPU rendering all day, peripherals), recommends GPU-backed VMs sized like a physical tier and placed next to the data, checks vendor support and licence terms for virtualisation, and pilots with real projects measuring latency and model open/sync times.",
+      "files": [],
+      "assertions": [
+        "Names both when VDI fits and when it is a poor fit, including latency and peripherals",
+        "Recommends GPU-backed VMs sized like a physical tier and placed in the same region as the data",
+        "Checks software vendor support statements and licence terms for virtual machines",
+        "Pilots with real projects and measures latency, model open and sync times"
+      ]
+    }
+  ]
+}

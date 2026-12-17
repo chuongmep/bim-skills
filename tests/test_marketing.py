@@ -98,6 +98,41 @@ def test_render_failure_keeps_full_stderr_and_cause(tmp_path: Path, monkeypatch:
     assert (tmp_path / "out" / "a.log").read_text(encoding="utf-8") == stderr
 
 
+def test_render_failure_keeps_both_stdout_and_stderr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    stdout = "Bundling...\nRendering frames...\n"
+    stderr = "Error: Could not find composition with ID Update\n    at selectComposition\n"
+
+    def fake_run(command, **kwargs):  # noqa: ANN001, ANN003
+        return subprocess.CompletedProcess(command, 1, stdout=stdout, stderr=stderr)
+
+    monkeypatch.setattr(render_batch.shutil, "which", lambda name: "npx")
+    monkeypatch.setattr(render_batch.subprocess, "run", fake_run)
+    rows = write_csv(tmp_path / "rows.csv", [["id", "title"], ["a", "Hi"]])
+    assert render(tmp_path, rows, remotion_project(tmp_path)) == 1
+    text = (tmp_path / "out" / "a.log").read_text(encoding="utf-8")
+    assert "Rendering frames..." in text and "Could not find composition" in text
+    assert "--- stdout ---" in text and "--- stderr ---" in text
+    assert "Could not find composition" in read_log(tmp_path)["a"]["error"]
+
+
+def test_render_creates_log_parent_directory(tmp_path: Path) -> None:
+    rows = write_csv(tmp_path / "rows.csv", [["id", "title"], ["a", "Hi"]])
+    log = tmp_path / "logs" / "nested" / "render-log.csv"
+    code = render_batch.main(
+        [
+            str(rows),
+            "--composition",
+            "Update",
+            "--data-dir",
+            str(tmp_path / "data"),
+            "--log",
+            str(log),
+            "--dry-run",
+        ]
+    )
+    assert code == 0 and log.is_file()
+
+
 def test_render_outside_a_remotion_project_exits_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -397,6 +432,10 @@ utm_build = load_script("plugins/marketing/skills/marketing-plan/scripts/utm_bui
         ("linkedin", "social", "Organic Social"),
         ("www.linkedin.com", "referral", "Organic Social"),
         ("google", "cpc", "Paid Search"),
+        ("google.co.uk", "cpc", "Paid Search"),
+        ("www.google.com.au", "cpc", "Paid Search"),
+        ("www.linkedin.co.uk", "paid_social", "Paid Social"),
+        ("youtube.co.uk", "video", "Organic Video"),
         ("newsletter", "email", "Email"),
         ("partner-site", "referral", "Referral"),
         ("adnetwork", "cpm", "Display"),
@@ -434,6 +473,29 @@ def test_utm_build_tags_and_flags(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert "http(s)" in out[3]["messages"]
     assert "expected 'Organic Search'" in out[4]["messages"]
     assert all(r["tagged_url"] == "" for r in out[1:])
+
+
+def test_utm_own_domain_compares_full_hosts_not_second_level_labels() -> None:
+    def row(source: str, medium: str = "referral") -> dict[str, str]:
+        return {
+            "url": "https://example.co.uk/launch",
+            "source": source,
+            "medium": medium,
+            "campaign": "q3",
+            "content": "",
+            "term": "",
+        }
+
+    other_tld = utm_build.build(row("partner.co.uk"), {"example.co.uk"})
+    assert other_tld["status"] == "ok" and other_tld["tagged_url"]
+    subdomain = utm_build.build(row("sub.example.co.uk"), {"example.co.uk"})
+    assert subdomain["status"] == "error" and "own site" in subdomain["messages"]
+    different_tld = utm_build.build(row("example.org"), {"example.com"})
+    assert different_tld["status"] == "ok" and "own site" not in different_tld["messages"]
+    full_url = utm_build.build(row("https://www.example.com/launch"), {"example.com"})
+    assert full_url["status"] == "error" and "own site" in full_url["messages"]
+    not_own = utm_build.build(row("notexample.com"), {"example.com"})
+    assert not_own["status"] == "ok"
 
 
 def test_utm_build_csv_output_and_errors(tmp_path: Path) -> None:
@@ -503,6 +565,45 @@ def test_email_auth_flags_problems(capsys: pytest.CaptureFixture[str]) -> None:
 def test_email_auth_missing_records_and_bad_input() -> None:
     assert email_auth_check.main(["example.com"], resolve=fake_dns({})) == 1
     assert email_auth_check.main(["not a domain"], resolve=fake_dns({})) == 2
+
+
+def test_email_auth_dmarc_falls_back_to_organizational_domain(capsys: pytest.CaptureFixture[str]) -> None:
+    dns = fake_dns(
+        {
+            "news.example.com": ["v=spf1 -all"],
+            "s1._domainkey.news.example.com": ["v=DKIM1; k=rsa; p=MIGfMA0"],
+            "_dmarc.example.com": ["v=DMARC1; p=reject; rua=mailto:dmarc@example.com"],
+        }
+    )
+    assert email_auth_check.main(["news.example.com", "--selector", "s1"], resolve=dns) == 0
+    capsys.readouterr()
+
+    dns_uk = fake_dns(
+        {
+            "news.example.co.uk": ["v=spf1 -all"],
+            "s1._domainkey.news.example.co.uk": ["v=DKIM1; k=rsa; p=MIGfMA0"],
+            "_dmarc.example.co.uk": ["v=DMARC1; p=reject; rua=mailto:dmarc@example.co.uk"],
+        }
+    )
+    assert email_auth_check.main(["news.example.co.uk", "--selector", "s1"], resolve=dns_uk) == 0
+
+
+def test_email_auth_dmarc_on_the_sending_domain_takes_precedence(capsys: pytest.CaptureFixture[str]) -> None:
+    dns = fake_dns(
+        {
+            "news.example.com": ["v=spf1 -all"],
+            "s1._domainkey.news.example.com": ["v=DKIM1; k=rsa; p=MIGfMA0"],
+            "_dmarc.news.example.com": ["v=DMARC1; p=none"],
+            "_dmarc.example.com": ["v=DMARC1; p=reject; rua=mailto:dmarc@example.com"],
+        }
+    )
+    assert (
+        email_auth_check.main(["news.example.com", "--selector", "s1", "--format", "json"], resolve=dns) == 1
+    )
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    titles = {i["title"] for i in issues}
+    assert "news.example.com: dmarc-none" in titles
+    assert not any("dmarc-missing" in title for title in titles)
 
 
 # --- page_seo_check -----------------------------------------------------------------------

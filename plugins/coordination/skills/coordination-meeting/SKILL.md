@@ -37,8 +37,9 @@ and a tracker that carries actions to the next meeting.
    `clash-tracker.csv`; `--no-history` to skip).
    A row is only closed when its test ran: the run's `coverage` block (written by
    `clash-detection`, kept by `clash-triage`) or `--tests "01 STR x HVAC (hard)" ...` says
-   which tests ran. Navisworks or older runs have neither: then every missing key is
-   closed and the script names the tests without issues, so check that they really ran.
+   which tests ran. A present but **empty** coverage list (every test skipped) closes
+   nothing; navisworks or older runs have neither, so every missing key is closed and the
+   script names the tests without issues — check that they really ran.
 4. Fill `assets/agenda.md`: one line per decision needed, owner, time box.
 5. Send the agenda, the tracker and the viewpoints/BCF at least one working day before.
 
@@ -94,7 +95,8 @@ area or discipline.
 
 * The tracker cannot tell a fixed clash from a clash that was not looked for: a missing
   key means "not found this run". The test guard helps only when the run says which tests
-  ran; a model left out of the federation still closes its clashes.
+  ran; a model left out of the federation still closes its clashes. Rows with no test name
+  are kept open while coverage is known.
 * Keys come from the clash tool. A re-export that changes GlobalIds (or Navisworks element
   IDs) makes every clash new and closes the old rows.
 * It keeps one CSV; it does not sync with BCF servers, ACC or the CDE. Publish the BCF

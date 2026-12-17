@@ -41,10 +41,10 @@ Tool steps: `primavera-p6`, `ms-project`. Concepts (data date, float, baselines)
 
 ## Compare
 
-* **With the previous update:** `uv run ../scheduling-tools/scripts/schedule_compare.py
-  UPD06.xer UPD07.xer --mode update` (owner: `scheduling-tools`). Update mode reports date
-  and float movement and sets exit code 1 only for scope and logic changes, which must
-  appear in the change log.
+* **With the previous update:** use `schedule_compare.py` from the `scheduling-tools`
+  skill (run it in that skill's folder) on `UPD06.xer UPD07.xer --mode update`
+  (owner: `scheduling-tools`). Update mode reports date and float movement and sets exit
+  code 1 only for scope and logic changes, which must appear in the change log.
 * **Across all updates:** the float trend, with this skill's script:
 
   ```
@@ -111,3 +111,6 @@ reader compares numbers between months. Write it with `document-writer`.
   float.
 * Float trends need the same scheduling options in every update; a changed option moves
   float with no change on site.
+* If `--milestone` is missing from an update, its forecast finish and slip columns are
+  empty and a warning names the file; total slip is not rebased to a later update (so it
+  stays empty until a first update with the milestone exists).

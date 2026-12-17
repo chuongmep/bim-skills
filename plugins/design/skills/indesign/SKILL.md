@@ -92,8 +92,9 @@ final PDF). InDesign owns typography and layout only; fix images and graphics at
 
   It checks trim size (either orientation), file size, fonts without an embedded
   program, and, with `--anonymous` and `--forbid`, names in the document metadata, the
-  XMP creator and the extractable text. Exit 1 on any finding. It does not check image
-  ppi, colour or output intent (Acrobat Preflight does).
+  XMP creator, the extractable text and the file name (spaces and punctuation ignored,
+  so `StudioName_entry.pdf` matches `Studio Name`). Exit 1 on any finding. It does not
+  check image ppi, colour or output intent (Acrobat Preflight does).
 
 ## Checklist
 

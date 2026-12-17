@@ -130,3 +130,7 @@ sample and adjust `parse_object()`.
 * Clash points are in the NWF's coordinates, which can differ from the IFC coordinates a
   BCF viewer uses (shared vs internal origin, NWC transforms). Check one clash point
   against the IFC before publishing BCF cameras.
+
+## Resources and evals
+
+Output-quality test cases: [evals/evals.json](evals/evals.json).

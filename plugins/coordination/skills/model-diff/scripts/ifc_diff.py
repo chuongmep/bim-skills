@@ -114,7 +114,8 @@ def quantities_si(e, factors: dict[str, float]) -> dict[str, Any]:
                 if isinstance(raw, bool) or not isinstance(raw, (int, float)):
                     continue
                 unit_type = QUANTITY_UNITS.get(q.is_a())
-                factor = factors[unit_type] if unit_type else 1.0
+                unit = getattr(q, "Unit", None)
+                factor = unit_to_si(unit) if unit is not None else (factors[unit_type] if unit_type else 1.0)
                 out[f"{qset_name}.{q.Name}"] = round(float(raw) * factor, 9)
     return out
 

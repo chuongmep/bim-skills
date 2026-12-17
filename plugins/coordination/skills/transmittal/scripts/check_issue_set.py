@@ -188,10 +188,28 @@ def check(
                 }
             )
         for path, rev in hits:
-            if rev and row.get("revision") and rev.upper() != row["revision"].upper():
+            register_rev = row.get("revision", "")
+            if not register_rev:
+                if rev:
+                    problems.append(
+                        {
+                            "problem": f"revision {rev} in file name, register has no revision",
+                            "document": number,
+                            "file": rel(path),
+                        }
+                    )
+            elif not rev:
                 problems.append(
                     {
-                        "problem": f"revision {rev} in file name, register says {row['revision']}",
+                        "problem": f"revision missing in file name, register says {register_rev}",
+                        "document": number,
+                        "file": rel(path),
+                    }
+                )
+            elif rev.upper() != register_rev.upper():
+                problems.append(
+                    {
+                        "problem": f"revision {rev} in file name, register says {register_rev}",
                         "document": number,
                         "file": rel(path),
                     }

@@ -12,6 +12,7 @@ Flags:
   empty-surface          a surface without points or faces
   alignment-no-profile   an alignment without a design profile (ProfAlign)
   zero-length            an alignment with length 0
+  length-missing         an alignment without a length attribute and no segment lengths
   ambiguous-foot         linearUnit="foot": international (0.3048 m) or US survey foot
                          (1200/3937 m)? LandXML has "USSurveyFoot" for the latter; SI
                          values below assume the international foot
@@ -122,11 +123,32 @@ def summarise(path: Path) -> dict:
             surface = None
             elem.clear()
         elif tag == "Alignment":
-            geom = [local(c.tag) for g in children(elem, "CoordGeom") for c in g]
+            coords = [c for g in children(elem, "CoordGeom") for c in g]
+            geom = [local(c.tag) for c in coords]
+            raw_length = elem.get("length")
+            length: float | None = None
+            if raw_length not in (None, ""):
+                try:
+                    length = float(raw_length)
+                except ValueError:
+                    length = None
+            if length is None:
+                # LandXML 1.2 permits an alignment without the optional length attribute;
+                # sum the element lengths rather than treating it as zero-length.
+                seg_lengths = []
+                for c in coords:
+                    value = c.get("length")
+                    if value not in (None, ""):
+                        try:
+                            seg_lengths.append(float(value))
+                        except ValueError:
+                            pass
+                if seg_lengths:
+                    length = sum(seg_lengths)
             alignments.append(
                 {
                     "name": elem.get("name"),
-                    "length": float(elem.get("length", 0) or 0),
+                    "length": length,
                     "sta_start": float(elem.get("staStart", 0) or 0),
                     "elements": {k: geom.count(k) for k in sorted(set(geom))},
                     "profiles": [p.get("name") for p in children(elem, "ProfAlign")],
@@ -164,7 +186,7 @@ def summarise(path: Path) -> dict:
     for s in surfaces:
         s["z_range_m"] = [z * factor for z in s["z_range"]] if factor and s["z_range"] else None
     for a in alignments:
-        a["length_m"] = a["length"] * factor if factor else None
+        a["length_m"] = a["length"] * factor if a["length"] is not None and factor else None
     if not crs:
         findings.append({"rule": "no-coordinate-system", "detail": "add the CRS (EPSG code) before export"})
     elif not any((crs_info or {}).get(k, "").strip() for k in crs_keys):
@@ -184,7 +206,11 @@ def summarise(path: Path) -> dict:
             findings.append(
                 {"rule": "alignment-no-profile", "detail": f"{a['name']}: no design profile (ProfAlign)"}
             )
-        if a["length"] <= 0:
+        if a["length"] is None:
+            findings.append(
+                {"rule": "length-missing", "detail": f"{a['name']}: no length attribute or segment lengths"}
+            )
+        elif a["length"] <= 0:
             findings.append({"rule": "zero-length", "detail": a["name"]})
     return {
         "file": str(path),

@@ -1,6 +1,6 @@
 ---
 name: brick-haystack
-description: "Builds semantic models of buildings for analytics, fault detection and digital twins with Brick Schema (1.3 to 1.5, RealEstateCore locations) and Project Haystack (Haystack 4 defs, Haystack 5 Xeto) - when to use which (and ASHRAE 223P), the core concepts (locations, equipment, points, systems, relationships, tags), a script that writes a Brick model from IFC spaces, equipment and systems, a SHACL validation script that reports only your own entities, adding BMS points and timeseries references, querying with SPARQL, and keeping the semantic model in step with BIM and the BMS. Use when the user creates or checks a Brick or Haystack model, maps BMS points to equipment and spaces, links IFC to Brick, validates TTL, or prepares building data for analytics platforms. Not for the overall twin architecture (see digital-twin-architecture) or sensor connectivity (see iot-integration)."
+description: "Builds semantic models of buildings for analytics, fault detection and digital twins with Brick Schema (1.3 to 1.5, RealEstateCore locations) and Project Haystack (Haystack 4 defs, Haystack 5 Xeto) - when to use which (and ASHRAE 223-2026), the core concepts (locations, equipment, points, systems, relationships, tags), a script that writes a Brick model from IFC spaces, equipment and systems, a SHACL validation script that reports only your own entities, adding BMS points and timeseries references, querying with SPARQL, and keeping the semantic model in step with BIM and the BMS. Use when the user creates or checks a Brick or Haystack model, maps BMS points to equipment and spaces, links IFC to Brick, validates TTL, or prepares building data for analytics platforms. Not for the overall twin architecture (see digital-twin-architecture) or sensor connectivity (see iot-integration)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -21,9 +21,12 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
   [Project-Haystack/xeto](https://github.com/Project-Haystack/xeto) repository, not checked
   against the project-haystack.org specification.
 * **ASHRAE 223P** (semantic data model for analytics and automation, building on Brick
-  and Haystack for detailed topology) had a second public review from April to June 2026
-  and was not published as of December 2026 (ASHRAE Standards Actions). Do not cite it as
-  a standard yet.
+  and Haystack for detailed topology) had a second public review from April to June 2026.
+  **ANSI/ASHRAE Standard 223-2026** is now published: ASHRAE's 4 December 2026 Standards
+  Actions notice lists it as a new standard (ANSI approved), and it is available for
+  purchase (ASHRAE Standards Actions, last verified: 2026-12-17). It is a standard now,
+  but apply it only where the owner or contract adopts it; Brick and Haystack remain the
+  current open formats for this skill's scripts.
 * Brick can carry Haystack tags and convert a Haystack JSON export:
   `Graph(load_brick=True).from_haystack("urn:bldg#", json.load(open("export.json")))`
   (`brickschema` 0.9.0, checked 2026-12-17).
@@ -122,7 +125,7 @@ a violation.
   release notes, not against a loaded ontology: run `brick_validate.py` on the result.
 * `brick_validate.py` validates against one Brick version; a platform may run its own
   shapes or an older version, so also run the platform's validator.
-* Neither handles Haystack 5 Xeto or 223P models.
+* Neither handles Haystack 5 Xeto or 223-2026 models.
 
 ## Pitfalls
 

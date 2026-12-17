@@ -244,6 +244,17 @@ def estimated_overflow(shape, slide=None) -> bool:
     return needed > usable_h * 1.15
 
 
+def iter_shapes(shapes):
+    """Yield leaf shapes, recursing into grouped shapes."""
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+    for shape in shapes:
+        if getattr(shape, "shape_type", None) == MSO_SHAPE_TYPE.GROUP:
+            yield from iter_shapes(shape.shapes)
+        else:
+            yield shape
+
+
 def alt_text_missing(shape) -> bool:
     """Pictures and graphic frames (charts, SmartArt, tables) need alt text or a decorative mark."""
     tag = shape._element.tag
@@ -318,7 +329,7 @@ def check_deck(path: Path, template: Path | None, external: bool = False) -> lis
             for ph in slide.placeholders:
                 if ph.has_text_frame and not ph.text_frame.text.strip():
                     add("empty-placeholder", number, f"{ph.name} (idx {ph.placeholder_format.idx})")
-            for shape in slide.shapes:
+            for shape in iter_shapes(slide.shapes):
                 if alt_text_missing(shape):
                     add("missing-alt-text", number, f"{shape.name}: add alt text or mark it decorative")
                 if not shape.has_text_frame:

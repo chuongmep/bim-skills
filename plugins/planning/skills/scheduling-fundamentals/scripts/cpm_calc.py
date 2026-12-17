@@ -12,7 +12,10 @@ override would). Lags are converted to days with the predecessor's hours per day
 
 Reports the computed finish (working days after the data date, and an approximate date on
 a --workweek of 5, 6 or 7 days, no holidays), the driving path to the finish, the
-activities with zero float, and for each --delay the finish movement before and after.
+activities with zero float, open ends, dangling SS/FF-only links, and for each --delay
+the finish movement before and after. The finish is the latest open-end activity (one
+with no successor) unless --finish names a finish milestone; a dangling activity whose
+only successor is SS/FF does not drive the project finish.
 
 Approximation, not the scheduler: one calendar per activity in working days, no holidays,
 no constraints, no resource levelling, no retained-logic handling of out-of-sequence work.
@@ -244,6 +247,17 @@ def network(s: dict) -> tuple[dict, list[dict], list[str]]:
     return acts, rels, order
 
 
+def end_candidates(acts: dict, rels: list[dict]) -> list[str]:
+    """Open activities with no successor: the project's finish candidates.
+
+    A dangling activity that has only an SS/FF successor is not an open end; its finish
+    does not drive the project. With several open ends the latest of them is the finish.
+    """
+    has_successor = {r["pred"] for r in rels}
+    ends = [i for i in acts if i not in has_successor]
+    return ends or list(acts)
+
+
 def cpm(acts: dict, rels: list[dict], order: list[str], dur: dict, finish_id: str | None = None) -> dict:
     """Forward and backward pass; returns ES, EF, LS, LF, TF and the driving predecessors."""
     preds: dict[str, list[dict]] = {i: [] for i in acts}
@@ -344,7 +358,9 @@ def main(argv: list[str] | None = None) -> int:
         help="critical path test: add DAYS working days to activity CODE (repeatable, tested one at a time)",
     )
     parser.add_argument(
-        "--finish", metavar="CODE", help="activity ID of the finish milestone (default: latest finish)"
+        "--finish",
+        metavar="CODE",
+        help="activity ID of the finish milestone (default: latest open-end finish)",
     )
     parser.add_argument("--workweek", type=int, choices=[5, 6, 7], default=5, help="days per week for dates")
     parser.add_argument("--project", help="XER project short name when an XER holds several")
@@ -385,8 +401,13 @@ def main(argv: list[str] | None = None) -> int:
     if hard:
         print(f"warning: {hard} hard constraint(s) ignored; the tool's dates may differ", file=sys.stderr)
     dur = {i: a["days"] for i, a in acts.items()}
+    ends = end_candidates(acts, rels)
     base = cpm(acts, rels, order, dur, finish_id)
-    end = finish_id or max(acts, key=lambda i: (base["ef"][i], acts[i]["milestone"]))
+    if finish_id:
+        end = finish_id
+    else:
+        end = max(ends, key=lambda i: (base["ef"][i], acts[i]["milestone"]))
+        base = cpm(acts, rels, order, dur, end)
     path = driving_path(base, end)
     dd = s["data_date"]
     tool_finish = max((a["tool_finish"] for a in acts.values() if a["tool_finish"]), default=None)
@@ -398,7 +419,12 @@ def main(argv: list[str] | None = None) -> int:
         i = by_code[code]
         changed = dict(dur)
         changed[i] += days
-        after = cpm(acts, rels, order, changed, end)
+        after = cpm(acts, rels, order, changed, finish_id)
+        if finish_id:
+            after_end = finish_id
+        else:
+            after_end = max(ends, key=lambda j: (after["ef"][j], acts[j]["milestone"]))
+            after = cpm(acts, rels, order, changed, after_end)
         moved = round(after["finish"] - base["finish"], 2)
         expected = round(max(0.0, days - max(base["tf"][i], 0.0)), 2)
         ok = abs(moved - expected) < 0.01
@@ -414,6 +440,19 @@ def main(argv: list[str] | None = None) -> int:
                 "pass": ok,
             }
         )
+    in_types: dict[str, set[str]] = {}
+    out_types: dict[str, set[str]] = {}
+    for r in rels:
+        in_types.setdefault(r["succ"], set()).add(r["type"])
+        out_types.setdefault(r["pred"], set()).add(r["type"])
+    dangling_starts = sorted(
+        acts[i]["code"]
+        for i in acts
+        if i in in_types and not in_types[i] & {"FS", "SS"} and not acts[i]["started"]
+    )
+    dangling_finishes = sorted(
+        acts[i]["code"] for i in acts if i in out_types and not out_types[i] & {"FS", "FF"}
+    )
     result = {
         "format": s["format"],
         "data_date": dd.isoformat() if dd else None,
@@ -442,6 +481,11 @@ def main(argv: list[str] | None = None) -> int:
             or not any(r["pred"] == i for r in rels)
             and i != end
         ),
+        # FF-only incoming and SS-only outgoing links leave an activity dangling: its start
+        # is not driven or its finish drives nothing, though it has a relationship.
+        "dangling": sorted(set(dangling_starts) | set(dangling_finishes)),
+        "dangling_starts": dangling_starts,
+        "dangling_finishes": dangling_finishes,
         "critical_path_tests": tests,
     }
     if args.format == "json":
@@ -460,6 +504,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {p['code']:<12} {p['name']}  [{p['es']:g} - {p['ef']:g}]")
         if result["open_ends"]:
             print(f"open ends ({len(result['open_ends'])}): {', '.join(map(str, result['open_ends'][:20]))}")
+        if result["dangling_starts"] or result["dangling_finishes"]:
+            print(
+                "dangling (SS/FF only): "
+                f"starts {', '.join(map(str, result['dangling_starts'])) or '-'}; "
+                f"finishes {', '.join(map(str, result['dangling_finishes'])) or '-'}"
+            )
         for t in tests:
             mark = "PASS" if t["pass"] else "FAIL"
             print(

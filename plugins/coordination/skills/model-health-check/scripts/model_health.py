@@ -86,8 +86,14 @@ CHECKS: dict[str, dict[str, str]] = {
 GROUPABLE = ("H04", "H06", "H07", "H08", "H09", "H13")  # per-element checks (--group-by-class)
 STOREY_TOLERANCE = 0.01  # m: two storeys closer than this share an elevation
 VALIDATE_CAP = 50  # schema errors listed; the rest are counted in the note
-# IFC2X3 Revit exports carry georeferencing in these property sets on IfcProject/IfcSite.
-IFC2X3_GEOREF_PSETS = ("ePset_MapConversion", "ePset_ProjectedCRS")
+# IFC2X3 georeferencing property sets on IfcProject/IfcSite. Implementers use both
+# spellings (the buildingSMART guide and IfcOpenShell use ePSet_, older guides ePset_).
+IFC2X3_GEOREF_PSETS = (
+    "ePSet_MapConversion",
+    "ePset_MapConversion",
+    "ePSet_ProjectedCRS",
+    "ePset_ProjectedCRS",
+)
 
 
 def finding_key(check_id: str, item: dict[str, Any], model_name: str) -> str:
@@ -304,12 +310,15 @@ def run_checks(
     if not length_units:
         findings["H01"].append({"title": "No length unit assigned to the project", "elements": []})
 
-    # H02 georeference: map conversion to a projected CRS passes; lat/long only is
-    # approximate (Revit always writes the project location); 0,0 or nothing fails.
-    has_map = model.schema != "IFC2X3" and any(
-        m.TargetCRS is not None and m.TargetCRS.is_a("IfcProjectedCRS")
-        for m in model.by_type("IfcMapConversion")
-    )
+    # H02 georeference: a coordinate operation to a projected/geographic CRS passes; lat/long
+    # only is approximate (Revit always writes the project location); 0,0 or nothing fails.
+    has_map = False
+    if model.schema != "IFC2X3":
+        has_map = any(
+            op.TargetCRS is not None
+            and any(op.TargetCRS.is_a(c) for c in ("IfcProjectedCRS", "IfcGeographicCRS"))
+            for op in model.by_type("IfcCoordinateOperation")
+        )
     if not has_map and model.schema == "IFC2X3":
         has_map = any(
             any(p in uel.get_psets(obj) for p in IFC2X3_GEOREF_PSETS)
@@ -359,6 +368,8 @@ def run_checks(
             boxes = bounding_boxes(model, elements)
         except Exception as exc:  # geometry kernels fail on broken models; keep the other checks
             notes["H05"] = f"geometry processing failed: {exc}"
+            # H12 and H13 also depend on the bounding boxes: report them skipped, not passed.
+            notes["H12"] = notes["H13"] = notes["H05"]
         for group in duplicate_groups(elements, boxes, tolerance):
             findings["H05"].append(
                 {

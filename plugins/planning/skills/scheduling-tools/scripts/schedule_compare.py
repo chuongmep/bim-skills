@@ -27,9 +27,10 @@ Finish On / Mandatory Finish). The P6 secondary constraint (cstr_type2) is count
 Level-of-effort activities are kept (a conversion must carry them); WBS summaries and MS
 Project summary tasks are left out.
 
-Limits: compares stored values; it does not reschedule. Calendars are compared by name (and
-hours per day for XER), not by working days or holidays. MSPDI lags in elapsed or percent
-formats are compared in raw working-time units.
+Limits: compares stored values; it does not reschedule. Calendars are compared by name and
+hours per day (MSPDI has one project-level MinutesPerDay, not one per calendar), not by
+working days or holidays. MSPDI lags in elapsed or percent formats are compared in raw
+working-time units.
 
 Examples::
 
@@ -203,10 +204,19 @@ def read_msp(path: Path) -> dict:
         return unicodedata.normalize("NFC", el.text)
 
     mpd = num(text(root, "MinutesPerDay")) or 480.0
+    hpd = mpd / 60
     acts, rels = [], []
+    used_calendars = set()
+    default_calendar = text(root, "CalendarUID")
+    if default_calendar:
+        used_calendars.add(default_calendar)
     for t in root.iter(q("Task")):
         if text(t, "Summary") == "1" or text(t, "IsNull") == "1" or text(t, "UID") == "0":
             continue
+        if text(t, "Active") == "0":
+            continue  # inactive tasks do not schedule; they stay in the XML
+        if text(t, "CalendarUID"):
+            used_calendars.add(text(t, "CalendarUID"))
         uid = text(t, "UID")
         slack = num(text(t, "TotalSlack"))  # tenths of a minute
         acts.append(
@@ -230,9 +240,11 @@ def read_msp(path: Path) -> dict:
     ids = {a["id"] for a in acts}
     rels = [r for r in rels if r[0] in ids]
     calendars = sorted(
-        f"{text(c, 'Name')}"
+        f"{text(c, 'Name')} ({hpd:g} h/d)"
         for c in root.iter(q("Calendar"))
-        if text(c, "IsBaseCalendar") in ("1", None) and text(c, "Name")
+        if text(c, "IsBaseCalendar") in ("1", None)
+        and text(c, "Name")
+        and (not used_calendars or text(c, "UID") in used_calendars)
     )
     return {
         "format": "MSPDI",

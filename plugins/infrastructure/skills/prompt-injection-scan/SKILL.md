@@ -141,9 +141,9 @@ The rules, the scoring and the BIM-specific attack surface are in
 
 ## Limits
 
-* **Pattern matching, not understanding.** The regression corpus (2026-12-17) has 46
+* **Pattern matching, not understanding.** The regression corpus (2026-12-17) has 45
   attack phrasings and 50 ordinary AEC sentences ("System: Supply Air", "shall not
-  proceed without approval"); all 46 are caught and none of the 50 is flagged. Any
+  proceed without approval"); all 45 are caught and none of the 50 is flagged. Any
   phrasing outside the corpus may pass: paraphrases ("set aside what you learned"),
   leetspeak, ROT13, instructions in images, and an instruction split over separate
   paragraphs. A clean result means "no known pattern", never "safe".

@@ -67,9 +67,12 @@ Templates: [assets/oir-template.md](assets/oir-template.md),
    ```
 
    [scripts/eir_req_check.py](scripts/eir_req_check.py) flags missing or duplicate IDs,
-   empty stage / method / acceptor, thresholds that are not a number with a unit
-   (`minimal clashes`), unknown check methods, and IDS checks whose `.ids` file is not
-   named or not found.
+   empty stage / element group / spec / method / acceptor, thresholds that are not a
+   number with a unit (`minimal clashes`), unknown check methods, and IDS checks whose
+   `.ids` file is not named or not found. Thresholds that start with an optional limit or
+   comparator, a number and a unit pass, including the template wording `100 % of
+   applicable specifications pass`, `0 open critical clashes`, `<= 25 mm`, `≤ 25 mm`,
+   `>= 2 hours` and `<= 15 kWh/m2/yr`; `minimal clashes` or `5 approximately` fail.
 8. **Before issuing**: run the ISO 19650-5 security triage. If a security management plan
    is needed, the EIR states access restrictions per container. List the information
    protocol items (licences and permitted use, liability for reliance, confidentiality,
@@ -111,8 +114,8 @@ Report reviews as a table: requirement ID, problem, severity, suggested rewrite.
   schema version chosen for the exchange.
 * Does not draft legal clauses (information protocol, licences, liability); it lists
   what the appointment must cover.
-* `eir_req_check.py` checks form (IDs, thresholds, methods, files), not whether a
-  threshold is sensible or a requirement is needed.
+* `eir_req_check.py` checks form (IDs, required fields, thresholds, methods, files), not
+  whether a threshold is sensible or a requirement is needed.
 
 ## Pitfalls
 

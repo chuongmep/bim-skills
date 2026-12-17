@@ -119,7 +119,11 @@ def lx_curvature(value: str | None) -> float:
     if not value or value.strip().upper() in ("INF", "INFINITY"):
         return 0.0
     r = float(value)
-    return 0.0 if math.isinf(r) else 1.0 / r
+    if math.isinf(r) or r == 0:  # some exporters write 0 for a tangent end
+        return 0.0
+    if r < 0:
+        raise ValueError(f"spiral radius must not be negative, got {r}")
+    return 1.0 / r
 
 
 def read_landxml(path: Path, name: str | None) -> dict:
@@ -131,6 +135,8 @@ def read_landxml(path: Path, name: str | None) -> dict:
     mpu = LINEAR_UNITS.get(linear or "meter")
     if mpu is None:
         raise ValueError(f"{path}: linear unit {linear!r} not supported")
+    if not linear:
+        print(f"warning: {path}: no linearUnit declared; assuming metres", file=sys.stderr)
     found = [
         a for a in root.iter() if local(a.tag) == "Alignment" and (name is None or a.get("name") == name)
     ]
@@ -152,15 +158,29 @@ def read_landxml(path: Path, name: str | None) -> dict:
             seg = {"type": "line", "dir": math.atan2(end[1] - start[1], end[0] - start[0]), "k0": 0.0}
         elif kind == "Curve":
             center = lx_point(el, "Center")
+            pi = lx_point(el, "PI")
+            ccw = (el.get("rot") or "ccw").lower() == "ccw"
+            sign = 1 if ccw else -1
+            if center is None and pi is not None:
+                # LandXML 1.2 lets a curve be defined by Start + PI + End without Center.
+                d1 = math.atan2(pi[1] - start[1], pi[0] - start[0])
+                d2 = math.atan2(end[1] - pi[1], end[0] - pi[0])
+                turn = abs((d2 - d1 + math.pi) % (2 * math.pi) - math.pi)
+                if turn < 1e-12:
+                    raise ValueError(f"{path}: Curve with PI but zero deflection at {start}")
+                tangent = math.dist(start, pi)
+                radius = float(el.get("radius") or tangent / math.tan(turn / 2))
+                if radius <= 0:
+                    raise ValueError(f"{path}: Curve with PI needs a positive radius")
+                left = (-math.sin(d1), math.cos(d1))
+                center = (start[0] + sign * radius * left[0], start[1] + sign * radius * left[1])
             if center is None:
-                raise ValueError(f"{path}: Curve without Center")
+                raise ValueError(f"{path}: Curve without Center or PI")
             radius = math.dist(center, start)
             a1 = math.atan2(start[1] - center[1], start[0] - center[0])
             a2 = math.atan2(end[1] - center[1], end[0] - center[0])
-            ccw = (el.get("rot") or "ccw").lower() == "ccw"
             sweep = (a2 - a1) % (2 * math.pi) if ccw else (a1 - a2) % (2 * math.pi)
             length = float(el.get("length") or radius * sweep) * mpu
-            sign = 1 if ccw else -1
             seg = {"type": "arc", "dir": a1 + sign * math.pi / 2, "k0": sign / (radius * mpu)}
         else:
             pi = lx_point(el, "PI")
@@ -419,6 +439,15 @@ def compare(lx: dict, ifc: dict, step: float, tol: dict) -> dict:
                     f"{limits[key][1]} at {at:.3f} m along",
                 }
             )
+    if bool(lx["pvis"]) != bool(ifc["vertical"]):
+        missing = "IFC" if lx["pvis"] else "LandXML"
+        findings.append(
+            {
+                "rule": "no-profile",
+                "detail": f"elevation not compared: {missing} has no vertical profile "
+                "(or the profile has no PVIs)",
+            }
+        )
     if abs(lx["length"] - ifc["length"]) > tol["xy"]:
         findings.append(
             {
@@ -452,7 +481,13 @@ def to_issues(r: dict, files: list[str]) -> dict:
     for n, f in enumerate(r["findings"], start=1):
         key = hashlib.sha1(
             "|".join(
-                ["alignment-compare", f["rule"], r["landxml"]["name"] or "", r["ifc"]["name"] or ""]
+                [
+                    "alignment-compare",
+                    f["rule"],
+                    r["landxml"]["name"] or "",
+                    r["ifc"]["name"] or "",
+                    f["detail"],
+                ]
             ).encode()
         ).hexdigest()[:12]
         issues.append(
@@ -523,10 +558,15 @@ def main(argv: list[str] | None = None) -> int:
             "warning: the IFC has no IfcMapConversion: engineering coordinates are compared", file=sys.stderr
         )
     if args.output:
-        with args.output.open("w", newline="", encoding="utf-8") as fh:
-            w = csv.DictWriter(fh, fieldnames=list(r["samples"][0]) if r["samples"] else ["distance_m"])
-            w.writeheader()
-            w.writerows(r["samples"])
+        try:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            with args.output.open("w", newline="", encoding="utf-8") as fh:
+                w = csv.DictWriter(fh, fieldnames=list(r["samples"][0]) if r["samples"] else ["distance_m"])
+                w.writeheader()
+                w.writerows(r["samples"])
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
     if args.format == "json":
         print(json.dumps(r, indent=2))
     elif args.format == "issues":

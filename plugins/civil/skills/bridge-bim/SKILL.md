@@ -109,6 +109,10 @@ span lengths between bearing lines.
 
 ## Limits
 
+* `place_by_station.py` accepts a LandXML Curve defined by Start + Center + End or by
+  Start + PI + End; a spiral with a 0 radius is treated as a tangent end. Output paths
+  that cannot be written return exit 2.
+
 * Coordinates are on the LandXML grid, not ground: over long bridges the combined scale
   factor matters (`gis-bim`).
 * Only Line, Curve and clothoid Spiral elements; profiles from PVI, ParaCurve and

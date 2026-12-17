@@ -136,6 +136,20 @@ def test_unit_change_is_not_a_quantity_change(tmp_path: Path, capsys: pytest.Cap
     assert changes == [{"field": "Qto_WallBaseQuantities.Length", "old": 5.0, "new": 5.5}]
 
 
+def test_quantity_own_unit_is_respected(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    a = _wall_model(tmp_path / "m.ifc", None, 5.0, 2.4)
+    b = _wall_model(tmp_path / "mm.ifc", "MILLI", 5000.0, 2.4)
+    m = ifcopenshell.open(str(b))
+    qto = m.by_type("IfcElementQuantity")[0]
+    next(q for q in qto.Quantities if q.Name == "NetVolume").Unit = m.createIfcSIUnit(
+        None, "VOLUMEUNIT", None, "CUBIC_METRE"
+    )
+    m.write(str(b))
+    # Both files are 2.4 m3; the mm file's quantity has its own m3 Unit, which wins over mm3.
+    assert diff.main([str(a), str(b), "--format", "json"]) == 0
+    capsys.readouterr()
+
+
 def test_unresolvable_placement_does_not_stop_the_run(tmp_path: Path) -> None:
     a = _wall_model(tmp_path / "a.ifc", None, 5.0, 2.4, grid=True)
     assert diff.main([str(a), str(a)]) == 0

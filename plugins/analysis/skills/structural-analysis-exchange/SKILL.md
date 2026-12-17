@@ -100,6 +100,9 @@ checks after the structural model updates the BIM.
   only (not surface members' thickness or openings), reads node positions from vertex
   representations, and sums point forces only: curve and surface action totals must be
   checked in the analysis tool.
+* Curve members and load groups with the same Name are kept apart by their GlobalId
+  (``B1 [guid]``) instead of overwriting each other; give members unique names if you
+  want name-to-name matching across files.
 * A clean IFC count does not mean the receiving tool imported the entities: open the
   model there and check its own summary.
 * `IfcStructuralLoadCase` appears twice in the counts (as an entity and as

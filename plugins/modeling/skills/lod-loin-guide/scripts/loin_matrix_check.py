@@ -13,7 +13,8 @@ Flags:
   no-ids            a row that requires properties but names no IDS file
   ids-not-found     with --ids-dir: the named IDS file does not exist there
   duplicate-row     the same Element, Classification and Stage twice
-  lod-value         a LOD cell without a BIMForum value (100, 200, 300, 350, 400, 500)
+  lod-value         a LOD cell without a VDCForum (formerly BIMForum) value
+                    (100, 200, 250, 300, 350, 400, 500)
 
 Columns are matched by the start of the header, ignoring case ("Supplier (actor)" is the
 Supplier column). Standard library only; comma, semicolon or tab separated; UTF-8 (with or
@@ -41,7 +42,7 @@ from pathlib import Path
 REQUIRED = ("Element", "Stage", "Purpose", "Supplier", "Receiver")
 OPTIONAL = ("Classification", "LOD", "Property", "IDS")
 PROPERTY = re.compile(r"^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$")
-LOD = re.compile(r"\b(100|200|300|350|400|500)\b")
+LOD = re.compile(r"\b(100|200|250|300|350|400|500)\b")
 
 
 def read_text(path: Path) -> str:

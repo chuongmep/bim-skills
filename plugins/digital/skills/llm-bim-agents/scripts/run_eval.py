@@ -14,7 +14,9 @@ Inputs:
 
 Scoring per answer:
   count/value numeric  the first number in the answer that does not also occur in the
-                       question ("Level 2") is within tolerance of expected_answer
+                       question ("Level 2") is within tolerance of expected_answer.
+                       When the expected value is 0, "zero", "none" and "no <noun>"
+                       ("There are no doors") also count as 0.
   value exact          expected_answer appears in the answer (case-insensitive, NFC)
   unanswerable         the answer declines ("cannot", "not available", "no data", ...)
                        and states no number
@@ -22,9 +24,9 @@ Scoring per answer:
 An answer that declines is a "refusal"; an answer that does not decline and is wrong is
 "wrong-but-confident", the failure that matters most.
 
-Output: pass rate over all runs, pass^k (share of questions correct in every run),
-wrong-but-confident count, refusals, mean tool calls and tokens per answer, a table per
-answer_type and per question.
+Output: pass rate over all runs, pass^k (share of questions correct in every run; an
+unscored run makes the question not pass^k), wrong-but-confident count, refusals, mean
+tool calls and tokens per answer, a table per answer_type and per question.
 
 Exit codes: 0 thresholds met, 1 below --min-pass / --min-pass-k or more wrong-but-confident
 answers than --max-wrong-confident, 2 bad input. Standard library only.
@@ -53,6 +55,12 @@ DECLINE = re.compile(
     r"\b(cannot|can ?not|can't|unable|not (?:possible|available|present|in the model|recorded|stored)|"
     r"no (?:data|information|cost|value|record)s?\b|does not (?:contain|include|hold|have)|"
     r"doesn't (?:contain|include|hold|have)|unknown|not answerable)",
+    re.IGNORECASE,
+)
+# "no doors" / "zero" / "none" count as a numeric zero for a question whose expected answer is 0.
+ZERO_ANSWER = re.compile(
+    r"\b(?:0|zero|none)\b|\bno\s+(?!(?:data|information|cost|value|record|evidence|answer|access|"
+    r"available|idea|way|reason|indication|mention|sign|number|numbers|figure|figures|detail|details)\b)\w+",
     re.IGNORECASE,
 )
 
@@ -130,6 +138,8 @@ def score(question: dict[str, str], answer: dict[str, str]) -> str:
         want, got = first_number(expected), first_number(text, ignore=question.get("question", ""))
         if want is None:
             raise InputError(f"{question['id']}: numeric tolerance but no number in expected_answer")
+        if got is None and want == 0 and ZERO_ANSWER.search(text):
+            return "pass"
         if got is not None and abs(got - want) <= tol + 1e-12:
             return "pass"
         return "refusal" if declined and got is None else "wrong"
@@ -186,7 +196,7 @@ def evaluate(questions: list[dict[str, str]], answers: list[dict[str, str]]) -> 
                 "passes": scored.count("pass"),
                 "wrong_confident": scored.count("wrong"),
                 "refusals": scored.count("refusal"),
-                "pass_all": bool(scored) and all(r == "pass" for r in scored),
+                "pass_all": bool(results) and all(r == "pass" for r in results),
             }
         )
     flat = [r for rs in runs.values() for r in rs if r["result"] != "unscored"]

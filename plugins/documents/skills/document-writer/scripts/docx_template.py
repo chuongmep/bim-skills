@@ -10,8 +10,8 @@ content controls that are empty or still show their placeholder text), so a docu
 be written in the template's own styles.
 ``check`` reviews a finished .docx: styles that are not in the template, headings faked
 with bold body text, skipped heading levels, empty headings and leftover placeholders.
-Paragraphs in tables count, and a heading is any style named "Heading N" or with an
-outline level (custom styles such as "Company H1").
+Paragraphs in tables and text boxes count, and a heading is any style named "Heading N"
+or with an outline level (custom styles such as "Company H1").
 ``release-check`` lists what must not leave the company: tracked changes, comments, hidden
 text, personal metadata (author, last modified by, company, manager), pictures without
 alt text, tables without a repeating header row, no document language, direct formatting
@@ -19,8 +19,8 @@ alt text, tables without a repeating header row, no document language, direct fo
 ``convert`` writes a .docx copy of a .dotx (python-docx cannot open .dotx).
 
 Limits: python-docx does not render, calculate fields or page numbers, or read .doc/.docm
-macros. Only the main body is checked for headings; headers, footers and text boxes are
-read for placeholders only.
+macros. Only the main body is checked for headings and styles (paragraphs in tables and
+text boxes included); headers and footers are read for placeholders only.
 
 Examples::
 
@@ -113,20 +113,17 @@ def outline_level(paragraph) -> int | None:
     return None
 
 
-def body_paragraphs(doc):
-    """Every paragraph of the main body in document order, tables and content controls included."""
+def all_paragraphs(doc):
+    """Every paragraph of the main body in document order, tables and text boxes included."""
     from docx.text.paragraph import Paragraph
 
     for p in doc.element.body.iter(f"{W}p"):
         yield Paragraph(p, doc._body)
 
 
-def all_paragraphs(doc):
-    yield from doc.paragraphs
-    for table in doc.tables:
-        for row in table.rows:
-            for cell in row.cells:
-                yield from cell.paragraphs
+def body_paragraphs(doc):
+    """Every paragraph of the main body in document order."""
+    yield from all_paragraphs(doc)
 
 
 def is_placeholder(text: str, ignore: list[re.Pattern]) -> bool:
@@ -302,9 +299,20 @@ def release_check(path: Path, allow_metadata: bool = False) -> list[dict]:
         stories = {n: xml(n) for n in sorted(names) if STORY_PARTS.fullmatch(n)}
         revisions = {
             tag: sum(1 for root in stories.values() for _ in root.iter(f"{W}{tag}"))
-            for tag in ("ins", "del", "moveFrom", "moveTo")
+            for tag in (
+                "ins",
+                "del",
+                "moveFrom",
+                "moveTo",
+                "pPrChange",
+                "rPrChange",
+                "tblPrChange",
+                "trPrChange",
+                "sectPrChange",
+                "tblGridChange",
+            )
         }
-        revisions["formatting"] = sum(1 for root in stories.values() for _ in root.iter(f"{W}rPrChange"))
+        revisions["formatting"] = revisions.pop("rPrChange")
         if any(revisions.values()):
             counts = ", ".join(f"{k} {v}" for k, v in revisions.items() if v)
             add("tracked-changes", f"{counts}: accept or reject them (ask the author which)")

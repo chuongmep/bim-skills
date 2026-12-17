@@ -95,6 +95,50 @@ def test_must_have_one_is_no_hire_whatever_the_average(tmp_path, capsys) -> None
     assert cand["weighted_mean"] == pytest.approx((1 * 1 + 4 * 5) / 6, abs=0.01)
 
 
+def test_evidence_with_no_score_flags_and_marks_candidate_incomplete(tmp_path, capsys) -> None:
+    rows = [
+        HEADER,
+        row(
+            comp="Coordination",
+            must="true",
+            score="",
+            evidence="Ran weekly clash meetings; cut open clashes from 120 to 15 in 4 weeks",
+            rec="hire",
+        ),
+    ]
+    code, data = summary_json(capsys, write(tmp_path / "s.csv", rows))
+    cand = data["candidates"][0]
+    assert code == 1 and "no-score" in rules(data)
+    assert cand["unscored_competencies"] == ["Coordination"]
+    assert cand["incomplete"] is True and "must-have not scored" in cand["incomplete_reason"]
+    assert cand["no_hire"] is False  # no 1 was recorded; incomplete is reported separately
+    assert cand["recommendations"] == {"A": "hire"}
+
+
+def test_same_interviewer_two_questions_is_not_rater_spread(tmp_path, capsys) -> None:
+    rows = [
+        HEADER,
+        row(
+            who="A",
+            comp="Coordination",
+            question="Q1",
+            score="1",
+            evidence="No example of resolving a clash when asked twice in 2026",
+        ),
+        row(
+            who="A",
+            comp="Coordination",
+            question="Q2",
+            score="3",
+            evidence="Ran weekly clash meetings in 2026 and cut open clashes from 120 to 15",
+        ),
+    ]
+    code, data = summary_json(capsys, write(tmp_path / "s.csv", rows))
+    assert code == 0 and rules(data) == []
+    comp = data["candidates"][0]["competencies"][0]
+    assert (comp["n"], comp["mean"], comp["min"], comp["max"]) == (2, 2.0, 1, 3)
+
+
 @pytest.mark.parametrize(
     ("bad", "rule"),
     [
@@ -222,6 +266,30 @@ def test_markdown_paragraphs(tmp_path, capsys) -> None:
     path.write_text("Closed 30 RFIs in Q3.\n\nGreat job, keep it up.\n", encoding="utf-8")
     code, data = lint_json(capsys, path)
     assert code == 1 and {f["id"] for f in data["findings"]} == {"paragraph 2"}
+
+
+def test_blank_comment_is_a_finding(tmp_path, capsys) -> None:
+    path = write(
+        tmp_path / "r.csv",
+        [
+            ["employee", "rating", "comment"],
+            ["E1", "1", ""],
+            ["E2", "3", "Delivered 11 of 12 monthly reports on time in 2026; next: own the QA step."],
+        ],
+    )
+    code, data = lint_json(capsys, path)
+    assert code == 1 and data["comments"] == 2
+    assert [(f["rule"], f["id"]) for f in data["findings"]] == [("empty-comment", "E1")]
+
+
+def test_markdown_headings_are_not_linted_as_comments(tmp_path, capsys) -> None:
+    path = tmp_path / "c.md"
+    path.write_text(
+        "# Review comments\n\nClosed 30 RFIs in Q3 and delivered 4 audits.\n",
+        encoding="utf-8",
+    )
+    code, data = lint_json(capsys, path)
+    assert code == 0 and data == {"comments": 1, "findings": []}
 
 
 def test_lint_bad_input(tmp_path, capsys) -> None:

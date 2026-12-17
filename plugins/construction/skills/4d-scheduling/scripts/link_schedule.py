@@ -119,6 +119,8 @@ def parse_tasks(path: Path, date_format: str | None = None) -> tuple[list[dict],
                 findings.append(
                     {"rule": "bad-dates", "detail": f"{tid}: finish {finish} before start {start}"}
                 )
+                # Never write a reversed or negative-duration TaskTime into the IFC.
+                start = finish = None
         except ValueError:
             expected = date_format or "YYYY-MM-DD"
             findings.append({"rule": "bad-dates", "detail": f"{tid}: dates must be {expected}"})
@@ -158,16 +160,37 @@ def ancestors(element) -> list:
     return chain
 
 
+def storey_of(element) -> object | None:
+    """The IfcBuildingStorey an element belongs to, climbing through spaces and aggregates."""
+    import ifcopenshell.util.element as ue
+
+    current, seen = element, set()
+    while current is not None and current.id() not in seen:
+        seen.add(current.id())
+        container = ue.get_container(current)
+        if container is not None:
+            if container.is_a("IfcBuildingStorey"):
+                return container
+            current = container
+            continue
+        parent = ue.get_aggregate(current)
+        if parent is None:
+            return None
+        if parent.is_a("IfcBuildingStorey"):
+            return parent
+        if parent.is_a("IfcSpatialElement") and current.is_a("IfcSpatialElement"):
+            current = parent
+            continue
+        current = parent
+    return None
+
+
 def element_facts(element) -> dict:
     import ifcopenshell.util.element as ue
 
     etype = ue.get_type(element)
     parents = ancestors(element)
-    storey = ue.get_container(element)
-    for parent in parents:
-        if storey is not None:
-            break
-        storey = ue.get_container(parent)
+    storey = storey_of(element)
     psets: dict = {}
     for source in reversed([element, *parents]):  # the element's own values win
         for name, props in ue.get_psets(source).items():
@@ -371,8 +394,8 @@ def link(
             "class": info[gid][0],
             "name": info[gid][1],
             "task": tid,
-            "start": str(by_id[tid]["start"]),
-            "finish": str(by_id[tid]["finish"]),
+            "start": str(by_id[tid]["start"] or ""),
+            "finish": str(by_id[tid]["finish"] or ""),
         }
         for gid, tids in links.items()
         for tid in tids
@@ -421,16 +444,24 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # bad CSV, bad selector, unreadable IFC
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    if args.out:
-        with args.out.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=["GlobalId", "class", "name", "task", "start", "finish"])
-            writer.writeheader()
-            writer.writerows(result["links"])
-    if args.unlinked_out:
-        with args.unlinked_out.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=["GlobalId", "class", "name", "storey"])
-            writer.writeheader()
-            writer.writerows(result["unlinked"])
+    try:
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            with args.out.open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(
+                    fh, fieldnames=["GlobalId", "class", "name", "task", "start", "finish"]
+                )
+                writer.writeheader()
+                writer.writerows(result["links"])
+        if args.unlinked_out:
+            args.unlinked_out.parent.mkdir(parents=True, exist_ok=True)
+            with args.unlinked_out.open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(fh, fieldnames=["GlobalId", "class", "name", "storey"])
+                writer.writeheader()
+                writer.writerows(result["unlinked"])
+    except OSError as exc:
+        print(f"error: cannot write output: {exc}", file=sys.stderr)
+        return 2
     if args.format == "json":
         print(json.dumps({k: v for k, v in result.items() if k not in ("links", "unlinked")}, indent=2))
     else:

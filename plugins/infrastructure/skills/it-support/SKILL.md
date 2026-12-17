@@ -73,7 +73,7 @@ Fix via the vendor's documented tools and portals only. Never edit licence files
 
    Revit 2027 no longer reads ProgramData, so an add-in "missing after the upgrade to 2027" was usually copied to the old folder (Last verified: 2026-12, https://blog.autodesk.io/revit-2027-sdk-net-10-api-changes-and-additions/). Revit 2027 also loads add-ins in isolation and adds manifest keys for shared dependencies (`Dependencies`, `PublicAssemblies` per the 2027 SDK notes; check the exact syntax there): an assembly version conflict between two add-ins is fixed in their manifests, not by copying DLLs around.
 
-   List every manifest on the machine with [scripts/addin_inventory.py](scripts/addin_inventory.py) (`uv run scripts/addin_inventory.py`): it flags 2027+ manifests left in ProgramData, missing DLLs, duplicate `AddInId`s and DLLs built for the wrong .NET runtime. It reads files only; it does not load the add-in.
+   List every manifest on the machine with [scripts/addin_inventory.py](scripts/addin_inventory.py) (`uv run scripts/addin_inventory.py`): it flags 2027+ manifests left in ProgramData, missing DLLs, duplicate `AddInId`s and DLLs built for the wrong .NET runtime. For `.bundle` add-ins it reads the target years from the path or from `PackageContents.xml` (`SeriesMin`/`SeriesMax`/`AppVersion`); a bundle whose year cannot be determined is flagged `bundle-year-unknown`. It reads files only; it does not load the add-in.
 2. Re-enable in halves until the culprit is found.
 3. Check the add-in version matches the host version; update or remove it; report to the add-in owner.
 

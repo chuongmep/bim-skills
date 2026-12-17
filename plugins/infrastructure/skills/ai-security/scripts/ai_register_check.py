@@ -7,11 +7,14 @@
 Flags per tool:
 
 * ``review-overdue``        review_date is past (or missing on a tool in use)
-* ``restricted-unapproved`` Restricted data allowed but no written approval in ``notes``
+* ``restricted-unapproved`` Restricted data allowed but no affirmative written approval in ``notes``
+                            ("not approved", "approval pending" and "requires approval" do not count)
 * ``trains-on-confidential`` Confidential or Restricted data in a tool that may train on it
-* ``no-dpa``                Confidential or Restricted data without a signed data processing agreement
+* ``no-dpa``                Confidential or Restricted data without a signed data processing agreement;
+                            ``N/A`` is accepted only for a tool whose storage says on-premises
 * ``no-owner``              an approved or pilot tool with no owner
 * ``no-kill-switch``        an agent with write or send rights and no documented kill switch
+                            (``No``, ``unknown``, ``N/A`` and similar count as missing)
 
 Blocked tools are only checked for an overdue review. Exit 0 nothing flagged, 1 flagged,
 2 usage or input error.
@@ -96,14 +99,86 @@ def first_word(value: str) -> str:
 
 
 def is_yes(value: str) -> bool:
-    """Yes, signed, or not applicable (an on-premises tool has no processor to sign with)."""
-    return first_word(value) in {"yes", "y", "true", "signed", "n/a", "na"} or value.lower().startswith(
-        "not applicable"
-    )
+    """Yes or signed. ``N/A`` is handled separately and only for an on-premises tool."""
+    return first_word(value) in {"yes", "y", "true", "signed"}
 
 
 def is_no(value: str) -> bool:
     return first_word(value) in {"no", "n", "false", "never"}
+
+
+def is_not_applicable(value: str) -> bool:
+    text = (value or "").strip().lower()
+    return text in {"n/a", "na", "n.a.", "not applicable", "not required"} or text.startswith(
+        "not applicable"
+    )
+
+
+def is_on_premises(row: dict[str, str]) -> bool:
+    """True when the register says the tool runs on the firm's own infrastructure."""
+    if (row.get("on_premises") or "").strip().lower() in {"yes", "true", "y", "1"}:
+        return True
+    blob = " ".join(row.get(key, "") for key in ("data_storage_and_region", "hosting", "deployment")).lower()
+    return any(
+        marker in blob
+        for marker in (
+            "on-prem",
+            "on prem",
+            "onprem",
+            "self-host",
+            "self host",
+            "selfhost",
+            "local server",
+            "internal build",
+            "internal only",
+        )
+    )
+
+
+APPROVAL = re.compile(r"\b(approv\w*|authori[sz]\w*|signed[\s-]+off)\b", re.I)
+NOT_APPROVAL = re.compile(
+    r"\b(?:not|no|never|without|pending|awaiting|waiting|requires?|needs?|missing|lacks?)\b"
+    r"[^.;\n]{0,40}\b(?:approv\w*|authori[sz]\w*|signed[\s-]+off)\b"
+    r"|\b(?:approv\w*|authori[sz]\w*)\b[^.;\n]{0,25}\b"
+    r"(?:pending|required|needed|outstanding|missing|not yet|to be (?:obtained|confirmed|approved))\b",
+    re.I,
+)
+
+
+def has_written_approval(notes: str) -> bool:
+    """An affirmative approval (not 'not approved', 'approval pending' or 'requires approval')."""
+    text = (notes or "").strip()
+    return bool(APPROVAL.search(text)) and not bool(NOT_APPROVAL.search(text))
+
+
+KILL_SWITCH_MISSING = {
+    "",
+    "none",
+    "unknown",
+    "-",
+    "n/a",
+    "na",
+    "n.a.",
+    "no",
+    "false",
+    "0",
+    "tbd",
+    "tbc",
+    "missing",
+    "untested",
+    "not documented",
+}
+
+
+def has_documented_kill_switch(value: str) -> bool:
+    text = (value or "").strip().lower()
+    if text in KILL_SWITCH_MISSING:
+        return False
+    if re.match(r"^(?:no|not|none|unknown|missing|untested|tbd|tbc|pending)\b", text):
+        return False
+    if re.search(r"\b(?:no|none|unknown|n/a|na|false|0|tbd|tbc)\s*$", text):
+        return False
+    return not re.search(r"\b(?:not tested|untested|no kill switch|not documented|tbd|tbc)\b", text)
 
 
 def check(rows: list[dict[str, str]], as_of: date) -> list[dict]:
@@ -125,9 +200,11 @@ def check(rows: list[dict[str, str]], as_of: date) -> list[dict]:
             continue
         cls = classes(row)
         sensitive = cls & {"confidential", "restricted"}
-        if "restricted" in cls and not re.search(r"approv|authori[sz]", row.get("notes", ""), re.I):
+        if "restricted" in cls and not has_written_approval(row.get("notes", "")):
             flag(
-                row, "restricted-unapproved", "Restricted data allowed; record the written approval in notes"
+                row,
+                "restricted-unapproved",
+                "Restricted data allowed; record the affirmative written approval in notes",
             )
         if sensitive and not is_no(row.get("trains_on_customer_data", "")):
             flag(
@@ -136,7 +213,8 @@ def check(rows: list[dict[str, str]], as_of: date) -> list[dict]:
                 f"{'/'.join(sorted(sensitive))} data allowed but trains_on_customer_data is "
                 f"{row.get('trains_on_customer_data') or 'empty'}",
             )
-        if sensitive and not is_yes(row.get("dpa_signed", "")):
+        dpa = row.get("dpa_signed", "")
+        if sensitive and not (is_yes(dpa) or (is_on_premises(row) and is_not_applicable(dpa))):
             flag(row, "no-dpa", f"{'/'.join(sorted(sensitive))} data allowed without a signed DPA")
         if status.startswith(("approved", "pilot")) and row.get("owner", "").lower() in (
             "",
@@ -146,7 +224,9 @@ def check(rows: list[dict[str, str]], as_of: date) -> list[dict]:
         ):
             flag(row, "no-owner", f"{status} tool without an owner")
         perms = row.get("agent_permissions", "").lower()
-        if re.search(r"write|send|delete|publish", perms) and not row.get("kill_switch"):
+        if re.search(r"write|send|delete|publish", perms) and not has_documented_kill_switch(
+            row.get("kill_switch", "")
+        ):
             flag(row, "no-kill-switch", f"agent can {perms} but no kill_switch is documented")
     return findings
 
@@ -204,7 +284,11 @@ def main(argv: list[str] | None = None) -> int:
         lines.append(f"\n{len(rows)} tool(s), {len(findings)} finding(s)")
         text = "\n".join(lines)
     if args.output:
-        args.output.write_text(text + "\n", encoding="utf-8")
+        try:
+            args.output.write_text(text + "\n", encoding="utf-8")
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
     else:
         print(text)
     return 1 if findings else 0

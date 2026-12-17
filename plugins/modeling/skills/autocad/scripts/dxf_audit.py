@@ -214,9 +214,18 @@ def audit(
     if unused_blocks:
         add("unused-blocks", f"{len(unused_blocks)}: {', '.join(unused_blocks[:10])}")
     for x in xrefs:
-        target = (path.parent / x["path"]) if x["path"] else None
-        if target is None or not (target.exists() or Path(x["path"]).exists()):
-            add("missing-xref", f"{x['name']} -> {x['path'] or '(no path)'}")
+        raw = x["path"]
+        candidates: list[Path] = []
+        if raw:
+            # DXF xref paths are Windows paths in most drawings; normalise separators so a
+            # relative path such as ..\xrefs\arch.dwg resolves on macOS and Linux too.
+            normalized = raw.replace("\\", "/")
+            candidate = Path(normalized)
+            if not candidate.is_absolute() and not re.match(r"^[A-Za-z]:/", normalized):
+                candidates.append(path.parent / candidate)
+            candidates.append(candidate)
+        if not candidates or not any(c.exists() for c in candidates):
+            add("missing-xref", f"{x['name']} -> {raw or '(no path)'}")
     if proxies:
         add("proxy-objects", f"{proxies} proxy entit(y/ies); explode or export to plain AutoCAD")
     if ext and units in METRES:

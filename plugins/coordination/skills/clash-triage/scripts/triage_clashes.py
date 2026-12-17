@@ -419,6 +419,14 @@ def group_key(name: str, by: str) -> str:
     return hashlib.sha1(f"group:{by}:{name}".encode()).hexdigest()[:12]
 
 
+def issue_tests(issue: dict[str, Any]) -> list[str]:
+    """Clash test names of an issue (a group can carry several)."""
+    data = issue.get("data") or {}
+    if isinstance(data.get("tests"), list):
+        return [str(t).strip() for t in data["tests"] if str(t).strip()]
+    return [t.strip() for t in str(data.get("test") or "").split(";") if t.strip()]
+
+
 def collapse(name: str, members: list[dict[str, Any]], n: int, by: str) -> dict[str, Any]:
     keys = [member_key(m) for m in members]
     if len(members) == 1:
@@ -435,6 +443,16 @@ def collapse(name: str, members: list[dict[str, Any]], n: int, by: str) -> dict[
     severity = max((m["severity"] for m in members), key=lambda s: SEVERITY_ORDER.get(s, 0))
     owners = Counter(m["data"]["responsible"] for m in members)
     owner = owners.most_common(1)[0][0]
+    tests = sorted({t for m in members for t in issue_tests(m) if t})
+    modes = sorted({str((m.get("data") or {}).get("mode") or "intersection").lower() for m in members})
+    clash_types = sorted({str((m.get("data") or {}).get("clash_type") or "") for m in members} - {""})
+    # Keep a person a source assigned (Navisworks); fall back to the discipline.
+    people = Counter(
+        str(m.get("assigned_to"))
+        for m in members
+        if m.get("assigned_to") and m.get("assigned_to") not in owners
+    )
+    assigned = people.most_common(1)[0][0] if people else owner
     elements: dict[str, dict[str, Any]] = {}
     for m in members:
         for key, e in issue_elements(m):
@@ -448,41 +466,52 @@ def collapse(name: str, members: list[dict[str, Any]], n: int, by: str) -> dict[
     else:
         title = f"{name}: {len(members)} clashes"
     labels = sorted({lab for m in members for lab in m.get("labels", [])})
+    category = "geometry" if all(m.get("category") == "geometry" for m in members) else "clash"
+    max_distance = max(
+        (
+            abs(m["data"].get("distance") or 0)
+            for m in members
+            if not str(m["data"].get("mode") or "intersection").lower().startswith(("clearance", "dup"))
+        ),
+        default=None,
+    )
+    data = {
+        "key": group_key(name, by),
+        "group": name,
+        "grouped_by": by,
+        "responsible": owner,
+        "discipline": owner,
+        "structural_review": any(m["data"].get("structural_review") for m in members),
+        "area": next((m["data"]["area"] for m in members if m["data"].get("area")), None),
+        "members": [m["id"] for m in members],
+        "member_keys": keys,
+        # provenance kept from the members: tracker rows, test-run guards and QA patterns need it
+        "test": "; ".join(tests),
+        "tests": tests,
+        "mode": modes[0] if len(modes) == 1 else "mixed",
+        "modes": modes,
+        # penetration depth only: clearance gaps measure something else
+        "max_distance": max_distance,
+        "distance": max_distance,
+    }
+    if len(clash_types) == 1:
+        data["clash_type"] = clash_types[0]
+    elif clash_types:
+        data["clash_types"] = clash_types
     return {
         "id": f"CG-{n:04d}",
         "title": title,
         "description": f"{len(members)} clashes grouped by {by}. Responsible: {owner}. "
         + "Members: "
         + ", ".join(m["id"] for m in members),
-        "category": "clash",
+        "category": category,
         "severity": severity,
         "status": "open",
         "location": centre,
         "elements": list(elements.values()),
         "labels": labels,
-        "assigned_to": owner,
-        "data": {
-            "key": group_key(name, by),
-            "group": name,
-            "grouped_by": by,
-            "responsible": owner,
-            "discipline": owner,
-            "structural_review": any(m["data"].get("structural_review") for m in members),
-            "area": next((m["data"]["area"] for m in members if m["data"].get("area")), None),
-            "members": [m["id"] for m in members],
-            "member_keys": keys,
-            # penetration depth only: clearance gaps measure something else
-            "max_distance": max(
-                (
-                    abs(m["data"].get("distance") or 0)
-                    for m in members
-                    if not str(m["data"].get("mode") or "intersection")
-                    .lower()
-                    .startswith(("clearance", "dup"))
-                ),
-                default=None,
-            ),
-        },
+        "assigned_to": assigned,
+        "data": data,
     }
 
 
@@ -561,8 +590,9 @@ def triage(
         .isoformat()
         .replace("+00:00", "Z"),
         "models": doc.get("models", []),
-        # tests that ran (from clash-detection): update_tracker.py closes rows of these only
-        **({"coverage": doc["coverage"]} if doc.get("coverage") else {}),
+        # tests that ran (from clash-detection): update_tracker.py closes rows of these only.
+        # Keep a present-but-empty coverage list: it means no test ran, not "no coverage".
+        **({"coverage": doc["coverage"]} if doc.get("coverage") is not None else {}),
         "issues": out,
     }
 

@@ -91,9 +91,14 @@ def newest_rows(rows: list[dict], findings: list[dict], history: bool = False) -
             continue
         old_n, old = chosen[gid]
         try:
-            newer = (iso(row.get("UpdatedOn")) or datetime.min) >= (iso(old.get("UpdatedOn")) or datetime.min)
+            new_dt = iso(row.get("UpdatedOn"))
         except ValueError:
-            newer = True
+            new_dt = None
+        try:
+            old_dt = iso(old.get("UpdatedOn"))
+        except ValueError:
+            old_dt = None
+        newer = (new_dt or datetime.min) >= (old_dt or datetime.min)
         if newer:
             chosen[gid] = (n, row)
         kept = chosen[gid][0]
@@ -221,12 +226,17 @@ def apply(
             findings.append({"rule": "bad-status", "detail": f"{gid}: {status!r}"})
             continue
         try:
-            dates[gid] = (iso(row.get("ActualStart")), iso(row.get("ActualFinish")))
+            start, finish = iso(row.get("ActualStart")), iso(row.get("ActualFinish"))
+            iso(row.get("UpdatedOn"))  # validated here even when --data-date is not used
         except ValueError:
             findings.append(
-                {"rule": "bad-date", "detail": f"{gid}: ActualStart/ActualFinish must be ISO dates"}
+                {
+                    "rule": "bad-date",
+                    "detail": f"{gid}: ActualStart, ActualFinish and UpdatedOn must be ISO dates",
+                }
             )
             continue
+        dates[gid] = (start, finish)
         found, error = date_logic(gid, row, data_date, finished)
         findings += found
         if error:

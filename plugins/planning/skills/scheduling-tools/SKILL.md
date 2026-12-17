@@ -80,9 +80,11 @@ For two updates of one schedule use `--mode update` (owner: `schedule-updating`)
 
 ## Limits
 
-* `schedule_compare.py` compares stored values and does not reschedule. It does not
-  compare working days or holidays inside calendars, activity codes, resources or the
-  order of the driving path; steps 3 (holidays), 6 (order) and 8 stay manual.
+* `schedule_compare.py` compares stored values and does not reschedule. Calendars are
+  compared by name and hours per day (MSPDI has one project-level `MinutesPerDay`, not
+  one per calendar), not by working days or holidays inside calendars. It does not
+  compare activity codes, resources or the order of the driving path; steps 3 (holidays),
+  6 (order) and 8 stay manual.
 * MSPDI lags in elapsed or percent formats are compared in raw working-time units, so
   such lags may show as differences after a correct conversion.
 * Level-of-effort activities are kept in the compare (a conversion must carry them),

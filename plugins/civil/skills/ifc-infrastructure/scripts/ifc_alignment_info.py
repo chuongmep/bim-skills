@@ -25,7 +25,7 @@ Findings (exit code 1), with the buildingSMART validation rule each mirrors
   no-zero-length-end   a layout does not end with a segment of length 0 (ALB015)
   vertical-radius      vertical RadiusOfCurvature missing or not HorizontalLength /
                        (EndGradient - StartGradient) on PARABOLICARC, or set on a segment that
-                       is not an arc (ALB012; absolute tolerance 1e-3 in file units)
+                       is not an arc (ALB012; absolute tolerance 1e-3 m)
   tangency             a horizontal segment does not start in the direction the previous one
                        ends (after LINE, CIRCULARARC and CLOTHOID)
   gap                  a horizontal segment does not start where the previous one ends
@@ -276,14 +276,17 @@ def check_vertical(name: str, segs: list, scale: dict, tol: dict, findings: list
                 [guid, "v", i],
             )
         elif p.PredefinedType == "PARABOLICARC" and p.HorizontalLength and p.EndGradient != p.StartGradient:
-            expected = p.HorizontalLength / (p.EndGradient - p.StartGradient)
-            if radius is None or abs(radius - expected) > 1e-3:
+            # Compare in metres: an absolute tolerance in raw file units would be 0.001 mm
+            # on a millimetre export and 1 mm on a metre export.
+            expected_m = p.HorizontalLength * ls / (p.EndGradient - p.StartGradient)
+            radius_m = None if radius is None else radius * ls
+            if radius_m is None or abs(radius_m - expected_m) > 1e-3:
                 add(
                     findings,
                     "vertical-radius",
-                    f"{name}: vertical segment {i + 1} PARABOLICARC RadiusOfCurvature {radius}, expected "
-                    f"HorizontalLength / (EndGradient - StartGradient) = {expected:.4f} (file units; "
-                    "negative on a crest)",
+                    f"{name}: vertical segment {i + 1} PARABOLICARC RadiusOfCurvature {radius_m} m, expected "
+                    f"HorizontalLength / (EndGradient - StartGradient) = {expected_m:.4f} m "
+                    "(negative on a crest)",
                     [guid, "v", i],
                 )
     zero_length_end(name, "vertical", lengths, tol["length"], findings, guid)
@@ -308,9 +311,19 @@ def check_representation(al, name: str, layouts: dict, tol: float, findings: lis
             info.append({"rule": "no-representation", "detail": f"{name}: business logic only, no geometry"})
         return
     guid = al.GlobalId
+    reps = list(shape.Representations or [])
+    if any(layouts.values()) and not any(r.RepresentationIdentifier == "Axis" for r in reps):
+        # ALB021: the 3D Axis representation is what viewers draw; a empty or FootPrint-only
+        # shape must not pass as a checked alignment.
+        add(
+            findings,
+            "representation-type",
+            f"{name}: no Axis representation ({len(reps)} representation(s)); ALB021 needs an Axis curve",
+            [guid, "Axis"],
+        )
     curves = {"horizontal": None, "vertical": None, "cant": None}
-    for rep in shape.Representations:
-        for item in rep.Items:
+    for rep in reps:
+        for item in rep.Items or []:
             kind = item.is_a()
             segments = list(getattr(item, "Segments", None) or [])
             if segments:
@@ -335,7 +348,9 @@ def check_representation(al, name: str, layouts: dict, tol: float, findings: lis
             elif kind == "IfcGradientCurve":
                 curves["vertical"] = item
                 curves["horizontal"] = item.BaseCurve
-            elif kind == "IfcCompositeCurve" and curves["horizontal"] is None:
+            elif kind == "IfcCompositeCurve" and (
+                rep.RepresentationIdentifier == "Axis" or curves["horizontal"] is None
+            ):
                 curves["horizontal"] = item
             if rep.RepresentationIdentifier != "Axis":
                 continue
@@ -364,6 +379,33 @@ def check_representation(al, name: str, layouts: dict, tol: float, findings: lis
                     f"{name}: Axis IfcCompositeCurve while the business logic has a vertical or cant layout",
                     [guid, kind],
                 )
+    if any(layouts.values()):
+        expected_type = "Curve2D" if not (layouts["vertical"] or layouts["cant"]) else "Curve3D"
+        axis_reps = [r for r in reps if r.RepresentationIdentifier == "Axis"]
+        for rep in axis_reps:
+            if not (rep.Items or []):
+                add(
+                    findings,
+                    "representation-type",
+                    f"{name}: Axis representation has no items",
+                    [guid, "Axis"],
+                )
+            if rep.RepresentationType and rep.RepresentationType != expected_type:
+                add(
+                    findings,
+                    "representation-type",
+                    f"{name}: Axis RepresentationType is {rep.RepresentationType}, expected {expected_type}",
+                    [guid, "Axis"],
+                )
+        if (layouts["vertical"] or layouts["cant"]) and not any(
+            r.RepresentationIdentifier == "FootPrint" for r in reps
+        ):
+            add(
+                findings,
+                "representation-type",
+                f"{name}: vertical/cant layout needs a FootPrint representation as well as Axis",
+                [guid, "FootPrint"],
+            )
     for layout, mapping in (("horizontal", HORIZONTAL_CURVES), ("vertical", VERTICAL_CURVES), ("cant", None)):
         types, curve = layouts[layout], curves[layout]
         if not types or curve is None:
@@ -550,7 +592,20 @@ def to_issues(r: dict) -> dict:
                 "title": f"{rule}: {f['detail'].split(':', 1)[0]}",
                 "description": f["detail"],
                 "category": "geometry",
-                "severity": "major" if f.get("rule_id", "").startswith(("ALB", "ALS")) else "minor",
+                "severity": "major"
+                if f.get("rule_id", "").startswith(("ALB", "ALS"))
+                or f["rule"]
+                in (
+                    "gap",
+                    "tangency",
+                    "vertical-continuity",
+                    "length-mismatch",
+                    "schema",
+                    "no-alignment",
+                    "no-horizontal",
+                    "layouts",
+                )
+                else "minor",
                 "status": "open",
                 "location": None,
                 "elements": [{"guid": g, "ifc_class": "IfcAlignment", "model": model} for g in guids],

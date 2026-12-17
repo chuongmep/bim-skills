@@ -224,6 +224,48 @@ def _clash_key(test: str, refs: list[dict[str, Any]]) -> str:
     return hashlib.sha1("|".join([test, *ids]).encode()).hexdigest()[:12]
 
 
+def _file_pointer(obj: Any):
+    """The underlying IfcParse file pointer, with an IfcOpenShell 0.8/0.9-safe fallback."""
+    file_pointer = getattr(obj, "file_pointer", None)
+    if callable(file_pointer):
+        try:
+            return file_pointer()
+        except Exception:
+            pass
+    wrapped = getattr(obj, "wrapped_data", None)
+    if wrapped is not None:
+        try:
+            return wrapped.file_pointer()
+        except Exception:
+            pass
+    return None
+
+
+def _model_for(models: list[LoadedModel], by_pointer: dict, entity: Any) -> LoadedModel | None:
+    """Resolve a clash-engine entity back to the loaded model it came from."""
+    pointer = _file_pointer(entity)
+    if pointer is not None and pointer in by_pointer:
+        return by_pointer[pointer]
+    file_obj = getattr(entity, "file", None)
+    if file_obj is not None:
+        for model in models:
+            if model.ifc is file_obj:
+                return model
+    # Last resort: a step id that occurs in exactly one loaded model.
+    try:
+        step_id = entity.id()
+    except Exception:
+        return None
+    matches = []
+    for model in models:
+        try:
+            if model.ifc.by_id(step_id) is not None:
+                matches.append(model)
+        except Exception:
+            continue
+    return matches[0] if len(matches) == 1 else None
+
+
 def _bbox_overlap(geo: GeometryIndex, ma: LoadedModel, ea: Any, mb: LoadedModel, eb: Any) -> float:
     """Smallest overlap of two world bounding boxes over x, y, z (m); <= 0 when they do not overlap."""
     ba, bb = geo.bbox.get((id(ma.ifc), ea.id())), geo.bbox.get((id(mb.ifc), eb.id()))
@@ -281,7 +323,11 @@ def run_test(
         return _duplicates(test, set_a if self_check else set_a + set_b, geo)
 
     # Map wrapper file pointers back to our models so multi-model results resolve correctly.
-    by_pointer = {m.ifc.wrapped_data.file_pointer(): m for m in models}
+    by_pointer = {}
+    for m in models:
+        pointer = _file_pointer(m.ifc)
+        if pointer is not None:
+            by_pointer[pointer] = m
     raw_a = [e for _, e in set_a]
     raw_b = [e for _, e in set_b]
     collisions: tuple = ()
@@ -301,7 +347,7 @@ def run_test(
     seen: set[frozenset] = set()
     overlapping: dict[frozenset, tuple[Any, float]] = {}
     for c in collisions:
-        ma, mb = by_pointer.get(c.a.file_pointer()), by_pointer.get(c.b.file_pointer())
+        ma, mb = _model_for(models, by_pointer, c.a), _model_for(models, by_pointer, c.b)
         if ma is None or mb is None:
             continue
         ea, eb = ma.ifc.by_id(c.a.id()), mb.ifc.by_id(c.b.id())
@@ -310,7 +356,7 @@ def run_test(
             overlapping.setdefault(pair, (c, _bbox_overlap(geo, ma, ea, mb, eb)))
 
     def emit(c: Any, clash_type: str, distance: float, extra: dict[str, Any] | None = None) -> None:
-        ma, mb = by_pointer.get(c.a.file_pointer()), by_pointer.get(c.b.file_pointer())
+        ma, mb = _model_for(models, by_pointer, c.a), _model_for(models, by_pointer, c.b)
         if ma is None or mb is None:
             return
         ea, eb = ma.ifc.by_id(c.a.id()), mb.ifc.by_id(c.b.id())

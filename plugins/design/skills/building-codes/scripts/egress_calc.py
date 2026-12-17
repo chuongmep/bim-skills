@@ -26,10 +26,16 @@ The space use is read with ``--use-from`` (objecttype, longname, name or
 pset:Pset_Name.Property). Areas use ``Qto_SpaceBaseQuantities`` (``BaseQuantities`` in
 IFC2X3), converted with the quantity's own unit or the file's AREAUNIT.
 
+Only one area basis is summed: sub-spaces aggregated into another IfcSpace are left out
+(listed as ``nested``), and by default GFA spaces are left out when room spaces are present
+too (finding ``mixed-space-types``; choose ``--predefined-type GFA``, ``all`` or a list).
+This is the same rule as ``area_check.py`` in the area-calculation skill.
+
 Findings (exit 1): a space use with no row in the factors file, a space without the area
-quantity, no IfcSpace at all. Results are a screening aid for the code-analysis sheet:
-exit distribution, converging routes, travel distance and the code's rounding rules
-still need the designer.
+quantity, no IfcSpace at all, mixed GFA/room spaces, a ``--predefined-type`` filter that
+matches nothing. Results are a screening aid for the code-analysis sheet: exit
+distribution, converging routes, travel distance and the code's rounding rules still need
+the designer.
 
     uv run scripts/egress_calc.py model.ifc --factors factors.csv
     uv run scripts/egress_calc.py model.ifc --factors factors.csv \\
@@ -166,19 +172,70 @@ def _storey(space):
     return parent
 
 
+def _parent_space(space):
+    """The IfcSpace this space is aggregated into, if any."""
+    import ifcopenshell.util.element as ue
+
+    parent = ue.get_aggregate(space)
+    return parent if parent is not None and parent.is_a("IfcSpace") else None
+
+
+def _predefined(space) -> str:
+    import ifcopenshell.util.element as ue
+
+    value = ue.get_predefined_type(space)
+    return str(value).upper() if value else "(none)"
+
+
 def _key(*parts: object) -> str:
     return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
 
 
 def calculate(
-    model, factors: dict, use_from: str, quantity: str, fixed_from: str | None, rounding: str
+    model,
+    factors: dict,
+    use_from: str,
+    quantity: str,
+    fixed_from: str | None,
+    rounding: str,
+    predefined_type: str = "auto",
 ) -> dict:
     import ifcopenshell.util.unit as uu
 
     area_unit = uu.get_project_unit(model, "AREAUNIT")
     scale = unit_to_si(area_unit) if area_unit is not None else 1.0
-    spaces = model.by_type("IfcSpace")
+    all_spaces = model.by_type("IfcSpace")
+    nested = [s for s in all_spaces if _parent_space(s) is not None]
+    top = [s for s in all_spaces if _parent_space(s) is None]
+    kinds = {_predefined(s) for s in top}
     rows, findings = [], []
+    if predefined_type == "auto":
+        if "GFA" in kinds and kinds - {"GFA"}:
+            findings.append(
+                {
+                    "rule": "mixed-space-types",
+                    "space": None,
+                    "detail": "the model has GFA spaces and room spaces; GFA spaces were left out "
+                    "(use --predefined-type GFA, all or a list to change)",
+                }
+            )
+            spaces = [s for s in top if _predefined(s) != "GFA"]
+        else:
+            spaces = top
+    elif predefined_type.lower() == "all":
+        spaces = top
+    else:
+        wanted = {t.strip().upper() for t in predefined_type.split(",") if t.strip()}
+        spaces = [s for s in top if _predefined(s) in wanted]
+        if top and not spaces:
+            findings.append(
+                {
+                    "rule": "no-matching-spaces",
+                    "space": None,
+                    "detail": f"no IfcSpace has PredefinedType {', '.join(sorted(wanted))}; "
+                    f"found {', '.join(sorted(kinds))}",
+                }
+            )
     storeys: dict[str, dict] = defaultdict(lambda: {"load": 0.0, "width_mm": 0.0, "elevation": math.inf})
     for space in spaces:
         use_value = _read_field(space, use_from)
@@ -223,7 +280,7 @@ def calculate(
         s["width_mm"] += load * factor["width_per_person_mm"]
         if storey is not None and getattr(storey, "Elevation", None) is not None:
             s["elevation"] = float(storey.Elevation)
-    if not spaces:
+    if not all_spaces:
         findings.append({"rule": "no-spaces", "space": None, "detail": "the model has no IfcSpace"})
     storey_rows = [
         {
@@ -235,7 +292,13 @@ def calculate(
         }
         for name, v in sorted(storeys.items(), key=lambda kv: (kv[1]["elevation"], kv[0]))
     ]
-    return {"spaces": rows, "storeys": storey_rows, "findings": findings}
+    return {
+        "spaces": rows,
+        "storeys": storey_rows,
+        "nested": [s.Name or s.GlobalId for s in nested],
+        "predefined_type": predefined_type,
+        "findings": findings,
+    }
 
 
 def to_issues(result: dict, model_name: str) -> dict:
@@ -287,6 +350,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--quantity", default="NetFloorArea", help="default area quantity (NetFloorArea)")
     parser.add_argument(
+        "--predefined-type",
+        default="auto",
+        metavar="TYPES",
+        help="IfcSpace PredefinedType(s) to include, comma separated (GFA, SPACE, INTERNAL, ...), "
+        "'all', or 'auto' (default: leave GFA out when room spaces are present too)",
+    )
+    parser.add_argument(
         "--fixed-from", metavar="pset:P.Prop", help="space property with a fixed occupant number"
     )
     parser.add_argument(
@@ -323,10 +393,24 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # ifcopenshell raises plain errors on unreadable files
         print(f"error: cannot read {args.model}: {exc}", file=sys.stderr)
         return 2
-    result = calculate(model, factors, args.use_from, args.quantity, args.fixed_from, args.rounding)
+    result = calculate(
+        model,
+        factors,
+        args.use_from,
+        args.quantity,
+        args.fixed_from,
+        args.rounding,
+        args.predefined_type,
+    )
     for f in result["findings"]:
         name = (f["space"].Name or f["space"].GlobalId) if f["space"] is not None else "-"
         print(f"[{f['rule']}] {name}: {f['detail']}", file=sys.stderr)
+    if result["nested"]:
+        shown = ", ".join(result["nested"][:10]) + (" ..." if len(result["nested"]) > 10 else "")
+        print(
+            f"note: {len(result['nested'])} nested sub-space(s) left out of the totals: {shown}",
+            file=sys.stderr,
+        )
     if args.format == "issues":
         print(json.dumps(to_issues(result, args.model.name), indent=2, ensure_ascii=False))
     elif args.format == "json":

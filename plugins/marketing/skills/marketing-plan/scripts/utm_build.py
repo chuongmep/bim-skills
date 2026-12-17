@@ -17,10 +17,15 @@ own site start a new session and overwrite the real source). Existing query stri
 
 The channel prediction uses the manual-traffic rules of GA4's default channel group (help
 page 9756891, last verified 2026-12-17) with short source lists (major search engines,
-social and video sites). GA4 matches sources against its own, longer category list and
-does not document the order in which it applies the rules (this script checks specific paid
-channels first, then Display, Paid Other and the organic channels), so treat the prediction
-as a check, not as the final answer.
+social and video sites). Source host names are matched on a label, so multi-part public
+suffixes such as ``google.co.uk`` or ``www.google.com.au`` predict Paid Search correctly.
+Own-domain errors compare full host names (a source is yours when its host equals, or is a
+subdomain of, an ``--own-domain`` value), so ``example.org`` is not treated as
+``example.com`` and ``partner.co.uk`` is not treated as ``example.co.uk``. GA4 matches
+sources against its own, longer category list and does not document the order in which it
+applies the rules (this script checks specific paid channels first, then Display, Paid
+Other and the organic channels), so treat the prediction as a check, not as the final
+answer.
 
 Input: UTF-8 (with or without BOM), UTF-16 with BOM or cp1252. Exit codes: 0 all links
 built without errors, 1 errors in one or more rows, 2 usage or input error.
@@ -69,13 +74,55 @@ def decode(data: bytes) -> str:
     return unicodedata.normalize("NFC", text)
 
 
+# Common two-label public suffixes: the registrable domain keeps the label before them.
+MULTI_PART_SUFFIXES = {
+    "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "ltd.uk", "plc.uk", "net.uk", "sch.uk",
+    "com.au", "net.au", "org.au", "edu.au", "gov.au", "co.nz", "net.nz", "org.nz", "govt.nz",
+    "co.jp", "ne.jp", "or.jp", "ac.jp", "go.jp", "com.br", "com.cn", "com.hk", "com.sg",
+    "com.my", "com.tr", "com.mx", "com.ar", "co.in", "co.za", "co.kr", "co.il", "com.pl",
+    "com.es", "com.fr", "com.pt", "com.gr", "com.ua", "com.vn", "com.ph", "com.tw",
+}  # fmt: skip
+
+
+def normalize_host(value: str) -> str:
+    """Host part of a source/domain: lower case, no scheme, path, credentials or www/m prefix."""
+    text = (value or "").strip().lower()
+    if "://" in text:
+        host = urlsplit(text).hostname or ""
+    else:
+        host = text.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+        if "@" in host:
+            host = host.rsplit("@", 1)[-1]
+    host = host.strip().rstrip(".")
+    if host.startswith("www.") and host.count(".") > 1:
+        host = host[4:]
+    if host.startswith("m.") and host.count(".") > 1:
+        host = host[2:]
+    return host
+
+
+def registrable_domain(host: str) -> str:
+    parts = [part for part in host.split(".") if part]
+    if len(parts) >= 3 and ".".join(parts[-2:]) in MULTI_PART_SUFFIXES:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:]) if len(parts) >= 2 else host
+
+
 def site(source: str) -> str:
-    """'www.linkedin.com' -> 'linkedin'; 'lnkd.in' stays."""
-    host = source.removeprefix("www.").removeprefix("m.")
+    """Platform label for a source: 'www.linkedin.com' -> 'linkedin', 'google.co.uk' -> 'google'."""
+    host = normalize_host(source)
     if host in SOCIAL | SEARCH | VIDEO:
         return host
-    parts = host.split(".")
-    return parts[-2] if len(parts) >= 2 else host
+    for label in host.split("."):
+        if label in SOCIAL | SEARCH | VIDEO:
+            return label
+    return registrable_domain(host)
+
+
+def is_own_source(source: str, own: set[str]) -> bool:
+    """True when the source host is an own domain or a subdomain of one."""
+    host = normalize_host(source)
+    return bool(host) and any(host == domain or host.endswith("." + domain) for domain in own)
 
 
 def predict_channel(source: str, medium: str, campaign: str) -> str:
@@ -140,7 +187,7 @@ def build(row: dict[str, str], own: set[str]) -> dict[str, str]:
     parts = urlsplit(url)
     if url and (parts.scheme not in {"http", "https"} or not parts.netloc):
         errors.append(f"not an http(s) URL: {url!r}")
-    if values["source"] and site(values["source"]) in {site(d) for d in own} | own:
+    if values["source"] and is_own_source(values["source"], own):
         errors.append(
             f"source {values['source']!r} is your own site: do not tag internal links "
             "(a UTM click starts a new session and overwrites the real source)"
@@ -201,7 +248,8 @@ def main(argv: list[str] | None = None) -> int:
     if not rows:
         print(f"error: {args.csv} has no data rows", file=sys.stderr)
         return 2
-    own = {clean(d).removeprefix("www.") for d in args.own_domain}
+    own = {normalize_host(d) for d in args.own_domain}
+    own.discard("")
     results = [build(row, own) for row in rows]
     for number, result in enumerate(results, start=2):
         if result["status"] != "ok":
@@ -216,7 +264,11 @@ def main(argv: list[str] | None = None) -> int:
         writer.writerows(results)
         out = buffer.getvalue()
     if args.output:
-        args.output.write_text(out, encoding="utf-8", newline="")
+        try:
+            args.output.write_text(out, encoding="utf-8", newline="")
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
     else:
         sys.stdout.write(out)
     errors = sum(r["status"] == "error" for r in results)

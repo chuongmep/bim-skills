@@ -107,13 +107,17 @@ uv run scripts/sla_report.py tickets.csv --sla P1=0.25:8 --sla P2=1:24
 ```
 
 The CSV needs `id, priority, category, created, first_response, resolved` and may have
-`reopened` (yes/no or a count), `csat` (1-5) and `summary`. Times are ISO dates or
-date-times; the default targets are the table above in clock hours (first response:resolution;
-P3 8:72, P4 16:240): override with `--sla`. It reports % within SLA per priority, backlog by
-age, top categories, reopen rate, average CSAT and problem candidates (3 or more tickets in
-one category in 30 days). It counts clock hours, not business hours, and does not know
-when the clock was paused: treat it as a trend, and use the ticketing tool for contract
-reporting. Exit `0`; `2` on a missing column or unreadable file.
+`reopened` (yes/no or a count), `csat` (1-5) and `summary` (comma, semicolon or tab
+separated). Times are ISO dates or date-times; the default targets are the table above in
+clock hours (first response:resolution; P3 8:72, P4 16:240): override with `--sla`. It
+reports % within SLA per priority, backlog by age, top categories, reopen rate, average
+CSAT and problem candidates (3 or more tickets in one category in 30 days). Every ticket
+created by `--as-of` counts in the first-response percentage, so a missing first response
+is a breach and is reported as `unanswered`; an open ticket past its resolution target
+appears as `open_past_target` and counts against the resolution percentage. It counts
+clock hours, not business hours, and does not know when the clock was paused: treat it as
+a trend, and use the ticketing tool for contract reporting. Exit `0`; `2` on a missing
+column or unreadable file.
 
 ## 10. Joiners, movers and leavers (IT access)
 

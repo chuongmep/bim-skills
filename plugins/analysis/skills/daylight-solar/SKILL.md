@@ -87,13 +87,16 @@ uv run scripts/grid_passing.py ase.csv --spaces rooms.csv --threshold 250 --comp
 The `TOTAL` line is area-weighted over all spaces, which is what LEED v4.1 and v5 score
 (not the mean of the space percentages); `--scale leed-v4.1|leed-v5` turns it into
 points. It warns and exits 1 when points fall in no space (`--allow-outside` to report
-only) or a space fails.
+only), a space fails, or a space in `--spaces` has no grid points. A zero-point space
+cannot be assessed: it is listed in `empty_spaces`, counts as failing when a target is
+given, and no LEED points are awarded from an incomplete grid.
 
 ## Limits
 
 * `grid_passing.py` assumes a regular grid: with an irregular grid the share of points
   is not the share of area. It reads one metric per run; the LEED ASE condition is a
-  second run.
+  second run. A space polygon with no grid point invalidates the LEED total: fix the
+  grid or remove the space from the occupied list, do not score the partial grid.
 * sDA moves several points with ceiling and wall reflectance, glazing VT and exterior
   obstructions. Before reporting a result near a threshold, run a sensitivity
   (reflectance ±0.1, VT with and without frame).

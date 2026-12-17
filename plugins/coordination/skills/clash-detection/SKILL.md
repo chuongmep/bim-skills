@@ -45,8 +45,9 @@ goes to stderr. `federation_check.py` exits 1 when the models do not line up.
 ## Federation check (run it first)
 
 Clashes between models that are not aligned are fiction. `federation_check.py` compares
-every model with the first: F01 schema, F02 `IfcMapConversion` (same eastings, northings,
-height, rotation and scale, present in all or none), F03 element placement extents
+every model with the first: F01 schema, F02 `IfcMapConversion` (same CRS, eastings,
+northings and height in metres, rotation and effective scale `Scale x map unit / project
+unit`, present in all or none), F03 element placement extents
 overlap (allowing `--gap`, 50 m), F04 storeys of the same name at the same elevation
 (`--storey-tolerance`, 10 mm). The table also prints each model's originating
 application, exporter version, MVD and length unit. `ifc_clash.py` federates models in

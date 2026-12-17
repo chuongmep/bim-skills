@@ -548,6 +548,61 @@ def test_webhooks_list_create_delete(server: FakeAps, capsys: pytest.CaptureFixt
 
     server.on("DELETE", "/webhooks/v1/systems/data/events/dm.version.added/hooks/H2", (204, b""))
     assert aps.main(["webhooks", "delete", "H2", "--event", "dm.version.added"], client=client()) == 0
+    scopes = [
+        urllib.parse.parse_qs(request.data.decode())["scope"][0]
+        for request in server.sent("POST", "/authentication/v2/token")
+    ]
+    assert scopes.count("data:read data:write") == 2  # create and delete need data:write
+
+
+def test_webhooks_list_follows_relative_next(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
+    def hook(hook_id: str) -> dict:
+        return {
+            "hookId": hook_id,
+            "system": "data",
+            "event": "dm.version.added",
+            "status": "active",
+            "callbackUrl": "https://example.org/cb",
+            "scope": {"folder": "urn:f"},
+        }
+
+    server.on(
+        "GET",
+        "/webhooks/v1/hooks",
+        (200, {"data": [hook("H1")], "links": {"next": "/hooks?pageState=abc"}}),
+        (200, {"data": [hook("H2")], "links": {}}),
+    )
+    assert aps.main(["webhooks", "list", "--format", "json"], client=client()) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert [r["hookId"] for r in rows] == ["H1", "H2"]
+    urls = [request.full_url for request in server.sent("GET", "/webhooks/v1/hooks")]
+    assert len(urls) == 2 and urls[1] == f"{BASE}/webhooks/v1/hooks?pageState=abc"
+
+
+def test_webhooks_create_bad_attribute_json_is_input_error(
+    server: FakeAps, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bad = tmp_path / "bad.json"
+    bad.write_text("not json", encoding="utf-8")
+    assert (
+        aps.main(
+            [
+                "webhooks",
+                "create",
+                "--event",
+                "dm.version.added",
+                "--callback",
+                "https://example.org/cb",
+                "--folder",
+                "urn:f",
+                "--attribute",
+                str(bad),
+            ],
+            client=client(),
+        )
+        == 2
+    )
+    assert "not valid JSON" in capsys.readouterr().err
 
 
 def test_webhooks_create_rejects_non_https_callback(

@@ -7,9 +7,10 @@ compatibility: "Needs Oracle Primavera P6 Professional or EPPM for in-tool steps
 
 # Primavera P6
 
-Last verified: 2026-12. Oracle's Version 25 documentation (P6 25.12, December 2025) is the
-newest found; versions are numbered year.month. Menu names differ between P6
-Professional, EPPM and Primavera Cloud. CPM rules are in `scheduling-fundamentals`.
+Last verified: 2026-12. Oracle's Version 26 documentation (P6 Professional Version 26;
+P6 EPPM 26.1 released January 2026) is the newest found; versions are numbered year.month
+(Oracle, last verified: 2026-12-17). Menu names differ between P6 Professional, EPPM and
+Primavera Cloud. CPM rules are in `scheduling-fundamentals`.
 
 ## 1. Structure and activity types
 

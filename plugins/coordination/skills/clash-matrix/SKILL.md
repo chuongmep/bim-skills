@@ -44,13 +44,19 @@ runs on every loaded file until you restrict it. To adapt it:
   (`"a": {"query": "IfcBeam, IfcColumn", "models": ["*STR*"]}`); a test whose globs match
   no loaded file is logged as `skipped`,
 * run the duplicates test per model, not on a large federation: it triangulates every
-  element of every file,
+  element of every file (disable test 10 in your matrix copy when you do that),
 * change `tolerance` / `clearance` to the BEP values,
 * set `"enabled": false` to switch a test off without deleting it,
 * keep test names numbered (`01 ...`) so reports sort in matrix order.
 
+The clash runner is a script of the sibling `clash-detection` skill: both ship in the
+`coordination` plugin. `<plugin>` below is that plugin folder (`$CLAUDE_PLUGIN_ROOT` when
+set, otherwise locate it from the loaded skill path). If you installed `clash-matrix` on
+its own, install `clash-detection` as well; `clash-matrix` can plan tests but cannot run
+them.
+
 ```bash
-uv run ../clash-detection/scripts/ifc_clash.py ARC.ifc STR.ifc MEP.ifc \
+uv run "<plugin>/skills/clash-detection/scripts/ifc_clash.py" ARC.ifc STR.ifc MEP.ifc \
   --config assets/clash-matrix.json --format issues --output clashes.json
 ```
 

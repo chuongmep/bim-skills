@@ -80,9 +80,10 @@ equals the type/form field of the name (5th field; `--type-field 0` turns it off
 their successor and form no cycle, every row has a `stage` when the TIDPs use that column,
 **late** (planned date passed with no actual date: `minor` up to 7 days, `major` beyond,
 `critical` once the row's milestone has passed), **delivered late** (actual after planned)
-and **forecast after plan**. The Markdown report starts with KPIs: delivered, on time and
-late per task team. A CSV that already has a `source_tidp` column (an MIDP written
-by the script) is skipped, so writing `--output` into the TIDP folder is safe.
+and **forecast after plan**. The Markdown report starts with KPIs per task team: delivered,
+on time, delivered late and overdue (not delivered). A CSV that already has a
+`source_tidp` column (an MIDP written by the script) is skipped, so writing `--output`
+into the TIDP folder is safe.
 
 ### Milestones
 

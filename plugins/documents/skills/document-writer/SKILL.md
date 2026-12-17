@@ -81,7 +81,7 @@ uv run scripts/docx_template.py release-check report.docx                      #
 
 `check` reports styles not in the template, bold body text used as headings, skipped or
 empty headings (also custom heading styles with an outline level, and headings inside
-tables), leftover placeholders and an empty Title property. Fix them.
+tables and text boxes), leftover placeholders and an empty Title property. Fix them.
 
 `release-check` lists what the reader must not see: tracked changes, comments, hidden
 text, personal metadata (author, last modified by, company, manager), pictures without
@@ -110,8 +110,8 @@ Then:
 * python-docx does not render, paginate or calculate fields, and cannot open `.doc` or
   run `.docm` macros. Page breaks, widows and the contents page are only right after
   Word (or LibreOffice) has laid the document out: open it and look.
-* `check` reads the main body only for headings and styles; headers, footers and text
-  boxes are read for placeholders. Heading levels in text boxes are not checked.
+* `check` reads the main body only for headings and styles (paragraphs in tables and
+  text boxes included); headers and footers are read for placeholders.
 * `release-check` reads the package XML: it cannot see text that is white on white,
   covered by a shape, or inside embedded objects (an embedded workbook keeps its own
   data and metadata).

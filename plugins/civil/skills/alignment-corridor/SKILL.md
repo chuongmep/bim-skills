@@ -109,11 +109,18 @@ checks the IFC rules.
 * Only clothoid spirals are integrated (Simpson's rule, sub-millimetre over 100 m). Other
   `spiType` values leave the following joint in `unchecked_joints`; check it in the
   design tool. A spiral without PI takes its start direction from the previous element.
+* `--format issues` keys each finding on the full detail (rule, alignment and finding
+  text including station), not on the profile name: several min-K, grade or overlap
+  findings on one profile stay separate BCF topics.
 * Profile PVI stations are assumed to be internal stations (unverified for every
   exporter: export one alignment with a station equation from your tool and compare
   before relying on profile findings after an equation).
 * CircCurve profiles are reported with K; `alignment_compare.py` treats them as
   parabolas of the same length, which differs by millimetres on long, sharp curves.
+* A LandXML Curve defined by Start + PI + End (no Center) is accepted; a curve whose
+  spiral radius is 0 is treated as a tangent end. `alignment_compare.py` reports
+  `no-profile` (exit 1) when only one side has a vertical profile, so a 2D export cannot
+  pass a 3D design check; it also warns when the LandXML declares no unit (metres assumed).
 * `alignment_compare.py` compares by distance along, not by station label; check the
   start stations it reports. It ignores IFC representation curves and LandXML
   superelevation, and skips segment types it does not evaluate.

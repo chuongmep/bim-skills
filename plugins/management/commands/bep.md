@@ -21,6 +21,7 @@ Input from the user: $ARGUMENTS
    generate the next number), falling back to `BEP-<project_code>-<pre|post>.md` only when
    no naming convention is agreed. Ask before overwriting.
 5. Run `scripts/bep_check.py` from the skill on the saved file (with `--eir-csv` when an
-   EIR CSV exists) and fix what it reports.
+   EIR CSV exists) and fix what it reports, including any Appendix A row marked No,
+   Partial or blank.
 6. Finish with: the file path, the EIR compliance summary (compliant / partial / missing
    counts) and the list of `TBC` items with who should answer each.

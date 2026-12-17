@@ -981,6 +981,184 @@ def test_xer_summary(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
     assert xsum.main([str(bad)]) == 2
 
 
+# --- P0/P1 review fixes: finish endpoints, target, milestones, inactive tasks, BEI, calendars
+
+
+def test_cpm_critical_path_test_uses_parallel_open_end(tmp_path: Path, capsys) -> None:
+    # D has no successor now: it is an open end parallel to the M finish milestone. Delaying
+    # it past 15 days must move the project finish; the old fixed deterministic end at M
+    # reported no movement and failed a valid critical path test.
+    preds = [p for p in CPM_PREDS if p[0] != 6]
+    f = cpm_xer(tmp_path, preds)
+    assert cpm.main([str(f), "--delay", "D=20", "--format", "json"]) == 0
+    tests = {t["activity"]: t for t in json.loads(capsys.readouterr().out)["critical_path_tests"]}
+    assert tests["D"]["total_float_days"] == 8.0
+    assert tests["D"]["finish_moved_days"] == 12.0 and tests["D"]["pass"]
+
+
+def test_cpm_reports_dangling_ss_ff_links(tmp_path: Path, capsys) -> None:
+    f = cpm_xer(tmp_path, CPM_PREDS)
+    assert cpm.main([str(f), "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert "D" in r["dangling_finishes"]  # D has only an SS successor
+    assert r["dangling"] == ["D"]
+    assert r["dangling_starts"] == []
+
+
+def test_qsra_target_same_day_counts_and_rejects_missing_data_date(tmp_path: Path, capsys) -> None:
+    f = cpm_xer(tmp_path, CPM_PREDS)
+    r = run_qsra([str(f), "--target", "2027-03-22", "--iterations", "100"], capsys)
+    # Data date 2027-03-01 08:00 + 15 working days = 2027-03-22 08:00. A finish on the
+    # target date counts as meeting it, even though the target parses as midnight.
+    assert r["deterministic_date"] == "2027-03-22"
+    assert r["probability_of_target_pct"] == 100.0
+
+    no_dd = tmp_path / "no-dd.xer"
+    no_dd.write_text(xer(GOOD_TASKS, GOOD_PREDS, data_date=""), encoding="cp1252")
+    assert qsra.main([str(no_dd), "--target", "2027-03-22"]) == 2
+    assert "data date" in capsys.readouterr().err
+
+
+def test_qsra_finish_uses_parallel_open_end(tmp_path: Path, capsys) -> None:
+    # D has no successor: with a long range it can become the longest open end. The old
+    # fixed deterministic M endpoint kept P80 at 15 days.
+    preds = [p for p in CPM_PREDS if p[0] != 6]
+    f = cpm_xer(tmp_path, preds)
+    ranges = tmp_path / "ranges.csv"
+    ranges.write_text("code,min,most_likely,max\nD,2,2,30\n", encoding="utf-8")
+    r = run_qsra([str(f), "--ranges", str(ranges), "--iterations", "500", "--seed", "3"], capsys)
+    assert r["deterministic_workdays"] == 15 and r["finish_activity"] == "M"
+    assert r["percentiles_workdays"]["P80"] > 15
+
+
+def test_update_trend_missing_milestone_does_not_rebase_total_slip(tmp_path: Path, capsys) -> None:
+    no_milestone = [t for t in GOOD_TASKS if t[2] != "M200"]
+    first = tmp_path / "u1.xer"
+    first.write_text(xer(no_milestone, GOOD_PREDS, data_date="2027-02-01 08:00"), encoding="cp1252")
+    second = tmp_path / "u2.xer"
+    second.write_text(xer(GOOD_TASKS, GOOD_PREDS, data_date="2027-03-01 08:00"), encoding="cp1252")
+    assert trend.main([str(first), str(second), "--milestone", "M200", "--format", "json"]) == 0
+    captured = capsys.readouterr()
+    assert "missing" in captured.err and "u1.xer" in captured.err
+    rows = json.loads(captured.out)
+    assert rows[0]["forecast_finish"] is None and rows[0]["slip_total_days"] is None
+    assert rows[1]["slip_prev_days"] is None and rows[1]["slip_total_days"] is None
+
+
+def test_schedule_check_issues_reports_bei_failure(tmp_path: Path, capsys) -> None:
+    f = progress_xer(tmp_path)
+    base = baseline_xer(tmp_path)
+    assert check.main([str(f), "--baseline", str(base), "--format", "issues"]) == 1
+    doc = json.loads(capsys.readouterr().out)
+    bei = [i for i in doc["issues"] if i["data"]["metric"] == "bei"]
+    assert len(bei) == 1 and bei[0]["severity"] == "major"
+    assert "0.5" in bei[0]["title"]
+    assert len({i["data"]["key"] for i in doc["issues"]}) == len(doc["issues"])
+
+
+def test_msp_inactive_tasks_are_ignored(tmp_path: Path, capsys) -> None:
+    inactive = (
+        "<Task><UID>9</UID><ID>9</ID><Name>Old cancelled work</Name><Active>0</Active>"
+        "<Duration>PT400H0M0S</Duration><Start>2020-01-01T08:00:00</Start>"
+        "<Finish>2020-03-01T17:00:00</Finish><TotalSlack>0</TotalSlack></Task>"
+    )
+    f = tmp_path / "inactive.xml"
+    f.write_text(MSP.replace("</Tasks>", inactive + "</Tasks>"), encoding="utf-8")
+    assert check.main([str(f), "--format", "json"]) == 1
+    doc = json.loads(capsys.readouterr().out)
+    r = {m["metric"]: m for m in doc["metrics"]}
+    assert doc["activities"] == 4
+    assert "Old cancelled work" not in r["invalid-dates"]["examples"]
+    assert r["high-duration"]["count"] == 1  # Design only; the inactive 400 h task is excluded
+    assert compare.main([str(f), str(f), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["source"]["activities"] == 4
+
+
+def test_compare_xer_mspdi_calendars_match(tmp_path: Path, capsys) -> None:
+    xer_file = tmp_path / "cal.xer"
+    xer_file.write_text(
+        xer_tables(
+            {
+                "PROJECT": (
+                    ["proj_id", "proj_short_name", "last_recalc_date"],
+                    [(1, "DEMO", "2027-02-01 08:00")],
+                ),
+                "CALENDAR": (["clndr_id", "clndr_name", "day_hr_cnt"], [(1, "Standard", 8)]),
+                "TASK": (
+                    TASK_F,
+                    [
+                        (
+                            1,
+                            1,
+                            1,
+                            "A1",
+                            "Task",
+                            "TT_Task",
+                            "TK_NotStart",
+                            8,
+                            8,
+                            0,
+                            "",
+                            "",
+                            "2027-02-01 08:00",
+                            "2027-02-02 17:00",
+                            "2027-02-02 17:00",
+                        )
+                    ],
+                ),
+                "TASKPRED": (PRED_F, []),
+            }
+        ),
+        encoding="cp1252",
+    )
+    msp = """<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>Demo</Name><StatusDate>2027-02-01T08:00:00</StatusDate>
+  <MinutesPerDay>480</MinutesPerDay><CalendarUID>1</CalendarUID>
+  <Calendars><Calendar><UID>1</UID><Name>Standard</Name><IsBaseCalendar>1</IsBaseCalendar></Calendar></Calendars>
+  <Tasks><Task><UID>1</UID><ID>1</ID><Name>Task</Name>
+    <Start>2027-02-01T08:00:00</Start><Finish>2027-02-02T17:00:00</Finish>
+    <Duration>PT8H0M0S</Duration><TotalSlack>0</TotalSlack><CalendarUID>1</CalendarUID></Task></Tasks>
+</Project>"""
+    msp_file = tmp_path / "cal.xml"
+    msp_file.write_text(msp, encoding="utf-8")
+    assert compare.main([str(xer_file), str(msp_file), "--match", "name", "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["source"]["calendars"] == r["target"]["calendars"] == ["Standard (8 h/d)"]
+    assert "calendars" not in r["totals_differ"]
+
+
+def test_primavera_p6_tracks_version_26() -> None:
+    text = (
+        Path(__file__).resolve().parents[1] / "plugins" / "planning" / "skills" / "primavera-p6" / "SKILL.md"
+    ).read_text(encoding="utf-8")
+    assert "Version 26" in text and "Version 25" not in text
+
+
+def test_schedule_updating_does_not_use_cross_skill_relative_path() -> None:
+    text = (
+        Path(__file__).resolve().parents[1]
+        / "plugins"
+        / "planning"
+        / "skills"
+        / "schedule-updating"
+        / "SKILL.md"
+    ).read_text(encoding="utf-8")
+    assert "../scheduling-tools" not in text
+    assert "scheduling-tools" in text
+
+
+def test_every_planning_skill_has_quality_evals() -> None:
+    skills = Path(__file__).resolve().parents[1] / "plugins" / "planning" / "skills"
+    for skill in sorted(skills.iterdir()):
+        if not (skill / "SKILL.md").is_file():
+            continue
+        path = skill / "evals" / "evals.json"
+        assert path.is_file(), f"{skill.name} has no quality evals"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert data["skill_name"] == skill.name and len(data["evals"]) >= 2
+
+
 def test_copied_readers_agree(tmp_path: Path) -> None:
     """The XER/MSPDI readers are copied into each skill (self-contained); keep them in step."""
     xer_file = progress_xer(tmp_path)

@@ -149,6 +149,8 @@ def read_msp(path: Path) -> dict:
     for t in root.iter(q("Task")):
         if text(t, "Summary") == "1" or text(t, "IsNull") == "1" or text(t, "UID") == "0":
             continue
+        if text(t, "Active") == "0":
+            continue  # inactive tasks do not schedule; they stay in the XML
         uid = text(t, "UID")
         slack = num(text(t, "TotalSlack"))
         acts.append(

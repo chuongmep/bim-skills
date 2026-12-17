@@ -102,21 +102,30 @@ def project_scales(model) -> dict[str, float]:
 
 
 def storey_of(element) -> object | None:
-    """The spatial container of the element, or of the aggregate it is part of.
+    """The IfcBuildingStorey an element belongs to, climbing through spaces and aggregates.
 
-    A spatial element such as an IfcSpace is aggregated (not contained) in its storey: its
-    aggregate parent is then the answer.
+    Elements can be contained in an IfcSpace (or aggregated to an assembly); the storey is
+    one level further up, not the space name.
     """
     import ifcopenshell.util.element as ue
 
-    current = element
-    while current is not None:
+    current, seen = element, set()
+    while current is not None and current.id() not in seen:
+        seen.add(current.id())
         container = ue.get_container(current)
         if container is not None:
-            return container
+            if container.is_a("IfcBuildingStorey"):
+                return container
+            current = container
+            continue
         parent = ue.get_aggregate(current)
-        if parent is not None and current.is_a("IfcSpatialElement") and parent.is_a("IfcSpatialElement"):
+        if parent is None:
+            return None
+        if parent.is_a("IfcBuildingStorey"):
             return parent
+        if parent.is_a("IfcSpatialElement") and current.is_a("IfcSpatialElement"):
+            current = parent
+            continue
         current = parent
     return None
 
@@ -289,10 +298,15 @@ def main(argv: list[str] | None = None) -> int:
     fixed = group_by + ["count", "count_missing"] + [f"missing_{n}" for n in result["required"]]
     columns = fixed + sorted({k for r in result["rows"] for k in r} - set(fixed))
     if args.csv:
-        with args.csv.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=columns)
-            writer.writeheader()
-            writer.writerows(result["rows"])
+        try:
+            args.csv.parent.mkdir(parents=True, exist_ok=True)
+            with args.csv.open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(fh, fieldnames=columns)
+                writer.writeheader()
+                writer.writerows(result["rows"])
+        except OSError as exc:
+            print(f"error: cannot write {args.csv}: {exc}", file=sys.stderr)
+            return 2
     if args.format == "json":
         print(json.dumps(result, indent=2))
     elif args.format == "csv":

@@ -13,12 +13,14 @@ Viewers guess (often millimetres) and federated models end up 1000x apart.
 ## H02 - Georeferencing present (minor)
 
 **Why:** federation and GIS integration need a common coordinate reference. IFC4+
-uses `IfcMapConversion` + `IfcProjectedCRS`; IFC2X3 can only carry
-`IfcSite.RefLatitude/RefLongitude/RefElevation` (or the ePSet_MapConversion workaround).
+uses `IfcMapConversion` (or `IfcRigidOperation`) + `IfcProjectedCRS`; IFC2X3 can only carry
+`IfcSite.RefLatitude/RefLongitude/RefElevation` (or the `ePSet_MapConversion` workaround).
 
-**Levels:** `IfcMapConversion` with an `IfcProjectedCRS` passes. In IFC2X3, the Revit
-exporter's `ePset_MapConversion` / `ePset_ProjectedCRS` on `IfcProject` or `IfcSite` also
-pass (property names unverified for the 2027 exporter). Site latitude/longitude
+**Levels:** an `IfcCoordinateOperation` (`IfcMapConversion`, `IfcMapConversionScaled` or
+`IfcRigidOperation`) to an `IfcProjectedCRS` or `IfcGeographicCRS` passes. In IFC2X3 the
+buildingSMART guide's `ePSet_MapConversion` / `ePSet_ProjectedCRS` on `IfcProject` or
+`IfcSite` pass; the `ePset_` spelling is accepted as an alias (property names unverified for
+the 2027 exporter). Site latitude/longitude
 alone is reported as `info` ("approximate only"): Revit writes it from the project
 location in every export, so it proves little. Latitude/longitude of 0,0, or nothing at
 all, fails.

@@ -74,10 +74,11 @@ Cite results, dates and examples; describe behaviour and results, never personal
 ("missed 3 of 5 deadlines", not "lazy"); 1-3 development areas with what good looks like;
 consistent with the rating and with what was said in 1-to-1s. Then run
 `uv run scripts/review_comment_lint.py <reviews.csv | comments.md>` (CSV columns
-`employee,rating,comment`, or one paragraph per comment; `--format json`). It flags
-personality labels, comments with no number or date, stock phrases, a low rating with no
-development point (or a top rating with only gaps) and comments far shorter than others
-with the same rating. Exit 1 means findings: rewrite and run again.
+`employee,rating,comment`, or one paragraph per comment; Markdown headings are ignored;
+`--format json`). It flags an empty comment row, personality labels, comments with no
+number or date, stock phrases, a low rating with no development point (or a top rating
+with only gaps) and comments far shorter than others with the same rating. Exit 1 means
+findings: rewrite and run again.
 
 ## 7. Development plan
 
@@ -119,7 +120,9 @@ Last verified: 2026-12-17 (Directive and AI Act text from the EU Publications Of
   fair, and the skill cannot verify the facts a manager supplies.
 * Ratings are not precise measurements (section 3); no scale fixes rater noise.
 * `review_comment_lint.py` uses English word lists: it catches common faults, not subtle
-  or coded bias, and a clean run does not mean the review is accurate or fair.
+  or coded bias, and a clean run does not mean the review is accurate or fair. It flags
+  empty comments in a CSV but cannot read comments written in another language or infer
+  whether a comment is true.
 * It cannot decide a capability dismissal; PIPs and rating records have legal weight in
   some jurisdictions: check local law and the contract before the PIP.
 

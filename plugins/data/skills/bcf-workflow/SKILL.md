@@ -37,9 +37,13 @@ lists. It is written from the BCF schemas but does not run the official XSD.
 No dependencies: the script only uses the Python standard library.
 
 Input format: the shared issues JSON described in the repository's `docs/conventions.md`
-(`schema: bim-skills/issues@1`; anything else exits 2). Minimum per issue: `id`, `title`.
+(`schema: bim-skills/issues@1`; anything else exits 2). Minimum per issue: `title`. `id` is
+optional and used for the `[id]` description prefix and as the topic GUID fallback when
+`data.key` is absent; without either, the topic gets a random GUID (with a warning).
 Recommended: `data.key`, `description`, `category`, `severity`, `status`,
-`elements[].guid`, `location` (metres, world coordinates), `assigned_to`, `labels`.
+`elements[].guid`, `location` (metres, `[x, y, z]`), `assigned_to`, `labels`. Malformed
+optional fields (non-list `labels`, elements without a `guid`, a `location` that is not
+three numbers) are rejected with exit 2 instead of a traceback.
 
 What the script writes, per issue:
 
@@ -104,14 +108,16 @@ location.
 
 ## Pitfalls
 
-* Issues without `data.key` get the topic GUID from `source:id` (with a warning). Ids such
-  as `CL-0001` are renumbered every run, so round 2 can overwrite an unrelated round-1
-  topic. Export only issues that carry `data.key`.
+* Issues without `data.key` get the topic GUID from `source:id` (with a warning), or a
+  random GUID when they also have no `id`. Ids such as `CL-0001` are renumbered every run,
+  so round 2 can overwrite an unrelated round-1 topic. Export only issues that carry
+  `data.key`.
 * A different `--project` code gives every topic a new GUID: pass the same code every
   round, or the returned BCF no longer matches.
 * Viewpoints without a camera still select elements, but some viewers then open at the
   default view. Pass `location` whenever you have it.
-* Autodesk Forma (formerly Autodesk Construction Cloud, ACC) Issues maps BCF fields its own way: import one test
+* Autodesk Construction Cloud (ACC) Issues, now being brought under the Forma industry
+  cloud brand while ACC products continue, maps BCF fields its own way: import one test
   topic before sending hundreds.
 
 ## Limits

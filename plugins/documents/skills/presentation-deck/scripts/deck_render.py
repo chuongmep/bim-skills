@@ -98,6 +98,8 @@ def main(argv: list[str] | None = None) -> int:
         pdf = args.out / f"{args.deck.stem}.pdf"
         if not pdf.is_file():
             raise RuntimeError("LibreOffice wrote no PDF")
+        for stale in args.out.glob("slide-*.png"):  # images from an earlier, longer deck
+            stale.unlink()
         prefix = args.out / "slide"
         subprocess.run(
             [pdftoppm, "-png", "-r", str(args.dpi), str(pdf), str(prefix)],

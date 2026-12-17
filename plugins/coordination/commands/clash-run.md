@@ -22,15 +22,18 @@ Steps:
    uv run "<plugin>/skills/clash-detection/scripts/federation_check.py" <models>
    ```
 
-3. Run duplicates on each model on its own (`ifc_clash.py <model> --mode duplicates`), then
-   the clash detection script, writing issues JSON next to the first model, for example:
+3. Run the clash detection script, writing issues JSON next to the first model:
 
    ```bash
    uv run "<plugin>/skills/clash-detection/scripts/ifc_clash.py" <models> \
      --config <matrix.json> --format issues --output <dir>/clashes.json
    ```
 
-   Exit code 1 means clashes were found; that is not an error.
+   Exit code 1 means clashes were found; that is not an error. The starter matrix
+   includes test 10 (`Duplicates`) enabled, so this pass checks duplicates too. On a
+   large federation run duplicates per model instead: set test 10 to `"enabled": false`
+   in your matrix copy and run `ifc_clash.py <model> --mode duplicates` for each model
+   before this step, so test 10 does not run twice.
 4. Triage the result:
 
    ```bash
