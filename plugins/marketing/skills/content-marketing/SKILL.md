@@ -48,17 +48,19 @@ Consistent schedule and template; one lead story plus 2-4 short items; clear sub
 and preview text; one main call to action. Consent, sender identity and unsubscribe link
 are required. Email wording rules live in `email-writer`.
 
-Technical checklist (Gmail and Yahoo rules since 2024 for senders of about 5,000+
-messages a day; worth meeting at any volume):
+Technical checklist (Gmail and Yahoo rules since 2024, Microsoft Outlook.com, Hotmail and
+Live since 2025-05-05, for senders of about 5,000+ messages a day; worth meeting at any
+volume). Microsoft junks failing mail and then rejects it with `550 5.7.515` (Last
+verified: 2026-12,
+https://techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/strengthening-email-ecosystem/4399730):
 
 * [ ] SPF and DKIM on the sending domain, aligned with the From domain; DMARC record (at
   least `p=none`).
 * [ ] One-click unsubscribe headers (`List-Unsubscribe` and `List-Unsubscribe-Post`,
   RFC 8058) on marketing mail, honoured within 2 days.
 * [ ] Spam complaint rate in Google Postmaster Tools kept below 0.3% (aim for under 0.1%).
-* [ ] Vietnam: Decree 91/2020/ND-CP on spam requires prior consent and an advertising
-  label at the start of the subject line (`[QC]`; check the allowed English form and
-  whether a replacement decree is in force).
+* [ ] Local anti-spam law: some countries require prior consent and an advertising
+  label in the subject line; check where the recipients are.
 
 ## 5. Website copy
 

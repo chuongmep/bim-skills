@@ -1,6 +1,6 @@
 ---
 name: llm-bim-agents
-description: Designs LLM agents that read and change BIM data safely - MCP servers for Revit, IFC (ifcnext, IFClite) and Rhino, tool design (narrow tools, read before write, dry-run and rollback transactions, confirmation for destructive edits, paging large results), MCP tool annotations, structured output and elicitation, grounding answers in model queries instead of model memory, a copyable evaluation set, logging and audit, and BIM-specific safety rules. Use when the user builds, configures or reviews an AI agent or MCP server for Revit, IFC or Rhino models, designs its tools, or tests whether its answers are correct. Not for the Revit, Rhino or IFC APIs themselves (revit-api, rhino-api, ifc) for choosing AI use cases (ai-in-aec) or organisation-wide AI security controls (ai-security).
+description: Designs LLM agents that read and change BIM data safely - MCP servers for Revit, IFC (ifcnext, IFClite) and Rhino, tool design (narrow tools, read before write, dry-run and rollback transactions, confirmation for destructive edits, paging large results), MCP tool annotations, structured output and elicitation, grounding answers in model queries instead of model memory, a copyable evaluation set, logging and audit, and BIM-specific safety rules. Use when the user builds, configures or reviews an AI agent or MCP server for Revit, IFC or Rhino models, designs its tools, or tests whether its answers are correct. Not for the Revit, Rhino or IFC APIs themselves (revit-api, rhino-api, ifc), choosing AI use cases (ai-in-aec) or organisation-wide AI security controls (ai-security).
 ---
 
 # LLM agents on BIM data
@@ -38,8 +38,12 @@ User -> LLM client (Claude Code, desktop app, custom) -> MCP server(s) -> BIM ho
 | Ask the person mid-call through elicitation (or the client's approval prompt) before delete, bulk edit or sync | The confirmation lives in the protocol, not in the prompt |
 
 Annotations date from the MCP spec revision 2025-03-26; structured output, resource
-links and elicitation from 2025-06-18. Check that your SDK and client support the
-revision you target.
+links and elicitation from 2025-06-18. The current revision is 2026-07-28 (after
+2025-11-25): long-running work such as a full export or a clash run fits the tasks
+extension (`io.modelcontextprotocol/tasks`), and input-validation errors come back as
+tool errors the agent can correct. Check that your SDK and client support the revision
+you target (Last verified: 2026-12,
+https://modelcontextprotocol.io/specification/2026-07-28/changelog).
 
 A generic code tool (C#, Python) is the escape hatch: run it in rollback first, and
 save tested code as a named tool once it proves useful.
@@ -59,7 +63,8 @@ Build 20-50 questions with known answers on a fixed test model (counts, schedule
 parameter values, a few edits with expected results, a few questions that cannot be
 answered). Start from [templates/eval-set.csv](templates/eval-set.csv): columns `id,
 question, model_file, expected_answer, answer_type (count, value, edit, unanswerable),
-tolerance`; its sample rows run on the repository's `examples/sample-model.ifc`. Run after each change to prompts, tools or model version; record pass rate,
+tolerance`; its sample rows run on the repository's `examples/sample-model.ifc`. Run
+after each change to prompts, tools or model version; record pass rate,
 wrong-but-confident answers, tool calls and time. Wrong-but-confident answers matter
 more than refusals.
 

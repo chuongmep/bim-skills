@@ -51,7 +51,7 @@ the first month, and flags problems early. Give the buddy time for it.
 
 * Agree criteria at the start; check in monthly.
 * Formal review before the probation end date (check the contract for the period; some
-  laws, such as Vietnam's, cap the length and require the result to be notified at the end).
+  laws cap the length and require the result to be notified at the end).
 * Outcome in writing: confirm, extend with clear goals and support, or end per policy.
 * Use the confirmation letter template in `hr-policy`.
 
@@ -65,8 +65,11 @@ the first month, and flags problems early. Give the buddy time for it.
 | Access removal | IT | HR raises the leaver request; IT runs the leaver checklist in `help-desk` (accounts, licences, CDE, VPN, devices, building access) on the last day |
 | Equipment return | IT, facilities | Laptop, phone, badge, keys; checked against the asset register |
 | Exit interview | HR | Reasons for leaving, what to keep and change; confidential, summarised for trends |
-| Final pay | HR, payroll | Salary to last day, unused leave, deductions, severance where due, documents to return (check local law; Vietnam: settle within 14 working days, social insurance book returned, see `hr-policy` references/vietnam.md) |
+| Final pay | HR, payroll | Salary to last day, unused leave, deductions, severance where due, documents to return (deadlines and documents to return: check local law and `hr-policy`) |
 | Records | HR | Archive file, apply retention rules (`hr-policy`) |
 
 Remove access the same day for involuntary leavers. Keep the offboarding checklist with
 the date and person for each step.
+
+A copyable joiner and leaver checklist with owner and date columns:
+[templates/onboarding-checklist.md](templates/onboarding-checklist.md).

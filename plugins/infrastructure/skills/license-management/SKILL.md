@@ -71,7 +71,7 @@ written; programmes change).
 | Vendor | Pitfall | Check |
 |---|---|---|
 | Bentley | Usage-based licensing: every launch is logged, and use above the entitled quantity can be billed afterwards (reported as quarterly term licences at a premium) | Monthly usage report in the Bentley admin portal; usage alerts and access control so only assigned users can launch; review before each quarter end |
-| Autodesk | Named-user only for new sales; detail of usage reports and SSO depend on the plan (Standard or Premium) | Which plan each contract is on; whether you need per-user usage history before an audit |
+| Autodesk | Named-user only for new sales; multi-user subscriptions were retired on 2023-02-07 (see `it-support` §3); detail of usage reports and SSO depend on the plan (Standard or Premium) | Which plan each contract is on; whether you need per-user usage history before an audit |
 | Autodesk | Flex tokens are consumed per product per day of use | Token burn report; move daily users to a subscription |
 | Graphisoft | Licence keys (hardware or cloud) move between machines through the vendor's licence manager tool | Release before replacing a machine; keep key serials in the register |
 | McNeel (Rhino) | Perpetual licence; one computer at a time through Cloud Zoo or a Zoo server | Licence ownership by the firm's account, not personal accounts; remove leavers from the team |

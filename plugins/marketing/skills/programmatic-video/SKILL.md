@@ -99,13 +99,16 @@ ffmpeg -i in.mp4 -vf "fps=12,scale=640:-1:flags=lanczos,split[a][b];[a]palettege
 2. Sheet or CSV → one JSON per row; validate types, text lengths and missing images.
 3. Loop: render each row to `out/<id>.mp4`; log id, status, duration, errors; retry failures.
    [scripts/render_batch.py](scripts/render_batch.py) does steps 2-3 for Remotion (exit 1
-   if any row fails; re-run with only the failed rows):
+   if any row fails; `--only-failed render-log.csv` re-runs only the failed and invalid
+   rows and keeps the other log entries):
 
    ```bash
    uv run scripts/render_batch.py rows.csv --composition Update --required title \
      --max-length title=40 --numeric value --dry-run     # validate, write data/<id>.json
    uv run scripts/render_batch.py rows.csv --composition Update --required title \
      --max-length title=40 --numeric value               # render; log in render-log.csv
+   uv run scripts/render_batch.py rows.csv --composition Update --required title \
+     --max-length title=40 --numeric value --only-failed render-log.csv   # retry failures
    ```
 4. Test the longest and shortest rows first; set max lengths or auto-fit text.
 5. Render samples, review, then the batch. Parallelise per video across cores or machines;

@@ -9,7 +9,7 @@ typical state of the *category*, not a rating of the product.
 |---|---|---|---|
 | Option generation, massing, layout | Production for early-stage studies; designer selects | Autodesk Forma, TestFit, Finch3D | Grasshopper with Galapagos or Wallacei (`computational-design`) |
 | Rule and code checking assistance | Pilot; rule-based checkers are mature, AI interpretation of code text is not | Solibri (rule-based), UpCodes, Archistar | IfcOpenShell + IDS checks (`ids-authoring`) |
-| Drafting specs, reports, RFIs, minutes | Production with human review | Microsoft 365 Copilot, ChatGPT Enterprise, Claude for Work | Local LLMs via Ollama for Internal data |
+| Drafting specs, reports, RFIs, minutes | Production with human review | Microsoft 365 Copilot, ChatGPT Enterprise, Claude (Team or Enterprise plans) | Local LLMs via Ollama for Internal data |
 | Takeoff from PDFs and drawings | Pilot to production for simple elements (areas, counts) | Togal.AI, Kreo, Bluebeam features | — |
 | Clash grouping and prioritising | Pilot | Features in coordination platforms (Revizto, ACC); check current AI features | Scripted grouping (`clash-triage`) |
 | Progress from photos, scans, video | Production on large projects | OpenSpace, Buildots, Doxel, Disperse | Point-cloud comparison (`point-cloud-processing`) |

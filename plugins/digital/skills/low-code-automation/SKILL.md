@@ -54,8 +54,9 @@ supports.
 ## Ownership and documentation
 
 Each flow has a named owner and a deputy, plus one page: purpose, trigger, systems
-touched, account used, data accessed, failure behaviour, how to turn it off. Review
-yearly; retire flows nobody owns.
+touched, account used, data accessed, failure behaviour, how to turn it off. Keep one row
+per flow in [templates/flow-register.csv](templates/flow-register.csv). Review yearly;
+retire flows nobody owns.
 
 ## Governance
 

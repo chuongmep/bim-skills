@@ -34,10 +34,12 @@ description: Troubleshoots workstations running BIM and CAD software (Revit, Aut
 | Network licence (FlexNet or similar) | Server down, all seats used, firewall, wrong server setting | Licence server status and logs, port reachability; for Autodesk the `ADSKFLEX_LICENSE_FILE` environment variable or the `LICPATH.lic` file (both name `port@server`) |
 | Standalone / node-locked | Hardware change, expired | Vendor licence manager tool |
 
-Check the entitlement type first: vendors have moved new sales to named-user licensing
-(Autodesk stopped selling new multi-user subscriptions in 2020; whether remaining
-multi-user renewals are still offered is unverified), so a "network licence" error may
-be a user on the wrong licence type. Entitlement questions go to `license-management`.
+Check the entitlement type first: vendors have moved new sales to named-user licensing.
+Autodesk stopped new multi-user sales in 2020 and retired multi-user subscriptions on
+2023-02-07 (they cannot be renewed); a network licence left is old perpetual with
+maintenance or a special agreement (Last verified: 2026-12,
+https://www.autodesk.com/campaigns/transition-to-named-user/terms-and-conditions). So a
+"network licence" error may be a user on the wrong licence type. Entitlement questions go to `license-management`.
 
 Autodesk desktop licensing (verify for your version): Windows service *Autodesk Desktop
 Licensing Service* (`AdskLicensingService`) must be running; sign-in problems involve the
@@ -54,7 +56,8 @@ Fix via the vendor's documented tools and portals only. Never edit licence files
 
 ## 5. Add-in conflicts
 
-1. Start the app with no add-ins (move manifests aside or use the vendor's safe mode where available). Revit manifests (`.addin`): `%ProgramData%\Autodesk\Revit\Addins\<year>` (all users) and `%AppData%\Autodesk\Revit\Addins\<year>` (this user); bundles in `%ProgramData%\Autodesk\ApplicationPlugins` and `%AppData%\Autodesk\ApplicationPlugins` also load.
+1. Start the app with no add-ins (move manifests aside or use the vendor's safe mode where available). Revit manifests (`.addin`) for this user: `%AppData%\Autodesk\Revit\Addins\<year>`, bundles `%AppData%\Autodesk\ApplicationPlugins`. All users, Revit 2026 and earlier: `%ProgramData%\Autodesk\Revit\Addins\<year>` and `%ProgramData%\Autodesk\ApplicationPlugins`. All users, **Revit 2027 and later**: `%ProgramFiles%\Autodesk\Revit\Addins\<year>` and `%ProgramFiles%\Autodesk\ApplicationPlugins`; ProgramData is no longer read, so an add-in "missing after the upgrade to 2027" was usually copied to the old folder (Last verified: 2026-12, https://blog.autodesk.io/revit-2027-sdk-net-10-api-changes-and-additions/).
+   Revit 2027 also loads add-ins in isolation and adds manifest keys for shared dependencies (`Dependencies`, `PublicAssemblies` per the 2027 SDK notes; check the exact syntax there): an assembly version conflict between two add-ins is fixed in their manifests, not by copying DLLs around.
 2. Re-enable in halves until the culprit is found.
 3. Check the add-in version matches the host version; update or remove it; report to the add-in owner.
 

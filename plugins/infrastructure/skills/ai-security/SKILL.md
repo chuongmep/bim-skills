@@ -52,11 +52,17 @@ services entirely.
 | MCP server changes its tools after approval | Pin the package version or commit, record a hash of the tool list, re-review on update |
 | Remote MCP servers over OAuth | Smallest scopes, per-user tokens, no shared admin tokens; revoke on leaving |
 | Secrets exposure | Keys in a secret store, never in prompts, repos or config shared with the agent |
+| Goal hijack and memory poisoning (persistent agent memory, project knowledge or instruction files the agent writes and later reloads) | Review memory and knowledge files before reuse; scan them with `prompt-injection-scan`; keep them out of shared folders the agent can write to |
+| Agent-to-agent calls (subagents, other teams' agents, A2A or MCP agents) | Treat another agent's output as untrusted data, like a web page; the calling agent keeps its own confirmation rules |
 | Data leaving | Allow-list of hosts; no uploads of restricted data |
 
 Run new agents in a sandbox or on test data first; see `llm-bim-agents` for BIM tool
-design. Map these controls to the OWASP Top 10 for LLM Applications (2025 edition at the
-time of writing; check for a newer one), which clients and auditors ask about. To scan
+design. Map these controls to the OWASP Top 10 for LLM Applications 2026 and the OWASP Top
+10 for Agentic Applications 2026 (published 2025-12-09; ASI01 Agent Goal Hijack onwards),
+which clients and auditors ask about; the agentic list is the one that maps to this
+section (Last verified: 2026-12,
+https://genai.owasp.org/2025/12/09/owasp-top-10-for-agentic-applications-for-2026/).
+Management-system frameworks (ISO/IEC 42001, NIST AI RMF) are mapped in `it-governance`. To scan
 files for hidden instructions before an agent reads them, see `prompt-injection-scan`.
 
 ## 5. Logs and review
@@ -72,5 +78,5 @@ Examples: confidential data pasted into a public tool, an agent deleting or send
 data, a malicious plugin, leaked API key. Steps: contain (revoke key, disable account
 or connector), assess what data and who is affected, ask the vendor for deletion where
 possible, notify per policy, contract and law, fix the control, record the lesson. The
-general incident process and the legal notification deadlines (GDPR, Vietnam, NIS2) are
-in `backup-security`.
+general incident process and the legal notification deadlines (for example GDPR and NIS2)
+are in `backup-security`.

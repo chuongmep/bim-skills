@@ -7,9 +7,8 @@ description: Runs performance management - SMART goals and OKRs, regular 1-to-1s
 
 Not legal advice. Underperformance and dismissal processes must follow local labour law,
 the contract and HR policy: check them before starting a PIP. Some laws only allow
-termination for poor performance against written work criteria published in advance
-(Vietnam: the employer's work-completion criteria, Labour Code 2019 Art. 36; see
-`hr-policy` references/vietnam.md): check those criteria exist before the PIP starts.
+termination for poor performance against written work criteria published in advance:
+check those criteria exist before the PIP starts.
 
 ## 1. Goals
 
@@ -81,6 +80,8 @@ Per development area: goal, actions (on-the-job, mentoring, courses from
 3. Review regularly and document each meeting; close it as passed, extended or moved to
    the formal process in `hr-policy`. A PIP is a real chance to improve, not paperwork
    for an exit already decided.
+
+Copy [templates/pip.md](templates/pip.md) for the written plan and review record.
 
 ## 9. Promotion and pay
 
