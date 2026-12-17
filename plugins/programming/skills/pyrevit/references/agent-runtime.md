@@ -1,11 +1,12 @@
 # pyRevit Agent Runtime (MCP)
 
 Lets an MCP client (Claude Code, Codex, Cursor, VS Code, OpenCode) read and change a live
-Revit model by sending short Python programs. Source:
-[docs.pyrevitlabs.io/latest/agent-runtime](https://docs.pyrevitlabs.io/latest/agent-runtime/)
-and `docs/agent-runtime.md` in the pyRevit repository (develop branch, read December 2026,
-when the latest release was 7.1; commands marked 7.2.0+ need a newer build). Tool names
-and error codes come from that one page: re-read it after updating pyRevit.
+Revit model by sending short Python programs. Source: `docs/agent-runtime.md` at release
+tag `v7.1.0.26319+1907` (pyRevit v7.1.0, 15 November 2026), checked against the develop
+branch in December 2026, where the user docs moved to `docs/agents/` (get-started, tools,
+cli, records) and commands marked 7.2.0+ appear (Last verified: 2026-12). Re-check tool
+names and error codes against the docs of your release after each pyRevit update:
+[docs.pyrevitlabs.io](https://docs.pyrevitlabs.io/).
 
 The feature is **experimental and off by default**. The docs give no minimum pyRevit or
 Revit version for the runtime as a whole, so check your installed version. It runs on
@@ -96,7 +97,7 @@ t.Start()
 for element_id in uidoc.Selection.GetElementIds():
     p = doc.GetElement(element_id).get_Parameter(DB.BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
     if p is None or p.IsReadOnly or not p.Set(inputs["text"]):
-        failed.append(element_id.Value)        # Revit 2024+; 64-bit id
+        failed.append(element_id.Value)        # Revit 2024+ only (64-bit id); 2023: IntegerValue
     else:
         updated += 1
 t.Commit()

@@ -25,15 +25,19 @@ WizardStyle=modern
 ; SignTool=mysigntool sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 $f
 
 [Files]
-; One block per supported Revit version. Check: installs only if that Revit is present.
+; One block per supported Revit version (add a block, an [UninstallDelete] line and the year
+; in AnyRevitInstalled for each new release). Check: installs only if that Revit is present.
 Source: "..\build\R2025\{#AddinName}.addin"; DestDir: "{userappdata}\Autodesk\Revit\Addins\2025"; Flags: ignoreversion; Check: RevitInstalled('2025')
 Source: "..\build\R2025\*"; Excludes: "*.addin,*.pdb"; DestDir: "{userappdata}\Autodesk\Revit\Addins\2025\{#AddinName}"; Flags: ignoreversion recursesubdirs; Check: RevitInstalled('2025')
 Source: "..\build\R2026\{#AddinName}.addin"; DestDir: "{userappdata}\Autodesk\Revit\Addins\2026"; Flags: ignoreversion; Check: RevitInstalled('2026')
 Source: "..\build\R2026\*"; Excludes: "*.addin,*.pdb"; DestDir: "{userappdata}\Autodesk\Revit\Addins\2026\{#AddinName}"; Flags: ignoreversion recursesubdirs; Check: RevitInstalled('2026')
+Source: "..\build\R2027\{#AddinName}.addin"; DestDir: "{userappdata}\Autodesk\Revit\Addins\2027"; Flags: ignoreversion; Check: RevitInstalled('2027')
+Source: "..\build\R2027\*"; Excludes: "*.addin,*.pdb"; DestDir: "{userappdata}\Autodesk\Revit\Addins\2027\{#AddinName}"; Flags: ignoreversion recursesubdirs; Check: RevitInstalled('2027')
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{userappdata}\Autodesk\Revit\Addins\2025\{#AddinName}"
 Type: filesandordirs; Name: "{userappdata}\Autodesk\Revit\Addins\2026\{#AddinName}"
+Type: filesandordirs; Name: "{userappdata}\Autodesk\Revit\Addins\2027\{#AddinName}"
 
 [Code]
 { Pascal Script: runs inside the installer. }
@@ -46,7 +50,7 @@ end;
 
 function AnyRevitInstalled(): Boolean;
 begin
-  Result := RevitInstalled('2025') or RevitInstalled('2026');
+  Result := RevitInstalled('2025') or RevitInstalled('2026') or RevitInstalled('2027');
 end;
 
 function RevitRunning(): Boolean;
@@ -70,7 +74,7 @@ begin
   Result := True;
   if not AnyRevitInstalled() then
   begin
-    MsgBox('No supported Revit version (2025, 2026) was found.', mbError, MB_OK);
+    MsgBox('No supported Revit version (2025, 2026, 2027) was found.', mbError, MB_OK);
     Result := False;
     exit;
   end;

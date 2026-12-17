@@ -90,6 +90,13 @@ and lock it in with a test from [references/testing.md](references/testing.md).
       before editing; edits of elements owned by others fail at commit or sync.
 - [ ] Family documents (`doc.IsFamilyDocument`) use `FamilyManager` for parameters, and
       values are set per `FamilyType`.
+- [ ] Cloud models (ACC/BIM 360): path from `ModelPathUtils.ConvertCloudGUIDsToCloudPath(region,
+      projectGuid, modelGuid)`, opened with `app.OpenDocumentFile(path, options, callback)`;
+      workshared ones saved by `SynchronizeWithCentral`, non-workshared by `SaveCloudModel()`,
+      never by `Save()`/`SaveAs()` to a local path.
+- [ ] `IUpdater` (Dynamic Model Update): registered once in `OnStartup` with a stable
+      `UpdaterId` (add-in id + fixed GUID) and triggers, unregistered in `OnShutdown`;
+      `Execute` runs inside the triggering transaction, so it starts none and stays fast.
 
 ### Coordinates ([references/coordinates.md](references/coordinates.md))
 
@@ -106,7 +113,9 @@ and lock it in with a test from [references/testing.md](references/testing.md).
 - [ ] `ElementId.Value` (`long`, Revit 2024+) instead of `IntegerValue`, which is removed
       in Revit 2026; ids stored as `long`, never as `int`.
 - [ ] Target frameworks: .NET Framework 4.8 up to Revit 2024, .NET 8 for 2025-2026,
-      .NET 10 for 2027 (Autodesk "Migrating Revit to .NET 10"); no packages that
+      .NET 10 for 2027 (Autodesk "Migrating Revit to .NET 10"). The 2025.5 and 2026.5
+      updates run on .NET 10 too, so test a .NET 8 build on the updated release as well
+      (Last verified: 2026-12). No packages that
       conflict with the assemblies Revit ships. Porting steps and removed APIs by year:
       [references/porting.md](references/porting.md).
 - [ ] Version-specific code behind `#if REVIT2025_OR_GREATER`-style symbols (see
