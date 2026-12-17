@@ -86,3 +86,16 @@ final PDF). InDesign owns typography and layout only; fix images and graphics at
 * [ ] All images linked, up to date, effective ppi sufficient
 * [ ] Preflight shows no errors; package created for handover
 * [ ] PDF exported with the right preset and checked
+
+## Pitfalls
+
+* A name or logo in the slug, the file name or the PDF document properties (Title, Author)
+  breaks anonymity in a competition entry: clear them before export.
+* An image scaled up in its frame drops below the effective ppi it showed at 100 %: check
+  *Effective ppi* after the last resize and fix it at the render (§5).
+* A `+` after a style name means local overrides that are lost when styles are reloaded:
+  clear them (§4).
+* PDF/X-1a flattens transparency and converts to CMYK: use it only when the printer asks
+  for it (§6).
+* Bleed and crop marks in a competition upload change the page size: export trim size
+  without marks unless the brief asks for them.

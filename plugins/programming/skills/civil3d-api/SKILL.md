@@ -162,6 +162,20 @@ OUT = names
 Sources: Civil 3D .NET API reference and Developer's Guide (Autodesk), Dynamo for Civil 3D
 documentation. Check the members against the reference for your Civil 3D release.
 
+## Pitfalls
+
+* `GetAlignmentIds()` returns site-less alignments only: also loop over `GetSiteIds()` and
+  each site's alignments, or sited alignments are missed.
+* With station equations the API works in raw stations: get labels from
+  `GetStationStringWithEquations`, never by adding numbers.
+* `PointLocation`, `StationOffset`, `ElevationAt` and `FindElevationAtXY` throw outside
+  the data: catch and report the station or point instead of stopping the run.
+* Objects from data shortcuts are read-only references: change the source drawing.
+* A changed alignment, profile or surface leaves dependent corridors out of date until
+  `Corridor.Rebuild()`; rebuild once, at the end.
+* `double.ToString()` uses the Windows locale (comma decimals on many systems): format with
+  `CultureInfo.InvariantCulture` for CSV.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

@@ -90,6 +90,19 @@ compatibility: "Needs Rhino (version 8 recommended)."
 * [ ] Make2D output on its own layers, scale stated
 * [ ] Export settings (units, scale, layers) checked in the receiving app
 
+## Pitfalls
+
+* Changing the tolerance later does not repair existing geometry, and imported files made
+  at another tolerance fail joins and booleans: re-check them with `What` and `ShowEdges`.
+* Modelling at large world coordinates loses precision in Rhino and in every export:
+  model near the origin and place the project on export (§1).
+* Fixing a Make2D line by editing the 3D source changes the model for every other view:
+  fix the 2D output on its `M2D::<view>` layer (§6).
+* Rhino 8 has no built-in IFC import or export: plan the plug-in (VisualARQ, BEAM IFC or
+  GeometryGym) before promising an IFC deliverable (§7).
+* Render materials assigned per object instead of by layer are lost or remapped by
+  live-link renderers (§2).
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

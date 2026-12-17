@@ -96,6 +96,10 @@ are plain REST calls, shown in the references.
 | Viewer shows nothing | Token lacks `viewables:read`, wrong region, or manifest not `success` yet |
 | Upload stuck at 0 bytes | Uploaded to the signed URL but never called *complete upload* |
 
+More per API in the Pitfalls of [references/data-management.md](references/data-management.md),
+[references/forma-acc.md](references/forma-acc.md) and
+[references/design-automation.md](references/design-automation.md).
+
 ## Verify
 
 1. `aps.py hubs` lists the expected hub: auth and provisioning work.

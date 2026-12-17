@@ -90,6 +90,18 @@ D5): [references/engines.md](references/engines.md).
 * [ ] Final at the required pixel size with passes for post-production
 * [ ] Files named `<project>_<view>_<date>_<version>`
 
+## Pitfalls
+
+* A texture left at the default tile size makes bricks and tiles the wrong size: set the
+  real-world dimension and check repetition from the main cameras (§2).
+* An HDRI sun and the engine sun pointing different ways give two sets of shadows: match
+  them or use one (§3).
+* The denoiser smears fine textures (wood grain, fabric, small joints): check final
+  renders at 100 % (§5).
+* Draft and final presets, or auto and manual exposure, mixed in one set look
+  inconsistent side by side: one preset per set ([references/engines.md](references/engines.md)).
+* Passes saved as tone-mapped JPEG or PNG lose highlight data: save linear EXR (§3).
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

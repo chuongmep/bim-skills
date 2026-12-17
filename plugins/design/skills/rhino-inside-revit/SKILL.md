@@ -121,6 +121,18 @@ if Trigger:                         # Boolean input: change Revit only when aske
 Sources: rhino3d.com/inside/revit/1.0 (Getting Started, Grasshopper in Revit, Rhino to
 Revit, Python components guide, Release Notes), read December 2026.
 
+## Pitfalls
+
+* Tracking mode *Disabled* creates new Revit elements on every solve, so moving a slider
+  duplicates them: keep *Update* or *Replace*, and Release elements you want to keep.
+* Script components run on every solve and have no tracking: without a `Trigger` guard
+  each slider move writes to Revit and adds an undo step (Scripting).
+* Revit rejects curve segments under about 1 mm, and geometry that fails direct
+  conversion falls back to slow SAT: simplify or rebuild before sending it.
+* Geometry far from the Revit internal origin loses precision: model near the origin.
+* Rhino.Inside.Revit needs a licensed Rhino and a minimum RiR, Rhino and Revit update per
+  Revit release (Install): a mismatch shows as a failed start, not a clear error.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

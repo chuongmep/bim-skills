@@ -113,6 +113,19 @@ model.
 * [ ] Seed and settings logged; set looks consistent
 * [ ] Images labelled as AI-assisted; nothing misrepresented
 
+## Pitfalls
+
+* Denoise above about 0.5 lets the model redraw openings, floor count and roof form even
+  with ControlNet: keep the faithful values in §3 and check every image by overlay.
+* Control images exported from another camera, crop or resolution than the base render
+  shift the geometry: export depth and lineart from the same saved view and pixel size.
+* FLUX.1 [dev] weights are non-commercial: offering it as a hosted service to clients
+  needs a BFL licence, even though its outputs may be used (§2).
+* AI upscalers and "enhance" passes invent detail (mullions, joints, railings): check the
+  upscaled image against the model, not only the first output.
+* Changing model version, sampler or seed halfway through a set breaks its look; log the
+  settings per image (§5).
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

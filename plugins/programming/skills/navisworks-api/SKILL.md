@@ -178,6 +178,18 @@ run clash tests and export reports without a user.
 Sources: Navisworks .NET API documentation and the SDK samples (Autodesk). Check member
 names and the target framework against the SDK for your Navisworks release.
 
+## Pitfalls
+
+* `doc.GetClash()` is null in Simulate: guard it and tell the user the command needs Manage.
+* `TestsAddCopy` and `TaskAddCopy` add copies: fetch the added test or task back, and edit
+  through `TestsEdit...` / `TaskEdit`, never by setting properties on what you read.
+* Property display names and values are localised: search by internal names on a
+  non-English Navisworks.
+* A clash test built from items stays fixed to those items: re-create it after the search
+  sets change.
+* `ClashResult.Center` is in model coordinates; it is world metres only when the models
+  were appended in shared coordinates and converted from `doc.Units`.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
