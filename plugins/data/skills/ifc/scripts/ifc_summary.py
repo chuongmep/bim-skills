@@ -94,9 +94,21 @@ def _spatial_tree(model: ifcopenshell.file, length_scale: float) -> list[dict]:
 
 # Revit writes parameter groups as property set names when no mapping file is used.
 TOOL_PSET_NAMES = {
-    "Constraints", "Construction", "Data", "Dimensions", "Electrical", "General", "Graphics",
-    "Identity Data", "Materials and Finishes", "Mechanical", "Other", "Phasing", "Plumbing",
-    "Structural", "Text",
+    "Constraints",
+    "Construction",
+    "Data",
+    "Dimensions",
+    "Electrical",
+    "General",
+    "Graphics",
+    "Identity Data",
+    "Materials and Finishes",
+    "Mechanical",
+    "Other",
+    "Phasing",
+    "Plumbing",
+    "Structural",
+    "Text",
 }
 
 
@@ -144,32 +156,59 @@ def _flags(model, elements, orphans, empty_storeys, pset_names, georeferenced) -
 
     proxies = sum(1 for e in elements if e.is_a("IfcBuildingElementProxy"))
     if proxies:
-        add("proxies", proxies, f"{proxies} IfcBuildingElementProxy element(s)",
-            "map the categories to IFC classes in the exporter (ifc references/export-mapping.md)")
+        add(
+            "proxies",
+            proxies,
+            f"{proxies} IfcBuildingElementProxy element(s)",
+            "map the categories to IFC classes in the exporter (ifc references/export-mapping.md)",
+        )
     if elements and not model.by_type("IfcElementQuantity"):
-        add("no-qto", len(elements), "no Qto_ quantity sets in the file",
-            "re-export with base quantities on (Revit: 'Export base quantities')")
+        add(
+            "no-qto",
+            len(elements),
+            "no Qto_ quantity sets in the file",
+            "re-export with base quantities on (Revit: 'Export base quantities')",
+        )
     if orphans:
-        add("orphans", len(orphans), f"{len(orphans)} element(s) without a spatial container",
-            "assign them to a storey in the authoring tool, or in Python (ifc references/edit.md)")
+        add(
+            "orphans",
+            len(orphans),
+            f"{len(orphans)} element(s) without a spatial container",
+            "assign them to a storey in the authoring tool, or in Python (ifc references/edit.md)",
+        )
     if empty_storeys:
-        add("empty-storeys", len(empty_storeys),
+        add(
+            "empty-storeys",
+            len(empty_storeys),
             "storey(s) without elements: " + ", ".join(sorted(str(n) for n in empty_storeys))[:200],
-            "often reference levels exported as storeys; export only building storeys")
+            "often reference levels exported as storeys; export only building storeys",
+        )
     tool_named = sorted(n for n in pset_names if n.removesuffix(" (type)") in TOOL_PSET_NAMES)
     if tool_named:
-        add("tool-named-psets", len(tool_named), "property sets named after Revit parameter groups: "
-            + ", ".join(tool_named[:6]), "use a property set mapping file to standard Pset_ or project sets")
+        add(
+            "tool-named-psets",
+            len(tool_named),
+            "property sets named after Revit parameter groups: " + ", ".join(tool_named[:6]),
+            "use a property set mapping file to standard Pset_ or project sets",
+        )
     guids = Counter(e.GlobalId for e in model.by_type("IfcRoot"))
     duplicates = sum(1 for n in guids.values() if n > 1)
     if duplicates:
-        add("duplicate-guids", duplicates, f"{duplicates} GlobalId(s) used more than once",
-            "fix in the authoring tool; BCF, COBie and clash history depend on unique GlobalIds")
+        add(
+            "duplicate-guids",
+            duplicates,
+            f"{duplicates} GlobalId(s) used more than once",
+            "fix in the authoring tool; BCF, COBie and clash history depend on unique GlobalIds",
+        )
     if model.schema == "IFC2X3":
         add("ifc2x3", 1, "IFC2X3 file", "export IFC4 (Reference View) unless the recipient needs IFC2X3")
     elif not georeferenced:
-        add("no-georef", 1, "no IfcMapConversion (not georeferenced)",
-            "set the survey point / shared coordinates and export with georeferencing")
+        add(
+            "no-georef",
+            1,
+            "no IfcMapConversion (not georeferenced)",
+            "set the survey point / shared coordinates and export with georeferencing",
+        )
     return flags
 
 
@@ -254,7 +293,9 @@ def print_table(summary: dict) -> None:
     if tool:
         print(f"Authoring: {tool}")
     units = ", ".join(f"{k.removesuffix('UNIT').lower()} {v}" for k, v in summary["units"].items())
-    print(f"Units:     {units or 'none assigned'}  (1 model length unit = {summary['unit_scale_to_metre']:g} m)")
+    print(
+        f"Units:     {units or 'none assigned'}  (1 model length unit = {summary['unit_scale_to_metre']:g} m)"
+    )
     print(f"Georef:    {'yes (IfcMapConversion)' if summary['georeferenced'] else 'no'}")
     print("\nSpatial structure (elevations in m):")
     _print_tree(summary["spatial_structure"], 1)

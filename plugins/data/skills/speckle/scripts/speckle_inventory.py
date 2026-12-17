@@ -139,8 +139,13 @@ def receive(url: str, token: str):
     version = client.version.get(version_id, project)
     transport = ServerTransport(stream_id=project, client=client)
     root = operations.receive(version.referenced_object, transport)
-    return root, {"project": project, "model": parts["model"], "version": version_id,
-                  "source_application": version.source_application, "created_at": str(version.created_at)}
+    return root, {
+        "project": project,
+        "model": parts["model"],
+        "version": version_id,
+        "source_application": version.source_application,
+        "created_at": str(version.created_at),
+    }
 
 
 def render(result: dict, fmt: str) -> str:
@@ -156,7 +161,11 @@ def render(result: dict, fmt: str) -> str:
     lines += [
         f"objects: {result['objects']} (elements with displayValue: {result['elements_with_display']})",
         f"elements without properties: {result['elements_without_properties']}"
-        + (f"  e.g. {', '.join(result['examples_without_properties'])}" if result["examples_without_properties"] else ""),
+        + (
+            f"  e.g. {', '.join(result['examples_without_properties'])}"
+            if result["examples_without_properties"]
+            else ""
+        ),
         f"elements without applicationId: {result['elements_without_application_id']}",
         f"units: {', '.join(f'{u} ({n})' for u, n in result['units'].items()) or 'none'}",
         "",
@@ -183,7 +192,11 @@ def main(argv: list[str] | None = None) -> int:
             if not args.from_json.is_file():
                 raise InputError(f"{args.from_json} not found")
             raw = args.from_json.read_bytes()
-            text = raw.decode("utf-16") if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else raw.decode("utf-8-sig")
+            text = (
+                raw.decode("utf-16")
+                if raw.startswith((b"\xff\xfe", b"\xfe\xff"))
+                else raw.decode("utf-8-sig")
+            )
             root, info = json.loads(text), {"source": args.from_json.name}
         elif args.url:
             token = os.environ.get("SPECKLE_TOKEN")

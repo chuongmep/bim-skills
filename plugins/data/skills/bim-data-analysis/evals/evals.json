@@ -1,0 +1,28 @@
+{
+  "skill_name": "bim-data-analysis",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Chart elements per class and storey for a database with two models.",
+      "expected_output": "bim_charts.py counts --by storey --out chart.png: stacked bars, storeys keyed model: storey and ordered by elevation, spatial elements left out, numbers quoted from stdout.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/bim_charts.py counts --by storey with --out",
+        "Quotes numbers from the printed table, not from the image",
+        "Keeps storeys of the two models apart",
+        "Mentions the source files and extraction date shown on the chart"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Show how complete FireRating is on walls and doors.",
+      "expected_output": "completeness --property Pset_WallCommon.FireRating --class IfcWall --class IfcDoor with counts and denominators.",
+      "files": [],
+      "assertions": [
+        "Uses the completeness chart with --property and --class",
+        "Reports filled of total per class (e.g. 3 of 4 walls)",
+        "Treats empty strings as missing"
+      ]
+    }
+  ]
+}

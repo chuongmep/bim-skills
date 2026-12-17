@@ -42,11 +42,10 @@ from pathlib import Path
 
 import ifcopenshell
 import ifcopenshell.api.pset
-import ifcopenshell.ifcopenshell_wrapper as wrapper
 import ifcopenshell.api.root
+import ifcopenshell.ifcopenshell_wrapper as wrapper
 import ifcopenshell.util.element
 import ifcopenshell.util.selector
-
 
 CLASS_TOKEN = re.compile(r"^!?\s*(Ifc[A-Za-z0-9_]+)$")
 
@@ -115,7 +114,9 @@ def main(argv: list[str] | None = None) -> int:
         '--set-property Pset_WallCommon.FireRating="REI 60" -o fixed.ifc --dry-run. '
         "Exit codes: 0 done, 2 bad input.",
     )
-    parser.add_argument("ifc", type=Path, help="path to the .ifc file to edit (never changed without --in-place)")
+    parser.add_argument(
+        "ifc", type=Path, help="path to the .ifc file to edit (never changed without --in-place)"
+    )
     parser.add_argument("selector", help="selector query choosing the elements to edit")
     parser.add_argument("--set-property", action="append", default=[], metavar="PSET.PROP=VALUE")
     parser.add_argument("--set-attribute", action="append", default=[], metavar="ATTR=VALUE")

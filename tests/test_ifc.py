@@ -601,7 +601,13 @@ def test_ids_lint_catches_semantic_errors(tmp_path: Path, capsys) -> None:
     report = json.loads(capsys.readouterr().out)
     assert report["schema"] == "bim-skills/issues@1"
     rules = {i["data"]["rule"] for i in report["issues"]}
-    assert {"unknown-entity", "unknown-property", "datatype-mismatch", "missing-datatype", "reserved-pset"} <= rules
+    assert {
+        "unknown-entity",
+        "unknown-property",
+        "datatype-mismatch",
+        "missing-datatype",
+        "reserved-pset",
+    } <= rules
     fire = next(i for i in report["issues"] if i["data"]["rule"] == "unknown-property")
     assert "FireRating" in fire["description"]  # did-you-mean suggestion
     assert all(i["data"]["key"] for i in report["issues"])

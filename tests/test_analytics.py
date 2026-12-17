@@ -408,7 +408,9 @@ def test_properties_keep_measure_type_si_and_lists(tmp_path: Path) -> None:
     door = ifcopenshell.api.root.create_entity(model, ifc_class="IfcDoor", name="D1")
     pset = ifcopenshell.api.pset.add_pset(model, product=door, name="ACME_Door")
     pset.HasProperties = [
-        model.createIfcPropertySingleValue("Width", None, model.create_entity("IfcPositiveLengthMeasure", 900.0)),
+        model.createIfcPropertySingleValue(
+            "Width", None, model.create_entity("IfcPositiveLengthMeasure", 900.0)
+        ),
         model.createIfcPropertySingleValue("Code", None, model.create_entity("IfcLabel", "007")),
         model.createIfcPropertyEnumeratedValue(
             "Finish", None, [model.create_entity("IfcLabel", "Oak"), model.create_entity("IfcLabel", "Matt")]
@@ -468,11 +470,18 @@ def test_speckle_inventory_from_json(tmp_path: Path, capsys, monkeypatch) -> Non
     import json
 
     mesh = {"speckle_type": "Objects.Geometry.Mesh", "units": "mm"}
-    wall = {"speckle_type": "Objects.BuiltElements.Wall", "applicationId": "a1", "units": "mm",
-            "displayValue": [mesh, mesh], "properties": {"Fire Rating": "EI 60"}}
+    wall = {
+        "speckle_type": "Objects.BuiltElements.Wall",
+        "applicationId": "a1",
+        "units": "mm",
+        "displayValue": [mesh, mesh],
+        "properties": {"Fire Rating": "EI 60"},
+    }
     bare = {"speckle_type": "Objects.Other.Revit.RevitInstance", "units": "m", "displayValue": [mesh]}
-    root = {"speckle_type": "Speckle.Core.Models.Collection", "elements": [
-        {"speckle_type": "Speckle.Core.Models.Collection", "elements": [wall, bare]}]}
+    root = {
+        "speckle_type": "Speckle.Core.Models.Collection",
+        "elements": [{"speckle_type": "Speckle.Core.Models.Collection", "elements": [wall, bare]}],
+    }
     dump = tmp_path / "dump.json"
     dump.write_text(json.dumps(root), encoding="utf-8-sig")
     assert speckle.main(["--from-json", str(dump), "--format", "json"]) == 0

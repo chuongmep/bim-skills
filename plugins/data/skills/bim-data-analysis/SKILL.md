@@ -1,6 +1,6 @@
 ---
 name: bim-data-analysis
-description: "Analyses BIM data in Python with Polars dataframes and charts it with Matplotlib and Seaborn - element counts by class and storey, property completeness heatmaps and added/removed elements by GlobalId as ready charts, plus Polars patterns for quantity summaries and clash and issue trends - from the SQLite, CSV or Parquet tables that sqlite-bim exports, writing PNG, SVG or PDF charts for reports. Use when the user mentions Polars, pandas, dataframe, notebook, Jupyter, matplotlib, seaborn, plot, chart or graph of IFC, model, clash or issue data. Not for SQL-only answers (sqlite-bim), reviewing what changed in a revised model (model-diff), Power BI reports (powerbi-bim) or many projects on a cluster (databricks-bim)."
+description: "Analyses BIM data in Python with Polars dataframes and charts it with Matplotlib and Seaborn - element counts by class and storey, property completeness heatmaps and added/removed elements by GlobalId as ready charts, plus Polars patterns for quantity summaries and clash and issue trends - from the SQLite, CSV or Parquet tables that sqlite-bim exports, writing PNG, SVG or PDF charts for reports. Use when the user wants a chart, dataframe or notebook analysis of IFC, BIM model, clash or issue data (Polars, pandas, Jupyter, matplotlib, seaborn). Not for charts of general business data, SQL-only answers (sqlite-bim), reviewing what changed in a revised model (model-diff), Power BI reports (powerbi-bim) or many projects on a cluster (databricks-bim)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -25,7 +25,7 @@ uv run scripts/bim_charts.py v1.sqlite diff --against v2.sqlite --out change.svg
 
 | Chart | Shows | Notes |
 |---|---|---|
-| `counts` | Elements per IFC class, split by `--by storey` or `--by model` | Spatial elements (site, storeys, spaces) have no storey: `(none)` |
+| `counts` | Elements per IFC class, split by `--by storey` or `--by model`, stacked bars | Physical elements only (`--all-classes` adds site, storeys, spaces); orphans show as `(no storey)`; with several models storeys are `model: storey` (both models have a "Level 1"), ordered by elevation |
 | `completeness` | Heatmap, % of elements per class with a non-empty value | Without `--property`, takes the `--top` most used properties and leaves a cell blank when no element of that class has the property; with `--property`, missing is 0 % |
 | `diff` | Elements removed, added and kept per class, by GlobalId | "kept" means the GlobalId exists in both, not that nothing changed; attribute and property changes: `model-diff`. Warns when no GlobalId is shared (exporter regenerated GUIDs) |
 
@@ -60,18 +60,11 @@ Choose the tool:
 
 ## 3. Charts
 
-Pick the chart by the question, then follow the rules in
-[references/chart-recipes.md](references/chart-recipes.md):
-
-* how many, by category: horizontal bar, sorted;
-* how complete, class by property: heatmap, 0 to 100 %;
-* how it changes over time (clashes, issues, completeness per revision): line per status or
-  discipline, one point per export date;
-* how values spread (areas, lengths): histogram or box plot, in SI units.
-
-Every chart states the unit on the axis, the source files and the export date. Use
-Seaborn for statistical charts from a dataframe and plain Matplotlib for full control of
-the layout (report pages, fixed sizes, many panels).
+Pick the chart by the question with the table in
+[references/chart-recipes.md](references/chart-recipes.md), which also holds the rules
+(SI unit on the axis, source files and extraction date under the title, fixed 0-100 %
+scales, colour-blind-safe colours). Seaborn for statistical charts from a dataframe, plain
+Matplotlib for full control of the layout.
 
 ## 4. Verify
 
@@ -96,8 +89,19 @@ the layout (report pages, fixed sizes, many panels).
   Never cube `models.length_unit_m`: Revit exports mm lengths with m3 volumes.
 * Polars `DataFrame.pivot` is marked unstable in the Polars docs: pin the Polars version
   in notebooks other people rerun.
+* Storey names repeat across models ("Level 1" in the architectural and the structural
+  model). Group by `(model, storey)` or by `storey_elevation`, never by name alone, in a
+  federated database.
 * Scripts and servers have no display: call `matplotlib.use("Agg")` before `pyplot`, and
   save with `bbox_inches="tight"` so long IFC class names are not cut off.
+
+## Limits
+
+* Charts show what the exporter wrote: a missing Pset looks like empty data, not an error.
+* `diff` matches GlobalIds only; it cannot see changed properties or geometry (`model-diff`).
+* Quantities are model-based (as modelled and exported), not a bill of quantities measured
+  to a method of measurement.
+* One machine, in memory: for many projects or scheduled refreshes use `databricks-bim`.
 
 ## Resources
 

@@ -103,7 +103,9 @@ def si_factors(model) -> dict[str, float]:
     return {u: project_unit_scale(model, u) for u in QUANTITY_UNITS.values()}
 
 
-def quantity_factor(element, column: str, factors: dict[str, float], units: dict | None = None) -> float | None:
+def quantity_factor(
+    element, column: str, factors: dict[str, float], units: dict | None = None
+) -> float | None:
     """SI factor for a ``Qset.Quantity`` column, from the quantity's own class; else None."""
     import ifcopenshell.util.element as eu
 
@@ -144,7 +146,9 @@ def check_classes(selector: str, schema: str) -> None:
             raise UnknownClass(f"unknown IFC class {match.group(1)!r} in {schema} (typo?)") from None
 
 
-def query(path: Path, selector: str, columns: list[str], si: bool = False, units: dict | None = None) -> list[dict]:
+def query(
+    path: Path, selector: str, columns: list[str], si: bool = False, units: dict | None = None
+) -> list[dict]:
     model = ifcopenshell.open(str(path))
     check_classes(selector, model.schema)
     elements = ifcopenshell.util.selector.filter_elements(model, selector)

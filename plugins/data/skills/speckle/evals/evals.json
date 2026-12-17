@@ -1,0 +1,28 @@
+{
+  "skill_name": "speckle",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check that the Revit model we sent to Speckle arrived complete.",
+      "expected_output": "speckle_inventory.py on the model URL with SPECKLE_TOKEN from the environment: counts per speckle_type, elements without properties or applicationId, units; compared with the Revit element count.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/speckle_inventory.py with the token in SPECKLE_TOKEN, never on the command line",
+        "Compares the counts with the source model",
+        "Reports elements without properties and their share",
+        "Records the version id received"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our team still uses the Speckle v2 Revit connector. Is that fine for a new project?",
+      "expected_output": "No: v2 connectors and Manager are retired; install v3, and re-publish v2 data with v3.",
+      "files": [],
+      "assertions": [
+        "States that v2 connectors are retired",
+        "Recommends v3 connectors",
+        "Warns against mixing generations"
+      ]
+    }
+  ]
+}

@@ -40,9 +40,23 @@ import polars as pl
 TABLES = ("models", "elements", "properties")
 CHART_SUFFIXES = {".png", ".svg", ".pdf"}
 SPATIAL_CLASSES = {
-    "IfcProject", "IfcSite", "IfcBuilding", "IfcBuildingStorey", "IfcSpace", "IfcSpatialZone",
-    "IfcExternalSpatialElement", "IfcFacility", "IfcFacilityPart", "IfcBridge", "IfcBridgePart",
-    "IfcRoad", "IfcRoadPart", "IfcRailway", "IfcRailwayPart", "IfcMarineFacility", "IfcMarinePart",
+    "IfcProject",
+    "IfcSite",
+    "IfcBuilding",
+    "IfcBuildingStorey",
+    "IfcSpace",
+    "IfcSpatialZone",
+    "IfcExternalSpatialElement",
+    "IfcFacility",
+    "IfcFacilityPart",
+    "IfcBridge",
+    "IfcBridgePart",
+    "IfcRoad",
+    "IfcRoadPart",
+    "IfcRailway",
+    "IfcRailwayPart",
+    "IfcMarineFacility",
+    "IfcMarinePart",
     "IfcFacilityPartCommon",
 }
 NO_STOREY = "(no storey)"
@@ -108,17 +122,25 @@ def counts(frames: dict[str, pl.DataFrame], by: str | None, all_classes: bool = 
             pl.col("storey_elevation").cast(pl.Float64, strict=False).alias("_elevation"),
         )
     keys = ["ifc_class"] + ([by] if by else [])
-    data = elements.with_columns(pl.col(keys).fill_null("(none)")).group_by(keys).agg(pl.len().alias("elements"))
+    data = (
+        elements.with_columns(pl.col(keys).fill_null("(none)")).group_by(keys).agg(pl.len().alias("elements"))
+    )
     if by == "storey":
         order = (
             elements.group_by("storey")
             .agg(pl.col("_elevation").min().alias("elevation_m"))
             .with_columns(pl.col("elevation_m").fill_null(float("inf")))
         )
-        return data.join(order, on="storey").sort(
-            ["ifc_class", "elevation_m", "storey"]
-        ).with_columns(pl.when(pl.col("elevation_m").is_infinite()).then(None).otherwise(pl.col("elevation_m"))
-                       .alias("elevation_m"))
+        return (
+            data.join(order, on="storey")
+            .sort(["ifc_class", "elevation_m", "storey"])
+            .with_columns(
+                pl.when(pl.col("elevation_m").is_infinite())
+                .then(None)
+                .otherwise(pl.col("elevation_m"))
+                .alias("elevation_m")
+            )
+        )
     return data.sort(["elements", *keys], descending=[True, *([False] * len(keys))])
 
 
@@ -248,9 +270,14 @@ def plot(kind: str, data: pl.DataFrame, out: Path, title: str, note: str, by: st
         plt.setp(ax.get_xticklabels(), rotation=40, ha="right")
     elif kind == "counts" and by:
         # stacked bars, segments in storey elevation order (or model order)
-        order = list(dict.fromkeys(frame.sort_values("elevation_m", na_position="last")[by])) if by == "storey" \
+        order = (
+            list(dict.fromkeys(frame.sort_values("elevation_m", na_position="last")[by]))
+            if by == "storey"
             else sorted(frame[by].unique())
-        table = frame.pivot_table(index="ifc_class", columns=by, values="elements", aggfunc="sum", fill_value=0)
+        )
+        table = frame.pivot_table(
+            index="ifc_class", columns=by, values="elements", aggfunc="sum", fill_value=0
+        )
         table = table[order]
         table = table.loc[table.sum(axis=1).sort_values().index]
         fig, ax = plt.subplots(figsize=(8, max(3, 0.4 * len(table) + 1.5)))

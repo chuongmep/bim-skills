@@ -1,6 +1,6 @@
 ---
 name: ids-authoring
-description: "Writes buildingSMART IDS (Information Delivery Specification, .ids) files that define machine-checkable information requirements - applicability and requirement facets for entity, attribute, property, classification, material and partOf, with value restrictions (pattern, enumeration, range). Use when the user wants to turn EIR/LOIN requirements or a property checklist into an IDS, edit or fix an IDS file, or explain what an IDS specification checks. Not for running an IDS against a model (ids-validation) or JSON property checklists (parameter-completeness)."
+description: "Writes buildingSMART IDS (Information Delivery Specification, .ids) files that define machine-checkable information requirements - applicability and requirement facets for entity, attribute, property, classification, material and partOf, with value restrictions (pattern, enumeration, range), and lints an IDS for unknown entities, non-standard Psets and wrong datatypes. Use when the user wants to turn EIR/LOIN requirements or a property checklist into an IDS, edit, review or fix an IDS file, or explain what an IDS specification checks. Not for running an IDS against a model (ids-validation) or JSON property checklists (parameter-completeness)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -18,18 +18,25 @@ model, use the `ids-validation` skill in the coordination plugin.
    true (requirements), at which milestone. Sources are usually the EIR/AIR, the LOIN
    table or a BEP appendix.
 2. **Write the JSON spec** (compact format, see below) and show it to the user.
-3. **Build the IDS**. The script checks it against the official IDS 1.0 XSD:
+3. **Build the IDS**. The script lints the meaning, then checks the XML against the
+   official IDS 1.0 XSD. It refuses to write a file with lint errors:
 
    ```bash
    uv run scripts/ids_from_spec.py requirements.json -o requirements.ids
-   uv run scripts/ids_from_spec.py existing.ids --check        # XSD check only, exit 1 if invalid
+   uv run scripts/ids_from_spec.py existing.ids --lint                 # someone else's IDS
+   uv run scripts/ids_from_spec.py existing.ids --lint --format json   # bim-skills/issues@1
+   uv run scripts/ids_from_spec.py existing.ids --check                # XSD only (as ids-validation)
    ```
 
-   `--check` is a shortcut for the same XSD check as `ids-validation`
-   (`ids_validate.py --check-ids`, same exit codes); validation against models lives there.
+   XSD-valid only means well-formed IDS: `IfcWal`, `FireRatin` or `IsExternal` typed
+   `IfcLabel` all pass the XSD. The lint checks, for every `ifc_version`, that entities,
+   partOf entities and attributes exist, that `Pset_`/`Qto_` sets and their properties are
+   standard (did-you-mean on typos), that `datatype` matches the standard one and that
+   regexes compile; it warns on a missing `datatype`, unknown PredefinedType, `^`/`$` in
+   patterns and applicability without an entity. Exit 1 on lint errors.
 
-4. **Test it** on a known-good and a known-bad model (`ids-validation`). Most IDS bugs
-   are wrong data types or Pset names, and they show up as 100% failures.
+4. **Test it** on a known-good and a known-bad model (`ids-validation`). A specification
+   that fails 100% of elements is almost always a wrong datatype, Pset name or applicability.
 
 ## JSON spec format
 
@@ -73,11 +80,19 @@ Value forms: exact string, `{"pattern": regex}`, `{"enumeration": [...]}`,
 
 ## Pitfalls
 
-They cause most "everything fails" reports.
+They cause most "everything fails" or "nothing is checked" reports.
 
 * **Data types must match the model.** `FireRating` is `IfcLabel`, `IsExternal` is
   `IfcBoolean`, `ThermalTransmittance` is `IfcThermalTransmittanceMeasure`; a wrong type
-  fails every element. Look them up in the `ifc` skill's `references/common-psets.md`.
+  fails every element (`--lint` catches it for standard Psets).
+* **A property in applicability only selects elements that have it.** `IsExternal=TRUE`
+  in applicability silently skips walls with no `IsExternal` at all; require the property
+  in a separate specification so missing values are reported.
+* **`partOf` with `IFCRELCONTAINEDINSPATIALSTRUCTURE`** does not match elements that are
+  only referenced (`IfcRelReferencedInSpatialStructure`) or are parts of an assembly.
+* **Property facets see inherited type values**: a requirement on occurrences passes when
+  only the type carries the property. That is usually right; say so to whoever reads the
+  report.
 * **Patterns are XML Schema regex**: implicitly anchored, no `^`/`$`, no lookarounds; use
   `[0-9]` rather than `\d` across tools.
 * **Booleans** are the uppercase strings `TRUE`/`FALSE`; the buildingSMART test cases fail
@@ -90,6 +105,21 @@ They cause most "everything fails" reports.
   export mapping (`ifc`); do not chase tool-specific names.
 * `ifc_version` must include the schema of the delivered model (`IFC2X3`, `IFC4`,
   `IFC4X3_ADD2`), or the specification is skipped or fails.
+
+## Limits
+
+* IDS 1.0 (final standard since June 2024; no later version published, last verified:
+  2026-12-17) cannot express rules across elements (unique Mark, door in a fire wall),
+  counts per storey, geometry or clearances, comparisons between two properties, or OR
+  between requirements. Use a rule-based checker or a script (`ids-validation`,
+  `model-health-check`) for those.
+* The lint uses IfcOpenShell's schema and Pset templates. It cannot check custom property
+  sets, classification systems or materials, nor whether a requirement is the right one for
+  the project.
+* Checkers differ on edge cases (boolean case, measure units, regex dialect). Before
+  issuing an IDS, run the buildingSMART IDS-Audit-tool
+  (<https://github.com/buildingSMART/IDS-Audit-tool>) on it and test with the checker the
+  recipient will use.
 
 ## Hand-editing XML
 

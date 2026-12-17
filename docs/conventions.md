@@ -141,7 +141,9 @@ scales) live once, in `ifc`.
 ## 4. Issues JSON (shared exchange format)
 
 QA/QC checks, clash runs and the BCF tool all speak one JSON format, so outputs can be
-chained (`clash -> triage -> bcf`).
+chained (`clash -> triage -> bcf`). The `documents` plugin's office checks (docx, pptx,
+xlsx, glossary, traceability) are exempt: their findings have no element GUIDs or model
+locations that map to BCF.
 
 ```json
 {

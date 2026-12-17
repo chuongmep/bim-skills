@@ -90,13 +90,13 @@ resources:
       environments:
         - environment_key: ifc
           spec:
-            environment_version: "4"
+            environment_version: "6"            # Python 3.12; latest on 2026-12-17 (versions 1-6 listed)
             dependencies:
               - ifcopenshell==0.8.5             # same version as the team uses locally (<0.9)
 ```
 
 For a fixed time instead of file arrival, replace `trigger` with
-`schedule: {quartz_cron_expression: "0 0 2 * * ?", timezone_id: "Asia/Singapore"}`.
+`schedule: {quartz_cron_expression: "0 0 2 * * ?", timezone_id: "UTC"}`.
 
 ## Commands
 

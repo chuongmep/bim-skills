@@ -1,6 +1,6 @@
 ---
 name: speckle
-description: "Speckle open-source data platform for AEC - projects, models and versions (formerly streams, branches and commits), connectors for Revit, Rhino, Grasshopper, AutoCAD, Civil 3D, Archicad, Tekla, Blender, Power BI and Excel, sending and receiving, the object model (Base objects, displayValue, properties), hosted vs self-hosted servers, SpecklePy with a token from an environment variable, automations, permissions and data privacy, units and coordinates on exchange, and Speckle vs IFC. Use when the user sets up or debugs a Speckle exchange, reads Speckle data in Python or Power BI, or chooses between Speckle and file-based exchange. Not for IFC files (ifc) or general CAD format exchange (cad-interop)."
+description: "Speckle open-source AEC data platform - projects, models and versions (formerly streams, branches and commits), v3 connectors, sending and receiving, the object model (Base, displayValue, properties, applicationId), SpecklePy with a token from an environment variable, an inventory script to verify an exchange, Automate, Power BI, permissions, units, and Speckle vs IFC. Use when the user sets up or debugs a Speckle exchange, reads Speckle data in Python or Power BI, or chooses between Speckle and file-based exchange. Not for IFC files (ifc) or general CAD format exchange (cad-interop)."
 license: MIT
 compatibility: "Needs a Speckle server account (hosted or self-hosted) and a token; Python examples need specklepy."
 ---
@@ -21,19 +21,23 @@ Older docs, scripts and SpecklePy versions use the old terms.
 ## Connectors
 
 Revit, Rhino, Grasshopper, AutoCAD, Civil 3D, Archicad, Tekla, Blender, Power BI, Excel
-and more; check the current list. Connector generations (v2 and v3 "next gen") differ in
-object model (see Pitfalls). Speckle has moved development to
-the v3 connectors; treat v2 connectors as legacy and check their support status for your
-server before a new project relies on them (unverified, last checked: 2026-12).
+and more; check the current list. The v2 connectors and Speckle Manager are retired: no
+longer supported or updated, with no guarantee they work with the current server. Install
+v3 connectors from the web app. Models published with v2 stay readable on the server, but
+re-publish them with v3 before building on them (Speckle docs, last verified: 2026-12-17).
 
 * **Send** a selection, view or filter to a model; each send is a new version.
-* **Receive** a model version; what cannot convert to native arrives as meshes (or
-  DirectShapes in Revit). Record which version you received.
+* **Receive** a model version. Receive is lossy: what the target cannot build natively
+  arrives as meshes (DirectShapes in Revit), not editable and without native parameters.
+  Record which version you received.
 
 ## Object model
 
 * Everything is a `Base` object: `id` (content hash), `speckle_type`, dynamic members;
   large children are **detached** and stored separately.
+* `id` changes whenever the object changes, so it is not a stable key like an IFC
+  GlobalId. Track elements across versions by `applicationId` (the authoring tool's id,
+  e.g. the Revit UniqueId).
 * `displayValue`: the mesh used for viewing and as the fallback on receive.
 * Properties: authoring data (parameters, user text, IFC properties) attached under a
   `properties` member in newer connectors; older connectors used `parameters` and other
@@ -42,15 +46,13 @@ server before a new project relies on them (unverified, last checked: 2026-12).
 
 ## SpecklePy
 
-The code below uses the specklepy names of the project/model/version era
-(`client.version`, `ServerTransport(stream_id=...)`). The latest release on PyPI at
-2026-12 is 2026.9.3; the snippet was not run against it (unverified). Pin the version
-you test with (`specklepy==<version>`) so a release cannot change the API under a
-running automation.
+The code below uses the specklepy names of the project/model/version era. Its calls were
+checked against the signatures of specklepy 2026.9.3 (the latest on PyPI, last verified:
+2026-12-17) but not run against a live server. Pin the version you test with
+(`specklepy==2026.9.3`) so a release cannot change the API under a running automation.
 
 ```python
-# pip install specklepy  (or: uv add specklepy). API names changed between versions;
-# check the specklepy docs for yours.
+# uv add specklepy==2026.9.3. API names changed between versions.
 import os
 from specklepy.api.client import SpeckleClient
 from specklepy.api import operations
@@ -59,10 +61,9 @@ from specklepy.transports.server import ServerTransport
 client = SpeckleClient(host="app.speckle.systems")
 client.authenticate_with_token(os.environ["SPECKLE_TOKEN"])  # personal access token
 project_id, version_id = "abc123", "def456"
-version = client.version.get(version_id, project_id)  # argument order differs between
-                                                       # specklepy releases (unverified)
+version = client.version.get(version_id, project_id)  # 2026.9.3: (version_id, project_id)
 transport = ServerTransport(stream_id=project_id, client=client)
-root = operations.receive(version.referencedObject, transport)
+root = operations.receive(version.referenced_object, transport)  # snake_case in 2026.9.3
 
 def walk(obj, depth=0):
     yield obj, depth
@@ -80,9 +81,20 @@ for obj, d in walk(root):
 
 ## Verify an exchange
 
-* Count objects per `speckle_type` on both sides with `walk` above
-  (`collections.Counter(o.speckle_type for o, _ in walk(root))`) and compare with the
-  element count in the authoring tool or the IFC.
+Run the inventory instead of writing the walk again:
+
+```bash
+export SPECKLE_TOKEN=...   # never on the command line
+uv run scripts/speckle_inventory.py "https://app.speckle.systems/projects/P/models/M@V"
+uv run scripts/speckle_inventory.py "https://app.speckle.systems/projects/P/models/M" --format json
+```
+
+[scripts/speckle_inventory.py](scripts/speckle_inventory.py) counts objects per
+`speckle_type` (without the `displayValue` meshes unless `--include-display`), elements with
+no `properties`/`parameters`, elements with no `applicationId`, and the `units` in use. A URL
+without `@version` takes the latest version; `--from-json` reads a saved object tree.
+
+* Compare the counts with the element count in the authoring tool or the IFC.
 * Check `units` on a few objects and one known dimension (a wall length) after receive.
 * Record the version id you received, and check it is the latest one you meant to take.
 
@@ -90,9 +102,12 @@ for obj, d in walk(root):
 
 * Hosted app.speckle.systems (formerly speckle.xyz) or self-hosted open-source server;
   check current plans, limits and data residency.
-* **Automate**: functions that run on new versions (checks, reports); check your plan.
-* **Power BI**: the connector loads a version as a table plus 3D visual; report design
-  and the other data sources: `powerbi-bim`.
+* **Automate**: functions that run in Speckle-hosted containers on new versions (checks,
+  reports); run time and number of runs depend on the plan (check the pricing page).
+* **Power BI**: the connector loads a version as a table plus 3D visual. Scheduled
+  refresh in the Power BI service needs an on-premises data gateway (personal or standard
+  mode, with `Speckle.pqx` in the gateway's custom connectors folder for standard mode;
+  Speckle docs, last verified: 2026-12-17). Report design: `powerbi-bim`.
 
 ## Permissions and privacy
 
@@ -111,14 +126,12 @@ Many teams do both: Speckle for iterations, IFC at milestones.
 
 ## Pitfalls
 
-* Sending with a v2 connector and receiving with v3 (or the reverse) loses or garbles
-  objects: the object models differ. Use the same connector generation on both sides.
+* Mixing connector generations (a v2 send received by v3, or the reverse) loses or garbles
+  objects: the object models differ. v2 is retired: re-publish with v3.
 * Parameters sit under `properties` in newer connectors and under `parameters` or other
   names in older ones. Inspect a real object in the web viewer before writing code.
 * A model is a tree of collections with detached children: walk it recursively, never
   assume a fixed depth.
-* SpecklePy names changed between releases (stream/branch/commit to
-  project/model/version, `client.version.get` argument order). Pin the version you tested.
 * A public or link-shared project exposes all geometry and parameter values; check the
   sharing setting before sending client data.
 
@@ -127,6 +140,15 @@ Many teams do both: Speckle for iterations, IFC at milestones.
 * Every object carries `units`; connectors scale on receive, but custom code must read
   `units` and convert. Large coordinates far from the origin lose precision; agree a base
   point first (`shared-coordinates`).
+
+## Limits
+
+* Not a contractual or openBIM deliverable and no replacement for IDS checks or QA: use IFC
+  (`ifc`, `ids-authoring`) at milestones.
+* Receive is lossy (meshes for what the target cannot build), and parameters exist only if
+  the sending connector exported them.
+* `speckle_inventory.py` counts and checks presence; it does not compare values with the
+  source model or check geometry.
 
 ## Resources
 

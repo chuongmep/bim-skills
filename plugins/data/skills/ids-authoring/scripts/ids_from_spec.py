@@ -234,7 +234,9 @@ class Linter:
         self._templates: dict = {}
 
     def add(self, level: str, rule: str, spec: str, message: str) -> None:
-        if not any(f["rule"] == rule and f["spec"] == spec and f["message"] == message for f in self.findings):
+        if not any(
+            f["rule"] == rule and f["spec"] == spec and f["message"] == message for f in self.findings
+        ):
             self.findings.append({"level": level, "rule": rule, "spec": spec, "message": message})
 
     def template(self, version: str):
@@ -262,8 +264,12 @@ class Linter:
             versions = [v for v in (spec.ifcVersion or []) if v in IFC_VERSIONS]
             entities = [f for f in spec.applicability if isinstance(f, ids.Entity)]
             if not entities:
-                self.add("warning", "no-entity-applicability", spec.name,
-                         "applicability has no entity facet: it applies to every element of the model")
+                self.add(
+                    "warning",
+                    "no-entity-applicability",
+                    spec.name,
+                    "applicability has no entity facet: it applies to every element of the model",
+                )
             for version in versions:
                 applicable = []
                 for f in entities:
@@ -271,7 +277,9 @@ class Linter:
                     if name:
                         decl = self.entity(version, name)
                         if decl is None:
-                            self.add("error", "unknown-entity", spec.name, f"{name} is not an entity in {version}")
+                            self.add(
+                                "error", "unknown-entity", spec.name, f"{name} is not an entity in {version}"
+                            )
                         else:
                             applicable.append(decl)
                             self.predefined(version, spec.name, decl, f.predefinedType)
@@ -290,8 +298,12 @@ class Linter:
         enum = attribute.type_of_attribute().declared_type()
         items = {i.upper() for i in enum.enumeration_items()}
         if value.upper() not in items:
-            self.add("warning", "unknown-predefined-type", spec,
-                     f"{value} is not in {enum.name()} ({version}); fine only as a USERDEFINED ObjectType")
+            self.add(
+                "warning",
+                "unknown-predefined-type",
+                spec,
+                f"{value} is not in {enum.name()} ({version}); fine only as a USERDEFINED ObjectType",
+            )
 
     def facet(self, version, spec, f, applicable, is_requirement) -> None:
         for pattern in _patterns(getattr(f, "value", None)) + _patterns(getattr(f, "name", None)):
@@ -300,15 +312,23 @@ class Linter:
             except re.error as exc:
                 self.add("error", "invalid-pattern", spec, f"pattern {pattern!r} does not compile: {exc}")
             if pattern.startswith("^") or pattern.endswith("$") or "(?" in pattern:
-                self.add("warning", "pattern-syntax", spec,
-                         f"pattern {pattern!r}: XSD regex is anchored and has no ^, $ or lookarounds")
+                self.add(
+                    "warning",
+                    "pattern-syntax",
+                    spec,
+                    f"pattern {pattern!r}: XSD regex is anchored and has no ^, $ or lookarounds",
+                )
         if isinstance(f, ids.Attribute):
             name = _simple(f.name)
-            if name and applicable and not any(
-                name in {a.name() for a in decl.all_attributes()} for decl in applicable
+            if (
+                name
+                and applicable
+                and not any(name in {a.name() for a in decl.all_attributes()} for decl in applicable)
             ):
                 classes = ", ".join(d.name() for d in applicable)
-                self.add("error", "unknown-attribute", spec, f"{classes} has no attribute {name} in {version}")
+                self.add(
+                    "error", "unknown-attribute", spec, f"{classes} has no attribute {name} in {version}"
+                )
         elif isinstance(f, ids.PartOf):
             name = _simple(f.name)
             if name and self.entity(version, name) is None:
@@ -321,22 +341,34 @@ class Linter:
         datatype = (f.dataType or "").upper() or None
         label = f"{pset or '(pattern)'}.{name or '(pattern)'}"
         if datatype is None and (is_requirement or f.value is not None):
-            self.add("warning", "missing-datatype", spec,
-                     f"{label} has no datatype: checkers then compare values as text")
+            self.add(
+                "warning",
+                "missing-datatype",
+                spec,
+                f"{label} has no datatype: checkers then compare values as text",
+            )
         if datatype and self.declaration(version, datatype) is None:
             self.add("error", "unknown-datatype", spec, f"{label}: {f.dataType} is not a type in {version}")
         if not pset or not pset.startswith(("Pset_", "Qto_")):
             return  # custom sets cannot be checked here
         template = self.template(version).get_by_name(pset)
         if template is None and version == "IFC2X3" and pset.startswith("Qto_"):
-            self.add("warning", "ifc2x3-qto", spec,
-                     f"{pset}: IFC2X3 has no standard Qto_ sets (exporters write BaseQuantities); "
-                     "the check may find nothing in IFC2X3 models")
+            self.add(
+                "warning",
+                "ifc2x3-qto",
+                spec,
+                f"{pset}: IFC2X3 has no standard Qto_ sets (exporters write BaseQuantities); "
+                "the check may find nothing in IFC2X3 models",
+            )
             return
         if template is None:
-            self.add("error", "reserved-pset", spec,
-                     f"{pset} is not a standard set in {version}; Pset_/Qto_ are reserved for buildingSMART "
-                     "(use a project prefix or CPset_)")
+            self.add(
+                "error",
+                "reserved-pset",
+                spec,
+                f"{pset} is not a standard set in {version}; Pset_/Qto_ are reserved for buildingSMART "
+                "(use a project prefix or CPset_)",
+            )
             return
         if not name:
             return
@@ -351,8 +383,12 @@ class Linter:
         if expected is None:
             expected = (getattr(prop, "PrimaryMeasureType", None) or "").upper() or None
         if datatype and expected and datatype != expected:
-            self.add("error", "datatype-mismatch", spec,
-                     f"{pset}.{name} is {expected} in {version}, not {datatype}: every element would fail")
+            self.add(
+                "error",
+                "datatype-mismatch",
+                spec,
+                f"{pset}.{name} is {expected} in {version}, not {datatype}: every element would fail",
+            )
 
 
 def lint_issues(findings: list[dict], source: str) -> dict:
@@ -422,8 +458,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="only validate an existing .ids against the XSD")
     parser.add_argument("--lint", action="store_true", help="check entities, Psets, properties and datatypes")
     parser.add_argument("--no-lint", action="store_true", help="build without the lint (not recommended)")
-    parser.add_argument("--format", choices=["text", "json"], default="text",
-                        help="--lint output: text or bim-skills/issues@1 JSON")
+    parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="--lint output: text or bim-skills/issues@1 JSON",
+    )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -467,8 +507,10 @@ def main(argv: list[str] | None = None) -> int:
     if findings:
         print(lint_text(findings), file=sys.stderr)
     if errors:
-        print(f"error: lint found {len(errors)} error(s); {args.output} not written (--no-lint to force)",
-              file=sys.stderr)
+        print(
+            f"error: lint found {len(errors)} error(s); {args.output} not written (--no-lint to force)",
+            file=sys.stderr,
+        )
         return 1
     try:
         args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -478,8 +520,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {short(exc)}", file=sys.stderr)
         return 2
     lint_note = "lint skipped" if args.no_lint else f"lint: 0 errors, {len(findings)} warning(s)"
-    print(f"wrote {args.output}: {len(document.specifications)} specification(s), XSD-valid, {lint_note}",
-          file=sys.stderr)
+    print(
+        f"wrote {args.output}: {len(document.specifications)} specification(s), XSD-valid, {lint_note}",
+        file=sys.stderr,
+    )
     return 0
 
 

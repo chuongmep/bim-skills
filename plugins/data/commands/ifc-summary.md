@@ -11,9 +11,10 @@ Summarise the IFC model at `$ARGUMENTS` using the `ifc` skill.
    - spatial structure: storeys with elevations and element counts;
    - top element classes and their counts;
    - property sets present (standard `Pset_`/`Qto_` vs tool-specific ones).
-3. List red flags with a one-line fix each, for example: proxies
-   (`IfcBuildingElementProxy`), no `Qto_` quantities, tool-named property sets, elements
-   on reference levels, no georeferencing, IFC2X3 when IFC4 was required.
+3. List the red flags from the `flags` section with their one-line fix (proxies, no `Qto_`
+   quantities, orphans, storeys without elements, tool-named property sets, duplicate
+   GlobalIds, no georeferencing, IFC2X3). Add any the script cannot see, such as IFC2X3
+   when the contract asked for IFC4, and say the flags are hints, not a pass/fail check.
 4. Suggest the next useful command (a query, a QA check, a clash run).
 
 If no path was given, ask for one. If the file does not exist, say so and stop.

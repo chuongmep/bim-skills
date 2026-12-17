@@ -221,7 +221,8 @@ def from_issues(document: dict, output: Path, author: str, project_code: str = "
             value = issue.get(field)
             if value is not None and value not in mapping:
                 print(
-                    f"warning: issue {label}: {field} {value!r} is not an issues@1 value; written as {fallback}",
+                    f"warning: issue {label}: {field} {value!r} is not an issues@1 value; "
+                    f"written as {fallback}",
                     file=sys.stderr,
                 )
     unstable = [str(issue.get("id")) for issue, k, stable in keyed if k and not stable]
@@ -382,8 +383,13 @@ def to_issues(topics: list[dict], source: Path) -> dict:
 
 # --------------------------------------------------------------------------- validate
 GUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-EXTENSION_FIELDS = {"TopicType": "TopicType", "TopicStatus": "TopicStatus", "Priority": "Priority",
-                    "TopicLabel": "Labels", "Labels": "Labels"}
+EXTENSION_FIELDS = {
+    "TopicType": "TopicType",
+    "TopicStatus": "TopicStatus",
+    "Priority": "Priority",
+    "TopicLabel": "Labels",
+    "Labels": "Labels",
+}
 
 
 def read_extensions(path: Path) -> dict[str, set[str]]:
@@ -398,8 +404,12 @@ def read_extensions(path: Path) -> dict[str, set[str]]:
                     e.get("value") for e in simple.iter() if _local(e.tag) == "enumeration" and e.get("value")
                 )
     else:  # 3.0: <Extensions><TopicTypes><TopicType>Issue</TopicType>...
-        for group, field in (("TopicTypes", "TopicType"), ("TopicStatuses", "TopicStatus"),
-                             ("Priorities", "Priority"), ("TopicLabels", "Labels")):
+        for group, field in (
+            ("TopicTypes", "TopicType"),
+            ("TopicStatuses", "TopicStatus"),
+            ("Priorities", "Priority"),
+            ("TopicLabels", "Labels"),
+        ):
             node = _find(root, group)
             if node is not None:
                 allowed[field] = {(c.text or "").strip() for c in node if (c.text or "").strip()}
@@ -447,8 +457,11 @@ def validate_bcf(path: Path, extensions: dict[str, set[str]] | None = None) -> l
                 if file_name and f"{folder}/{file_name}" not in names:
                     problems.append(f"{where}: viewpoint file {file_name} is missing")
             if extensions:
-                checks = [("TopicType", topic.get("TopicType")), ("TopicStatus", topic.get("TopicStatus")),
-                          ("Priority", _text(topic, "Priority"))]
+                checks = [
+                    ("TopicType", topic.get("TopicType")),
+                    ("TopicStatus", topic.get("TopicStatus")),
+                    ("Priority", _text(topic, "Priority")),
+                ]
                 checks += [("Labels", c.text) for c in topic.iter() if _local(c.tag) in ("Labels", "Label")]
                 for field, value in checks:
                     if value and field in extensions and value not in extensions[field]:
@@ -498,8 +511,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "validate":
             extensions = read_extensions(args.extensions) if args.extensions else None
             if args.extensions and not extensions:
-                print(f"warning: no TopicType/TopicStatus/Priority/Labels lists in {args.extensions}",
-                      file=sys.stderr)
+                print(
+                    f"warning: no TopicType/TopicStatus/Priority/Labels lists in {args.extensions}",
+                    file=sys.stderr,
+                )
             problems = validate_bcf(source, extensions)
             for problem in problems:
                 print(problem)

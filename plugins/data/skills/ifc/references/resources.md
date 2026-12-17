@@ -39,7 +39,7 @@ depending on one.
 | [Ciuntuc-BIM-Studio/lapin](https://github.com/Ciuntuc-BIM-Studio/lapin) | Open-source BIM modeller built natively on IFC | 2026-10 |
 | [ibuilder/massing](https://github.com/ibuilder/massing) | Self-hosted IFC-native web BIM viewer and GC portal | 2026-06 |
 | [BIMvoice/ifc-sheet](https://github.com/BIMvoice/ifc-sheet) | Browser IFC plans, sections, sheets to PDF/DXF | 2026-10 |
-| [ZijianWang-ZW/GNI-BIM-Dataset](https://github.com/ZijianWang-ZW/GNI-BIM-Dataset) | CC-BY IFC sample models from TUM student projects; no clear license | 2026-04 |
+| [ZijianWang-ZW/GNI-BIM-Dataset](https://github.com/ZijianWang-ZW/GNI-BIM-Dataset) | IFC sample models from TUM student projects; CC BY 4.0 per the README (GitHub shows "Other"), last verified: 2026-12-17 | 2026-04 |
 | [sgvue/sgvue](https://github.com/sgvue/sgvue) | IFC viewer for coordination review with federation, sections | 2026-10 |
 
 ### Also useful
