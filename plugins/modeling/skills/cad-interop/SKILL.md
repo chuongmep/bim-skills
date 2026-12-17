@@ -28,32 +28,33 @@ Agree with the receiver, once per project:
 | SketchUp → Revit/Archicad | Import `.skp` into a family or in place, as a massing reference | Faces and scale. Treat it as a reference, not as final elements |
 | Revit/Rhino/SketchUp → 3ds Max | File Link (RVT/FBX), or 3DM/SKP import (`3dsmax`) | Units, and the object count after combining |
 | Civil 3D ↔ others | LandXML for surfaces, alignments and pipes (`civil3d`). DWG through *Export Civil 3D Drawing* | The coordinate system, and the proxies in the plain AutoCAD output |
-| Any → any (BIM) | **IFC**, with an agreed MVD and mapping | Validate it with the data and coordination plugins |
+| Any → any (BIM) | **IFC**, with an agreed MVD and mapping | Check it with `model-health-check`, and `ids-validation` when the project has an IDS |
 
 ## Units: the checks that matter
 
 Wrong units are the most common silent exchange error: the file opens, looks right and is
-1000× (mm/m), 304.8× (mm/ft) or 25.4× (mm/in) off. Every data and modelling skill points
-here; tool-specific notes stay in each tool's skill.
+1000× (mm/m), 304.8× (mm/ft) or 25.4× (mm/in) off. This section holds the exchange traps;
+tool-specific notes stay in each tool's skill, and the rules for SI output and IFC unit
+scales in scripts live in `ifc`.
 
 | Trap | Check |
 |---|---|
 | Internal vs display units | Tools store one unit and display another (Revit feet, SketchUp inches, IFC per `IfcUnitAssignment`); scripts and APIs see the internal unit |
 | Unitless or fixed-unit formats | OBJ and STL carry no unit; glTF is metres; FBX often centimetres; DXF relies on `INSUNITS` (may be unset) |
-| Area and volume | Convert with the square and cube of the length factor, not the length factor itself |
+| Area and volume | Read the file's own area and volume units (IFC `AREAUNIT`/`VOLUMEUNIT`, Revit display units): a Revit or IFC export in mm still carries m² and m³. Square or cube the length factor only when an area or volume is really in the length unit squared or cubed (DXF/CAD geometry, mesh volumes) |
 | Angles and slopes | Degrees vs radians in scripts; slope as %, ratio or degrees; bearings vs math angles |
 | Imperial | Feet-inches text; US survey foot (1200/3937 m) vs international foot (0.3048 m): 2 ppm, about 0.6 m on a 300 km State Plane easting. NIST/NOAA retired the survey foot at the end of 2022, but older State Plane data still uses it |
 | Large coordinates | Easting/northing in m vs mm; far-from-origin geometry loses precision (`shared-coordinates`) |
 | Tolerances | Absolute tolerance set in the file's unit (Rhino, CAD); a mm tolerance in a m file is 1000× looser |
-| Quantities and properties | Values without a unit column; mixed units across models; currency and carbon factors per unit |
+| Quantities and properties | Values without a unit column; mixed units across models; currency and carbon factors per unit. SI rules for scripts: `ifc` |
 
 Before trusting any received file or extracted data:
 
 1. Read the declared units (file header, project units, `INSUNITS`, IFC units).
 2. Measure one known dimension (door width, grid spacing, level height) and one known area.
 3. Check one known coordinate.
-4. Store the unit next to every exported number (column name or unit column), and keep
-   SI internally in scripts; convert only at input and output.
+4. Store the unit next to every exported number (column name or unit column). Scripts
+   keep SI internally and convert only at input and output (`ifc`).
 5. Never rescale geometry to "fix" units without finding why they were wrong, and record
    the factor used.
 
@@ -62,8 +63,8 @@ Before trusting any received file or extracted data:
 * Save down to the version the receiver uses (`SAVEAS`, or the ODA File Converter, which
   is free, for many files).
 * Read the version from the DXF header `$ACADVER`: AC1015 = 2000, AC1018 = 2004,
-  AC1021 = 2007, AC1024 = 2010, AC1027 = 2013, AC1032 = 2018 (still current for 2018-2026
-  releases; unverified for later ones). `dxf_audit.py` prints it.
+  AC1021 = 2007, AC1024 = 2010, AC1027 = 2013, AC1032 = 2018 (used by AutoCAD 2018-2027;
+  last verified: 2026-12). `dxf_audit.py` prints it.
 * Use **DXF** for exchange with scripts and non-Autodesk tools. Check it with
   `dxf_audit.py` from the `autocad` skill.
 * Bind xrefs (*Bind* or *eTransmit*) only for issue packages, and keep the live set with
