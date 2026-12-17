@@ -240,6 +240,56 @@ def test_midp_output_in_input_folder_is_skipped(tmp_path: Path, capsys: pytest.C
     assert "skipping midp.csv" in captured.err
 
 
+def test_midp_unwritable_output_is_input_error(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    tidp = write_tidp(tmp_path / "a.csv", ["PRJ1-ARC-ZZ-01-DR-A-0001,Plan,ARC,Ann,2027-05-01,,"])
+    out = tmp_path / "missing-folder" / "midp.csv"
+    assert midp.main([str(tidp), "--as-of", "2027-04-01", "--output", str(out)]) == 2
+    assert capsys.readouterr().err.startswith("error: cannot write")
+
+
+def test_midp_issue_keys_are_stable(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    tidp = write_tidp(
+        tmp_path / "a.csv",
+        ["PRJ1-ARC-ZZ-01-DR-A-0001,Plan,ARC,Ann,2027-01-10,,", "bad name,Elevation,ARC,Ann,2027-03-01,,"],
+    )
+    keys = []
+    for as_of in ("2027-02-01", "2027-02-15"):  # day counts in the description change
+        assert midp.main([str(tidp), "--as-of", as_of, "--format", "json"]) == 1
+        keys.append([i["data"]["key"] for i in json.loads(capsys.readouterr().out)["issues"]])
+    assert keys[0] == keys[1]
+    assert len(set(keys[0])) == len(keys[0]) and all(len(k) == 12 for k in keys[0])
+
+
+def test_midp_milestones(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    tidp = tmp_path / "tidp.csv"
+    tidp.write_text(
+        "container_name,title,task_team,stage,information_type,planned_date\n"
+        "PRJ1-ARC-ZZ-01-M3-A-0001,Model,ARC | Lead,3,M3,2027-03-01\n"
+        "PRJ1-ARC-ZZ-01-DR-A-0001,Plan,ARC,3,DR,2027-04-15\n"  # after milestone 3
+        "PRJ1-ARC-ZZ-01-DR-A-0002,Plan,ARC,9,DR,2027-04-15\n",  # unknown stage
+        encoding="utf-8",
+    )
+    milestones = tmp_path / "milestones.csv"
+    milestones.write_text(
+        "stage,date,information_types\n3,2027-03-31,M3;DR;SP\n4,2027-09-30,M3\n", encoding="utf-8"
+    )
+    args = [str(tidp), "--milestones", str(milestones), "--as-of", "2027-01-01", "--format", "json"]
+    assert midp.main(args) == 1
+    titles = [i["title"] for i in json.loads(capsys.readouterr().out)["issues"]]
+    assert "Planned after milestone 3: PRJ1-ARC-ZZ-01-DR-A-0001" in titles
+    assert "Milestone 3 lacks SP" in titles
+    assert "Empty milestone: 4" in titles
+    assert "Unknown milestone 9: PRJ1-ARC-ZZ-01-DR-A-0002" in titles
+
+    report = tmp_path / "midp.md"
+    midp.main([str(tidp), "--as-of", "2027-01-01", "--format", "md", "--output", str(report)])
+    assert "| ARC \\| Lead | 1 |" in report.read_text(encoding="utf-8")
+
+    bad = tmp_path / "bad.csv"
+    bad.write_text("stage,date\n3,31/03/2027\n", encoding="utf-8")
+    assert midp.main([str(tidp), "--milestones", str(bad)]) == 2
+
+
 # --- uniclass-omniclass -------------------------------------------------------------
 
 
