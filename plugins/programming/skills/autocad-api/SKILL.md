@@ -148,9 +148,9 @@ naming audits of DXF files: `dxf_audit.py` in the `autocad` skill.
   and later no longer load bundles from `%ProgramData%\Autodesk\ApplicationPlugins`**;
   installers written for 2025 and earlier must change. Table per host and year:
   `references/deployment.md` in the `revit-api` skill (last verified: 2026-12-17).
-* Trusted locations: `%ProgramFiles%` and the autoloader folders are trusted; for any
-  other folder add it to `TRUSTEDPATHS`, or the user gets security prompts
-  (`SECURELOAD`). Sign the DLL (Authenticode) as well: AutoCAD shows the publisher in the
+* Trusted locations: AutoCAD treats files under `%ProgramFiles%` as trusted (check the
+  `SECURELOAD` help for your release); for any other folder add it to `TRUSTEDPATHS`, or
+  the user gets security prompts. Sign the DLL (Authenticode) as well: AutoCAD shows the publisher in the
   load prompt (unverified that a signature alone suppresses the prompt outside trusted
   paths: test on your release).
 * Installers: the same free tools as for Revit add-ins (WixSharp/WiX, Inno Setup); see
