@@ -23,7 +23,7 @@ what the platform and the operator use; check the version of each.
 
 | Entity | Tags (Haystack 4) |
 |---|---|
-| Site | `id:@siteA site dis:"Site A" tz:"Asia/Ho_Chi_Minh"` |
+| Site | `id:@siteA site dis:"Site A" tz:"New_York"` |
 | Floor / room | `id:@f3 floor siteRef:@siteA`, `id:@r301 space siteRef:@siteA floorRef:@f3` |
 | Equipment | `id:@ahu1 equip ahu siteRef:@siteA` |
 | Point | `id:@ahu1-sat discharge air temp sensor point kind:"Number" unit:"°C" equipRef:@ahu1 siteRef:@siteA` |
