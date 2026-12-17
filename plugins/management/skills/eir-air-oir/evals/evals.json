@@ -1,0 +1,39 @@
+{
+  "skill_name": "eir-air-oir",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write the AIR for doors so our CAFM system can plan fire door inspections.",
+      "expected_output": "An AIR table for doors with one ID per attribute (AIR-01.01 ...), unit or allowed values, source stage and provider, target CAFM field, IFC Pset.Property and update trigger, plus a note to confirm fields with the CAFM owner.",
+      "files": [],
+      "assertions": [
+        "Every attribute row has its own ID, e.g. AIR-01.01",
+        "Every attribute has a unit or allowed values (picklist)",
+        "Pset names are given as suggestions to check against the IFC schema version",
+        "Asks to confirm the import fields with the CAFM system owner"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Check whether these EIR acceptance criteria are measurable: 'model must be accurate', 'minimal clashes', 'IFC'.",
+      "expected_output": "A review table with ID, problem, severity and a measurable rewrite for each criterion (tolerance in mm, clash counts by priority, IFC version with IDS), and the CSV export checked with eir_req_check.py.",
+      "files": [],
+      "assertions": [
+        "Rewrites each criterion with a number and a unit or a pass rate",
+        "Names an IFC version and an IDS file instead of 'IFC'",
+        "Mentions scripts/eir_req_check.py for the requirements CSV"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Which IFC version should our EIR require for a new hospital building?",
+      "expected_output": "IFC 4 ADD2 TC1 Reference View where the exporters are certified or tested, IFC 4.3 ADD2 only after every task team's exporter is tested against the IDS, always with an IDS attached.",
+      "files": [],
+      "assertions": [
+        "Recommends IFC 4 ADD2 TC1 Reference View for buildings",
+        "Does not claim a certified IFC 4.3 Reference View exists",
+        "Requires an IDS with the exchange"
+      ]
+    }
+  ]
+}

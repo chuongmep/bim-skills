@@ -1,0 +1,27 @@
+{
+  "skill_name": "midp-tidp",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Merge the TIDPs in tidps/ into an MIDP and tell me what is late as of 2027-04-01.",
+      "expected_output": "Runs build_midp.py with --as-of 2027-04-01 and --format md, reports the KPIs (delivered, on time, late per task team) and lists late items with severity.",
+      "files": [],
+      "assertions": [
+        "Uses --as-of 2027-04-01 rather than today",
+        "Reports delivered and on-time percentages",
+        "Lists late deliverables with their task team"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our architect's TIDP moved three drawings two weeks later. Should I just change planned_date?",
+      "expected_output": "No: keep planned_date as the agreed baseline and record the new date in forecast_date; re-baseline only through an agreed MIDP revision.",
+      "files": [],
+      "assertions": [
+        "Says not to overwrite planned_date",
+        "Recommends forecast_date",
+        "Mentions re-baselining only through an agreed MIDP revision"
+      ]
+    }
+  ]
+}
