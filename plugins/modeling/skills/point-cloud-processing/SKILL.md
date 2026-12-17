@@ -24,7 +24,7 @@ Combine methods (TLS for the building, drone for the site) and register them to 
 * **Cloud-to-cloud:** surface overlap (30 % or more is a common rule of thumb). Fast, but can creep on long, featureless runs.
 * **Control points:** surveyed targets (total station or GNSS) that fix the whole network to site coordinates and stop drift.
 * Read the **registration report**: per-link residual, overall mean and max error, overlap, and which links were weak or removed.
-* Acceptance: agree the max residual against the LOA required (section 6) before capture; re-scan or add control where links fail. Check on independent checkpoints not used in the registration.
+* Acceptance: agree the max residual against the LOA required (section 6) before capture; re-scan or add control where links fail.
 
 ## 3. Georeference
 
@@ -96,6 +96,18 @@ Deliverable spec checklist:
 * Revit internal units are feet; check the insertion and scale on link.
 * Scanner software may export in the session's display units (mm, ft) for PTS/XYZ; the file does not say, so record it.
 * General unit checks: `cad-interop`.
+
+## Pitfalls
+
+* **Low residuals, wrong cloud:** registration residuals measure fit between scans, not
+  position; prove accuracy on independent checkpoints not used in the registration.
+* **Cloud-to-cloud creep:** long corridors and featureless runs drift even with good
+  overlap; add targets or control along them.
+* **Reflections:** glass, mirrors and polished floors create ghost points behind them;
+  clean them before anyone models from the cloud.
+* **Thinning the master:** decimate working copies only; a decimated master cannot be undone.
+* **Unknown units:** LAS in State Plane is often in US survey feet, and PTS/XYZ carry no
+  unit at all; read the header or record the unit (see Units).
 
 ## Resources
 

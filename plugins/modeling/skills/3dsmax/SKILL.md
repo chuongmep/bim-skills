@@ -37,8 +37,7 @@ compatibility: "Needs Autodesk 3ds Max (Windows)."
   (V-Ray proxy, Corona proxy) or xref scenes.
 * Reduce the polygons of distant or hidden objects (ProOptimizer), and delete what the
   cameras never see.
-* Check scale and normals. Fix overlapping faces (z-fighting) at the glass and floor
-  finishes.
+* Check scale and normals.
 
 ## Materials
 
@@ -69,6 +68,19 @@ compatibility: "Needs Autodesk 3ds Max (Windows)."
 * [ ] Materials are converted and named, with no default grey left
 * [ ] Cameras are approved, with tilt corrected and output size set
 * [ ] A test render at low quality was reviewed before the final render
+
+## Pitfalls
+
+* **Far from the origin:** a Revit link placed by shared coordinates sits kilometres from
+  the scene origin, and the viewport and renders jitter. Link by internal origin.
+* **Units set after the import:** changing *System Unit Setup* later does not rescale the
+  geometry, so physical cameras, depth of field and light falloff stay wrong. Re-import.
+* **Data maps as colour:** normal, bump and roughness maps loaded with sRGB gamma shade
+  wrongly; load them as raw/linear (OCIO raw, or override gamma 1.0) and only colour maps as sRGB.
+* **Coplanar faces:** finishes modelled on slabs and glass inside frames z-fight in
+  renders; offset or delete one of the faces.
+* **Absolute paths:** maps and proxies with absolute paths render locally and go missing
+  on a render farm; check *Asset Tracking* before submitting.
 
 ## Resources
 

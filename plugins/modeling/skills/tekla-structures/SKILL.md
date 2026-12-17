@@ -75,6 +75,18 @@ compatibility: "Needs Tekla Structures."
 * Tekla works in mm. When inserting reference models (DWG, IFC, DGN) set the scale or unit
   on insert; IFC from Tekla is normally in mm. Unit checks: `cad-interop`.
 
+## Pitfalls
+
+* **Numbering out of step:** number after the clash check and after every fabrication
+  change, or drawings and NC files carry stale marks.
+* **False identicals:** parts with one number must match in profile, material, holes and
+  welds; check what the numbering settings compare.
+* **Renumbering issued parts** without a revision breaks shop and site records.
+* **Per-model catalogue additions:** profiles and components added in one model are
+  missing from the next; add them to the firm folder.
+* **Shifting IFC exports:** a different *Location by* per export moves the model; use the
+  agreed base point every time.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

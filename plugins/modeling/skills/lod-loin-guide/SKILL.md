@@ -62,7 +62,7 @@ and the IDS file that checks it (same columns as `ids-authoring` needs).
 | Duct (main) | Developed design | 200-300 | System, size, flow | - | Space allocation |
 | Duct (main) | Construction | 350-400 | Insulation, hangers, joints | Shop drawings | Coordination, fabrication |
 
-## 6. Common misunderstandings
+## Pitfalls
 
 * **"The model is LOD 300."** LOD applies per element and stage, never to a whole model.
 * **LOD 400 is not "more accurate 300";** it is fabrication content, usually by the trade contractor.

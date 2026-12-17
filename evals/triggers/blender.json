@@ -1,0 +1,52 @@
+{
+  "skill": "blender",
+  "should_trigger": [
+    "Import a Revit FBX into Blender for rendering, it comes in at the wrong scale",
+    "Set up PBR materials in Blender with Principled BSDF for concrete and timber",
+    "Cycles or Eevee for an architectural walkthrough animation?",
+    "Camera in Blender with straight verticals for an interior render, two-point perspective",
+    "Clean up an OBJ from SketchUp in Blender: flipped normals, duplicate vertices",
+    "Should I link or append the building model into my Blender scene file?",
+    "Animate a camera walkthrough along a path in Blender and render to an image sequence",
+    "Bring an IFC into Blender just for visualisation, without editing the IFC",
+    "glTF from Archicad into Blender for a quick still, what should I check?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Edit property sets of an IFC wall directly in Bonsai",
+      "better": "bonsai-blenderbim"
+    },
+    {
+      "query": "Model a native IFC building with the Bonsai wall and slab tools",
+      "better": "bonsai-blenderbim"
+    },
+    {
+      "query": "Cycles sampling, light paths and denoising settings in depth",
+      "better": "render-engines"
+    },
+    {
+      "query": "Prepare a 3ds Max scene for V-Ray from a Revit link",
+      "better": "3dsmax"
+    },
+    {
+      "query": "Make a marketing video from rendered frames with music",
+      "better": "video-production"
+    },
+    {
+      "query": "Generate a rendering from a sketch with an AI image tool",
+      "better": "ai-render"
+    },
+    {
+      "query": "Write an IfcOpenShell script outside Blender to count doors",
+      "better": "ifc"
+    },
+    {
+      "query": "Model a parametric house in FreeCAD's BIM workbench",
+      "better": "freecad"
+    },
+    {
+      "query": "How do I learn 3D modelling as a complete beginner?",
+      "better": null
+    }
+  ]
+}

@@ -36,7 +36,6 @@ between releases - **check your FreeCAD version** and its wiki page before relyi
 * Keep objects parametric: edit the base sketch or properties, not a converted mesh.
 * Set the **IFC type** and **IFC properties** on every object; the export uses them.
 * Use **materials and multi-materials** from the BIM material tools, not only colours.
-* Avoid Part booleans on BIM objects: use *Add/Remove* so the result stays a wall or slab.
 
 ## NativeIFC or classic document
 
@@ -46,9 +45,7 @@ between releases - **check your FreeCAD version** and its wiki page before relyi
 | Best for | editing an IFC received from others, round-tripping without loss | new design with full parametric history |
 | Watch | not every FreeCAD tool writes back to IFC; save often and diff | export mapping decides what IFC gets |
 
-Choose one per file and say which in the project notes. Do not import an IFC into a
-classic document, edit it, and re-export it as if it were the original: GUIDs and data
-can be lost.
+Choose one per file and say which in the project notes.
 
 ## Drawings (TechDraw)
 
@@ -85,6 +82,18 @@ can be lost.
 
 * FreeCAD stores lengths in mm internally whatever the unit schema shows; Python scripts
   get mm values (or `Quantity` objects), so convert explicitly. Unit checks: `cad-interop`.
+
+## Pitfalls
+
+* **Edit and re-export an imported IFC:** importing into a classic document and exporting
+  again loses GUIDs and data; open received files as NativeIFC.
+* **Part booleans:** a Part cut or fusion turns a wall into a plain shape that exports as
+  a proxy; use BIM *Add/Remove* so it stays a wall or slab.
+* **Loose objects:** objects outside a Level, or an export of loose objects, lose the
+  spatial structure; place everything in a Level and export the Site or Building.
+* **Windows without a host** do not cut the wall; set *Hosts*.
+* **Headless and version drift:** `freecadcmd` cannot run GUI-only modules, and the IFC
+  exporter module moved between releases; check both for your version.
 
 ## Resources
 

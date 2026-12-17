@@ -1,0 +1,52 @@
+{
+  "skill": "vectorworks",
+  "should_trigger": [
+    "Set up a Vectorworks Architect template: classes, design layers, stories",
+    "Data Manager mapping for IFC in Vectorworks",
+    "Site model from survey data in Vectorworks Landmark",
+    "Wall styles with components in Vectorworks",
+    "Project Sharing in Vectorworks for a team",
+    "Worksheets as door schedules in Vectorworks",
+    "Plant objects and hardscapes in Landmark",
+    "Marionette script in Vectorworks for repeated tasks",
+    "Export Vectorworks to IFC4 with georeferencing"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Archicad layer combinations and translators",
+      "better": "archicad"
+    },
+    {
+      "query": "Model in Revit with worksets",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Check exported IFC against IDS",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Model health check of an IFC file",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Grading and earthworks volumes for a road",
+      "better": "earthworks"
+    },
+    {
+      "query": "Set up GIS integration and CRS transforms",
+      "better": "gis-bim"
+    },
+    {
+      "query": "Model in SketchUp for LayOut",
+      "better": "sketchup"
+    },
+    {
+      "query": "Render a landscape scene in Blender",
+      "better": "blender"
+    },
+    {
+      "query": "What plants grow well in shade?",
+      "better": null
+    }
+  ]
+}

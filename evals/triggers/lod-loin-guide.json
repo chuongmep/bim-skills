@@ -1,0 +1,52 @@
+{
+  "skill": "lod-loin-guide",
+  "should_trigger": [
+    "What does LOD 350 mean compared with LOD 300?",
+    "Build a LOD/LOIN matrix per element and stage for our BEP",
+    "Client says the model must be LOD 400 everywhere, is that reasonable?",
+    "Explain Level of Information Need under ISO 7817-1",
+    "LOD vs LOI vs LOG, which terms should our EIR use?",
+    "Example LOIN rows for doors and ducts at handover",
+    "Is LOD 500 a higher level of detail?",
+    "Define information requirements per milestone for walls: geometry, properties, documents",
+    "BIMForum LOD spec: which LOD for MEP mains at developed design?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write the Exchange Information Requirements for a hospital project",
+      "better": "eir-air-oir"
+    },
+    {
+      "query": "Author an IDS file that checks FireRating and IsExternal on walls",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Write the BIM Execution Plan for our project",
+      "better": "bep-builder"
+    },
+    {
+      "query": "Set up the MIDP and TIDPs for the design team",
+      "better": "midp-tidp"
+    },
+    {
+      "query": "Which LOA should the scan survey meet for the facade?",
+      "better": "point-cloud-processing"
+    },
+    {
+      "query": "Explain the ISO 19650 information management process",
+      "better": "iso-19650"
+    },
+    {
+      "query": "Check the delivered IFC against the IDS",
+      "better": "ids-validation"
+    },
+    {
+      "query": "COBie handover data for the FM team",
+      "better": "cobie-handover"
+    },
+    {
+      "query": "what does 'level of detail' mean in video games?",
+      "better": null
+    }
+  ]
+}

@@ -78,3 +78,14 @@ Discipline rules (architecture, structure, MEP) are in
    default states.
 3. Export to IFC with the project's saved setup (Coordinate Base, mapping: `ifc`,
    references/export-mapping.md), then check the IFC with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
+
+## Pitfalls
+
+* **Imported CAD:** an import cannot be reloaded and fills the project with line patterns
+  and layers; link instead.
+* **Detaching to get round ownership** overwrites the team's work; request the element.
+* **Unconnected wall heights** do not follow level changes; constrain the top to a level.
+* **Phases as a construction sequence:** phases are for renovation states; use 4D tools.
+* **Design options left in** at issue skew schedules and clash results.
+* **Upgrading out of order:** a link in an older Revit year is upgraded in memory on every
+  open, which slows the model; upgrade the template, then the links, then the host.

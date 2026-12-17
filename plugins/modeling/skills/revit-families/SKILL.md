@@ -90,6 +90,21 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
       library's Revit version (families cannot be opened in older versions)
 * [ ] Tested in a project: load, place, tag, schedule, then export to IFC
 
+## Pitfalls
+
+* **Wrong category:** the category drives schedules, tags, IFC and clash rules and is hard
+  to change later; start from the template of the real category.
+* **Geometry locked to geometry:** flexing then breaks or moves the wrong face; lock solids
+  to named reference planes.
+* **Formulas at their limits** fail at zero or at the extremes (division, negative
+  lengths); flex each parameter to its minimum, maximum and zero.
+* **Project parameters for data that tags:** only shared parameters can be tagged and
+  scheduled across families.
+* **Catalogue encoding:** a type catalogue saved as UTF-8 garbles non-ASCII names; save it
+  as ANSI or UTF-16 and run `catalog_check.py`.
+* **Saved in a newer Revit:** families cannot be opened in older versions; save in the
+  library's version.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

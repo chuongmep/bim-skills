@@ -51,8 +51,7 @@ and feature names vary by version and region - check the current version.
 ## Attributes
 
 * Use the **attribute favourites** / sets from the standard, not free-typed text.
-* Set the **IFC object type** (entity) and predefined type on each element; Allplan
-  guesses from the tool otherwise.
+* Set the **IFC object type** (entity) and predefined type on each element.
 * User-defined attributes map to IFC property sets through the export mapping.
 
 ## IFC export
@@ -89,6 +88,17 @@ and feature names vary by version and region - check the current version.
 
 * Check the length and angle units in the options and in the IFC export settings; they
   can differ. Unit checks: `cad-interop`.
+
+## Pitfalls
+
+* **Outside the building structure:** a drawing file not assigned to a storey is left out
+  of the IFC export and the storey quantities; check the structure before every export.
+* **No IFC object type:** Allplan then guesses from the tool, so general 3D solids land as
+  `IfcBuildingElementProxy`. Set the type and predefined type on each element.
+* **Boolean openings:** openings cut with booleans or free solids export as plain
+  geometry, not as openings, doors and windows; use the opening tools and SmartParts.
+* **Stale reinforcement:** 2D-drawn bars never reach the bending schedules, and marks lag
+  behind a concrete change; renumber and regenerate the schedules before every issue.
 
 ## Resources
 

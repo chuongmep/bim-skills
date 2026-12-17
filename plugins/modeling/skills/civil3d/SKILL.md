@@ -81,3 +81,16 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 * Run a design criteria check on the alignments and profiles.
 * Report quantities by material, with their source and date.
 * Purge and audit the production drawings.
+
+## Pitfalls
+
+* **Points before the coordinate system:** survey imported before `MAPCSASSIGN` has no CRS
+  behind it, so maps, GIS data and LandXML exports do not line up; set the system first.
+* **Surface without a boundary:** the TIN triangulates across concave edges and gaps and
+  inflates volumes; add an outer boundary and a maximum triangle length.
+* **Coarse corridor frequency** cuts corners on curves and in superelevation transitions,
+  and misstates sections and volumes; tighten it there.
+* **Out-of-date data shortcuts:** a drawing keeps the old surface or alignment until the
+  reference is synchronised; resolve every shortcut before issue.
+* **Missing `IfcAlignment`:** `IFCEXPORT` writes alignments only with the 4x1 schema, and
+  the 4.3 extension varies by release; search the file for `IfcAlignment`.

@@ -70,13 +70,17 @@ Example colour bands, tied to the represented LOA in the scope (USIBD ranges at 
 - [ ] Assumptions and hidden items listed; model health per `revit-model-health`
 - [ ] Client or surveyor signs off before design starts on the model
 
-## Common pitfalls
+## Pitfalls
 
-* Wrong units or coordinates on link: the model sits 1000x off or kilometres away.
-* Model too detailed: tracing every bump costs time and makes a heavy model nobody needs.
-* Unwritten idealised vs as-is rule: rework at review.
-* Modelling from a decimated or old cloud; record the scan date and cloud file used.
-* Treating the model as the measured survey; the cloud stays the reference.
+* **Wrong units or coordinates on link:** the model sits 1000× off or kilometres away;
+  check the cloud against the control markers before the first wall.
+* **Over-modelling:** tracing every bump costs time and gives a heavy model nobody needs;
+  model to the agreed LOD and deviation threshold.
+* **Unwritten idealised vs as-is rule:** rework at review; write it into the scope.
+* **Old or decimated cloud:** model from the current, full-density registration, and record
+  the scan date and cloud file used.
+* **Model treated as the survey:** the cloud stays the reference; the model only meets its
+  represented LOA.
 
 ## Units
 

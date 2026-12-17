@@ -76,6 +76,18 @@ reference; check the others named below in the reference for your release.
   inserting blocks or attaching xrefs.
 * General unit checks: `cad-interop`.
 
+## Pitfalls
+
+* **Trusting BIMIFY:** it classifies from shape and position, and ambiguous solids
+  (upstands, sloped or thin elements) can get the wrong class; review every element in the
+  Structure panel and fix it with *BIMCLASSIFY*.
+* **No class or no storey:** unclassified solids and solids without a spatial location
+  export as proxies or outside the spatial structure.
+* **Exploded drawings:** exploding a generated section drawing cuts its link to the model,
+  so `BIMSECTIONUPDATE` no longer updates it; change graphics through styles.
+* **Duplicate solids** from AutoCAD imports double the quantities and clash with
+  themselves; remove overlaps before running BIMIFY.
+
 ## Resources
 
 Developer references and SDKs: [references/resources.md](references/resources.md).

@@ -81,6 +81,18 @@ design in both tools.
 * Set the units (metric or imperial) in FormIt settings before sketching. Unit checks
   after sending the model to Revit or importing SketchUp/DWG: `cad-interop`.
 
+## Pitfalls
+
+* **Starting new work in FormIt:** it gets critical fixes only until 2027; use Forma or
+  another supported concept tool (see Status).
+* **Open geometry:** faces that do not close into a solid get no level areas and convert
+  badly to Revit; check each group is a solid before reading areas.
+* **Loose geometry** outside groups merges with whatever it touches; put each block in a group.
+* **Converter build:** install the FormIt Converter for your Revit year; a build for
+  another year does not load.
+* **Masses as the final building:** remodel with native or by-face elements in Revit, and
+  do not keep the design in both tools.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
