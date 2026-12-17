@@ -39,6 +39,7 @@ PART_SIZE = 100 * 1024 * 1024  # bytes per signed S3 part (minimum 5 MB except t
 URL_BATCH = 25  # most signed part URLs OSS hands out per signeds3upload request
 RETRIES = 5
 DONE = {"success", "failed", "timeout"}
+FRESH_POLLS = 3  # after --force, accept a finished manifest only after the job ran or after this many polls
 # Values of the Model Derivative `region` header (job POST reference, read December 2026)
 MD_REGIONS = {"US", "EMEA", "AUS", "CAN", "DEU", "IND", "JPN", "GBR"}
 
@@ -234,6 +235,25 @@ def cmd_versions(client: Client, args: argparse.Namespace) -> Any:
     return rows
 
 
+def _check_existing_bucket(client: Client, bucket: str) -> None:
+    """After a 409, make sure the bucket is this app's and in the requested region."""
+    try:
+        details = client.call("GET", f"/oss/v2/buckets/{quote(bucket)}/details", scopes="bucket:read")
+    except ApsError as err:
+        if "HTTP 403" in str(err) or "HTTP 404" in str(err):
+            raise ApsError(
+                f"bucket key {bucket!r} is taken by another app (bucket keys are global); "
+                "choose another --bucket"
+            ) from err
+        raise
+    owner = details.get("bucketOwner")
+    if client.client_id and owner and owner != client.client_id:
+        raise ApsError(f"bucket {bucket!r} belongs to app {owner}, not to this client id")
+    region = details.get("region")
+    if region and region.upper() != client.region:
+        raise ApsError(f"bucket {bucket!r} is in region {region}, not {client.region}; use --region {region}")
+
+
 def cmd_upload(client: Client, args: argparse.Namespace) -> Any:
     path = Path(args.file)
     if not path.is_file():
@@ -252,6 +272,7 @@ def cmd_upload(client: Client, args: argparse.Namespace) -> Any:
     except ApsError as err:
         if "HTTP 409" not in str(err):  # 409: bucket exists (ours, or taken by another app)
             raise
+        _check_existing_bucket(client, bucket)
     size = path.stat().st_size
     parts = max(1, math.ceil(size / PART_SIZE))
     signed_path = f"/oss/v2/buckets/{quote(bucket)}/objects/{quote(key)}/signeds3upload"
@@ -305,19 +326,31 @@ def cmd_translate(client: Client, args: argparse.Namespace) -> Any:
         "POST", client.md("/job"), scopes="data:read data:write data:create", json_body=job, headers=headers
     )
     if args.wait:
-        return _wait(client, args.urn, args.timeout)
+        return _wait(client, args.urn, args.timeout, fresh=args.force)
     return result
 
 
-def _wait(client: Client, urn: str, timeout: float) -> dict:
+def _wait(client: Client, urn: str, timeout: float, fresh: bool = False) -> dict:
+    """Poll the manifest until it is done.
+
+    With ``fresh`` (a forced re-translation) the first reads can still show the *old*
+    finished manifest: wait one interval first, and accept a finished status only after
+    the job was seen running or after a few polls.
+    """
     deadline, delay = time.monotonic() + timeout, 5.0
+    seen_running, polls = not fresh, 0
+    if fresh:
+        client.sleep(delay)
     while True:
         manifest = client.call(
             "GET", client.md(f"/{urn}/manifest"), scopes="data:read", headers=client.md_headers()
         )
+        polls += 1
         status = manifest.get("status")
         print(f"manifest: {status} {manifest.get('progress', '')}", file=sys.stderr)
-        if status in DONE or time.monotonic() > deadline:
+        if status not in DONE:
+            seen_running = True
+        if (status in DONE and (seen_running or polls >= FRESH_POLLS)) or time.monotonic() > deadline:
             return manifest
         client.sleep(delay)
         delay = min(delay * 1.5, 30)
