@@ -36,8 +36,8 @@ Tool steps: `primavera-p6`, `ms-project`. Concepts (data date, float, baselines)
 
 Get the numbers from the tool, not by eye:
 
-* `uv run scripts/schedule_compare.py UPD06.xer UPD07.xer` (in `scheduling-tools`):
-  activities, relationships and constraints by type, project finish, and every activity
+* From the `scheduling-tools` skill folder: `uv run scripts/schedule_compare.py UPD06.xer
+  UPD07.xer`. It reports activities, relationships and constraints by type, project finish, and every activity
   whose start, finish or total float moved by more than a day. Use it for update to update.
 * Against the baseline: P6 layout with *BL Project Start/Finish*, *Variance - BL Project
   Finish Date* and *Total Float* columns, baseline bars on (`primavera-p6`); MS Project
@@ -64,6 +64,19 @@ a spreadsheet works (`spreadsheet-builder`).
 * Actual / earned curve from progress at each data date; forecast curve from the update.
 * Use the same weights for planned and earned. Explain the gap in the narrative.
 * Model-based quantities for earned progress: `progress-tracking`.
+* Keep one row per data date, cumulative values, so the chart and the narrative use the
+  same numbers:
+
+  ```csv
+  period_end,planned_pct,earned_pct,actual_cost,forecast_pct
+  2027-01-31,8.0,7.2,410000,
+  2027-02-28,15.5,13.9,795000,
+  2027-03-31,24.0,,,22.5
+  ```
+
+  `planned_pct` comes from the baseline, `earned_pct` from progress at the data date,
+  `actual_cost` (optional) from cost reports, `forecast_pct` from the update for future
+  periods. Build the line chart with `spreadsheet-builder`.
 
 ## Monthly narrative
 
