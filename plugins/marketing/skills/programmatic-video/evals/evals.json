@@ -1,0 +1,29 @@
+{
+  "skill_name": "programmatic-video",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We need 800 personalised MP4s from clients.csv with our Remotion template. We are a 12-person company. How do we render them?",
+      "expected_output": "Validates with render_batch.py --dry-run, then uses --emit-node-script (bundle once, selectComposition + renderMedia per row) instead of the CLI per row; renders one video at a time per machine; estimates Remotion Automators cost (800 renders x $0.01, $100 monthly minimum) because a 12-person company needs a Company License; checks outputs with check_media.py.",
+      "files": [],
+      "assertions": [
+        "Mentions that 4+ people need a Remotion Company License",
+        "Estimates cost using per-render pricing and the monthly minimum",
+        "Recommends bundling once (Node API / --emit-node-script) for many rows",
+        "Does not recommend running many renders in parallel on one machine",
+        "Mentions a dry-run validation or check_media.py verification step"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Some rows in my batch render fail with no useful error. render-log.csv only says 'npm error A complete log of this run can be found in'.",
+      "expected_output": "Explains the updated render_batch.py keeps the full output in out/<id>.log and puts the first error line in the log; checks --project points at the Remotion project (exit 2 otherwise) and the composition id; re-runs failures with --only-failed.",
+      "files": [],
+      "assertions": [
+        "Points to the per-row out/<id>.log file",
+        "Mentions checking --project / that the folder is a Remotion project",
+        "Mentions --only-failed render-log.csv to retry"
+      ]
+    }
+  ]
+}

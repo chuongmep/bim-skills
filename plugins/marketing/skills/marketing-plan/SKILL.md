@@ -1,12 +1,14 @@
 ---
 name: marketing-plan
-description: "Builds a practical marketing plan for any organisation, B2B or B2C - audience and positioning, goals and KPIs, channel mix (website, LinkedIn and other social, email, events, PR, partners), content pillars, campaign plan and calendar, budget split, measurement of reach, engagement, leads and conversion with UTM tags, and a review cadence. Use when the user plans marketing for a year, quarter, launch or campaign, chooses channels, sets marketing KPIs or budgets, or reviews what is working. Not for writing the content itself (content-marketing), making videos (video-production) or the plan document layout (document-writer)."
+description: "Builds a practical marketing plan for any organisation, B2B or B2C - audience and positioning, a KPI tree with baselines, channel choice, content pillars and calendar, budget, and measurement with UTM tags, GA4 channels, key events and CRM source fields, plus a review cadence. Use when the user plans marketing for a year, quarter, launch or campaign, chooses channels, sets marketing KPIs or budgets, builds UTM links or campaign tracking, asks why traffic shows as Unassigned in GA4, or reviews what is working. Not for writing the content itself (content-marketing), making videos (video-production), the overall digital transformation strategy (digital-strategy) or the plan document layout (document-writer)."
 license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Marketing plan
 
-One page of decisions beats twenty of theory. Write it with `document-writer`, present with `presentation-deck`.
+One page of decisions beats twenty of theory. Write it with `document-writer`, present
+with `presentation-deck`.
 
 ## 1. Audience and positioning
 
@@ -14,97 +16,105 @@ One page of decisions beats twenty of theory. Write it with `document-writer`, p
 |---|---|
 | Segments | Who buys (sector, size, region, role); rank by value and reachability |
 | Buying group | Decision maker, influencers, users, gatekeepers (B2B: several people, long cycle) |
-| Problems | What they are trying to fix, in their words (from sales calls, support, interviews) |
-| Positioning | For [segment] who [need], we are the [category] that [key benefit], unlike [alternative] because [proof] |
-| Proof points | Case studies, results with numbers, awards, certifications, client logos (with permission) |
-| Messages | One core message, three supporting messages, each with proof |
+| Problems | In their words, from sales calls, support and interviews, not from the team's guesses |
+| Positioning | For [segment] who [need], we are the [category] that [benefit], unlike [alternative] because [proof] |
+| Proof | Case studies with measured results, certifications, client logos (with permission) |
 
 AEC/BIM firms: segments are often clients, contractors and partner consultants; proof is
 project case studies and model flythroughs.
 
-## 2. Goals and KPIs
+## 2. Goals, KPI tree and baselines
 
-Link each marketing goal to a business goal; make it measurable and dated.
+Build the tree top-down: business goal → marketing goal → KPI → data source → owner →
+baseline → target → date. Copy [assets/kpi-tree.csv](assets/kpi-tree.csv).
 
-| Funnel stage | Example KPIs |
-|---|---|
-| Awareness | Reach, impressions, website visitors, share of voice, followers |
-| Engagement | Engagement rate, time on page, video completion, email open and click rate |
-| Leads | Enquiries, downloads, event sign-ups, marketing-qualified leads |
-| Conversion | Sales-qualified leads, proposals, wins, win rate, cost per lead, pipeline value |
-| Retention | Repeat clients, referrals, newsletter retention |
+* **Baseline** = the last 3-6 months of the same KPI, from the same source, in a
+  seasonally comparable period. A target without a baseline is a wish.
+* Pick 3-5 KPIs that change decisions; report the rest only when asked.
+* Email: **opens are not an engagement KPI**. Apple Mail Privacy Protection pre-fetches
+  images (since 2021) and security scanners open mail too, so open rates are inflated. Use
+  clicks, replies and conversions.
+* GA4 calls conversions **key events** (Google Ads keeps "conversions" for the actions it
+  bids on). Last verified: 2026-12-17 (support.google.com/analytics/answer/13965727).
 
-Set a baseline before targets. Pick 3-5 KPIs that drive decisions; report the rest only if asked.
+## 3. Channels
 
-## 3. Channel mix
+Decision rule (a working rule, not a benchmark): choose at most 2 primary channels per
+segment where the team can publish every week for 6 months; everything else is test
+budget, about 20% at most, with a stop date and a KPI. Website is always in: every
+campaign lands there. B2B: LinkedIn (company and staff profiles), events with planned
+follow-up, partners. Paid: small tests first, stop what does not convert.
 
-| Channel | Best for | Notes |
-|---|---|---|
-| Website | Credibility, conversion, search | Every campaign lands here; clear calls to action |
-| LinkedIn | B2B reach, thought leadership, hiring | Company page plus staff and leadership profiles |
-| Other social | Visual work, younger audiences, community | Choose where the audience actually is |
-| Email / newsletter | Nurturing, retention | Owned audience; consent and unsubscribe required |
-| Events, webinars | Relationships, demos, leads | Plan follow-up before the event |
-| PR, media | Authority, awards | News hooks: wins, launches, research, milestones |
-| Partners | Borrowed reach, joint offers | Co-marketing with clear roles and approvals |
-| Paid | Fast reach, testing | Small tests first; stop what does not convert |
+## 4. Content pillars, campaigns and calendar
 
-Few channels done well beat many done thinly; match channel to funnel stage and capacity.
-
-## 4. Content pillars and campaigns
-
-* 3-5 **pillars** (themes the audience cares about, where you have proof), each with formats.
+* 3-5 **pillars** (themes the audience cares about and you have proof for).
 * **Campaign** = one goal, one audience, one offer, set dates, several channels, one KPI.
-* **Calendar**: copy [assets/content-calendar.csv](assets/content-calendar.csv)
-  (date, channel, pillar, campaign, format, owner, status, link, utm_campaign); build
-  the workbook with `spreadsheet-builder`. Mix campaign peaks with always-on content.
-* Plan reuse: one big piece per month repurposed across channels (see `content-marketing`).
+* **Calendar**: copy [assets/content-calendar.csv](assets/content-calendar.csv). Rule:
+  `utm_campaign` = the `campaign` column, so one campaign is one row in GA4; always-on
+  content uses the pillar slug (for example `always-on-newsletter`). Build the workbook
+  with `spreadsheet-builder`; repurposing: `content-marketing`.
 
 ## 5. Budget
 
-| Line | Content |
-|---|---|
-| People and agencies | Internal time, freelancers, agencies |
-| Production | Photo, video, design, writing, translation |
-| Media | Paid social, search, sponsorships |
-| Events | Fees, stands, travel, materials |
-| Tools | Website, email platform, CRM, analytics, scheduling |
-| Reserve | Holdback to move into what works |
-
-Base amounts on quotes and past spend; do not assume benchmark percentages.
+Lines: people and agencies, production, media, events, tools, reserve (holdback moved
+into what works). Base amounts on quotes and past spend, never on benchmark percentages.
 
 ## 6. Measurement
 
-* Tag every campaign link with **UTM** parameters: `utm_source` (linkedin), `utm_medium`
-  (social, email, paid), `utm_campaign` (q3-launch), optional `utm_content`. Keep a
-  naming sheet; lower case, no spaces.
-* Data sources: GA4 for website sessions and conversions by UTM (Traffic acquisition by
-  session source / medium / campaign); LinkedIn Campaign Manager and page analytics,
-  and the other platforms' exports, for paid and organic reach; the email platform for
-  opens and clicks.
-* Track leads into the CRM with source: pass UTM values into hidden form fields and
-  store them in an "original source" and "original campaign" field that never changes,
-  so wins can be traced to campaigns.
-* Dashboard: KPIs vs target, trend, top content, cost per lead (BI tool or sheet).
+**UTM naming decides the GA4 channel.** Copy [assets/utm-naming.csv](assets/utm-naming.csv)
+as the team's naming sheet. GA4 default channel rules for tagged links (support.google.com/analytics/answer/9756891):
+
+| GA4 channel | `utm_source` / `utm_medium` |
+|---|---|
+| Paid Social | social site source and paid medium matching `^(.*cp.*\|ppc\|retargeting\|paid.*)$` (`cpc`, `paid_social`) |
+| Organic Social | social site source, or medium `social`, `social-network`, `social-media`, `sm` |
+| Paid Search | search engine source and paid medium |
+| Email | `email` in source or medium |
+| Referral | medium `referral`, `app` or `link` |
+| Display | medium `display`, `banner`, `expandable`, `interstitial` or `cpm` |
+| Unassigned | anything else, such as medium `post` from an unknown source |
+
+Last verified: 2026-12-17. GA4 also has an AI Assistant channel (medium `ai-assistant`,
+or referrals from listed assistants; AI Overviews are not included).
+
+* Build links with [scripts/utm_build.py](scripts/utm_build.py): lower-cases values,
+  keeps query strings and fragments, predicts the GA4 channel, flags "Unassigned" and
+  own-domain sources (exit 1 on errors):
+
+  ```bash
+  uv run scripts/utm_build.py links.csv --own-domain example.com --output tagged.csv
+  ```
+* **Never tag internal links** (site to site): a UTM click starts a new session and
+  overwrites the real source.
+* CRM: pass UTM values into hidden form fields and store them in "original source" and
+  "original campaign" fields that never change, so wins trace back to campaigns.
+* B2B attribution: with cycles of months, last-click UTM data under-credits events, PR
+  and word of mouth. Add a required free-text "How did you hear about us?" field and
+  compare it with UTM source every quarter.
+* Consent banners: GA4 under-counts visitors who decline cookies. Report trends, not
+  absolute totals, and show the consent rate next to the numbers.
+* Dashboard: KPIs vs target and baseline, trend, top content, cost per lead.
 
 ## 7. Review cadence
 
-| When | What |
-|---|---|
-| Weekly | Calendar, publishing, quick fixes |
-| Monthly | KPIs vs target, top and bottom content, budget burn |
-| Quarterly | Channel mix, pillars, campaign results; move budget |
-| Yearly | Positioning, segments, goals; new plan |
+Weekly: calendar and quick fixes. Monthly: KPIs vs target, budget burn. Quarterly:
+channel mix, pillars, move budget. Yearly: positioning, segments, new plan. Record
+decisions and owners with `meeting-notes`.
 
-Record decisions and owners with `meeting-notes`.
+## Limits
+
+* No market sizing, competitor spend or benchmark cost per lead: those need the user's
+  data or a paid source. Do not invent them.
+* UTM + GA4 attribution is directional, not causal. For causal answers run holdout or
+  geo tests.
+* `utm_build.py` predicts the channel with short source lists; GA4's own source
+  categories and any custom channel groups can classify differently.
+* The plan cannot fix capacity: if no one owns a channel weekly, drop the channel.
 
 ## Pitfalls
 
-* **Targets before baselines.** Measure where you are before setting the number.
-* **Benchmark budget percentages.** Base amounts on quotes and past spend.
-* **Inconsistent UTM values.** `LinkedIn` and `linkedin` are two sources in GA4; keep a
-  naming sheet, lower case, no spaces.
-* **Overwritten lead source.** Store the first UTM values in an "original source" field
-  that never changes, or wins cannot be traced to campaigns.
-* **Too many channels.** A few channels done well beat many done thinly; match them to
-  the team's capacity.
+* **Traffic in "Unassigned".** Medium values like `post`, `linkedin` or `newsletter`
+  match no rule; use the naming sheet.
+* **`LinkedIn` and `linkedin` as two sources.** UTM values are case-sensitive; lower case only.
+* **Campaign wins credited to "Direct".** Links in PDFs and apps lose the referrer; tag them.
+* **Lead source overwritten** by the last visit; keep a first-touch field that never changes.

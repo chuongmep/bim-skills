@@ -8,6 +8,7 @@ maintained and matches your software version and license needs before depending 
 | Repository | Use |
 |---|---|
 | [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp) | Fast local Whisper speech-to-text in C/C++ |
+| [SYSTRAN/faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Whisper on CTranslate2: int8 on CPU, `vad_filter` against text invented over silence |
 | [alphacep/vosk-api](https://github.com/alphacep/vosk-api) | Offline open-source speech recognition API |
 
 ## Also useful

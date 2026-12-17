@@ -1,0 +1,4 @@
+business_goal,marketing_goal,kpi,definition,data_source,owner,baseline,baseline_period,target,target_date,notes
+Win 4 more hospital projects in 2027,Generate qualified enquiries from hospital clients,Sales-qualified leads (hospital),Enquiries accepted by sales as fitting the hospital offer,CRM,Sales lead,6,2026-07 to 2026-12,10,2027-06-30,Source from first-touch field
+Win 4 more hospital projects in 2027,Be visible to hospital estates teams,Case study page key events,GA4 key event download_case_study on hospital pages,GA4,Marketing lead,35,2026-07 to 2026-12,60,2027-06-30,Report trend; consent rate shown alongside
+Retain existing clients,Keep clients engaged between projects,Newsletter click rate,Unique clicks / delivered,Email platform,Marketing lead,3.1%,2026-07 to 2026-12,4%,2027-06-30,Opens not used (Apple MPP)

@@ -1,0 +1,10 @@
+placement,utm_source,utm_medium,expected_ga4_channel,example_utm_campaign,notes
+LinkedIn organic post,linkedin,social,Organic Social,q1-case-studies,Staff and company page posts
+LinkedIn sponsored content,linkedin,paid_social,Paid Social,q1-case-studies,Any medium matching cp/ppc/paid works; keep one value
+Facebook or Instagram ad,facebook,paid_social,Paid Social,q1-case-studies,Use the platform name as source
+Newsletter,newsletter,email,Email,always-on-newsletter,One utm_content per link position
+Sales email signature,signature,email,Email,always-on-signature,
+Google Ads (manual tags),google,cpc,Paid Search,q1-case-studies,Prefer Google Ads auto-tagging (gclid) where possible
+Partner website or directory,partner-name,referral,Referral,q1-partners,
+Webinar slides or PDF,webinar,referral,Referral,q2-webinar,PDF links have no referrer without tags
+YouTube description,youtube,video,Organic Video,q1-case-studies,

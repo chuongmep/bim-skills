@@ -1,0 +1,4 @@
+piece,item,item_type,approver,approver_role,date,scope,expiry,evidence_link,notes
+Hospital case study,Client name and logo,name/logo,Client contact,Client marketing manager,2027-01-10,web; social; print,2029-01-10,link to signed email,
+Hospital case study,Quote from project director,quote,Client project director,Client,2027-01-10,web; social,2029-01-10,link to signed email,Edited for length only
+Hospital case study,Site photo 03,image,Photographer,Owner of rights,2027-01-08,web,,link to licence,Credit required
