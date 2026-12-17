@@ -2,6 +2,7 @@
 name: photoshop
 description: Post-produces architectural renders in Adobe Photoshop - render elements and passes (masks, object ID, AO, reflections, Z-depth), non-destructive adjustment layers and masks, entourage (people, trees, sky) with consistent light, perspective and scale, collage style, colour management (sRGB, Adobe RGB, CMYK proofing), resolution for print versus screen, and export. Use when the user edits a render or AI image for a board, adds people or sky, matches a set of images, or prepares images for print or screen. Not for render engine settings (render-engines), vector diagrams (illustrator) or board layout (indesign).
 license: MIT
+compatibility: Needs Adobe Photoshop.
 ---
 
 # Photoshop render post-production

@@ -2,6 +2,7 @@
 name: revit-modeling
 description: Sets up and models Revit projects correctly - project template, levels and grids, copy/monitor between disciplines, linking (RVT, CAD, IFC) instead of importing, worksharing and worksets, phases and design options, and modelling rules for architecture, structure and MEP so the model schedules, coordinates and exports cleanly. Use when the user starts a Revit project, sets up worksharing or links, asks how to model an element type correctly, or fixes a model that schedules or exports badly. Not for families (revit-families), sheets and views (revit-documentation), model clean-up (revit-model-health), template content (template-setup) or API code (revit-api).
 license: MIT
+compatibility: Needs Autodesk Revit.
 ---
 
 # Revit modelling

@@ -2,6 +2,7 @@
 name: bcf-workflow
 description: Creates, reads and converts BCF (BIM Collaboration Format, .bcf/.bcfzip) issue files - turning clash or QA results into BCF topics with viewpoints and element selections, listing topics, statuses and comments from a BCF someone sent, and converting BCF back to JSON for tracking. Use when the user mentions BCF, issues to send to a designer, BIMcollab, Revizto, Solibri, Navisworks or ACC issue exchange, or wants to track issue status across coordination rounds. Not for grouping or assigning clashes (clash-triage) or keeping the meeting tracker (coordination-meeting).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
 ---
 
 # BCF workflow

@@ -2,6 +2,7 @@
 name: uniclass-omniclass
 description: Explains and applies construction classification systems - Uniclass 2015 (tables Co, En, SL, EF, Ss, Pr, TE, PM, Ac, FI, Zz, Ro, PC, Ma, RK) and OmniClass (tables 11-49) - and writes them into IFC models as IfcClassificationReference. Lists which elements are classified and bulk-classifies an IFC model from a mapping CSV. Use when the user asks about Uniclass, OmniClass, classification codes, which code to use for an element, classifying a model, Revit assembly codes or keynotes mapping, COBie category, or missing classification in IFC. Not for general IFC property edits (ifc) or COBie handover sheets (cobie-handover).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
 ---
 
 # Uniclass 2015 and OmniClass

@@ -2,6 +2,7 @@
 name: rhino-modeling
 description: Models architecture in Rhino as a design tool (not code) - units and absolute tolerance, layer structure and naming, choosing NURBS, mesh or SubD, clean closed polysurfaces, blocks and worksessions, Make2D for plans, sections and axonometrics, and exporting to Illustrator (AI, DWG, PDF), to render engines and to BIM. Use when the user starts or cleans up a Rhino model, gets open or bad objects, needs drawings from a 3D model, or hands a Rhino model to Illustrator, a renderer or Revit. Not for scripting RhinoCommon (rhino-api), Grasshopper definitions (grasshopper) or live Revit links (rhino-inside-revit).
 license: MIT
+compatibility: Needs Rhino (version 8 recommended).
 ---
 
 # Rhino modelling for architecture

@@ -2,6 +2,7 @@
 name: naming-convention
 description: Validates and generates ISO 19650 information container names (for example PRJ1-ABC-ZZ-01-DR-A-0001) using the field structure of the UK National Annex - project, originator, volume/system, level/location, type, role, number - plus status/suitability and revision codes. Field code lists are configurable per project. Use when the user asks to check file names, drawing numbers, document numbering, a naming convention or naming standard, a document register, or to create the next drawing or model number, or to check status and revision codes in a document register. Not for element, type, level or room names inside an IFC model (see naming-convention-check).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
 ---
 
 # ISO 19650 naming convention

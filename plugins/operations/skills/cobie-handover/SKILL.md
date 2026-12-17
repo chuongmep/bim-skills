@@ -2,6 +2,7 @@
 name: cobie-handover
 description: Prepares COBie (Construction Operations Building information exchange) asset data for handover to facilities management - extracting COBie 2.4 Contact, Facility, Floor, Space, Zone, Type, Component, System and Attribute worksheets from IFC into Excel or CSV, finding missing values, duplicate names and unreadable durations, and mapping IFC property sets to COBie fields. Use when the user mentions COBie, FM handover in COBie format, O&M data, or AIM (asset information model) population as COBie. Not for an asset register in the client's own format or the definition of which assets are maintainable (see fm-asset-data), nor for a space inventory with area checks (see space-management).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
 ---
 
 # COBie handover

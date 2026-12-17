@@ -2,6 +2,7 @@
 name: iot-integration
 description: Integrates building systems and IoT sensors with BIM and digital twin platforms - inventorying data sources (BMS, meters, sensors, access, lighting), building protocols (BACnet including MS/TP and BACnet/SC, Modbus, KNX, LonWorks, M-Bus) and IoT protocols (MQTT, LoRaWAN, OPC UA, HTTP APIs), gateways and edge, point naming and mapping points to assets and spaces (with a BMS point-list parser), data quality (units, gaps, timestamps), timeseries storage, and OT security. Use when the user connects sensors or a BMS to a twin or analytics platform, maps BMS points to model elements, plans a sensor deployment, or troubleshoots building data pipelines. Not for the semantic model format (brick-haystack) or the overall twin design (digital-twin-architecture).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
 ---
 
 # IoT and BMS integration

@@ -2,6 +2,7 @@
 name: ids-validation
 description: Validates IFC models against buildingSMART IDS (Information Delivery Specification, .ids) files with IfcTester and produces a console summary, JSON, HTML, BCF and bim-skills issues JSON. Use when the user has an .ids file or information requirements to check, asks whether a model meets the EIR/AIR/LOIN, wants an IDS compliance report, or needs to check that an .ids file itself is valid. Not for writing IDS files (ids-authoring) or JSON property checklists (parameter-completeness).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
 ---
 
 # IDS validation

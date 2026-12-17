@@ -2,6 +2,7 @@
 name: formit
 description: Models early-stage massing in Autodesk FormIt for Windows, a product in maintenance mode (no new sales since April 2024, Autodesk Forma is the successor) - product status and when to move to Forma, units and site set-up, sketching and solids, levels and gross area, groups and materials, importing context, the Revit round trip (FormIt Converter add-in, AXM and RVT), Dynamo in FormIt for parametric massing, solar studies, and knowing when to move the design to Revit. Use when the user still works in FormIt, opens or migrates FormIt (.axm) files, needs areas per level, or moves a FormIt model to or from Revit. Not for detailed Revit modelling (revit-modeling) or SketchUp concept work (sketchup).
 license: MIT
+compatibility: Needs Autodesk FormIt for Windows.
 ---
 
 # FormIt

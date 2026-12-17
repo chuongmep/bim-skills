@@ -2,6 +2,7 @@
 name: bim-data-analysis
 description: Analyses BIM data in Python with Polars dataframes and charts it with Matplotlib and Seaborn - element counts by class and storey, property completeness heatmaps and added/removed elements by GlobalId as ready charts, plus Polars patterns for quantity summaries and clash and issue trends - from the SQLite, CSV or Parquet tables that sqlite-bim exports, writing PNG, SVG or PDF charts for reports. Use when the user mentions Polars, pandas, dataframe, notebook, Jupyter, matplotlib, seaborn, plot, chart or graph of IFC, model, clash or issue data. Not for SQL-only answers (sqlite-bim), reviewing what changed in a revised model (model-diff), Power BI reports (powerbi-bim) or many projects on a cluster (databricks-bim).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
 ---
 
 # BIM data analysis with Polars, Matplotlib and Seaborn

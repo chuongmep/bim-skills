@@ -2,6 +2,7 @@
 name: navisworks-api
 description: Programs Autodesk Navisworks Manage and Simulate in C# - the .NET API (plug-in types AddInPlugin, DockPanePlugin, EventWatcherPlugin, ToolPlugin; ribbon and deployment folders), the document and model tree (ModelItem, properties, Search with SearchConditions, selection sets), the Clash Detective API (Manage only - creating tests from search sets, results, groups, statuses, running tests, export to issues JSON), the TimeLiner API (tasks, dates, attached selections), out-of-process automation and batch conversion to NWC/NWD, and the COM API bridge for writing custom properties. Use when the user writes Navisworks plug-in or automation code (C#, .NET, NavisworksApplication), creates or runs clash tests from code, links TimeLiner tasks to model items, extracts model properties programmatically, or batch-builds NWD files. Not for running Clash Detective in the UI, clash rules, search-set set-up or converting clash XML reports (navisworks-clash), nor for clash process and triage (clash-detection, clash-triage).
 license: MIT
+compatibility: Needs Navisworks Manage or Simulate on Windows and the .NET SDK to build plug-ins.
 ---
 
 # Navisworks API

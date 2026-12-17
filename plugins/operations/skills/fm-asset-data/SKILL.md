@@ -2,6 +2,7 @@
 name: fm-asset-data
 description: Defines and delivers asset data for facility management in the client's own format - which assets to register (maintainable, with a criticality), the asset information requirements per asset type (identity, location, system, manufacturer, warranty, maintenance), asset tagging and coding, collecting data through design and construction, an asset register script that extracts and checks assets from IFC, and loading the register into CAFM/CMMS systems (Maximo, Planon, IBM TRIRIGA, others). Use when the user defines FM data requirements, builds or checks an asset register from BIM, sets up asset tagging, or prepares data for a CMMS import. Not for COBie worksheets specifically (cobie-handover) or maintenance strategies (maintenance-planning).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
 ---
 
 # FM asset data

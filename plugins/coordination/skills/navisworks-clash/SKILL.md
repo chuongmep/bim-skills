@@ -2,6 +2,7 @@
 name: navisworks-clash
 description: Set up and run Autodesk Navisworks Manage Clash Detective - search sets and selection sets, test types and tolerances, rules, grouping, status workflow, viewpoints and HTML/XML reports - and convert Clash Detective XML reports to bim-skills issues JSON for triage, BCF or dashboards. Use when the user mentions Navisworks, NWD/NWF/NWC files, Clash Detective, search sets, clash groups, clash reports or exporting clash results. Not for the Navisworks .NET API or plug-ins (navisworks-api) or IFC clash runs without Navisworks (clash-detection).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run. Clash Detective steps need Autodesk Navisworks Manage; the script reads its XML reports without it.
 ---
 
 # Navisworks Clash Detective

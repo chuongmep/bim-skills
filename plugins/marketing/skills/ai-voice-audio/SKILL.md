@@ -2,6 +2,7 @@
 name: ai-voice-audio
 description: Uses open-source voice and audio AI for videos, tutorials and content - speech-to-text and subtitles with Whisper, text-to-speech voice-overs with Kokoro, F5-TTS and Coqui TTS, expressive speech and sound with Bark, voice conversion with RVC and voice cloning with OpenVoice, plus consent, disclosure (EU AI Act Art. 50), a licence column for code and model weights that flags non-commercial weights (F5-TTS, XTTS-v2), hardware, audio clean-up and quality checks. Use when the user transcribes recordings or meetings, makes subtitles, generates a voice-over, clones or converts a voice, or picks an audio AI model. Not for planning and editing the video itself (video-production) or turning transcripts into minutes (meeting-notes).
 license: MIT
+compatibility: Runs open-source models locally with Python; a CUDA GPU is strongly recommended.
 ---
 
 # AI voice and audio

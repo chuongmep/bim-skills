@@ -2,6 +2,7 @@
 name: revit-families
 description: Builds and reviews Revit loadable families that flex, schedule and stay light - choosing the template and category, reference planes and constraints, type vs instance and shared parameters, formulas, nested and shared families, visibility and detail levels, subcategories and materials, IFC class per family, naming, type catalogues with a check script, and a flex-test checklist before publishing to the library. Use when the user creates, fixes or audits a Revit family, a type catalogue (.txt) or a family library. Not for system families and project modelling (revit-modeling), IFC export setups and mapping files (ifc) or family code via the API (revit-api).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run. Family steps need Autodesk Revit; the script reads exported type catalogs without it.
 ---
 
 # Revit families

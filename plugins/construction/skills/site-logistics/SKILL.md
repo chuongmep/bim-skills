@@ -2,6 +2,7 @@
 name: site-logistics
 description: Plans construction site logistics with a site model - site layout by phase (hoarding, gates, access roads, laydown, site offices, welfare), tower and mobile crane selection, a script that checks each element's lift radius and weight against the crane load chart, hoists, deliveries and just-in-time staging, temporary works, safety zones and pedestrian routes, and checking the plan in 3D and 4D. Use when the user prepares a site logistics plan, places cranes or laydown areas, checks crane reach and lifting loads against the model, or reviews site layout changes by phase. Not for permanent design (see the modeling plugin), the construction schedule logic (see 4d-scheduling) or designing lifting plans and crane foundations (competent engineers).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
 ---
 
 # Site logistics

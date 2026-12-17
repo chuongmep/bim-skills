@@ -2,6 +2,7 @@
 name: point-cloud-processing
 description: Registers and prepares laser scan and photogrammetry point clouds for design use - scanner types (terrestrial, mobile/SLAM, photogrammetry, drone LiDAR), registration with targets, cloud-to-cloud and control points, error reports and acceptance, georeferencing to survey control, cleaning, segmentation and classification, decimation, formats (E57, LAS/LAZ, RCP/RCS, PTS/XYZ), PDAL and CloudCompare commands, a LAS/LAZ header check script, tools, file sizes and indexing, accuracy versus precision, and a deliverable spec with USIBD LOA levels. Use when the user plans a scan survey, registers or cleans scans, checks a registration report, picks a point cloud format, or writes a scan deliverable spec. Not for modelling from the cloud (scan-to-bim).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
 ---
 
 # Point cloud processing

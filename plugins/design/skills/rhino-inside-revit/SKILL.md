@@ -2,6 +2,7 @@
 name: rhino-inside-revit
 description: Uses Rhino.Inside.Revit to run Rhino and Grasshopper inside Revit - install and version requirements, the Revit components (Query, Analyze, Modify, Create), element tracking modes, units and tolerances, and the three ways to bring Rhino geometry into Revit (DirectShape, loadable families with subcategories, native walls, floors, columns), plus scripting with the RhinoInside.Revit API. Use when the user wants to push Rhino or Grasshopper geometry into Revit, drive Revit elements parametrically, read Revit data into Grasshopper, or fix duplicated elements and unit problems in Rhino.Inside.Revit. Not for Revit add-in code (revit-api) or general Grasshopper practice (grasshopper).
 license: MIT
+compatibility: Needs Autodesk Revit and Rhino 8 with Rhino.Inside.Revit on Windows.
 ---
 
 # Rhino.Inside.Revit

@@ -2,6 +2,7 @@
 name: coordination-meeting
 description: Prepare and run BIM design coordination meetings - agenda, clash and issue review pack, decision log, minutes with actions, and a clash status tracker that carries issues across meetings. Use when the user asks to prepare a coordination or clash review meeting, write meeting minutes or an agenda for BIM coordination, track clash status over time, or report coordination progress (open/closed clashes per discipline). Not for general meeting minutes (meeting-notes), RFIs (rfi-writer) or grouping clashes (clash-triage).
 license: MIT
+compatibility: Scripts need uv and Python 3.10+; dependencies install on first run.
 ---
 
 # Coordination meeting
