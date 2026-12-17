@@ -20,7 +20,9 @@ Older docs, scripts and SpecklePy versions use the old terms.
 
 Revit, Rhino, Grasshopper, AutoCAD, Civil 3D, Archicad, Tekla, Blender, Power BI, Excel
 and more; check the current list. Connector generations (v2 and v3 "next gen") differ in
-object model: **use the same generation on both sides**.
+object model: **use the same generation on both sides**. Speckle has moved development to
+the v3 connectors; treat v2 connectors as legacy and check their support status for your
+server before a new project relies on them (unverified, last checked: 2026-12).
 
 * **Send** a selection, view or filter to a model; each send is a new version.
 * **Receive** a model version; what cannot convert to native arrives as meshes (or
@@ -37,6 +39,12 @@ object model: **use the same generation on both sides**.
 * A model is a tree of collections; walk it, do not assume depth.
 
 ## SpecklePy
+
+The code below uses the specklepy names of the project/model/version era
+(`client.version`, `ServerTransport(stream_id=...)`). The latest release on PyPI at
+2026-12 is 2026.9.3; the snippet was not run against it (unverified). Pin the version
+you test with (`specklepy==<version>`) so a release cannot change the API under a
+running automation.
 
 ```python
 # pip install specklepy  (or: uv add specklepy). API names changed between versions;
