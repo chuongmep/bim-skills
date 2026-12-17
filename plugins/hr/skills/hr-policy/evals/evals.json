@@ -1,0 +1,42 @@
+{
+  "skill_name": "hr-policy",
+  "evals": [
+    {
+      "id": "health-data-basis",
+      "prompt": "Draft the employee data privacy section of our handbook, including sickness records. Should staff sign a consent form?",
+      "expected_output": "A section that uses a legal basis other than consent for routine HR data and an employment-law ground for health data, keeps consent for optional processing, and leaves retention periods as local-law placeholders.",
+      "files": [],
+      "assertions": [
+        "Advises against consent as the default basis for employee data",
+        "Names an employment-law ground for health data (e.g. GDPR Art. 9(2)(b)) or tells the user to check the local ground",
+        "Retention periods are placeholders, not invented numbers",
+        "Restricts access to health data beyond the line manager"
+      ]
+    },
+    {
+      "id": "warning-letter",
+      "prompt": "Write a written warning for an employee who was late 6 times in March after an informal talk in February.",
+      "expected_output": "A warning letter from assets/warning-letter.md with facts and dates, earlier discussion, the employee's response, expected change and deadline, consequence, time on file and appeal route.",
+      "files": [],
+      "assertions": [
+        "Contains the specific dates or count of lateness",
+        "Refers to the February informal talk",
+        "Includes a right of appeal with a placeholder deadline",
+        "States that signing confirms receipt, not agreement",
+        "Does not invent a statutory time limit"
+      ]
+    },
+    {
+      "id": "investigation",
+      "prompt": "A staff member is accused of harassing a colleague. What process do we follow before any sanction?",
+      "expected_output": "Investigation by someone other than the decision maker, neutral suspension only if needed, hearing invitation, decision with appeal, using assets/investigation-outcome.md.",
+      "files": [],
+      "assertions": [
+        "Separates investigator and decision maker",
+        "Describes suspension, if used, as neutral and on full pay unless law or contract says otherwise",
+        "Includes the right to be heard and to appeal",
+        "Mentions support and no retaliation for the person who complained"
+      ]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
-candidate,role,interview_date,interviewer,competency,question,evidence,score_1_to_4,notes
-C-001,BIM Coordinator,2026-12-01,Interviewer A,Coordination,"Tell me about a time you resolved a clash between two disciplines.","Ran weekly clash meeting; assigned owners; cut open clashes from 120 to 15 in 4 weeks",3,
-C-001,BIM Coordinator,2026-12-01,Interviewer A,Standards,"What would you do if a consultant keeps sending models that break the naming convention?","",,
+candidate,role,stage,interview_date,interviewer,competency,must_have,weight,question,evidence,score_1_to_4,submitted_at,panel_at,recommendation,notes
+C-001,BIM Coordinator,Interview 1,2026-12-01,Interviewer A,Coordination,true,2,"Tell me about a time you resolved a clash between two disciplines.","Ran weekly clash meeting; assigned owners; cut open clashes from 120 to 15 in 4 weeks",3,2026-12-01T11:10,2026-12-01T15:00,hire,
+C-001,BIM Coordinator,Interview 1,2026-12-01,Interviewer A,Standards,true,1,"What would you do if a consultant keeps sending models that break the naming convention?","Would reject the upload but could not say which rule or who to tell; no example of doing it",2,2026-12-01T11:10,2026-12-01T15:00,hire,
+C-001,BIM Coordinator,Interview 1,2026-12-01,Interviewer B,Coordination,true,2,"Tell me about a time you resolved a clash between two disciplines.","",,,2026-12-01T15:00,,
