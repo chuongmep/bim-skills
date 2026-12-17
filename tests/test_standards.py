@@ -547,6 +547,8 @@ def test_legal_references_carry_a_recent_last_verified_date() -> None:
 
     required = [
         "iso-19650/references/process-and-cde.md",
+        "iso-19650/references/parts-overview.md",
+        "uniclass-omniclass/references/tables.md",
     ]
     today = date.today()
     for relative in required:

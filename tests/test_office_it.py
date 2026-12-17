@@ -42,7 +42,7 @@ def read_log(tmp_path: Path) -> dict[str, dict[str, str]]:
 def test_valid_rows_write_props_json(tmp_path: Path) -> None:
     rows = write_csv(
         tmp_path / "rows.csv",
-        [["id", "title", "value"], ["r1", "Q3 update", "42"], ["r2", "Cập nhật", "3.5"]],
+        [["id", "title", "value"], ["r1", "Q3 update", "42"], ["r2", "Mise à jour", "3.5"]],
     )
     assert run(tmp_path, rows, "--required", "title", "--max-length", "title=20", "--numeric", "value") == 0
     props = json.loads((tmp_path / "data" / "r1.json").read_text(encoding="utf-8"))

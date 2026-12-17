@@ -195,6 +195,17 @@ and tests the repository, then publishes to GitHub Releases:
 It then installs from the published release on Linux, macOS and Windows to prove the
 one-line commands work. CI runs both installers on every push as well.
 
+## 5. Scanning this repository before use
+
+`prompt-injection-scan --repo` on a fresh clone reports these expected findings; allow-list
+them after reading them:
+
+* `plugins/infrastructure/skills/prompt-injection-scan/` and `tests/test_security.py`: the
+  scanner's own rules and attack samples;
+* the `curl ... | bash` installer lines in `README.md` and this file (major).
+
+Anything else is worth a look before you install.
+
 ## Running the scripts
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/):

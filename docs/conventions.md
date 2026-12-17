@@ -101,6 +101,10 @@ scales) live once, in `ifc`.
   buildingSMART reserves.
 * Bad input (missing file, unreadable model, invalid rules) prints `error: ...` and returns 2,
   never a traceback. A check whose rules match nothing warns on stderr instead of passing.
+* Text input: accept UTF-8 with or without BOM and UTF-16 with BOM, fall back to cp1252,
+  and exit 2 on undecodable input. Normalise to Unicode NFC before matching text.
+* Every issue in issues@1 output carries a stable `data.key` (sha1 of the check name and
+  element GUIDs or other stable ids), so BCF rounds update topics instead of duplicating them.
 * Expose a `main(argv: list[str] | None = None) -> int` function so tests can call it.
 
 ## 4. Issues JSON (shared exchange format)
