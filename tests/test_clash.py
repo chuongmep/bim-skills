@@ -616,3 +616,56 @@ def test_tracker_bad_input(tracker_tool, tmp_path):
     foreign.write_text('{"issues": []}', encoding="utf-8")
     assert tracker_tool.main([str(tmp_path / "t.csv"), str(foreign), "--in-place"]) == 2
     assert tracker_tool.main([str(tmp_path / "t.csv"), str(foreign)]) == 2  # no output
+
+
+def test_tracker_keeps_human_status_and_accepted_clashes(tracker_tool, tmp_path):
+    import csv
+
+    def run(name: str, keys: list[str]) -> Path:
+        issues = [
+            {**_clash(f"CG-{n:04d}", []), "title": f"clash {k}", "data": {"key": k, "test": "01"}}
+            for n, k in enumerate(keys, 1)
+        ]
+        return _write_issues(tmp_path / f"{name}.json", issues)
+
+    def rows(path: Path) -> dict[str, dict[str, str]]:
+        with open(path, encoding="utf-8") as fh:
+            return {r["key"]: r for r in csv.DictReader(fh)}
+
+    tracker = tmp_path / "tracker.csv"
+    assert (
+        tracker_tool.main(
+            [str(tracker), str(run("r1", ["a", "b", "c"])), "--date", "2026-12-01", "--in-place"]
+        )
+        == 0
+    )
+    edited = rows(tracker)
+    edited["a"]["status"] = "approved"
+    edited["a"]["decision"] = "insulation overlap, false positive"
+    edited["b"]["status"] = "closed"
+    edited["b"]["decision"] = "accepted as built"
+    edited["c"]["status"] = "in-progress"
+    with open(tracker, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(edited["a"]))
+        writer.writeheader()
+        writer.writerows(edited.values())
+    for date in ("2026-12-08", "2026-12-15"):
+        assert (
+            tracker_tool.main([str(tracker), str(run("r", ["a", "b", "c"])), "--date", date, "--in-place"])
+            == 0
+        )
+    after = rows(tracker)
+    assert after["a"]["status"] == "approved" and "reopened" not in after["a"]["notes"]
+    assert after["b"]["status"] == "closed" and "reopened" not in after["b"]["notes"]
+    assert after["c"]["status"] == "in-progress"
+    # history: one line per run date, re-runs replace the line
+    assert (
+        tracker_tool.main([str(tracker), str(run("r", ["a", "b"])), "--date", "2026-12-15", "--in-place"])
+        == 0
+    )
+    with open(tmp_path / "tracker-history.csv", encoding="utf-8") as fh:
+        history = list(csv.DictReader(fh))
+    assert [h["date"] for h in history] == ["2026-12-01", "2026-12-08", "2026-12-15"]
+    assert history[-1]["reopened"] == "0" and history[-1]["open"] == "0"
+    assert history[0]["avg_open_age_days"] == "0.0"
+    assert rows(tracker)["c"]["status"] == "resolved"

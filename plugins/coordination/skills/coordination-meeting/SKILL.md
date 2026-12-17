@@ -22,8 +22,11 @@ and a tracker that carries actions to the next meeting.
 
    It matches rows by `data.key` (stable across runs; ids such as `CG-0001` are
    renumbered), adds new issues, marks rows whose key disappeared as `resolved` with the
-   run date in `closed`, reopens rows that come back, keeps `decision`, `due`,
-   `assigned_to` and `notes`, and prints opened / closed / reopened / open / overdue.
+   run date in `closed`, reopens `resolved` rows that come back, keeps a status people
+   typed (`in-progress`) and never reopens accepted clashes (`approved`, or `closed` with
+   a `decision`). It keeps `decision`, `due`, `assigned_to` and `notes`, prints opened /
+   closed / reopened / open / overdue / average open age, and appends that line to
+   `clash-tracker-history.csv` (`--no-history` to skip).
    `clash-triage` gives every issue a key; a group's key follows its anchor element, so
    use `--group-by none` when you want exactly one row per clash.
 4. Fill `templates/agenda.md`: one line per decision needed, owner, time box.
@@ -34,7 +37,9 @@ and a tracker that carries actions to the next meeting.
 * Review by area (grid/level) or by package, not clash by clash.
 * For each item record: decision, owner, due date, the model or document that changes.
 * Anything without a decision becomes an action ("ARC to confirm ceiling height by ...").
-* Approve false positives explicitly and change the clash matrix so they stop appearing.
+* Approve false positives explicitly: set the row to `approved` with the reason in
+  `decision` (it stays approved in later runs), list it under "Approved (accepted)
+  clashes" in the minutes, and change the clash matrix so it stops appearing.
 
 ## After
 
@@ -56,7 +61,7 @@ and a tracker that carries actions to the next meeting.
 | `severity` | critical, major, minor, info |
 | `responsible` | discipline or company |
 | `assigned_to` | person |
-| `status` | open, in-progress, resolved, closed |
+| `status` | open, in-progress, resolved, closed, approved (accepted clash, never reopened) |
 | `raised` / `due` / `closed` | ISO dates (YYYY-MM-DD) |
 | `decision` | what was agreed |
 | `bcf_guid` | BCF topic GUID if published |
@@ -64,8 +69,8 @@ and a tracker that carries actions to the next meeting.
 
 ## Progress metrics worth showing
 
-`update_tracker.py` prints the counts for the run; chart the tracker history with
-`bim-data-analysis` or `powerbi-bim`.
+`update_tracker.py` prints the counts for the run and keeps one line per run in
+`clash-tracker-history.csv`; chart it with `bim-data-analysis` or `powerbi-bim`.
 
 * Open critical/major issues per discipline (bar chart).
 * Opened vs closed per week (line chart).
