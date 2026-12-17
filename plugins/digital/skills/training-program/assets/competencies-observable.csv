@@ -1,0 +1,7 @@
+group,competency,role,target_level,level_3_evidence,assessor
+coordination,Runs a clash test set from the firm template and groups results by zone and system,BIM coordinator,3,Clash report on a live project accepted at the coordination meeting without rework,Lead BIM coordinator
+coordination,Writes BCF issues with assignee viewpoint and due date that the receiving team can act on,BIM coordinator,3,Ten issues sampled from a live project; all actionable without a follow-up question,Lead BIM coordinator
+data_and_ifc,Exports IFC with the project mapping and checks it against the project IDS,Modeller,3,IFC export passes the IDS check first time on two consecutive milestones,BIM manager
+firm_standards,Sets up a new project from the firm template with correct naming and shared coordinates,Modeller,3,Project start-up checklist signed off with no corrections,BIM manager
+iso19650_process,Assigns status and revision codes to information containers in the CDE,BIM / information manager,3,Audit of 20 containers on a live project shows no wrong codes,Information manager
+automation,Runs and maintains a scheduled flow with logging and an off switch,BIM coordinator,2,Flow entry in the register passes the register check,Digital lead
