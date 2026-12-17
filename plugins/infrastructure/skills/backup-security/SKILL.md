@@ -77,3 +77,19 @@ national schemes) and audits live in `it-governance`.
 - [ ] Admin and audit logs retained and reviewed
 - [ ] Vendor and MSP access limited, logged, and time-bound
 - [ ] Baseline reviewed yearly as part of the `it-governance` audit
+
+## Pitfalls
+
+* **Versioning as backup.** Snapshots, recycle bins, CDE versions and Microsoft 365
+  retention live on the primary system and go with it (section 2).
+* **Backups on domain credentials.** A domain-joined backup server is encrypted along
+  with everything else; use separate credentials and an immutable copy.
+* **Copying central models during sync.** Back up from snapshots or outside working
+  hours; partial files do not open.
+* **Untested restores.** A job that reports success can still produce files that do not
+  open; restore and open them monthly.
+* **Powering off infected machines.** Isolate them from the network instead, so evidence
+  survives.
+* **Late notification.** The legal clock usually starts on awareness (GDPR 72 h, NIS2
+  24 h early warning); see
+  [references/breach-notification.md](references/breach-notification.md).

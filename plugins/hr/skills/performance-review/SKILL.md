@@ -89,3 +89,16 @@ Copy [assets/pip.md](assets/pip.md) for the written plan and review record.
 Use the calibrated rating and evidence of working at the next level against written
 criteria. Separate the development conversation from the pay conversation where
 possible, and document the decision and reason.
+
+## Pitfalls
+
+* **Recency bias.** A review built from the last month misjudges the year; use the
+  1-to-1 notes as evidence across the cycle.
+* **Personality words.** "Lazy" or "not a team player" cannot be acted on or defended;
+  describe behaviour and results (section 6).
+* **Ratings shared before calibration.** Changing a rating after the employee has seen
+  it damages trust; calibrate first.
+* **PIP without written criteria.** Some laws allow termination for poor performance
+  only against work criteria published in advance; check they exist before starting.
+* **Surprises in the review.** A rating at odds with what was said in 1-to-1s means
+  feedback was withheld; raise issues when they happen.

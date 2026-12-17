@@ -85,3 +85,16 @@ Format and version the document with `document-writer`.
 Keep letters factual and neutral, signed by an authorised person, and filed in the
 personnel record. A warning letter to copy and fill in:
 [assets/warning-letter.md](assets/warning-letter.md). Use `email-writer` for the covering message.
+
+## Pitfalls
+
+* **Fixed figures.** Leave days, notice periods or pay rates written into a policy can
+  conflict with law or contracts; reference the source instead.
+* **One disciplinary ladder.** Informal → written → final warning is not universal; some
+  laws allow only a fixed list of sanctions with a required meeting and time limits.
+  Check before drafting (section 2).
+* **"Should" for obligations.** Staff read it as optional; use "must" and "may".
+* **Publishing without consultation or acknowledgement.** Where law or agreements
+  require consultation, do it before the effective date; record each acknowledgement.
+* **Letters that overshare.** Salary in a confirmation of employment needs consent;
+  opinions in a reference letter need evidence.

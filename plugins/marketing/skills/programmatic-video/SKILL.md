@@ -123,3 +123,16 @@ ffmpeg -i in.mp4 -vf "fps=12,scale=640:-1:flags=lanczos,split[a][b];[a]palettege
 - [ ] Text fits and reads on a phone; spot-checked rows match the source data
 - [ ] Audio levels, captions, and licences for fonts, music and images
 - [ ] GIF size acceptable (lower fps, width or colours); prefer MP4 where allowed
+
+## Pitfalls
+
+* **CSS transitions and timers in Remotion.** Frames render out of order and flicker;
+  animate only from `useCurrentFrame()`.
+* **Remotion licence.** Companies with 4 or more people need a paid Company License;
+  check the current terms before production use.
+* **`-c copy` trims.** Cuts snap to keyframes; re-encode for exact cuts.
+* **Players that refuse the file.** Encode H.264 with `-pix_fmt yuv420p` and an even
+  height (`scale=1280:-2`).
+* **Only typical rows tested.** Render the longest and shortest rows first; text
+  overflow shows there.
+* **gifenc is an encoder only.** It needs RGBA frames from another renderer.

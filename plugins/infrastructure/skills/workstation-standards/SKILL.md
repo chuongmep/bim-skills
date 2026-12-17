@@ -75,3 +75,16 @@ Size RAM from measurement: peak memory on your largest projects with typical app
 * Typical cycle per tier (e.g. shorter for heavy and viz, longer for light); cascade heavy machines to lighter users when still within warranty.
 * Review each year against the new software versions' requirements and helpdesk data (performance tickets per model).
 * Retire with secure data wiping and asset register update.
+
+## Pitfalls
+
+* **Core count for authoring.** Revit, Archicad and most CAD are mostly single-thread;
+  buy clock speed for modellers and cores for rendering and point clouds.
+* **RAM from the vendor minimum.** Size from measured peak memory on your largest
+  projects with typical apps open.
+* **GPU off the certification list.** Uncertified cards cause display faults that look
+  like software bugs.
+* **Windows 10 past end of support.** Support ended on 2025-10-14; keep a machine only
+  under paid ESU with a retirement date.
+* **VDI far from the data.** Place VMs in the same region as the file servers or CDE
+  cache and pilot with real models before committing.

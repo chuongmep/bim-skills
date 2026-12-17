@@ -74,3 +74,15 @@ the date and person for each step.
 
 A copyable joiner and leaver checklist with owner and date columns:
 [assets/onboarding-checklist.md](assets/onboarding-checklist.md).
+
+## Pitfalls
+
+* **Access removal on IT's timetable.** HR raises the leaver request; involuntary
+  leavers lose access the same day, run through the `help-desk` checklist.
+* **Late probation review.** Some laws cap probation and require the result by its end;
+  hold the review before the end date and confirm in writing.
+* **Handover without access.** Shared vault entries, files in WIP and client contacts
+  are lost when the handover is only verbal; record it in `knowledge-management`.
+* **Manager as buddy.** New starters do not raise small problems with their manager;
+  the buddy is a peer with time allowed.
+* **Equipment not checked.** Compare returns against the asset register, not memory.

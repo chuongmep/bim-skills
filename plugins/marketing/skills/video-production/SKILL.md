@@ -95,6 +95,17 @@ no rapid flashing; sufficient text contrast and on-screen time; transcript on th
   approval for their projects, logos and staff.
 * AEC/BIM: model flythroughs and walkthroughs come from `render-engines`; edit them here.
 
+## Pitfalls
+
+* **Bad sound.** Viewers forgive average picture, not bad audio; use a close mic and
+  record room tone.
+* **No captions.** Many watch muted; captions and on-screen text carry the message.
+* **Variable frame rate or upscaling.** Keep the recorded frame rate constant and export
+  at native resolution or lower.
+* **Unlicensed music and AI footage.** Check commercial-use terms and keep them on file.
+* **No releases.** Everyone recognisable on camera signs a release; filming on site and
+  client projects need permission.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

@@ -92,3 +92,16 @@ Get-Service AdskLicensingService | Select-Object Status, StartType
 ## 9. Escalate to vendor support when
 
 Reproducible on a clean machine with a clean profile and no add-ins; licence entitlements look correct but fail; data corruption is suspected. Send steps, versions, logs and a sample file the client allows to be shared.
+
+## Pitfalls
+
+* **Latest gaming driver.** Install the vendor-certified driver for the GPU and product
+  version, not the newest release.
+* **Wrong licence type.** A "network licence" error may be a user on the wrong
+  entitlement; Autodesk multi-user subscriptions were retired on 2023-02-07 (section 3).
+* **Revit 2027 add-in folders.** Revit 2027 no longer reads ProgramData; an add-in
+  "missing after the upgrade" sits in the old folder (section 5).
+* **Deleting profiles and caches.** Rename, do not delete; clear `CollaborationCache` or
+  the CDE connector cache only with all work synced.
+* **Licence files and unofficial tools.** Never edit licence files or use cracks or
+  helpers outside the vendor's documented tools.

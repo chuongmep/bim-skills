@@ -103,3 +103,15 @@ Adapt the hook and length per channel; keep facts identical.
   credit photographers when required. Edit images with `photoshop` or `illustrator`.
 * AI-generated text or images (`ai-render`): fact-check, check rights, disclose where required.
 * Review chain: author → subject expert → client (if named) → approver; keep the record.
+
+## Pitfalls
+
+* **Numbers without a source.** Case study figures come from client or project records;
+  "best", "first" and "leading" need evidence on file.
+* **Names, logos and images without permission.** Get written approval for each before
+  publishing (section 8).
+* **Bulk mail without authentication.** Missing aligned SPF, DKIM, a DMARC record or
+  one-click unsubscribe gets mail junked, then rejected (`550 5.7.515` at Microsoft).
+* **Spam rate.** Above 0.3% in Google Postmaster Tools, delivery drops; aim under 0.1%.
+* **Platform limits from memory.** Post lengths and image sizes change often; check the
+  current limits.

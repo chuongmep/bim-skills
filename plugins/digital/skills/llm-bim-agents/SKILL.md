@@ -88,6 +88,21 @@ logging) live in `ai-security` section 4. On top of them, for BIM hosts:
 * What model data may be sent to an LLM provider: client contract checks in `ai-in-aec`,
   data classes in `ai-security`.
 
+## Pitfalls
+
+* **Numbers from model memory.** Counts, areas and names must come from a tool call in
+  this session; the agent says "cannot answer" instead of estimating (section 3).
+* **Unpaged list tools.** One unfiltered `elements` call on a large model overflows the
+  context; every list tool takes filters, `limit` and `offset`.
+* **Unit and id mix-ups.** Revit's internal length unit is feet and element ids differ
+  from IFC GlobalIds; state both in each tool description.
+* **Trusting annotations.** `readOnlyHint` and `destructiveHint` are hints; a client
+  should not rely on them from an unvetted server.
+* **Edits on the central model.** Experiments run on a detached copy; the agent never
+  syncs or publishes without a person checking.
+* **Pass rate alone.** Wrong-but-confident answers matter more than refusals; count
+  them separately in the evaluation set.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

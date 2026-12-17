@@ -97,3 +97,14 @@ Base amounts on quotes and past spend; do not assume benchmark percentages.
 | Yearly | Positioning, segments, goals; new plan |
 
 Record decisions and owners with `meeting-notes`.
+
+## Pitfalls
+
+* **Targets before baselines.** Measure where you are before setting the number.
+* **Benchmark budget percentages.** Base amounts on quotes and past spend.
+* **Inconsistent UTM values.** `LinkedIn` and `linkedin` are two sources in GA4; keep a
+  naming sheet, lower case, no spaces.
+* **Overwritten lead source.** Store the first UTM values in an "original source" field
+  that never changes, or wins cannot be traced to campaigns.
+* **Too many channels.** A few channels done well beat many done thinly; match them to
+  the team's capacity.
