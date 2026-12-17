@@ -1,6 +1,6 @@
 ---
 name: navisworks-api
-description: "Programs Autodesk Navisworks Manage and Simulate in C# - the .NET API (plug-in types AddInPlugin, DockPanePlugin, EventWatcherPlugin, ToolPlugin; ribbon and deployment folders), the document and model tree (ModelItem, properties, Search with SearchConditions, selection sets), the Clash Detective API (Manage only - creating tests from search sets, results, groups, statuses, running tests, export to issues JSON), the TimeLiner API (tasks, dates, attached selections), out-of-process automation and batch conversion to NWC/NWD, and the COM API bridge for writing custom properties. Use when the user writes Navisworks plug-in or automation code (C#, .NET, NavisworksApplication), creates or runs clash tests from code, links TimeLiner tasks to model items, extracts model properties programmatically, or batch-builds NWD files. Not for running Clash Detective in the UI, clash rules, search-set set-up or converting clash XML reports (navisworks-clash), nor for clash process and triage (clash-detection, clash-triage)."
+description: "Programs Autodesk Navisworks Manage and Simulate in C#: the .NET API plug-in types and deployment, the model tree and properties (ModelItem, Search, selection sets), the Clash Detective API (Manage only: create and run tests from search sets, read results, export to issues JSON), the TimeLiner API, out-of-process Automation for nightly NWD builds, and the COM bridge for writing properties. Use when the user writes Navisworks plug-in or automation code (NavisworksApplication, Autodesk.Navisworks.Api), creates or runs clash tests from code, links TimeLiner tasks to model items, extracts properties programmatically, or batch-builds NWD files. Not for running Clash Detective in the UI or converting clash XML reports (navisworks-clash), nor for clash process and triage (clash-detection, clash-triage)."
 license: MIT
 compatibility: "Needs Navisworks Manage or Simulate on Windows and the .NET SDK to build plug-ins."
 ---
@@ -119,41 +119,16 @@ public class ClashExport : AddInPlugin
 * Read results: `Status`, `DisplayName`, `Distance`, `Center`, `Item1`, `Item2`,
   `CreatedTime`, and the approval fields. Group with the matrix and triage rules in the
   coordination plugin.
-* Export the results to BCF or a table for the issue tracker, with the result GUID so the
-  next run can be matched. To `bim-skills/issues@1` JSON (read by `clash-triage` and
-  `bcf-workflow`):
-
-  ```csharp
-  double toMetres = UnitConversion.ScaleFactor(doc.Units, Units.Meters);
-  foreach (var result in test.Children.OfType<ClashResult>())   // also walk ClashResultGroup.Children
-  {
-      var c = result.Center;
-      issues.Add(new {
-          id = result.Guid.ToString(), title = result.DisplayName, category = "clash",
-          severity = result.Distance * toMetres < -0.05 ? "major" : "minor",   // first pass;
-                                                                  // clash-triage sets the final one
-          status = result.Status switch {
-              ClashResultStatus.Reviewed => "in-progress", ClashResultStatus.Approved => "closed",
-              ClashResultStatus.Resolved => "resolved", _ => "open" },   // same map as navisworks-clash
-          location = new[] { c.X * toMetres, c.Y * toMetres, c.Z * toMetres },
-          data = new { key = result.Guid.ToString("N"),   // stable across re-runs of the test
-                       distance_m = result.Distance * toMetres, test = test.DisplayName } });
-  }
-  ```
-
-  `Center` is in model coordinates, so `location` is world metres only if the models were
-  appended in shared coordinates. `Distance` is negative for penetrations.
+* Export results with a stable key so the next run updates the same BCF topic: code for
+  issues@1 JSON (status map, metres, `ClashKey` from the two item GUIDs, since
+  `result.Guid` changes when a test is reset) in [references/clash-export.md](references/clash-export.md).
+  `Center` is in model coordinates: world metres only if the models were appended in
+  shared coordinates. `Distance` is negative for penetrations.
 
 ## TimeLiner
 
-`doc.GetTimeliner()` (reference `Autodesk.Navisworks.Timeliner.dll`) gives the
-`DocumentTimeliner`. `Tasks` holds `TimelinerTask` items with `DisplayName`,
-`PlannedStartDate`, `PlannedEndDate`, `ActualStartDate`, `SimulationTaskTypeName` and
-`Selection` (the attached model items) and child tasks. Edit through the document, never
-on the copy you read: build a task with `Selection.CopyFrom(items)` and add it with
-`TaskAddCopy(parent, task)`, or change one with `TaskEdit(...)`. Attach by search set, as
-for clash tests, so the link survives model updates. Schedules from Project or P6 come in
-through the TimeLiner data sources in the UI; 4D planning practice: `4d-scheduling`.
+`doc.GetTimeliner()` gives the `DocumentTimeliner` (tasks, dates, attached selections).
+Code and rules for reading and adding tasks: [references/timeliner.md](references/timeliner.md).
 
 ## Automation (out of process)
 
@@ -167,7 +142,20 @@ app.SaveFile(@"C:\out\federated.nwd");
 ```
 
 Use it for nightly federation jobs, and run plug-ins in it with `ExecuteAddInPlugin` to
-run clash tests and export reports without a user.
+run clash tests and export reports without a user. It starts a full, licensed Navisworks
+process: it needs an interactive Windows session (a logged-in build user, scheduled
+task "run only when user is logged on"), it cannot run as a Windows service, and several
+instances on one machine are unreliable. Run one job at a time.
+
+## Limits
+
+* No API in Freedom; no Clash API in Simulate. The .NET API reads properties only (write
+  through the COM bridge) and cannot edit geometry.
+* The API is single-threaded: call it from the UI thread only. Long loops freeze the UI:
+  use `Application.BeginProgress()`, update it, honour cancel, `EndProgress()`.
+* NWD and NWF files saved by a newer release do not open in an older one.
+* A plug-in binary works only in the major release it was built for (one build per
+  release); Navisworks 2027 runtime not confirmed (unverified).
 
 ## Test
 
@@ -180,15 +168,14 @@ names and the target framework against the SDK for your Navisworks release.
 
 ## Pitfalls
 
-* `doc.GetClash()` is null in Simulate: guard it and tell the user the command needs Manage.
 * `TestsAddCopy` and `TaskAddCopy` add copies: fetch the added test or task back, and edit
   through `TestsEdit...` / `TaskEdit`, never by setting properties on what you read.
 * Property display names and values are localised: search by internal names on a
   non-English Navisworks.
 * A clash test built from items stays fixed to those items: re-create it after the search
   sets change.
-* `ClashResult.Center` is in model coordinates; it is world metres only when the models
-  were appended in shared coordinates and converted from `doc.Units`.
+* Keying exported clashes on `result.Guid` alone duplicates BCF topics after a test reset:
+  hash the item GUIDs (`ClashKey` above).
 
 ## Resources
 

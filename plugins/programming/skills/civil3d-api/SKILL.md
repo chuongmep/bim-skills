@@ -62,8 +62,11 @@ tr.Commit();
   (for example raw 1250.0 shows as `1+150.00` after an equation at 1100 back = 1000 ahead).
 * **Elevations:** `Profile.ElevationAt(station)` and
   `TinSurface.FindElevationAtXY(x, y)`. Both throw outside the data; handle it.
-* **Units:** drawing units (`db.Insunits`) and the Civil drawing settings
+* **Units and coordinates:** drawing units (`db.Insunits`) and the Civil drawing settings
   (`civilDoc.Settings.DrawingSettings.UnitZoneSettings`). Angles are radians in the API.
+  Read `UnitZoneSettings.CoordinateSystemCode` before you report easting and northing:
+  an empty code means local coordinates, so say so in the output instead of implying a
+  projected grid.
 * **Styles:** look them up by name in `civilDoc.Styles` (for example
   `AlignmentStyles["Proposed"]`). Fail with a clear message if the template lacks one;
   never create styles silently.
@@ -73,8 +76,6 @@ tr.Commit();
 * **Dependent objects:** after you change an alignment, profile or surface, rebuild the
   corridors that use it (`Corridor.Rebuild()`) and check that data shortcuts are up to
   date. Rebuilds are slow: do them once, at the end.
-* **Data shortcuts:** objects that come from a shortcut are read-only references. Change
-  the source drawing instead.
 * **Pipe networks:** `civilDoc.GetPipeNetworkIds()`, then per `Network`
   `GetPipeIds()` and `GetStructureIds()`. A `Pipe` has `StartPoint`, `EndPoint`,
   `InnerDiameterOrWidth` and `Length2D` in drawing units; check `db.Insunits` before
@@ -113,7 +114,8 @@ foreach (ObjectId pid in civilDoc.CogoPoints)
     var p = (CogoPoint)tr.GetObject(pid, OpenMode.ForRead);
     var ci = CultureInfo.InvariantCulture;   // dot decimals whatever the Windows locale
     lines.Add(string.Join(",", p.PointNumber, p.PointName, p.Easting.ToString("F3", ci),
-        p.Northing.ToString("F3", ci), p.Elevation.ToString("F3", ci), $"\"{p.RawDescription}\""));
+        p.Northing.ToString("F3", ci), p.Elevation.ToString("F3", ci),
+        "\"" + (p.RawDescription ?? "").Replace("\"", "\"\"") + "\""));   // CSV-escape quotes
 }
 File.WriteAllLines(outPath, lines, new UTF8Encoding(true));   // BOM so Excel reads UTF-8
 ```
@@ -124,9 +126,11 @@ and the object handle) so they can go on to BCF.
 
 ## Headless batch
 
-Use the accoreconsole loop from `autocad-api` and add `/product C3D` (and `/language
-en-US`) so the Civil 3D objects load (unverified: confirm the switch on your release).
-Only core assemblies load there: no UI calls.
+Use `acc_batch.py` from the `autocad-api` skill with `--product C3D` so the Civil 3D
+objects load (`uv run scripts/acc_batch.py in/ --script c3d.scr --out out/ --product C3D`,
+run from that skill's folder). If Civil objects still come up as proxies, the forum
+practice is to load `AecBase.dbx` with `/ld` (see `references/accoreconsole.md` there;
+unverified, confirm on your release). Only core assemblies load: no UI calls.
 
 ## Dynamo for Civil 3D
 
@@ -157,6 +161,20 @@ OUT = names
 * Run graphs on a copy of the drawing first. Save the graph with the package versions it
   needs, and keep it in source control.
 
+## Limits
+
+* The .NET API does not cover everything in the UI: data-shortcut references cannot be
+  edited (change the source drawing), many grading, quantity takeoff and style internals
+  are not exposed, and label styles and their text components are only partly exposed.
+  Set labels and styles up in the template (DWT), not in code.
+* Corridors cannot be built from nothing: you need an existing assembly, and custom
+  subassemblies come from Subassembly Composer (`.pkt`) or a .NET subassembly project.
+* The COM API fills a few gaps, but parts of it are deprecated: check each member for
+  your release before relying on it.
+* Dynamo for Civil 3D runs only inside an open Civil 3D session; batch work goes through
+  accoreconsole (above) or the Automation API for AutoCAD (`aps-api`), which does not
+  officially list Civil 3D objects (unverified: check the engine list).
+
 ## Test
 
 * Put the maths (station ranges, sorting, checks) in plain classes with unit tests.
@@ -170,15 +188,12 @@ documentation. Check the members against the reference for your Civil 3D release
 
 * Looping over `GetAlignmentIds()` *and* each site's alignments counts sited alignments
   twice: `GetAlignmentIds()` already returns all of them.
-* With station equations the API works in raw stations: get labels from
-  `GetStationStringWithEquations`, never by adding numbers.
+* Adding raw stations to station-equation labels: the API works in raw stations, labels
+  come from `GetStationStringWithEquations`.
 * `PointLocation`, `StationOffset`, `ElevationAt` and `FindElevationAtXY` throw outside
   the data: catch and report the station or point instead of stopping the run.
-* Objects from data shortcuts are read-only references: change the source drawing.
-* A changed alignment, profile or surface leaves dependent corridors out of date until
-  `Corridor.Rebuild()`; rebuild once, at the end.
 * `double.ToString()` uses the Windows locale (comma decimals on many systems): format with
-  `CultureInfo.InvariantCulture` for CSV.
+  `CultureInfo.InvariantCulture` for CSV, and double the quotes inside quoted fields.
 
 ## Resources
 

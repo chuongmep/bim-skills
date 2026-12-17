@@ -283,3 +283,75 @@ def test_acc_batch_warns_on_script_without_final_newline(tmp_path: Path, capsys)
     scr = _script(tmp_path, "_.QSAVE")
     acc.main([str(folder), "--script", str(scr), "--out", str(tmp_path / "o")], runner=lambda c, t: (0, b""))
     assert "newline" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- rhino_inspect (review fixes)
+
+rhino_tool = load_script("plugins/programming/skills/rhino-api/scripts/rhino_inspect.py")
+
+
+def _rhino_model(path: Path) -> tuple[Path, list[str]]:
+    import rhino3dm
+
+    model = rhino3dm.File3dm()
+    model.Settings.ModelUnitSystem = rhino3dm.UnitSystem.Millimeters
+    walls = rhino3dm.Layer()
+    walls.Name = "Walls"
+    model.Layers.Add(walls)
+    ids = []
+    for n, x in enumerate((0, 20_000_000, 30_000_000)):  # one near, two 20 and 30 km away
+        attrs = rhino3dm.ObjectAttributes()
+        attrs.LayerIndex = 0
+        attrs.Name = f"W{n}"
+        box = rhino3dm.Brep.CreateFromBox(rhino3dm.BoundingBox(x, 0, 0, x + 5000, 200, 3000))
+        ids.append(str(model.Objects.AddBrep(box, attrs)))
+    # an open surface on the solids layer
+    attrs = rhino3dm.ObjectAttributes()
+    attrs.LayerIndex = 0
+    attrs.Name = "Skin"
+    attrs.SetUserString("IfcClass", "IfcWall")
+    plane = rhino3dm.PlaneSurface(
+        rhino3dm.Plane.WorldXY, rhino3dm.Interval(0, 1000), rhino3dm.Interval(0, 1000)
+    )
+    ids.append(str(model.Objects.AddBrep(rhino3dm.Brep.CreateFromSurface(plane), attrs)))
+    assert model.Write(str(path), 8)
+    return path, ids
+
+
+def test_rhino_findings_list_every_id_and_si_extents(tmp_path: Path, capsys) -> None:
+    path, ids = _rhino_model(tmp_path / "m.3dm")
+    assert rhino_tool.main([str(path), "--require-key", "IfcClass", "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    far = next(f for f in info["findings"] if f["rule"] == "large-coordinates")
+    assert sorted(far["ids"]) == sorted(ids[1:3]) and far["count"] == 2
+    missing = next(f for f in info["findings"] if f["rule"] == "missing-user-text")
+    assert sorted(missing["ids"]) == sorted(ids[:3])
+    assert info["bounding_box_m"][3] == pytest.approx(30_005.0)  # metres, model is in mm
+    assert info["absolute_tolerance_m"] == pytest.approx(info["absolute_tolerance"] * 0.001)
+
+
+def test_rhino_geometry_check_and_tolerance(tmp_path: Path, capsys) -> None:
+    path, ids = _rhino_model(tmp_path / "m.3dm")
+    assert rhino_tool.main([str(path), "--check-geometry", "--solid-layer", "Walls", "--format", "json"]) == 1
+    rules = {f["rule"]: f for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert rules["open-solid"]["ids"] == [ids[3]]
+    assert "invalid-geometry" not in rules
+    rhino_tool.main([str(path), "--max-tolerance-mm", "0.0001", "--format", "json"])
+    assert "tolerance" in {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    rhino_tool.main([str(path), "--check-geometry", "--solid-layer", "Nope"])
+    assert "matches no layer" in capsys.readouterr().err
+
+
+def test_rhino_issues_output_has_stable_keys(tmp_path: Path, capsys) -> None:
+    path, ids = _rhino_model(tmp_path / "m.3dm")
+    rhino_tool.main([str(path), "--require-key", "IfcClass", "--format", "issues"])
+    first = json.loads(capsys.readouterr().out)
+    rhino_tool.main([str(path), "--require-key", "IfcClass", "--format", "issues"])
+    second = json.loads(capsys.readouterr().out)
+    assert first["schema"] == "bim-skills/issues@1"
+    keys = [i["data"]["key"] for i in first["issues"]]
+    assert keys == [i["data"]["key"] for i in second["issues"]] and len(set(keys)) == len(keys)
+    far = [i for i in first["issues"] if i["data"]["rule"] == "large-coordinates"]
+    assert {i["elements"][0]["guid"] for i in far} == set(ids[1:3])
+    assert far[0]["location"][0] > 19_000  # centre in metres
+    assert {i["category"] for i in first["issues"]} <= {"geometry", "data", "naming", "model-health"}

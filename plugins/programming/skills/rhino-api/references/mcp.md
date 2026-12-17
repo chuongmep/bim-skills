@@ -5,12 +5,12 @@
 | Server | What it is | Rhino | Licence | Notes |
 |---|---|---|---|---|
 | **rhinomcp** (`jingcheng-chen/rhinomcp`) | Python MCP server plus a C# Rhino plugin, linked over TCP `127.0.0.1:1999` | 8.20+ (Windows, Mac) | MIT | Most used. About 40 Rhino tools and 25 Grasshopper tools, including undo groups, a viewport capture, and running RhinoPython or C# code |
-| **McNeel RhinoAI** (`mcneel/RhinoAI`) | Official McNeel AI and MCP integration | Rhino 9 branch (Rhino 8 support not stated) | MIT | Clients include Claude Desktop (a `.mcpb` connector) and Claude Code. Check its docs for your Rhino version |
+| **McNeel RhinoAI** (`mcneel/RhinoAI`) | Official McNeel AI and MCP integration | Rhino 9 (Rhino 8 support not stated) | MIT | Clients include Claude Desktop (a `.mcpb` connector) and Claude Code. Check its docs for your Rhino version |
 | **rhino-mcp** (`tanishqbhattad/rhino-mcp`) | FastMCP server plus a Rhino 8 plugin on TCP 9544, with tool profiles of 21, 76 or 128 tools | 8, Windows | MIT | Architecture-focused tools; installed with `INSTALL.bat` |
 | **grasshopper-mcp** (`alfredatnycu/grasshopper-mcp`) | A Grasshopper `.gha` plugin with a Python bridge | 7+ | MIT | Grasshopper only. No named tool list |
 
-The default is **rhinomcp**. Switch to RhinoAI once your Rhino version supports it, since
-McNeel maintains it. The details come from each project's README as of December 2026.
+On Rhino 9, start with **RhinoAI**: McNeel maintains it and it is part of the Rhino 9
+release (Rhino 9 coverage, November 2026). On Rhino 8, use **rhinomcp**. The details come from each project's README as of December 2026.
 Re-check them before you install.
 
 ### Install rhinomcp
