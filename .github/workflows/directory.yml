@@ -3,8 +3,8 @@ name: Directory build
 # Publishes the plugin folders for the Claude plugin directory to the `directory` branch.
 # The directory takes scripts only from Verified organizations, so scripts/build_directory.py
 # leaves code files out and points the skills at their copies on GitHub, pinned to the tag.
-# Submit each plugin from https://claude.ai/directory/manage with branch `directory` and
-# plugin path `<plugin>`.
+# Submit from https://claude.ai/directory/manage with branch `directory` and an empty plugin
+# path: the root .claude-plugin/marketplace.json lists every plugin folder.
 
 on:
   push:

@@ -10,6 +10,8 @@ file at its copy on GitHub, pinned to one commit or tag:
 
     uv run scripts/build_directory.py --out dist/directory --ref v0.9.0
 
+It also writes .claude-plugin/marketplace.json at the root, so the whole build is one submission.
+
 `uv run scripts/qto_from_ifc.py model.ifc` in a SKILL.md becomes
 `uv run https://raw.githubusercontent.com/<repo>/<ref>/plugins/.../scripts/qto_from_ifc.py model.ifc`,
 which uv runs the same way. The GitHub install (marketplace) keeps the scripts in the plugin.
@@ -139,6 +141,25 @@ def check_plugin(folder: Path) -> list[str]:
     return problems
 
 
+def write_marketplace(out: Path, built: list[Path]) -> None:
+    """Write .claude-plugin/marketplace.json at the root of the build, listing the built folders.
+
+    The directory then takes the whole branch as one submission (plugin path left empty).
+    """
+    marketplace = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    names = {p.name for p in built}
+    entries = []
+    for entry in marketplace["plugins"]:
+        folder = Path(entry["source"]).name
+        if folder in names:
+            entries.append({**entry, "source": f"./{folder}"})
+    marketplace["plugins"] = entries
+    target = out / ".claude-plugin" / "marketplace.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(marketplace, indent=2, ensure_ascii=False) + "\n"
+    target.write_text(text, encoding="utf-8", newline="\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     fmt = argparse.RawDescriptionHelpFormatter
@@ -167,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         removed = build_plugin(plugin, args.out, repo, ref)
         problems += check_plugin(args.out / plugin.name)
         print(f"{plugin.name}: {len(removed)} file(s) linked to GitHub instead of bundled")
+    write_marketplace(args.out, plugins)
     for problem in problems:
         print(f"problem: {problem}", file=sys.stderr)
     print(f"built {len(plugins)} plugin(s) in {args.out} for {repo}@{ref}", file=sys.stderr)
