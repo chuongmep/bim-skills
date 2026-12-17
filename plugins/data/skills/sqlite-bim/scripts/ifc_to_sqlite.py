@@ -123,7 +123,7 @@ def quantity_rows(owner, factors: dict[str, float]) -> dict[tuple[str, str], tup
 
     rows: dict[tuple[str, str], tuple] = {}
     for qset_name, qtos in eu.get_psets(owner, qtos_only=True, should_inherit=False).items():
-        qset = owner.wrapped_data.file.by_id(qtos["id"]) if "id" in qtos else None
+        qset = owner.file.by_id(qtos["id"]) if "id" in qtos else None
         for q in getattr(qset, "Quantities", None) or []:
             raw = q[3] if len(q) > 3 else None
             if isinstance(raw, bool) or not isinstance(raw, (int, float)):

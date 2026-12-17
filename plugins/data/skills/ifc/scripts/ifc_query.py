@@ -110,7 +110,7 @@ def quantity_factor(element, column: str, factors: dict[str, float]) -> float | 
         qtos = eu.get_psets(owner, qtos_only=True, should_inherit=False).get(qset_name)
         if not qtos or "id" not in qtos:
             continue
-        for q in element.wrapped_data.file.by_id(qtos["id"]).Quantities or []:
+        for q in element.file.by_id(qtos["id"]).Quantities or []:
             if q.Name == name:
                 unit_type = QUANTITY_UNITS.get(q.is_a())
                 return factors[unit_type] if unit_type else None
