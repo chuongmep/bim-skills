@@ -16,7 +16,9 @@ Findings:
 Reads .docx (body, tables, every header and footer, text boxes, footnotes, endnotes,
 comments), .pptx (text frames, tables and grouped shapes, speaker notes), .xlsx (text
 cells and sheet names; formulas are skipped), .txt and .md. Matching ignores case and
-respects word boundaries. Glossary, source and target are normalised to Unicode NFC first,
+respects word boundaries, except at the edge of a term written in a script without spaces
+(Chinese, Japanese, Korean, Thai, Lao, Khmer, Myanmar), where it is a substring match.
+Glossary, source and target are normalised to Unicode NFC first,
 so text typed with decomposed accents (NFD, as some input methods and macOS file names
 produce) still matches. Target-side terms (translations and avoided terms) also match
 with the plural endings of --plural-suffixes (default ``s,es`` for an English target;
@@ -116,10 +118,25 @@ def nfc(text: str) -> str:
 PLURALS: tuple[str, ...] = ("s", "es")
 
 
+# Scripts written without spaces between words (Chinese, Japanese, Thai, Lao, Khmer,
+# Myanmar) and Korean, where particles attach to the noun: a word boundary never occurs
+# there, so a term edge in these scripts is matched as a plain substring.
+NO_SPACE = re.compile(
+    "[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u4dbf"
+    "\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\uff66-\uff9f\U00020000-\U0003134f]"
+)
+
+
 def pattern(term: str, plurals: tuple[str, ...] = ()) -> re.Pattern:
     # \w is Unicode-aware, so accented letters count as word characters.
+    term = nfc(term.strip())
     ending = "(?:" + "|".join(map(re.escape, plurals)) + ")?" if plurals else ""
-    return re.compile(rf"(?<!\w){re.escape(nfc(term.strip()))}{ending}(?!\w)", re.IGNORECASE)
+    start = "" if term and NO_SPACE.match(term[0]) else r"(?<!\w)"
+    if term and NO_SPACE.match(term[-1]):
+        ending, end = "", ""  # no plural endings and no boundary after CJK or Thai text
+    else:
+        end = r"(?!\w)"
+    return re.compile(rf"{start}{re.escape(term)}{ending}{end}", re.IGNORECASE)
 
 
 def load_glossary(path: Path) -> list[dict]:
@@ -141,7 +158,7 @@ def load_glossary(path: Path) -> list[dict]:
 def without_approved(
     target: str, bad: str, translations: list[str], plurals: tuple[str, ...] = PLURALS
 ) -> str:
-    """Blank out approved translations that contain ``bad``, e.g. 'model' in 'building information model'."""
+    """Blank out approved translations that contain ``bad``, e.g. 'account' in 'bank account'."""
     rx = pattern(bad, plurals)
     for approved in sorted(translations, key=len, reverse=True):
         if approved.casefold() != bad.casefold() and rx.search(approved):

@@ -14,11 +14,16 @@ Findings:
                          a formula (=A2*1.1): put assumptions in a labelled input cell.
                          Function arguments such as ROUND(x,2) and text in quotes are ignored.
                          A formula copied down a column is reported once, with its cell range
+  not-calculated         no formula cell has a cached value (the workbook was written by a
+                         library such as openpyxl and never recalculated): error values cannot
+                         be checked. Recalculate first, or pass --structure-only to accept a
+                         check of the formulas alone (still warned on stderr)
 
 Array and dynamic-array formulas are checked like ordinary formulas. An unknown --sheet
 name is an input error (exit 2).
 
-Cached values exist only after the workbook was saved by Excel or recalculated.
+Cached values exist only after the workbook was saved by Excel or LibreOffice, or
+recalculated. Without them a formula such as =A2/0 shows no error here.
 
 Examples::
 
@@ -107,7 +112,7 @@ def formula_text(value) -> str | None:
     return None
 
 
-def check(path: Path, sheets: list[str] | None) -> list[dict]:
+def check(path: Path, sheets: list[str] | None, stats: dict | None = None) -> list[dict]:
     from openpyxl import load_workbook
 
     wb_f = load_workbook(path, data_only=False)
@@ -120,6 +125,7 @@ def check(path: Path, sheets: list[str] | None) -> list[dict]:
     def add(rule: str, ws, cell, detail: str) -> None:
         findings.append({"rule": rule, "sheet": ws.title, "cell": cell.coordinate, "detail": detail})
 
+    n_formulas = n_cached = 0
     for ws in wb_f.worksheets:
         if sheets and ws.title not in sheets:
             continue
@@ -133,6 +139,9 @@ def check(path: Path, sheets: list[str] | None) -> list[dict]:
                 if isinstance(cached, str) and cached in ERRORS:
                     add("error-value", ws, cell, cached)
                 if v is not None:
+                    n_formulas += 1
+                    if cached is not None:
+                        n_cached += 1
                     if "#REF!" in v:
                         add("broken-reference", ws, cell, v)
                     if EXTERNAL.search(v):
@@ -178,6 +187,8 @@ def check(path: Path, sheets: list[str] | None) -> list[dict]:
                         cell,
                         f"{formula_text(cell.value)} (column pattern differs)",
                     )
+    if stats is not None:
+        stats.update(formulas=n_formulas, cached=n_cached)
     return findings
 
 
@@ -186,20 +197,41 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("workbook", type=Path)
     parser.add_argument("--sheet", action="append", help="check only this sheet (repeatable)")
     parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument(
+        "--structure-only",
+        action="store_true",
+        help="accept a workbook without cached values: check formulas only, not error values",
+    )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not args.workbook.is_file() or args.workbook.suffix.lower() not in (".xlsx", ".xlsm"):
         print(f"error: {args.workbook} is not an existing .xlsx/.xlsm file", file=sys.stderr)
         return 2
+    stats: dict = {}
     try:
-        findings = check(args.workbook, args.sheet)
+        findings = check(args.workbook, args.sheet, stats)
     except SheetError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except Exception as exc:  # zip, XML or openpyxl errors
         print(f"error: cannot read {args.workbook}: {exc}", file=sys.stderr)
         return 2
+    formulas, cached = stats.get("formulas", 0), stats.get("cached", 0)
+    if formulas and not cached:
+        msg = (
+            f"{formulas} formula(s) have no cached values; error values (#DIV/0!, #REF!, ...) "
+            "were not checked. Recalculate (open and save in Excel or LibreOffice) and run again"
+        )
+        print(f"warning: {msg}", file=sys.stderr)
+        if not args.structure_only:
+            findings.insert(0, {"rule": "not-calculated", "sheet": "*", "cell": "*", "detail": msg})
+    elif formulas and cached < formulas:
+        print(
+            f"warning: {formulas - cached} of {formulas} formula(s) have no cached value "
+            "(empty results, or not recalculated); their error values were not checked",
+            file=sys.stderr,
+        )
     if args.format == "json":
         print(json.dumps({"file": str(args.workbook), "findings": findings}, indent=2))
     else:

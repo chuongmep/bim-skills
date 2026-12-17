@@ -43,7 +43,8 @@ def test_xlsx_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
 
 
 def test_xlsx_clean(tmp_path: Path) -> None:
-    assert xlsx.main([str(make_workbook(tmp_path / "ok.xlsx", broken=False))]) == 0
+    path = make_workbook(tmp_path / "ok.xlsx", broken=False)
+    assert xlsx.main([str(path), "--structure-only"]) == 0
 
 
 def test_xlsx_sheet_and_defined_names_are_not_cells(
@@ -64,7 +65,7 @@ def test_xlsx_sheet_and_defined_names_are_not_cells(
     ws["D4"] = "='Q1 2024'!C4+FY2024!C4"  # wrong sheet
     path = tmp_path / "sheets.xlsx"
     wb.save(path)
-    assert xlsx.main([str(path), "--format", "json"]) == 1
+    assert xlsx.main([str(path), "--format", "json", "--structure-only"]) == 1
     found = {(f["rule"], f["cell"]) for f in json.loads(capsys.readouterr().out)["findings"]}
     assert found == {
         ("inconsistent-formula", "B5"),
@@ -83,7 +84,7 @@ def test_xlsx_hardcoded_constant(tmp_path: Path, capsys: pytest.CaptureFixture[s
     ws["B4"] = "=SUM(A1:A3)/12"
     path = tmp_path / "constants.xlsx"
     wb.save(path)
-    assert xlsx.main([str(path), "--format", "json"]) == 1
+    assert xlsx.main([str(path), "--format", "json", "--structure-only"]) == 1
     found = {(f["rule"], f["cell"]) for f in json.loads(capsys.readouterr().out)["findings"]}
     assert found == {("hardcoded-constant", "B1"), ("hardcoded-constant", "B4")}
 
@@ -99,7 +100,7 @@ def test_xlsx_unknown_sheet_is_input_error(tmp_path: Path, capsys: pytest.Captur
     path = make_workbook(tmp_path / "ok.xlsx", broken=False)
     assert xlsx.main([str(path), "--sheet", "Nope"]) == 2
     assert "no sheet named Nope (sheets: Calc)" in capsys.readouterr().err
-    assert xlsx.main([str(path), "--sheet", "Calc"]) == 0
+    assert xlsx.main([str(path), "--sheet", "Calc", "--structure-only"]) == 0
 
 
 def test_xlsx_array_formula_and_copied_constants(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -238,3 +239,38 @@ def test_glossary_plural_suffix_only_on_target_terms(tmp_path: Path) -> None:
     assert glossary.check("Two buildings.", entries, "Der Bau.") == []
     assert glossary.check("Two buildings.", entries, "Der Bau.", plurals=()) != []
     assert glossary.check("Two houses.", entries, None)[0]["rule"] == "avoided-term"
+
+
+# --- review v0.9.1: red-level regressions -------------------------------------------
+
+
+def test_xlsx_uncalculated_workbook_is_not_a_pass(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """openpyxl writes formulas without cached values: error checks cannot run, so no exit 0."""
+    wb = Workbook()
+    ws = wb.active
+    for r in range(2, 8):
+        ws[f"A{r}"] = r
+        ws[f"B{r}"] = f"=A{r}/0"
+    path = tmp_path / "nocache.xlsx"
+    wb.save(path)
+    assert xlsx.main([str(path), "--format", "json"]) == 1
+    out = capsys.readouterr()
+    rules = [f["rule"] for f in json.loads(out.out)["findings"]]
+    assert rules == ["not-calculated"]
+    assert "recalculate" in out.err.lower()
+    # the user can accept a structure-only check explicitly
+    assert xlsx.main([str(path), "--structure-only"]) == 0
+    assert "not checked" in capsys.readouterr().err
+
+
+def test_glossary_cjk_terms_match_without_spaces(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Chinese, Japanese and Thai have no spaces between words: no word-boundary rule there."""
+    entries = [{"term": "Vertrag", "translation": "合同", "avoid": ["契约"]}]
+    findings = glossary.check("这份合同很好。契约无效。", entries, "Der Vertrag ist gut.")
+    assert [(f["rule"], f["term"]) for f in findings] == [("avoided-term", "契约")]
+    ja = [{"term": "contract", "translation": "契約書", "avoid": []}]
+    assert glossary.check("この契約書は有効です。", ja, "The contract is valid.") == []
+    th = [{"term": "contract", "translation": "สัญญา", "avoid": []}]
+    assert glossary.check("สัญญานี้มีผลบังคับใช้", th, "This contract applies.") == []
