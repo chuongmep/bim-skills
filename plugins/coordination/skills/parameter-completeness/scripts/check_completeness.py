@@ -143,6 +143,8 @@ def quantity_factor(element, qset: str, name: str, factors: dict[str, float]) ->
         for q in element.file.by_id(found["id"]).Quantities or []:
             if q.Name == name:
                 unit_type = QUANTITY_UNITS.get(q.is_a())
+                if getattr(q, "Unit", None) is not None:
+                    return unit_to_si(q.Unit)
                 return factors[unit_type] if unit_type else 1.0
     return 1.0
 
@@ -250,6 +252,16 @@ def evaluate(model_path: Path, requirements: dict[str, Any]) -> dict[str, Any]:
                 print(f"warning: no {cls} elements in {name}; nothing checked for it", file=sys.stderr)
         attrs = req.get("attributes", [])
         props = req.get("properties", [])
+        # Catch attribute typos instead of silently scoring every element 0% for them.
+        try:
+            declaration = wrapper.schema_by_name(model.schema).declaration_by_name(cls)
+            available = {a.name() for a in declaration.all_attributes()}
+        except Exception:
+            available = None
+        if available is not None:
+            unknown = [a for a in attrs if a not in available]
+            if unknown:
+                raise RequirementsError(f"{cls} has no attribute(s) {', '.join(unknown)} (typo?)")
         classification = req.get("classification")
         if classification is not None and not isinstance(classification, dict):
             raise RequirementsError("'classification' must be an object with 'system' and/or 'pattern'")

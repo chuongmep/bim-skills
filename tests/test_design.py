@@ -266,13 +266,22 @@ def build_use_model(path: Path, spaces: list[dict]) -> Path:
     m2 = model.createIfcSIUnit(None, "AREAUNIT", None, "SQUARE_METRE")
     project = model.createIfcProject(new(), Name="P", UnitsInContext=model.createIfcUnitAssignment([mm, m2]))
     storeys: dict[str, object] = {}
+    by_name: dict[str, object] = {}
     for spec in spaces:
-        name = spec["storey"]
-        if name not in storeys:
+        name = spec.get("storey") or "L1"
+        if not spec.get("parent") and name not in storeys:
             storeys[name] = model.createIfcBuildingStorey(new(), Name=name, Elevation=spec.get("elev", 0.0))
             model.createIfcRelAggregates(new(), RelatingObject=project, RelatedObjects=[storeys[name]])
         space = model.createIfcSpace(new(), Name=spec["name"], ObjectType=spec["use"])
-        model.createIfcRelAggregates(new(), RelatingObject=storeys[name], RelatedObjects=[space])
+        if spec.get("predefined"):
+            space.PredefinedType = spec["predefined"]
+        by_name[spec["name"]] = space
+        if spec.get("parent"):
+            model.createIfcRelAggregates(
+                new(), RelatingObject=by_name[spec["parent"]], RelatedObjects=[space]
+            )
+        else:
+            model.createIfcRelAggregates(new(), RelatingObject=storeys[name], RelatedObjects=[space])
         if spec.get("net") is not None:
             qto = model.createIfcElementQuantity(
                 new(),
@@ -332,6 +341,74 @@ def test_egress_rejects_bad_factors(tmp_path: Path) -> None:
     assert egress.main([str(model), "--factors", str(bad)]) == 2
     assert egress.main([str(model), "--factors", str(tmp_path / "none.csv")]) == 2
     assert egress.main([str(model), "--factors", str(bad), "--use-from", "pset:nodot"]) == 2
+
+
+def test_egress_excludes_nested_and_gfa_spaces(tmp_path: Path, capsys) -> None:
+    factors = tmp_path / "factors.csv"
+    factors.write_text(FACTORS, encoding="utf-8")
+    model = build_use_model(
+        tmp_path / "mixed.ifc",
+        [
+            {"name": "101", "storey": "L1", "use": "Office", "net": 100.0},
+            {"name": "GFA-L1", "storey": "L1", "use": "Office", "predefined": "GFA", "net": 120.0},
+            {"name": "101a", "use": "Office", "net": 20.0, "parent": "101"},
+        ],
+    )
+    assert egress.main([str(model), "--factors", str(factors), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert info["nested"] == ["101a"]
+    assert {r["space"] for r in info["spaces"]} == {"101"}
+    assert info["storeys"] == [{"storey": "L1", "occupant_load": 10, "capacity_width_mm": 50.0}]
+    assert {f["rule"] for f in info["findings"]} == {"mixed-space-types"}
+
+    assert (
+        egress.main([str(model), "--factors", str(factors), "--predefined-type", "GFA", "--format", "json"])
+        == 0
+    )
+    gfa = json.loads(capsys.readouterr().out)
+    assert {r["space"] for r in gfa["spaces"]} == {"GFA-L1"}
+    assert gfa["storeys"][0]["occupant_load"] == 12
+    assert gfa["findings"] == []
+
+    assert egress.main([str(model), "--factors", str(factors), "--format", "issues"]) == 1
+    doc = json.loads(capsys.readouterr().out)
+    assert {i["data"]["rule"] for i in doc["issues"]} == {"mixed-space-types"}
+
+
+# ---------------------------------------------------------------- area-calculation/area_check
+
+area = load_script("plugins/design/skills/area-calculation/scripts/area_check.py")
+
+
+def test_area_compare_rejects_a_different_basis(tmp_path: Path, capsys) -> None:
+    model = build_use_model(
+        tmp_path / "m.ifc",
+        [
+            {"name": "101", "storey": "L1", "use": "Office", "net": 100.0},
+            {"name": "102", "storey": "L1", "use": "Office", "net": 20.0},
+        ],
+    )
+    previous = tmp_path / "previous.json"
+    assert area.main([str(model), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["group_by"] == "storey"
+    previous.write_text(json.dumps(info), encoding="utf-8")
+
+    assert area.main([str(model), "--compare", str(previous), "--format", "json"]) == 0
+    capsys.readouterr()
+
+    assert area.main([str(model), "--group-by", "type", "--compare", str(previous)]) == 2
+    assert "group_by" in capsys.readouterr().err
+    assert area.main([str(model), "--quantity", "GrossFloorArea", "--compare", str(previous)]) == 2
+    assert "quantity" in capsys.readouterr().err
+    assert area.main([str(model), "--predefined-type", "all", "--compare", str(previous)]) == 2
+    assert "predefined_type" in capsys.readouterr().err
+
+    old = dict(info)
+    old.pop("group_by")
+    previous.write_text(json.dumps(old), encoding="utf-8")
+    assert area.main([str(model), "--compare", str(previous)]) == 2
+    assert "no group_by" in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------- indesign/pdf_preflight
@@ -396,3 +473,17 @@ def test_pdf_preflight_bad_input(tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert preflight.main([str(tmp_path / "none.pdf")]) == 2
     with pytest.raises(SystemExit):
         preflight.main([str(bad), "--size", "A1"])
+
+
+def test_pdf_preflight_checks_the_file_name_for_anonymity(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pdf = build_pdf(tmp_path / "ExampleStudio_entry.pdf", 420, 297)
+    args = [str(pdf), "--anonymous", "--forbid", "Example Studio", "--format", "json"]
+    assert preflight.main(args) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [(f["rule"], f["detail"]) for f in findings] == [
+        ("filename-not-anonymous", "'Example Studio' found in file name 'ExampleStudio_entry.pdf'")
+    ]
+    clean = build_pdf(tmp_path / "entry.pdf", 420, 297)
+    assert preflight.main([str(clean), "--anonymous", "--forbid", "Example Studio", "--format", "json"]) == 0

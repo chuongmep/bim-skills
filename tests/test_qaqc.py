@@ -324,6 +324,44 @@ def test_completeness_range_uses_si_quantities(completeness, tmp_path):
     assert any("below min 0.1" in p for p in problems["thin"])
 
 
+def test_completeness_uses_quantity_own_unit_and_rejects_attribute_typos(completeness, tmp_path, capsys):
+    import ifcopenshell
+    import ifcopenshell.api
+
+    f = ifcopenshell.file(schema="IFC4")
+    run = ifcopenshell.api.run
+    run("root.create_entity", f, ifc_class="IfcProject", name="P")
+    units = [
+        run("unit.add_si_unit", f, unit_type="LENGTHUNIT", prefix="MILLI"),
+        run("unit.add_si_unit", f, unit_type="AREAUNIT"),
+        run("unit.add_si_unit", f, unit_type="VOLUMEUNIT", prefix="MILLI"),
+    ]
+    run("unit.assign_unit", f, units=units)
+    wall = run("root.create_entity", f, ifc_class="IfcWall", name="W")
+    qto = run("pset.add_qto", f, product=wall, name="Qto_WallBaseQuantities")
+    run("pset.edit_qto", f, qto=qto, properties={"NetVolume": 2.0})
+    qto.Quantities[0].Unit = f.createIfcSIUnit(None, "VOLUMEUNIT", None, "CUBIC_METRE")
+    path = tmp_path / "own-unit.ifc"
+    f.write(str(path))
+    req = {
+        "requirements": [
+            {
+                "ifc_class": "IfcWall",
+                "attributes": ["Name"],
+                "properties": [{"pset": "Qto_WallBaseQuantities", "name": "NetVolume", "min": 0.5}],
+            }
+        ]
+    }
+    result = completeness.evaluate(path, req)
+    assert result["gaps"] == [] and result["overall_percent"] == 100.0
+    typo = {"requirements": [{"ifc_class": "IfcWall", "attributes": ["Nmae"], "properties": []}]}
+    typo_path = tmp_path / "typo.json"
+    typo_path.write_text(json.dumps(typo), encoding="utf-8")
+    assert completeness.main([str(path), "--requirements", str(typo_path)]) == 2
+    err = capsys.readouterr().err
+    assert "no attribute" in err and "Nmae" in err
+
+
 def test_report_merges_all_checks(health, names, completeness, ids_validate, report, sample_ifc, tmp_path):
     files = {
         "health": tmp_path / "health.json",
@@ -541,10 +579,16 @@ def test_issue_set_against_register(tmp_path, capsys):
     assert ("not on register", "") in problems
     clean = tmp_path / "clean"
     clean.mkdir()
-    (clean / "PRJ-ABC-ZZ-01-DR-A-0003.pdf").write_text("x", encoding="utf-8")
+    (clean / "PRJ-ABC-ZZ-01-DR-A-0003-P01.pdf").write_text("x", encoding="utf-8")
     one = tmp_path / "one.csv"
     one.write_text("document_number,revision\nPRJ-ABC-ZZ-01-DR-A-0003,P01\n", encoding="utf-8")
     assert tool.main([str(clean), str(one)]) == 0
+    capsys.readouterr()
+    # A file with no revision suffix is not a match for a register line that names a revision.
+    (clean / "PRJ-ABC-ZZ-01-DR-A-0003-P01.pdf").rename(clean / "PRJ-ABC-ZZ-01-DR-A-0003.pdf")
+    assert tool.main([str(clean), str(one), "--format", "json"]) == 1
+    problems = json.loads(capsys.readouterr().out)
+    assert any(p["problem"] == "revision missing in file name, register says P01" for p in problems)
     assert tool.main([str(clean), str(tmp_path / "missing.csv")]) == 2
 
 
@@ -608,6 +652,62 @@ def test_health_ifc2x3_revit_georeference_psets(health, ifc2x3_model):
     model.write(str(ifc2x3_model))
     h02 = next(c for c in health.run_checks(ifc2x3_model, use_geometry=False)["checks"] if c["id"] == "H02")
     assert h02["status"] == "pass"
+
+
+def test_health_ifc2x3_epset_spelling_alias(health, ifc2x3_model):
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    model = ifcopenshell.open(str(ifc2x3_model))
+    project = model.by_type("IfcProject")[0]
+    prop = model.createIfcPropertySingleValue("Eastings", None, model.createIfcLengthMeasure(500000.0), None)
+    pset = model.createIfcPropertySet(
+        ifcopenshell.guid.new(), Name="ePSet_MapConversion", HasProperties=[prop]
+    )
+    model.createIfcRelDefinesByProperties(
+        ifcopenshell.guid.new(), RelatedObjects=[project], RelatingPropertyDefinition=pset
+    )
+    model.write(str(ifc2x3_model))
+    h02 = next(c for c in health.run_checks(ifc2x3_model, use_geometry=False)["checks"] if c["id"] == "H02")
+    assert h02["status"] == "pass"
+
+
+def test_health_accepts_ifc43_rigid_operation(health, tmp_path):
+    import ifcopenshell
+
+    f = ifcopenshell.file(schema="IFC4X3_ADD2")
+    f.createIfcProject(
+        GlobalId=ifcopenshell.guid.new(),
+        Name="P",
+        UnitsInContext=f.createIfcUnitAssignment([f.createIfcSIUnit(UnitType="LENGTHUNIT", Name="METRE")]),
+    )
+    origin = f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0.0, 0.0, 0.0)))
+    ctx = f.createIfcGeometricRepresentationContext(
+        ContextType="Model", CoordinateSpaceDimension=3, Precision=1e-5, WorldCoordinateSystem=origin
+    )
+    f.by_type("IfcProject")[0].RepresentationContexts = [ctx]
+    f.createIfcRigidOperation(
+        SourceCRS=ctx,
+        TargetCRS=f.createIfcProjectedCRS(Name="EPSG:25832"),
+        FirstCoordinate=f.createIfcLengthMeasure(500_000.0),
+        SecondCoordinate=f.createIfcLengthMeasure(5_600_000.0),
+        Height=0.0,
+    )
+    path = tmp_path / "rigid.ifc"
+    f.write(str(path))
+    h02 = next(c for c in health.run_checks(path, use_geometry=False)["checks"] if c["id"] == "H02")
+    assert h02["status"] == "pass", h02["findings"]
+
+
+def test_health_geometry_failure_marks_h12_h13_skipped(health, sample_ifc, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("geometry kernel failed")
+
+    monkeypatch.setattr(health, "bounding_boxes", boom)
+    checks = {c["id"]: c for c in health.run_checks(sample_ifc, validate=False)["checks"]}
+    assert checks["H05"]["status"] == "skipped"
+    assert checks["H12"]["status"] == "skipped" and checks["H12"]["note"]
+    assert checks["H13"]["status"] == "skipped" and checks["H13"]["note"]
 
 
 def test_health_issue_keys_are_stable(health, sample_ifc, tmp_path):

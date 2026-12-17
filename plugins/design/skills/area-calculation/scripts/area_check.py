@@ -22,7 +22,9 @@ than gross area, spaces not placed on a storey, GFA and room spaces mixed in one
 a ``--predefined-type`` filter that matches nothing, and (with ``--expect-total``) a
 total that differs from the figure you expect by more than ``--tolerance`` percent,
 and (with ``--compare``) a group whose area moved by more than ``--compare-abs`` m2 plus
-``--tolerance`` percent since a previous JSON run.
+``--tolerance`` percent since a previous JSON run. ``--compare`` needs the same quantity,
+grouping and ``predefined_type`` as the previous JSON (it stores ``group_by``); a
+different basis exits 2 instead of reporting false changes.
 
 The script only adds up what is in the file: it does not re-measure boundaries to a
 standard, find overlaps or gaps, or know which measurement standard the exporter used.
@@ -348,6 +350,7 @@ def check(
         "file": str(path),
         "schema": model.schema,
         "quantity": quantity,
+        "group_by": group_by,
         "area_unit_to_m2": area_scale,
         "predefined_type": predefined_type,
         "spaces": len(spaces),
@@ -488,6 +491,24 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("no 'groups' list (use a --format json output of this script)")
         except (OSError, ValueError) as exc:
             print(f"error: cannot use --compare {args.compare}: {exc}", file=sys.stderr)
+            return 2
+        mismatches = []
+        if previous.get("quantity") != args.quantity:
+            mismatches.append(f"quantity {previous.get('quantity')!r} vs {args.quantity!r}")
+        if previous.get("predefined_type") != args.predefined_type:
+            mismatches.append(
+                f"predefined_type {previous.get('predefined_type')!r} vs {args.predefined_type!r}"
+            )
+        prev_group = previous.get("group_by")
+        if prev_group is None:
+            mismatches.append("the previous JSON has no group_by (regenerate it without --compare)")
+        elif prev_group != args.group_by:
+            mismatches.append(f"group_by {prev_group!r} vs {args.group_by!r}")
+        if mismatches:
+            print(
+                f"error: --compare needs the same basis as the previous run: {'; '.join(mismatches)}",
+                file=sys.stderr,
+            )
             return 2
     import ifcopenshell
 

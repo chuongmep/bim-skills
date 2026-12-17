@@ -360,6 +360,16 @@ def test_usage_errors(scan, tmp_path, capsys):
     assert "PI10" in capsys.readouterr().out
 
 
+def test_unwritable_output_is_an_error(scan, tmp_path, capsys):
+    txt = write_text(tmp_path, "a.txt", "Level 2 slab pour on Monday.")
+    blocker = tmp_path / "blocker"
+    blocker.write_text("not a directory", encoding="utf-8")
+    assert scan.main([str(txt), "-o", str(blocker / "out.txt")]) == 2
+    assert "error: cannot write" in capsys.readouterr().err
+    assert scan.main([str(txt), "--sanitize", "-o", str(blocker / "clean.txt")]) == 2
+    assert "error: cannot write" in capsys.readouterr().err
+
+
 # ---------------------------------------------------------------- cloned repositories
 
 

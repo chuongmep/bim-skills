@@ -505,26 +505,30 @@ def pct(part: int, whole: int) -> str:
 
 
 def kpi_lines(rows: list[dict[str, str]], as_of: date) -> list[str]:
-    """Progress KPIs: delivered, on time and late (not delivered) per task team."""
-    stats: dict[str, list[int]] = {}  # team -> [deliverables, delivered, on time, late]
+    """Progress KPIs per task team: delivered, on time, delivered late and overdue (not delivered)."""
+    # team -> [deliverables, delivered, on time, delivered late, overdue not delivered]
+    stats: dict[str, list[int]] = {}
     for row in rows:
-        team = stats.setdefault(row.get("task_team") or "(none)", [0, 0, 0, 0])
+        team = stats.setdefault(row.get("task_team") or "(none)", [0, 0, 0, 0, 0])
         planned, actual = parse_date(row.get("planned_date", "")), parse_date(row.get("actual_date", ""))
         team[0] += 1
         if actual:
             team[1] += 1
-            team[2] += bool(planned and actual <= planned)
+            if planned and actual <= planned:
+                team[2] += 1
+            elif planned and actual > planned:
+                team[3] += 1
         elif planned and planned < as_of:
-            team[3] += 1
-    total = [sum(v[i] for v in stats.values()) for i in range(4)]
+            team[4] += 1
+    total = [sum(v[i] for v in stats.values()) for i in range(5)]
     lines = [
         f"Delivered: {pct(total[1], total[0])}; on time: {pct(total[2], total[1])}; "
-        f"late (not delivered): {total[3]}.",
+        f"delivered late: {total[3]}; overdue (not delivered): {total[4]}.",
         "",
-        "| Task team | Deliverables | Delivered | On time | Late |",
-        "|---|---|---|---|---|",
+        "| Task team | Deliverables | Delivered | On time | Delivered late | Overdue (not delivered) |",
+        "|---|---|---|---|---|---|",
     ]
-    lines += [f"| {md(t)} | {v[0]} | {v[1]} | {v[2]} | {v[3]} |" for t, v in sorted(stats.items())]
+    lines += [f"| {md(t)} | {v[0]} | {v[1]} | {v[2]} | {v[3]} | {v[4]} |" for t, v in sorted(stats.items())]
     return lines
 
 

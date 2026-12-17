@@ -405,6 +405,9 @@ def main(argv: list[str] | None = None) -> int:
         if not p.is_file():
             print(f"error: {p} not found", file=sys.stderr)
             return 2
+    if args.floor_area is not None and args.floor_area <= 0:
+        print("error: --floor-area must be positive", file=sys.stderr)
+        return 2
     try:
         factors = load_factors(args.factors)
         result = assess(args.ifc, factors, args.floor_area, args.compute_volume, args.classes, args.strict)
@@ -419,10 +422,15 @@ def main(argv: list[str] | None = None) -> int:
         fields = ["GlobalId", "class", "name", "material", "quantity", "unit", "kgCO2e"]
         if any(f["module"] != "unspecified" for f in factors):
             fields.append("module")
-        with args.elements_csv.open("w", encoding="utf-8", newline="") as fh:
-            writer = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
-            writer.writeheader()
-            writer.writerows(rows)
+        try:
+            args.elements_csv.parent.mkdir(parents=True, exist_ok=True)
+            with args.elements_csv.open("w", encoding="utf-8", newline="") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
+                writer.writeheader()
+                writer.writerows(rows)
+        except OSError as exc:
+            print(f"error: cannot write {args.elements_csv}: {exc}", file=sys.stderr)
+            return 2
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:

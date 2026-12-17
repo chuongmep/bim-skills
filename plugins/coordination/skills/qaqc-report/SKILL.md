@@ -33,13 +33,17 @@ Exit codes: 0 report written, 1 `--fail-on` gate failed, 2 bad input.
 
 ## The full pipeline
 
-Produce the inputs with the sibling skills, then merge:
+Produce the inputs with the sibling skills, then merge. The four producer scripts live
+in their own skills in the same `coordination` plugin: `<plugin>` below is that plugin
+folder (`$CLAUDE_PLUGIN_ROOT` when set, otherwise locate it from the loaded skill path).
+If you installed only `qaqc-report`, install those skills too; it merges their output but
+cannot run the checks itself.
 
 ```bash
-uv run ../model-health-check/scripts/model_health.py model.ifc --format issues -o out/health.json
-uv run ../ids-validation/scripts/ids_validate.py req.ids model.ifc --issues out/ids.json --html out/ids.html
-uv run ../naming-convention-check/scripts/check_names.py model.ifc --rules rules.json --format issues -o out/naming.json
-uv run ../parameter-completeness/scripts/check_completeness.py model.ifc --requirements req.json --format issues -o out/completeness.json
+uv run "<plugin>/skills/model-health-check/scripts/model_health.py" model.ifc --format issues -o out/health.json
+uv run "<plugin>/skills/ids-validation/scripts/ids_validate.py" req.ids model.ifc --issues out/ids.json --html out/ids.html
+uv run "<plugin>/skills/naming-convention-check/scripts/check_names.py" model.ifc --rules rules.json --format issues -o out/naming.json
+uv run "<plugin>/skills/parameter-completeness/scripts/check_completeness.py" model.ifc --requirements req.json --format issues -o out/completeness.json
 uv run scripts/build_report.py out/*.json --title "..." --md report/qa-report.md --html report/qa-report.html \
     --merged report/qa-issues.json
 ```

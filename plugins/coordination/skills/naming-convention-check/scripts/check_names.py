@@ -58,6 +58,7 @@ CHECKED_ROOTS = ("IfcElement", "IfcTypeObject", "IfcSpatialElement")
 IFC2X3_ROOTS = ("IfcElement", "IfcTypeObject", "IfcSpatialStructureElement")
 SCHEMAS = ("IFC2X3", "IFC4", "IFC4X3_ADD2")
 ATTRIBUTES = ("Name", "LongName", "ObjectType", "Tag", "Description")
+SEVERITIES = ("critical", "major", "minor", "info")
 
 
 def read_text(path: Path) -> str:
@@ -100,10 +101,17 @@ def load_rules(path: Path) -> dict[str, Any]:
             raise ValueError(f"rule needs 'ifc_class' and 'pattern': {rule}")
         if rule.setdefault("attribute", "Name") not in ATTRIBUTES:
             raise ValueError(f"rule attribute {rule['attribute']!r} must be one of {', '.join(ATTRIBUTES)}")
+        if rule.setdefault("severity", "minor") not in SEVERITIES:
+            raise ValueError(f"rule severity {rule['severity']!r} must be one of {', '.join(SEVERITIES)}")
         if not known_in(rule["ifc_class"]):
             raise ValueError(f"{rule['ifc_class']!r} is not an IFC class (typo?)")
         rule["_regex"] = re.compile(rule["pattern"])
     if data.get("file_name", {}).get("pattern"):
+        if data["file_name"].setdefault("severity", "minor") not in SEVERITIES:
+            raise ValueError(
+                f"file_name severity {data['file_name']['severity']!r} "
+                "must be one of critical, major, minor or info"
+            )
         data["file_name"]["_regex"] = re.compile(data["file_name"]["pattern"])
     return data
 

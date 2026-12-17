@@ -67,9 +67,9 @@ With `--output`, the summary table is also printed to stderr.
    * Closed and resolved clashes are never grouped or reopened: they pass through with
      their own id and status.
 5. Groups are sorted by severity, then size. Each group issue lists its members in
-   `data.members` and `data.member_keys`, the responsible discipline in `data.discipline`
-   and `assigned_to` (majority of members) and the deepest penetration in
-   `data.max_distance`.
+   `data.members` and `data.member_keys`, keeps the source tests (`data.test`/`data.tests`),
+   modes, clash types and deepest penetration, the responsible discipline in
+   `data.discipline` and a source-assigned person (majority) in `assigned_to`.
 6. **Location** with `--locate model.ifc ...`: the storey of the clashing elements (by
    GlobalId) goes to `data.area`, which `update_tracker.py` copies into the tracker's
    `area` column. Grid cells are not computed; use `--group-by cell` for areas.
@@ -129,6 +129,8 @@ Automation proposes; the coordinator decides. Before sending issues out:
   `data.key`, never `id`.
 * A group's anchor element can change when clashes come and go, and its key with it. For
   exactly one tracker row per clash, use `--group-by none`.
+* A group can span several tests: its `test` is then `test A; test B` and `data.tests`
+  lists them. The tracker keeps such a row open until every listed test has run.
 * Navisworks items often have no IFC class ("Solid", a family name). Without a name
   keyword or a discipline token in the model file name they become OTHER, the lowest
   rank, and every clash they touch is assigned to OTHER. Add keywords in `--rules`.

@@ -54,12 +54,13 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 
   It reports the units, coordinate system, surfaces (points, faces, Z range),
   alignments (length, geometry elements, profiles) and pipe networks, with lengths and
-  elevations also in metres (`length_m`, `z_range_m`). It flags a missing or empty
-  coordinate system, empty surfaces, alignments without a design profile (`ProfAlign`),
-  zero length, an unknown unit, and `linearUnit="foot"` (`ambiguous-foot`: LandXML has
-  `USSurveyFoot` for survey feet). It streams the file and keeps only counts and the Z
-  range, so memory does not grow with the surface. Exit code 1 means there are findings;
-  `--format issues` writes issues@1.
+  elevations also in metres (`length_m`, `z_range_m`). If an alignment omits the optional
+  `length` attribute, it sums the `CoordGeom` element lengths instead of calling it
+  zero-length. It flags a missing or empty coordinate system, empty surfaces, alignments
+  without a design profile (`ProfAlign`), zero length, a missing length, an unknown unit,
+  and `linearUnit="foot"` (`ambiguous-foot`: LandXML has `USSurveyFoot` for survey feet).
+  It streams the file and keeps only counts and the Z range, so memory does not grow with
+  the surface. Exit code 1 means there are findings; `--format issues` writes issues@1.
 * **IFC:** for IFC 4.3 use the IFC 4.3 Extension (Autodesk, May 2023; Civil 3D 2024+)
   and its command `IFCINFRAEXPORT` (`IFCINFRAEXPORTSELECTED` for a selection; unverified
   in Civil 3D 2027: check the command list of your release). It

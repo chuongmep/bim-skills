@@ -59,8 +59,10 @@ Last verified: 2026-12-17 (support.google.com/a/answer/14229414;
 techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/strengthening-email-ecosystem/4399730).
 
 * [ ] SPF and DKIM pass and align with the From domain; DMARC record with a policy.
-  `p=none` meets the minimum, but Google gives bulk senders with `p=none` no delivery
-  support or mitigation: move to `quarantine` once reports are clean.
+  DMARC is looked up at `_dmarc.<From domain>` and, when absent, at the organizational
+  domain (`_dmarc.example.com` for `news.example.com`). `p=none` meets the minimum, but
+  Google gives bulk senders with `p=none` no delivery support or mitigation: move to
+  `quarantine` once reports are clean.
 * [ ] One-click unsubscribe (`List-Unsubscribe` and `List-Unsubscribe-Post`, RFC 8058)
   on marketing mail, honoured within 48 hours.
 * [ ] Spam rate in Google Postmaster Tools under 0.1%; at 0.3% or more you lose

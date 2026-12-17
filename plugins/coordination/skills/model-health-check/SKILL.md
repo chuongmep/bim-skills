@@ -40,7 +40,7 @@ final report and the `bcf-workflow` skill can turn into BCF topics.
 | ID | Check | Severity | Typical cause |
 |---|---|---|---|
 | H01 | Project length unit assigned | critical | broken exporter, hand-written IFC |
-| H02 | Georeferencing: IfcMapConversion to an IfcProjectedCRS passes; site lat/long only is `info` (approximate, Revit always writes it); lat/long 0,0 or nothing fails | minor | survey point/shared coordinates not exported |
+| H02 | Georeferencing: IfcMapConversion/IfcRigidOperation to an IfcProjectedCRS or IfcGeographicCRS passes; IFC2X3 accepts both ePSet_ and ePset_; site lat/long only is `info` (approximate, Revit always writes it); lat/long 0,0 or nothing fails | minor | survey point/shared coordinates not exported |
 | H03 | Unique GlobalIds | critical | copy-pasted files merged, exporter bug |
 | H04 | Every physical element contained in a storey/space (follows aggregates, nests and door/window fills) | major | "Export only elements visible in view", elements hosted to nothing |
 | H05 | No two same-class elements whose bounding boxes match within `--tolerance` | major | duplicated copies, linked file exported twice |

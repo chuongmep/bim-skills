@@ -187,7 +187,11 @@ def main(argv: list[str] | None = None) -> int:
         lines.append(f"\n{len(members)} member(s), {len(findings)} finding(s)")
         text = "\n".join(lines)
     if args.output:
-        args.output.write_text(text + "\n", encoding="utf-8")
+        try:
+            args.output.write_text(text + "\n", encoding="utf-8")
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
     else:
         print(text)
     return 1 if findings else 0

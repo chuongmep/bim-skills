@@ -1,6 +1,6 @@
 ---
 name: bep-builder
-description: "Drafts and reviews BIM Execution Plans (BEP) in line with ISO 19650-2 - the pre-appointment BEP submitted with a tender and the post-appointment BEP confirmed at appointment - by interviewing the user and filling structured templates (information management roles, delivery strategy, federation strategy, responsibility matrix, information standard, production methods, software and IT, CDE, LOIN, milestones, mobilization tests, handover) - and checks a BEP for placeholders, TBC items, unnamed roles, unanswered EIR requirements and federation codes outside the naming convention. Use when the user asks to write, review, update or check a BEP, BIM execution plan, BIM plan, project execution plan for BIM, a tender BIM response, an information delivery strategy, or to respond to an EIR. Not for writing the client's EIR (see eir-air-oir), the MIDP/TIDP register (see midp-tidp) or LOD/LOIN matrices (see lod-loin-guide)."
+description: "Drafts and reviews BIM Execution Plans (BEP) in line with ISO 19650-2 - the pre-appointment BEP submitted with a tender and the post-appointment BEP confirmed at appointment - by interviewing the user and filling structured templates (information management roles, delivery strategy, federation strategy, responsibility matrix, information standard, production methods, software and IT, CDE, LOIN, milestones, mobilization tests, handover) - and checks a BEP for placeholders, TBC items, unnamed roles, required sections, unanswered, non-compliant or partial EIR requirements and federation codes outside the naming convention. Use when the user asks to write, review, update or check a BEP, BIM execution plan, BIM plan, project execution plan for BIM, a tender BIM response, an information delivery strategy, or to respond to an EIR. Not for writing the client's EIR (see eir-air-oir), the MIDP/TIDP register (see midp-tidp) or LOD/LOIN matrices (see lod-loin-guide)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -85,9 +85,12 @@ uv run scripts/bep_check.py BEP-post.md --eir-csv eir-requirements.csv \
 
 [scripts/bep_check.py](scripts/bep_check.py) reports `{{placeholders}}` left from the
 template, `TBC` items (major in a post-appointment BEP), roles without a named person or
-e-mail (post), EIR requirement IDs missing from Appendix A (`--eir-csv`, the CSV from
-`eir-air-oir`), and federation codes the naming config does not allow (`--naming-config`,
-from `naming-convention`). Exit 1 on gaps. Run it before every issue of the BEP.
+e-mail (post), missing sections of the bundled template, EIR requirements missing from
+Appendix A or marked No, Partial or blank (`--eir-csv`, the CSV from `eir-air-oir`; a
+`No` on a mandatory requirement fails the BEP), and federation codes the naming config
+does not allow (`--naming-config`, from `naming-convention`). Exit 1 on gaps. Run it
+before every issue of the BEP. With `--eir-csv`, Appendix A is required: the script no
+longer treats an EIR ID mentioned in the body as an answer.
 
 ## Reviewing an existing BEP
 
@@ -112,8 +115,10 @@ Report results as a table plus a prioritised list of fixes.
 * Software versions, certifications and named people must come from each task team;
   never assume them.
 * `bep_check.py` reads Markdown only (export a Word BEP to Markdown first) and finds
-  tables by their headings in the bundled templates; a BEP with a different structure may
-  need `--type` and gives fewer role and federation checks.
+  sections and tables by their headings in the bundled templates; a BEP with a different
+  structure may need `--type` and will report missing sections and fewer role and
+  federation checks. It checks that Appendix A rows are marked Yes, Partial or No; it
+  cannot judge whether a "Yes" is true or the supporting evidence exists.
 
 ## Pitfalls
 

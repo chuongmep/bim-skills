@@ -10,6 +10,8 @@ distribution, optionally adds risk events (probability x impact on an activity),
 a forward and backward pass (the same CPM approximation as cpm_calc.py in
 scheduling-fundamentals: working days from the data date, FS/SS/FF/SF with lags, completed
 work dropped, in-progress work starting at the data date, no constraints, no holidays).
+The finish is the latest open-end activity (one with no successor) unless --finish names
+a milestone; a finish on the --target date counts as meeting it.
 
 Duration ranges:
   --ranges ranges.csv   columns: code, min, most_likely, max, as working days of remaining
@@ -252,6 +254,17 @@ def network(s: dict) -> tuple[dict, list[dict], list[str]]:
     return acts, rels, order
 
 
+def end_candidates(acts: dict, rels: list[dict]) -> list[str]:
+    """Open activities with no successor: the project's finish candidates.
+
+    A dangling activity that has only an SS/FF successor is not an open end; its finish
+    does not drive the project. With several open ends the latest of them is the finish.
+    """
+    has_successor = {r["pred"] for r in rels}
+    ends = [i for i in acts if i not in has_successor]
+    return ends or list(acts)
+
+
 def cpm(acts: dict, rels: list[dict], order: list[str], dur: dict, finish_id: str | None = None) -> dict:
     """Forward and backward pass; returns ES, EF, LS, LF, TF and the driving predecessors."""
     preds: dict[str, list[dict]] = {i: [] for i in acts}
@@ -378,7 +391,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=1, help="random seed, so a run can be repeated")
     parser.add_argument("--target", help="target finish date YYYY-MM-DD: report the chance of meeting it")
     parser.add_argument(
-        "--finish", metavar="CODE", help="activity ID of the finish milestone (default: latest finish)"
+        "--finish",
+        metavar="CODE",
+        help="activity ID of the finish milestone (default: latest open-end finish)",
     )
     parser.add_argument("--workweek", type=int, choices=[5, 6, 7], default=5, help="days per week for dates")
     parser.add_argument("--top", type=int, default=15, help="activities to list by criticality index")
@@ -408,6 +423,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     try:
         s = read(args.schedule, args.project)
+        if target and not s["data_date"]:
+            raise ValueError("--target needs a data date / status date in the schedule")
         acts, rels, order = network(s)
         if not acts:
             raise ValueError("no open activities to schedule")
@@ -458,15 +475,17 @@ def main(argv: list[str] | None = None) -> int:
     hard = sum(a["hard"] for a in acts.values())
     if hard:
         print(f"warning: {hard} hard constraint(s) ignored; constrained dates hide risk", file=sys.stderr)
-    base = cpm(acts, rels, order, dur)
-    end = (
-        by_code.get(args.finish)
-        if args.finish
-        else max(acts, key=lambda i: (base["ef"][i], acts[i]["milestone"]))
-    )
-    if args.finish and end is None:
+    finish_id = by_code.get(args.finish) if args.finish else None
+    if args.finish and finish_id is None:
         print(f"error: --finish {args.finish!r} is not an open activity", file=sys.stderr)
         return 2
+    ends = end_candidates(acts, rels)
+    base = cpm(acts, rels, order, dur, finish_id)
+    if finish_id:
+        end = finish_id
+    else:
+        end = max(ends, key=lambda i: (base["ef"][i], acts[i]["milestone"]))
+        base = cpm(acts, rels, order, dur, end)
     rng = random.Random(args.seed)
     finishes, critical = [], dict.fromkeys(acts, 0)
     risk_hits = {r[0]: 0 for r in risks}
@@ -476,9 +495,14 @@ def main(argv: list[str] | None = None) -> int:
             if rng.random() < prob:
                 sample[i] += rng.triangular(lo, hi, ml) if hi > lo else ml
                 risk_hits[rid] += 1
-        res = cpm(acts, rels, order, sample, end)
+        res = cpm(acts, rels, order, sample, finish_id)
+        if finish_id:
+            iter_end = finish_id
+        else:
+            iter_end = max(ends, key=lambda i: (res["ef"][i], acts[i]["milestone"]))
+            res = cpm(acts, rels, order, sample, iter_end)
         finishes.append(res["finish"])
-        for i in driving_path(res, end):
+        for i in driving_path(res, iter_end):
             critical[i] += 1
     dd = s["data_date"]
     to_date = lambda d: add_workdays(dd, d, args.workweek).date().isoformat() if dd else None  # noqa: E731
@@ -507,7 +531,9 @@ def main(argv: list[str] | None = None) -> int:
         "risk_occurrence_pct": {k: round(100 * v / args.iterations, 1) for k, v in risk_hits.items()},
     }
     if target and dd:
-        hits = sum(add_workdays(dd, f, args.workweek) <= target for f in finishes)
+        # Compare calendar dates: a finish on the target date counts as meeting it, whatever
+        # the time of day of the data date.
+        hits = sum(add_workdays(dd, f, args.workweek).date() <= target.date() for f in finishes)
         result["target"] = args.target
         result["probability_of_target_pct"] = round(100 * hits / len(finishes), 1)
     if args.format == "json":

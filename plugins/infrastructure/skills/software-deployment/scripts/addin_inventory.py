@@ -13,7 +13,13 @@ remote ``\\\\pc\\c$`` share). Flags:
 * ``duplicate-id``      two manifests of one Revit year use the same ``AddInId``
 * ``framework``         the DLL targets a .NET runtime the Revit year cannot load
 * ``unreadable``        the manifest is not valid XML
+* ``bundle-year-unknown`` a ``.bundle`` manifest has no year in its path or PackageContents.xml
 * ``not-standard`` / ``missing-standard``  with ``--expect``: add-ins not on, or missing from, the firm list
+
+Bundle manifests (``ApplicationPlugins/<name>.bundle``) take their target year(s) from the
+path (for example ``Contents/2027``) or, when the path has none, from ``SeriesMin`` /
+``SeriesMax`` / ``AppVersion`` in the bundle's ``PackageContents.xml``. A bundle without
+either is flagged ``bundle-year-unknown`` and does not count as missing for ``--expect``.
 
 Read-only. Exit 0 nothing flagged, 1 something flagged, 2 usage or input error.
 
@@ -45,6 +51,7 @@ SEVERITY = {
     "unreadable": "major",
     "missing-standard": "major",
     "not-standard": "minor",
+    "bundle-year-unknown": "minor",
 }
 
 
@@ -59,6 +66,7 @@ class AddIn:
     kind: str = ""
     framework: str = ""
     flags: list[str] = field(default_factory=list)
+    years: list[str] = field(default_factory=list)
 
 
 def read_text(path: Path) -> str:
@@ -96,6 +104,57 @@ def year_of(path: Path) -> str:
     return "?"
 
 
+def years_in_path(path: Path) -> list[str]:
+    return sorted({part for part in path.parts[:-1] if YEAR.match(part)})
+
+
+def package_contents_years(path: Path) -> list[str]:
+    """Target Revit years from the nearest bundle PackageContents.xml, if any."""
+    current = path.parent
+    for _ in range(6):
+        for candidate in (
+            current / "PackageContents.xml",
+            current / "Contents" / "PackageContents.xml",
+        ):
+            if not candidate.is_file():
+                continue
+            try:
+                text = re.sub(r"^\s*<\?xml[^>]*\?>", "", read_text(candidate))
+                root = ET.fromstring(text)
+            except (ET.ParseError, UnicodeDecodeError, OSError):
+                continue
+            direct: set[int] = set()
+            minimums: list[int] = []
+            maximums: list[int] = []
+            for node in root.iter():
+                for raw_key, raw_value in node.attrib.items():
+                    key = raw_key.rsplit("}", 1)[-1].lower()
+                    values = re.findall(r"(?:R|Revit\s*)?(20\d{2})", raw_value or "", re.I)
+                    if key in {"seriesmin", "minversion", "minseries"}:
+                        minimums.extend(int(value) for value in values)
+                    elif key in {"seriesmax", "maxversion", "maxseries"}:
+                        maximums.extend(int(value) for value in values)
+                    elif key in {"appversion", "series", "targetversion"}:
+                        direct.update(int(value) for value in values)
+            if minimums or maximums:
+                low = min(minimums or maximums)
+                high = max(maximums or minimums)
+                direct.update(range(low, high + 1))
+            years = sorted(str(year) for year in direct if 2018 <= year <= 2035)
+            if years:
+                return years
+        if current.parent == current:
+            break
+        current = current.parent
+    return []
+
+
+def display_year(addin: AddIn) -> str:
+    if addin.year == "bundle" and addin.years:
+        return ", ".join(addin.years)
+    return addin.year
+
+
 def target_framework(dll: Path) -> str:
     """The TargetFrameworkAttribute string compiled into a .NET assembly, if any."""
     try:
@@ -122,7 +181,8 @@ def framework_fault(year: str, framework: str) -> str | None:
 
 
 def parse_manifest(path: Path, shown: str) -> list[AddIn]:
-    base = AddIn(shown, year_of(path), scope_of(path))
+    years = years_in_path(path) or package_contents_years(path)
+    base = AddIn(shown, year_of(path), scope_of(path), years=years)
     try:
         text = re.sub(r"^\s*<\?xml[^>]*\?>", "", read_text(path))
         root = ET.fromstring(text)
@@ -140,7 +200,7 @@ def parse_manifest(path: Path, shown: str) -> list[AddIn]:
                     return c.text.strip()
             return ""
 
-        item = AddIn(shown, base.year, base.scope, kind=node.get("Type", ""))
+        item = AddIn(shown, base.year, base.scope, kind=node.get("Type", ""), years=list(base.years))
         item.name = child("Name") or child("Text") or child("FullClassName")
         item.addin_id = (child("AddInId") or child("ClientId")).lower().strip("{}")
         item.assembly = child("Assembly")
@@ -155,10 +215,13 @@ def check(addins: list[AddIn], manifests: dict[str, Path]) -> None:
     for a in addins:
         if a.flags:
             continue
-        if YEAR.match(a.year) and int(a.year) >= 2027 and a.scope == "programdata":
+        years = a.years or ([a.year] if YEAR.match(a.year) else [])
+        late_years = [year for year in years if int(year) >= 2027]
+        if late_years and a.scope == "programdata":
+            first = sorted(late_years)[0]
             a.flags.append(
-                f"programdata-2027: Revit {a.year} does not read ProgramData; install under "
-                f"%ProgramFiles%\\Autodesk\\Revit\\Addins\\{a.year}"
+                f"programdata-2027: Revit {', '.join(sorted(late_years))} does not read ProgramData; "
+                f"install under %ProgramFiles%\\Autodesk\\Revit\\Addins\\{first}"
             )
         if a.assembly:
             dll = Path(a.assembly.replace("\\", os.sep))
@@ -168,9 +231,18 @@ def check(addins: list[AddIn], manifests: dict[str, Path]) -> None:
                 a.flags.append(f"missing-assembly: {a.assembly} not found")
             else:
                 a.framework = target_framework(dll)
-                fault = framework_fault(a.year, a.framework)
-                if fault:
-                    a.flags.append(f"framework: {fault}")
+                faults = []
+                for year in years:
+                    fault = framework_fault(year, a.framework)
+                    if fault and fault not in faults:
+                        faults.append(fault)
+                if faults:
+                    a.flags.append(f"framework: {'; '.join(faults)}")
+        if a.year == "bundle" and not a.years and not a.flags:
+            a.flags.append(
+                "bundle-year-unknown: target Revit year(s) not found in the path or "
+                "PackageContents.xml; verify the bundle supports the installed Revit version"
+            )
     seen: dict[tuple[str, str], list[AddIn]] = {}
     for a in addins:
         if a.addin_id:
@@ -185,11 +257,20 @@ def check(addins: list[AddIn], manifests: dict[str, Path]) -> None:
 def check_expected(addins: list[AddIn], expect: dict[str, list[str]]) -> list[AddIn]:
     missing: list[AddIn] = []
     for year, names in expect.items():
-        have = {a.name.lower() for a in addins if a.year == year}
+        have = {
+            a.name.lower()
+            for a in addins
+            if a.name and (a.year == year or year in a.years or (a.year == "bundle" and not a.years))
+        }
         wanted = {n.lower() for n in names}
         for a in addins:
-            if a.year == year and a.name and a.name.lower() not in wanted:
-                a.flags.append(f"not-standard: {a.name!r} is not on the {year} standard list")
+            if not a.name:
+                continue
+            in_year = a.year == year or year in a.years
+            if in_year and a.name.lower() not in wanted:
+                flag = f"not-standard: {a.name!r} is not on the {year} standard list"
+                if flag not in a.flags:
+                    a.flags.append(flag)
         for n in names:
             if n.lower() not in have:
                 missing.append(
@@ -233,7 +314,7 @@ def to_issues(addins: list[AddIn]) -> dict:
             issues.append(
                 {
                     "id": f"AI-{len(issues) + 1:04d}",
-                    "title": f"Revit {a.year} add-in {a.name or a.manifest}: {check_name}",
+                    "title": f"Revit {display_year(a)} add-in {a.name or a.manifest}: {check_name}",
                     "description": text.strip(),
                     "category": "other",
                     "severity": SEVERITY.get(check_name, "major"),
@@ -255,9 +336,16 @@ def to_issues(addins: list[AddIn]) -> dict:
 
 def to_table(addins: list[AddIn]) -> str:
     rows = [("Year", "Scope", "Name", "Framework", "Manifest", "Flags")]
-    for a in sorted(addins, key=lambda x: (x.year, x.scope, x.name.lower())):
+    for a in sorted(addins, key=lambda x: (display_year(x), x.scope, x.name.lower())):
         rows.append(
-            (a.year, a.scope, a.name or "-", a.framework or "-", a.manifest, "; ".join(a.flags) or "ok")
+            (
+                display_year(a),
+                a.scope,
+                a.name or "-",
+                a.framework or "-",
+                a.manifest,
+                "; ".join(a.flags) or "ok",
+            )
         )
     widths = [min(max(len(r[i]) for r in rows), 60) for i in range(5)]
     out = []
@@ -315,7 +403,11 @@ def main(argv: list[str] | None = None) -> int:
     else:
         text = to_table(addins)
     if args.output:
-        args.output.write_text(text + "\n", encoding="utf-8")
+        try:
+            args.output.write_text(text + "\n", encoding="utf-8")
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
     else:
         print(text)
     return 1 if any(a.flags for a in addins) else 0

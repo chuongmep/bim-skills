@@ -23,6 +23,18 @@
         "Says LOD applies per element and stage, not to a whole model",
         "Says the LOD spec obliges nothing without an adopted element table"
       ]
+    },
+    {
+      "id": 3,
+      "prompt": "Our 2026 LOIN matrix uses LOD 250 for ducts at developed design. Is 250 valid, and what does it mean?",
+      "expected_output": "Yes: LOD 250 is a valid optional intermediate level introduced in the 2025 VDCForum (formerly BIMForum) specification and retained in the 2026 edition; it sits between 200 and 300 and bounds extents/interfaces by a stated tolerance (VDCForum default ±2 in unless noted). Checks the matrix with loin_matrix_check.py.",
+      "files": [],
+      "assertions": [
+        "Accepts LOD 250 as valid",
+        "Says it was introduced in the 2025 edition and retained in 2026",
+        "Describes it as an optional intermediate between LOD 200 and 300 with a stated tolerance",
+        "Does not confuse it with LOD 300 or 350"
+      ]
     }
   ]
 }

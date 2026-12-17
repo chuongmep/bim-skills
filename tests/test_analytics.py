@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import csv
+import json
 import shutil
 import sqlite3
 from pathlib import Path
 
 import ifcopenshell
-from conftest import load_script
+from conftest import ROOT, load_script
 
 tool = load_script("plugins/data/skills/sqlite-bim/scripts/ifc_to_sqlite.py")
 
@@ -19,7 +20,12 @@ def test_export_matches_model(sample_ifc: Path, tmp_path: Path) -> None:
     model = ifcopenshell.open(str(sample_ifc))
     con = sqlite3.connect(db)
     n_elements = con.execute("SELECT COUNT(*) FROM elements").fetchone()[0]
-    assert n_elements == len(model.by_type("IfcElement")) + len(model.by_type("IfcSpatialElement"))
+    physical = [
+        e
+        for e in model.by_type("IfcElement")
+        if not e.is_a("IfcFeatureElement") and not e.is_a("IfcVirtualElement")
+    ]
+    assert n_elements == len(physical) + len(model.by_type("IfcSpatialElement"))
     fire = con.execute(
         "SELECT value FROM v_props WHERE ifc_class='IfcWall' AND pset='Pset_WallCommon' "
         "AND property='FireRating'"
@@ -56,6 +62,56 @@ def test_bad_input(tmp_path: Path) -> None:
     broken.write_text("not ifc", encoding="utf-8")
     assert tool.main([str(broken), "-o", str(db)]) == 2
     assert not db.exists()
+
+
+def test_export_skips_feature_and_virtual_elements(sample_ifc: Path, tmp_path: Path) -> None:
+    import ifcopenshell.api.feature
+    import ifcopenshell.api.root
+
+    model = ifcopenshell.open(str(sample_ifc))
+    wall = next(w for w in model.by_type("IfcWall") if w.Name == "WAL-EXT-200-01")
+    opening = ifcopenshell.api.root.create_entity(model, ifc_class="IfcOpeningElement", name="Opening-1")
+    ifcopenshell.api.feature.add_feature(model, feature=opening, element=wall)
+    source = tmp_path / "with-opening.ifc"
+    model.write(str(source))
+    db = tmp_path / "opening.sqlite"
+    assert tool.main([str(source), "-o", str(db)]) == 0
+    con = sqlite3.connect(db)
+    classes = {r[0] for r in con.execute("SELECT DISTINCT ifc_class FROM elements")}
+    assert "IfcOpeningElement" not in classes
+    assert con.execute("SELECT COUNT(*) FROM elements WHERE ifc_class='IfcWall'").fetchone()[0] == 4
+    con.close()
+
+
+def test_export_creates_missing_output_folder_and_reports_write_errors(
+    sample_ifc: Path, tmp_path: Path, capsys
+) -> None:
+    db = tmp_path / "new" / "sub" / "project.sqlite"
+    assert tool.main([str(sample_ifc), "-o", str(db)]) == 0
+    assert db.is_file()
+    blocker = tmp_path / "blocker"
+    blocker.write_text("not a folder", encoding="utf-8")
+    assert tool.main([str(sample_ifc), "-o", str(blocker / "project.sqlite")]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+def test_export_requires_overwrite_for_existing_csv(sample_ifc: Path, tmp_path: Path) -> None:
+    csv_dir = tmp_path / "csv"
+    assert tool.main([str(sample_ifc), "-o", str(tmp_path / "a.sqlite"), "--csv", str(csv_dir)]) == 0
+    assert tool.main([str(sample_ifc), "-o", str(tmp_path / "b.sqlite"), "--csv", str(csv_dir)]) == 2
+    assert (
+        tool.main(
+            [
+                str(sample_ifc),
+                "-o",
+                str(tmp_path / "b.sqlite"),
+                "--csv",
+                str(csv_dir),
+                "--overwrite",
+            ]
+        )
+        == 0
+    )
 
 
 def test_export_ifc2x3_model(ifc2x3_model: Path, tmp_path: Path) -> None:
@@ -499,3 +555,254 @@ def test_speckle_inventory_from_json(tmp_path: Path, capsys, monkeypatch) -> Non
     assert speckle.main(["https://example.com/streams/p1"]) == 2
     assert speckle.parse_url("https://app.speckle.systems/projects/p1/models/m1@v1")["version"] == "v1"
     assert speckle.main([]) == 2
+
+
+# --- speckle 2026.9: bundle Model and receive3 dispatch ------------------------------
+
+
+def test_speckle_script_declares_bundle_sdk_and_python_311() -> None:
+    source = (
+        ROOT / "plugins" / "data" / "skills" / "speckle" / "scripts" / "speckle_inventory.py"
+    ).read_text(encoding="utf-8")
+    assert '# requires-python = ">=3.11"' in source
+    assert 'dependencies = ["specklepy[bundle]==2026.9.3"]' in source
+    assert "operations.receive3(account, project_id, model_id, version_id" in source
+
+
+def test_speckle_bundle_model_inventory() -> None:
+    class Obj:
+        def __init__(self, kind: str, app: str | None, geoms: int, props=None, type_props=None):
+            self._kind = kind
+            self.application_id = app
+            self.geometries = [object()] * geoms
+            self.properties = props or {}
+            self.type_properties = type_props or {}
+
+        def __getitem__(self, key: str):
+            if key == "speckle_type":
+                return self._kind
+            if key == "units":
+                return None
+            raise KeyError(key)
+
+    class Model:
+        bundle = object()
+        units = "mm"
+        objects = [
+            Obj("Objects.BuiltElements.Wall", "a1", 1, props={"Fire Rating": "EI 60"}),
+            Obj("Objects.BuiltElements.Wall", None, 1, type_props={"Reference": "W1"}),
+            Obj("Objects.BuiltElements.Wall", None, 1),
+            Obj("Objects.BuiltElements.Column", "c1", 0),
+        ]
+
+    out = speckle.inventory(Model())
+    assert out["objects"] == 4
+    assert out["by_speckle_type"] == {"Objects.BuiltElements.Wall": 3, "Objects.BuiltElements.Column": 1}
+    assert out["elements_with_display"] == 3
+    assert out["elements_without_properties"] == 1  # type properties count as properties
+    assert out["elements_without_application_id"] == 2
+    assert out["units"] == {"mm": 3}
+
+
+def test_speckle_receive_dispatches_bundle_to_receive3(monkeypatch) -> None:
+    import sys
+    import types
+
+    calls: list[tuple] = []
+    state = {"ref": "bundle.p1.m1.v1"}
+
+    class Version:
+        def __init__(self, ref: str):
+            self.referenced_object = ref
+            self.source_application = "Revit"
+            self.created_at = "2026-12-17T00:00:00Z"
+
+    class VersionResource:
+        def get_versions(self, model_id: str, project_id: str, *, limit: int = 1):
+            assert limit == 1
+            return types.SimpleNamespace(items=[types.SimpleNamespace(id="v-latest")])
+
+        def get(self, version_id: str, project_id: str):
+            calls.append(("version.get", version_id, project_id))
+            return Version(state["ref"])
+
+    class Client:
+        def __init__(self, host: str, use_ssl: bool):
+            self.host = host
+            self.version = VersionResource()
+
+        def authenticate_with_token(self, token: str) -> None:
+            assert token == "tok"
+
+    class Operations:
+        @staticmethod
+        def receive3(account, project_id, model_id, version_id, **kwargs):
+            calls.append(("receive3", account, project_id, model_id, version_id, kwargs))
+            return "MODEL"
+
+        @staticmethod
+        def receive(reference, transport):
+            calls.append(("receive", reference, transport))
+            return "BASE"
+
+    class Transport:
+        def __init__(self, stream_id: str, client) -> None:
+            self.stream_id = stream_id
+
+    api = types.ModuleType("specklepy.api")
+    api.operations = Operations  # type: ignore[attr-defined]
+    client_mod = types.ModuleType("specklepy.api.client")
+    client_mod.SpeckleClient = Client  # type: ignore[attr-defined]
+    credentials = types.ModuleType("specklepy.api.credentials")
+    credentials.get_account_from_token = lambda token, url: ("ACCOUNT", token, url)  # type: ignore[attr-defined]
+    transports = types.ModuleType("specklepy.transports")
+    server = types.ModuleType("specklepy.transports.server")
+    server.ServerTransport = Transport  # type: ignore[attr-defined]
+    for name, module in {
+        "specklepy": types.ModuleType("specklepy"),
+        "specklepy.api": api,
+        "specklepy.api.client": client_mod,
+        "specklepy.api.credentials": credentials,
+        "specklepy.transports": transports,
+        "specklepy.transports.server": server,
+    }.items():
+        monkeypatch.setitem(sys.modules, name, module)
+
+    root, info = speckle.receive("https://app.speckle.systems/projects/p1/models/m1@v1", "tok")
+    assert root == "MODEL" and info["version"] == "v1"
+    assert [c[0] for c in calls] == ["version.get", "receive3"]
+    _, account, project, model, version, kwargs = calls[1]
+    assert (account, project, model, version) == (
+        ("ACCOUNT", "tok", "https://app.speckle.systems"),
+        "p1",
+        "m1",
+        "v1",
+    )
+    assert kwargs["mark_received"] is False
+
+    calls.clear()
+    state["ref"] = "abc123hash"
+    root, info = speckle.receive("https://app.speckle.systems/projects/p1/models/m1", "tok")
+    assert root == "BASE" and info["version"] == "v-latest"
+    assert [c[0] for c in calls] == ["version.get", "receive"]
+    assert calls[1][1] == "abc123hash"
+
+
+def test_counts_and_completeness_skip_feature_and_virtual_elements() -> None:
+    import polars as pl
+
+    elements = pl.DataFrame(
+        {
+            "model": ["m", "m", "m", "m"],
+            "guid": ["g1", "g2", "g3", "g4"],
+            "ifc_class": ["IfcWall", "IfcOpeningElement", "IfcVirtualElement", "IfcSpace"],
+            "storey": ["L1", "L1", "L1", "L1"],
+            "storey_elevation": [0.0, 0.0, 0.0, 0.0],
+        }
+    )
+    properties = pl.DataFrame(
+        {
+            "model": ["m", "m"],
+            "guid": ["g1", "g4"],
+            "pset": ["Pset_WallCommon", "Pset_SpaceCommon"],
+            "name": ["FireRating", "Reference"],
+            "value": ["REI 60", "101"],
+            "num": [None, None],
+        }
+    )
+    frames = {"elements": elements, "properties": properties}
+
+    physical = charts.counts(frames, None)
+    assert set(physical["ifc_class"].to_list()) == {"IfcWall"}
+    everything = charts.counts(frames, None, True)
+    assert {"IfcWall", "IfcOpeningElement", "IfcVirtualElement", "IfcSpace"} <= set(
+        everything["ifc_class"].to_list()
+    )
+
+    complete = charts.completeness(frames, ["Pset_WallCommon.FireRating"], None, None, 12)
+    assert set(complete["ifc_class"].to_list()) == {"IfcWall"}
+    complete_all = charts.completeness(
+        frames,
+        ["Pset_WallCommon.FireRating", "Pset_SpaceCommon.Reference"],
+        None,
+        None,
+        12,
+        True,
+    )
+    assert {"IfcWall", "IfcSpace"} <= set(complete_all["ifc_class"].to_list())
+
+
+# --- bcf-workflow: minimum fields and malformed input --------------------------------
+
+bcf = load_script("plugins/data/skills/bcf-workflow/scripts/bcf_tool.py")
+
+
+def _bcf_issue(**fields) -> dict:
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": "test",
+        "models": ["arch.ifc"],
+        "issues": [{"id": "X-1", "title": "A topic", **fields}],
+    }
+
+
+def test_bcf_from_issues_requires_title_and_keeps_optional_id(tmp_path: Path, capsys) -> None:
+    source, out = tmp_path / "missing-title.json", tmp_path / "x.bcf"
+    source.write_text(json.dumps(_bcf_issue(title="")), encoding="utf-8")
+    assert bcf.main(["from-issues", str(source), "-o", str(out)]) == 2
+    assert "title" in capsys.readouterr().err and not out.exists()
+
+    no_id = {
+        "schema": "bim-skills/issues@1",
+        "source": "test",
+        "models": ["arch.ifc"],
+        "issues": [{"title": "Missing fire rating", "category": "data", "severity": "minor"}],
+    }
+    source = tmp_path / "no-id.json"
+    source.write_text(json.dumps(no_id), encoding="utf-8")
+    assert bcf.main(["from-issues", str(source), "-o", str(out)]) == 0
+    assert "neither data.key nor id" in capsys.readouterr().err
+    assert len(bcf.read_topics(out)) == 1
+
+
+def test_bcf_rejects_malformed_issues_without_traceback(tmp_path: Path, capsys) -> None:
+    malformed = [
+        {"title": "Bad elements", "elements": ["0VA39624vBIxhRAWxx_WMZ"]},
+        {"title": "Bad guid", "elements": [{"ifc_class": "IfcWall"}]},
+        {"title": "Bad location", "location": "here"},
+        {"title": "Short location", "location": [1, 2]},
+        {"title": "Bad labels", "labels": "STR"},
+        {"title": "Bad data", "data": "not an object"},
+        {"title": "Bad id", "id": 7},
+    ]
+    for n, issue in enumerate(malformed):
+        source, out = tmp_path / f"bad{n}.json", tmp_path / f"bad{n}.bcf"
+        source.write_text(
+            json.dumps(
+                {
+                    "schema": "bim-skills/issues@1",
+                    "source": "test",
+                    "models": ["arch.ifc"],
+                    "issues": [issue],
+                }
+            ),
+            encoding="utf-8",
+        )
+        assert bcf.main(["from-issues", str(source), "-o", str(out)]) == 2, issue["title"]
+        err = capsys.readouterr().err
+        assert "error:" in err and "Traceback" not in err
+        assert not out.exists()
+
+    source = tmp_path / "bad-models.json"
+    source.write_text(
+        json.dumps(
+            {
+                "schema": "bim-skills/issues@1",
+                "source": "test",
+                "models": "arch.ifc",
+                "issues": [{"id": "X-1", "title": "A topic"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert bcf.main(["from-issues", str(source), "-o", str(tmp_path / "m.bcf")]) == 2

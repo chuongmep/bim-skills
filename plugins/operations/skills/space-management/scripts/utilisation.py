@@ -11,8 +11,9 @@ Inputs:
   spaces.csv        ``space_id``, ``capacity`` (seats or workstations) and optionally
                     ``type`` (meeting room, open desk...)
 
-Per space, over the available hours (``--available-hours``, default: each observed date x
-``--hours-per-day``, 10 h):
+Per space, over the available hours (``--available-hours``, default: that space's observed
+dates x ``--hours-per-day``, 10 h; a space observed on fewer dates is not diluted by the
+other spaces' dates):
 
   frequency    share of the available hours with anyone present (count > 0)
   occupancy    mean count / capacity while occupied (how well the room size fits the group)
@@ -71,6 +72,13 @@ def read_csv(path: Path, required: set[str]) -> list[dict]:
     return [{k: (v or "").strip() for k, v in r.items() if k} for r in reader]
 
 
+def parse_datetime(value: str) -> datetime:
+    """ISO 8601 date-time, including the ``Z`` UTC suffix on Python 3.10."""
+    if value.endswith(("Z", "z")):
+        value = value[:-1] + "+00:00"
+    return datetime.fromisoformat(value)
+
+
 def p90(values: list[float]) -> float:
     if len(values) == 1:
         return values[0]
@@ -91,23 +99,28 @@ def analyse(
         if cap <= 0:
             findings.append({"rule": "no-capacity", "space": s["space_id"], "detail": s["capacity"]})
     by_space = defaultdict(list)
-    dates = set()
+    dates_by_space: dict[str, set] = defaultdict(set)
     for i, o in enumerate(observations, start=2):
         try:
-            start, end = datetime.fromisoformat(o["start"]), datetime.fromisoformat(o["end"])
+            start, end = parse_datetime(o["start"]), parse_datetime(o["end"])
             count = float(o["count"])
-        except ValueError:
+            if (start.tzinfo is None) != (end.tzinfo is None):
+                raise ValueError("mixes offset-aware and naive timestamps")
+            if end <= start or count < 0:
+                raise ValueError("end before start or negative count")
+        except (ValueError, TypeError):
             findings.append({"rule": "bad-row", "space": o.get("space_id", ""), "detail": f"line {i}"})
-            continue
-        if end <= start or count < 0:
-            findings.append({"rule": "bad-row", "space": o["space_id"], "detail": f"line {i}"})
             continue
         if o["space_id"] not in capacity:
             findings.append({"rule": "unknown-space", "space": o["space_id"], "detail": f"line {i}"})
             continue
         by_space[o["space_id"]].append((start, end, count))
-        dates.add(start.date())
-    hours = available if available else len(dates) * hours_per_day
+        dates_by_space[o["space_id"]].add(start.date())
+    available_by_space = {
+        space: (available if available is not None else len(dates_by_space[space]) * hours_per_day)
+        for space in by_space
+    }
+    hours = available if available is not None else max(available_by_space.values(), default=0.0)
     rows = {}
     for space, obs in sorted(by_space.items()):
         obs.sort()
@@ -116,11 +129,13 @@ def analyse(
         cap = capacity[space]
         occupied = [(e - s).total_seconds() / 3600 for s, e, c in obs if c > 0]
         ratios = [c / cap for _, _, c in obs if c > 0] if cap > 0 else []
-        frequency = min(1.0, sum(occupied) / hours) if hours else 0.0
+        space_hours = available_by_space[space]
+        frequency = min(1.0, sum(occupied) / space_hours) if space_hours else 0.0
         occupancy = statistics.fmean(ratios) if ratios else 0.0
         rows[space] = {
             "type": kind[space],
             "capacity": cap,
+            "available_hours": round(space_hours, 3),
             "frequency": round(frequency, 3),
             "occupancy": round(occupancy, 3),
             "utilisation": round(frequency * occupancy, 3),

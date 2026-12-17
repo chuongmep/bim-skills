@@ -92,7 +92,9 @@ Start from [assets/requirements.json](assets/requirements.json):
 * Not a COBie check: COBie sheets (Contact, Facility, Zone, System, ...) are built and
   checked in `cobie-handover`.
 * The percentage depends on the requirements file; it is not comparable between
-  projects or between two versions of the file.
+  projects or between two versions of the file. A quantity's own Unit wins over the
+  project unit for its kind (as in `quantity-takeoff`); an attribute name that is not an
+  IFC attribute of the class is an input error, not a silent 0 %.
 
 ## Pitfalls
 

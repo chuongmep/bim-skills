@@ -62,7 +62,7 @@ See `revit-api` (deployment reference) for load locations and installer formats.
 
 Report weekly from Intune/SCCM: product, version, update level, machine, last user, and install failures. Compare with licence entitlements (`license-management`) and remove unapproved or outdated versions.
 
-After ring 0 and on any machine where an add-in does not load, list the Revit add-in manifests with [scripts/addin_inventory.py](scripts/addin_inventory.py). It reads every `.addin` under the per-user, ProgramData and Program Files folders (or `--root` for a copied folder) and flags a 2027+ manifest still in ProgramData, a missing assembly, a duplicate `AddInId` and, with `--expect`, add-ins missing from or not on the firm's standard list:
+After ring 0 and on any machine where an add-in does not load, list the Revit add-in manifests with [scripts/addin_inventory.py](scripts/addin_inventory.py). It reads every `.addin` under the per-user, ProgramData and Program Files folders (or `--root` for a copied folder) and flags a 2027+ manifest still in ProgramData, a missing assembly, a duplicate `AddInId`, a bundle whose target year cannot be determined and, with `--expect`, add-ins missing from or not on the firm's standard list. Bundle target years come from the path (for example `Contents/2027`) or from `SeriesMin`/`SeriesMax`/`AppVersion` in `PackageContents.xml`, so a yearless bundle is checked against 2027 instead of being reported missing:
 
 ```bash
 uv run scripts/addin_inventory.py                       # this machine, table
@@ -70,7 +70,7 @@ uv run scripts/addin_inventory.py --expect standard.json --format json
 uv run scripts/addin_inventory.py --root "\\pc-042\c$\Program Files\Autodesk\Revit\Addins" --format issues -o addins.json
 ```
 
-`standard.json` is `{"2026": ["My Firm Tools", "..."], "2027": [...]}` (add-in names per year). Exit `1` when anything is flagged.
+`standard.json` is `{"2026": ["My Firm Tools", "..."], "2027": [...]}` (add-in names per year). Exit `1` when anything is flagged. A bundle with no year in its path or `PackageContents.xml` is flagged `bundle-year-unknown` rather than silently skipped or reported as missing; add `SeriesMin`/`SeriesMax` to the bundle to get the ProgramData/Program Files check.
 
 ## Checklist before broad rollout
 

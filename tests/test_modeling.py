@@ -147,7 +147,52 @@ def test_landxml_bad_input(tmp_path: Path) -> None:
     assert landxml.main([str(other)]) == 2
 
 
+def test_landxml_missing_length_uses_geometry_not_zero(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = LANDXML.format(
+        crs='<CoordinateSystem epsgCode="3405"/>', profile='<Profile><ProfAlign name="FG"/></Profile>'
+    ).replace(' length="120.5"', "")
+    path = tmp_path / "nolen.xml"
+    path.write_text(text, encoding="utf-8")
+    assert landxml.main([str(path), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["alignments"][0]["length"] == pytest.approx(120.5)
+    assert info["alignments"][0]["length_m"] == pytest.approx(120.5)
+    empty = (
+        LANDXML.format(
+            crs='<CoordinateSystem epsgCode="3405"/>', profile='<Profile><ProfAlign name="FG"/></Profile>'
+        )
+        .replace(' length="120.5"', "")
+        .replace(
+            '<CoordGeom><Line length="50"/><Curve length="40"/><Spiral length="30.5"/></CoordGeom>',
+            "<CoordGeom/>",
+        )
+    )
+    path2 = tmp_path / "empty.xml"
+    path2.write_text(empty, encoding="utf-8")
+    assert landxml.main([str(path2), "--format", "json"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert rules == {"length-missing"}  # not a false zero-length
+
+
 # --- dxf_audit: branches not covered above ---------------------------------------------
+
+
+def test_dxf_relative_windows_xref_path_resolves_on_posix(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "xrefs").mkdir()
+    (tmp_path / "xrefs" / "arch.dwg").write_bytes(b"fake dwg")
+    (tmp_path / "sub").mkdir()
+    doc = ezdxf.new("R2018")
+    doc.units = ezdxf.units.MM
+    doc.layers.add("A-WALL")
+    doc.add_xref_def(r"..\xrefs\arch.dwg", "ARCH")
+    doc.modelspace().add_blockref("ARCH", (0, 0), dxfattribs={"layer": "A-WALL"})
+    path = tmp_path / "sub" / "plan.dxf"
+    doc.saveas(path)
+    assert dxf.main([str(path), "--format", "json"]) == 0, capsys.readouterr().out
 
 
 def test_dxf_missing_xref_and_proxy(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -892,6 +937,14 @@ def test_loin_matrix_asset_is_clean_and_checker_finds_gaps(
     other.write_text("a,b\n1,2\n", encoding="utf-8")
     assert loin.main([str(other)]) == 2
     assert loin.main([str(tmp_path / "none.csv")]) == 2
+    l250 = tmp_path / "l250.csv"
+    l250.write_text(
+        "Element,Stage,Purpose,Supplier,Receiver,LOD,Property sets and properties,IDS file\n"
+        "Duct,Developed design,Space allocation,MEP engineer,Lead appointed party,250,"
+        "Pset_DuctSegmentTypeCommon.Reference,ducts.ids\n",
+        encoding="utf-8",
+    )
+    assert loin.main([str(l250)]) == 0  # LOD 250 is a valid VDCForum value
 
 
 @pytest.mark.parametrize("module", [issue_set, loin, dxf, landxml])

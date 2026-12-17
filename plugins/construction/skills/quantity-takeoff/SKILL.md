@@ -94,6 +94,8 @@ command, so the takeoff can be rerun and compared. Hand the table to `cost-estim
   geometry and quantities agree.
 * `Length` is summed for every class: meaningful for walls, beams and pipes, a dimension
   for slabs; ignore such columns.
+* Storey is the `IfcBuildingStorey` an element belongs to, climbing through an `IfcSpace`
+  or aggregate; an element contained in a space is not labelled with the space name.
 * Types are grouped by `Name`: two types with the same name in different families merge.
 * `IfcQuantityTime` and `IfcQuantityNumber` (IFC4X3) are not summed.
 * `qto_compare.py` matches items by key text: a renamed type appears as one removed and

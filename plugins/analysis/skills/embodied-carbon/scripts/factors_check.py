@@ -8,15 +8,16 @@ Same columns as ``carbon_from_ifc.py``: ``material,unit,factor[,density][,source
 Most wrong carbon totals come from the factor table, not from the arithmetic. Findings:
 
 * ``bad-unit``: unit is not m3, kg, m2 or item;
-* ``bad-number``: factor, density or biogenic is not a number, or factor is negative;
+* ``bad-number``: factor, density or biogenic is not a number, or a factor is negative
+  outside module D (module D credits are normally negative and are allowed);
 * ``kg-no-density``: a ``kg`` factor without density (only elements with a weight quantity
   and a single material can use it);
 * ``no-source``: the row does not say where the factor comes from;
 * ``duplicate-module``: two rows for the same pattern and module;
 * ``shadowed-pattern``: an earlier pattern already matches this one (``Concrete*`` above
   ``Concrete C30*``): the first matching pattern wins, so this row is never used;
-* ``module-d-in-table``: a module D row; D is reported apart and never added to A-C,
-  but carbon_from_ifc.py adds every row to the total;
+* module D rows are allowed: carbon_from_ifc.py reports D apart (``module_d_kgCO2e``)
+  and never adds it to the A-C total;
 * ``biogenic-sign``: positive biogenic on A1-A3 or negative on C3/C4 (EN 15804+A2 declares
   uptake as negative in A1-A3 and its release as positive at end of life);
 * ``unmatched-material`` (with ``--model``): a material name of the model that no pattern
@@ -96,7 +97,7 @@ def check(rows: list[dict], materials: list[str] | None) -> dict:
         if unit not in UNITS:
             findings["bad-unit"].append(f"{label}: {row.get('unit', '')!r}")
         factor = as_float(row.get("factor", ""))
-        if factor is None or factor < 0:
+        if factor is None or (factor < 0 and module.upper() != "D"):
             findings["bad-number"].append(f"{label}: factor {row.get('factor', '')!r}")
         for col in ("density", "biogenic"):
             if row.get(col) and as_float(row[col]) is None:
@@ -108,8 +109,6 @@ def check(rows: list[dict], materials: list[str] | None) -> dict:
         if (pattern, module) in seen:
             findings["duplicate-module"].append(f"{label}: module {module}")
         seen.add((pattern, module))
-        if module.upper() == "D":
-            findings["module-d-in-table"].append(label)
         bio = as_float(row.get("biogenic", "") or "0") or 0.0
         if (module.upper().startswith("A1") and bio > 0) or (module.upper().startswith("C") and bio < 0):
             findings["biogenic-sign"].append(f"{label}: {bio:g} in {module}")

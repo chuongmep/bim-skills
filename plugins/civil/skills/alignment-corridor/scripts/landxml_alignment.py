@@ -131,11 +131,19 @@ def units(root: ET.Element) -> dict:
 
 
 def curvature(value: str | None) -> float:
-    """1 / radius; a missing or INF radius is a tangent (0)."""
+    """1 / radius; a missing, INF or 0 radius is a tangent (0).
+
+    Some exporters write radius="0" for the tangent end of a spiral; treat it like INF
+    instead of dividing by zero. A negative radius is an input error.
+    """
     if not value or value.strip().upper() in ("INF", "INFINITY"):
         return 0.0
     radius = float(value)
-    return 0.0 if math.isinf(radius) else 1.0 / radius
+    if math.isinf(radius) or radius == 0:
+        return 0.0
+    if radius < 0:
+        raise ValueError(f"spiral radius must not be negative, got {radius}")
+    return 1.0 / radius
 
 
 def spiral_end(start, dir0: float, k0: float, k1: float, length: float, sign: int):
@@ -488,12 +496,14 @@ def to_issues(r: dict) -> dict:
     issues = []
     model = Path(r["file"]).name
     for n, f in enumerate(r["findings"], start=1):
-        where = f["detail"].split(":", 1)[0]
-        key = hashlib.sha1("|".join(["landxml", f["rule"], model, where]).encode("utf-8")).hexdigest()[:12]
+        # Key on the full detail: profile findings share a name but differ by station/curve.
+        key = hashlib.sha1("|".join(["landxml", f["rule"], model, f["detail"]]).encode("utf-8")).hexdigest()[
+            :12
+        ]
         issues.append(
             {
                 "id": f"LX-{n:04d}",
-                "title": f"{f['rule']}: {where}",
+                "title": f"{f['rule']}: {f['detail']}",
                 "description": f["detail"],
                 "category": "geometry",
                 "severity": "major"

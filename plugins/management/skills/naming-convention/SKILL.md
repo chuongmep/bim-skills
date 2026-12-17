@@ -84,7 +84,9 @@ uv run scripts/iso19650_name.py validate --register register.csv \
 Each row's name, status code and revision code are checked, and the pair must fit
 (`status_rules` in the config; UK NA defaults): S0 with WIP versions (`P01.01`),
 S1-S4/S6/S7 with preliminary revisions (`P01`), A1..An and CR with contractual revisions
-(`C01`), B1..Bn with preliminary revisions. S5 and unknown codes are rejected.
+(`C01`), B1..Bn with preliminary revisions. S5 and unknown codes are rejected. Pass
+either or both of `--status-col` and `--revision-col`: a supplied code is validated on
+its own, and the pairing is checked only when both columns are present.
 
 A container ID must be unique in a current register, so a repeated name is flagged. If the
 CSV is a revision history (one row per revision), add `--allow-history`: then only a repeat

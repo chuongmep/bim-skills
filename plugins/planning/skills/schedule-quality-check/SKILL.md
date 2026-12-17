@@ -87,6 +87,8 @@ analysis, not compliance triggers. Whether PAM 200.1 is still in force is unveri
   day thresholds on mixed-calendar MS Project files are approximate (`--hours-per-day`).
 * CPLI uses calendar days and the latest early finish in the file, not a chosen milestone.
 * External relationships (other projects, LOE, WBS summaries) are dropped, not checked.
+* Inactive MS Project tasks (`Active=0`) are excluded: they do not schedule, though they
+  remain in the XML.
 
 ## Pitfalls
 

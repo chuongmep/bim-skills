@@ -206,3 +206,56 @@ def test_deck_render_needs_tools(tmp_path: Path, monkeypatch, capsys) -> None:
     assert render.main([str(deck), "--out", str(tmp_path / "out")]) == 2
     assert "soffice (LibreOffice), pdftoppm (poppler) not found" in capsys.readouterr().err
     assert render.main([str(tmp_path / "missing.pptx"), "--out", str(tmp_path)]) == 2
+
+
+def test_check_grouped_shapes_for_alt_text_and_fonts(tmp_path: Path, capsys) -> None:
+    image = tmp_path / "dot.png"
+    image.write_bytes(
+        bytes.fromhex(
+            "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+            "1f15c4890000000d49444154789c6300010000050001a5f645400000000049454e44ae426082"
+        )
+    )
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])  # Blank
+    group = slide.shapes.add_group_shape()
+    group.shapes.add_picture(str(image), Cm(1), Cm(1), Cm(2), Cm(2))
+    box = group.shapes.add_textbox(Cm(5), Cm(1), Cm(5), Cm(2))
+    box.text_frame.text = "Inside a group"
+    box.text_frame.paragraphs[0].runs[0].font.name = "Comic Sans MS"
+    deck = tmp_path / "grouped.pptx"
+    prs.save(deck)
+    assert inspect.main(["check", str(deck), "--format", "json"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert {"missing-alt-text", "font-not-in-theme"} <= rules
+
+
+def test_deck_render_clears_stale_slide_images(tmp_path: Path, monkeypatch, capsys) -> None:
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    deck = tmp_path / "deck.pptx"
+    Presentation().save(deck)
+    out = tmp_path / "out"
+    out.mkdir()
+    stale = out / "slide-99.png"
+    Image.new("RGB", (20, 20), "white").save(stale)
+
+    def fake_run(command, **kwargs):
+        if command[0] == "soffice":
+            (out / "deck.pdf").write_bytes(b"%PDF-1.4\n")
+        elif command[0] == "pdftoppm":
+            for n in (1, 2):
+                Image.new("RGB", (40, 30), (n * 50, 100, 100)).save(out / f"slide-{n}.png")
+        return SimpleNamespace(stdout="", stderr="", returncode=0)
+
+    monkeypatch.setattr(
+        render.shutil, "which", lambda name: {"soffice": "soffice", "pdftoppm": "pdftoppm"}.get(name)
+    )
+    monkeypatch.setattr(render.subprocess, "run", fake_run)
+    assert render.main([str(deck), "--out", str(out), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["slides"] == 2
+    assert not stale.exists()
+    assert (out / "contact-sheet.png").is_file()

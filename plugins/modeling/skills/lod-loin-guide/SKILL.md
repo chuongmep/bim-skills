@@ -1,6 +1,6 @@
 ---
 name: lod-loin-guide
-description: "Explains Level of Development (BIMForum LOD 100-500) and ISO 7817-1 Level of Information Need, and builds and checks element-by-stage LOD/LOIN matrices (CSV). Use when the user asks what a LOD number means (350 vs 300, whether 500 is more detail), compares LOD, LOI and LOG, sets geometry, property and document requirements per milestone, or writes a LOD/LOIN matrix for an EIR or BEP. Not for writing the EIR or BEP (eir-air-oir, bep-builder), IDS files (ids-authoring) or scan accuracy LOA (point-cloud-processing)."
+description: "Explains Level of Development (VDCForum, formerly BIMForum, LOD 100-500 including LOD 250) and ISO 7817-1 Level of Information Need, and builds and checks element-by-stage LOD/LOIN matrices (CSV). Use when the user asks what a LOD number means (350 vs 300, whether 500 is more detail), compares LOD, LOI and LOG, sets geometry, property and document requirements per milestone, or writes a LOD/LOIN matrix for an EIR or BEP. Not for writing the EIR or BEP (eir-air-oir, bep-builder), IDS files (ids-authoring) or scan accuracy LOA (point-cloud-processing)."
 license: MIT
 compatibility: "The matrix check script needs uv and Python 3.10+ (standard library only)."
 ---
@@ -11,17 +11,18 @@ compatibility: "The matrix check script needs uv and Python 3.10+ (standard libr
 
 | Term | Means | Source |
 |---|---|---|
-| LOD (Level of Development) | How far an element's geometry and information can be relied on | BIMForum LOD Specification (2025 edition, updated yearly; last verified: 2026-12) |
+| LOD (Level of Development) | How far an element's geometry and information can be relied on | VDCForum LOD Specification (2026 edition, published October 2026; formerly BIMForum; updated yearly; last verified: 2026-12-17) |
 | LOD (Level of Detail) | Older or loose use: how much geometric detail is shown | Informal, regional |
 | LOG / LOI | Level of Geometry / Level of Information, split out (UK PAS 1192 era) | Superseded by LOIN in ISO practice |
 | LOIN | Level of Information Need: what information is needed, for what purpose, when, by whom | ISO 7817-1:2024 (formerly EN 17412-1) |
 
-## 2. LOD 100-500 (BIMForum)
+## 2. LOD 100-500 (VDCForum, formerly BIMForum)
 
 | LOD | Element is... | Example (wall) |
 |---|---|---|
 | 100 | Symbolic or generic; not geometrically reliable | Massing, area |
 | 200 | Generic system with approximate size, shape, location | Generic wall, nominal thickness |
+| 250 | Optional intermediate: as 200, but quantity is specific and extents/interfaces are predictable within a stated tolerance (VDCForum default ±2 in unless noted) | Generic wall, sized and placed within the stated tolerance |
 | 300 | Specific size, shape, location, orientation; measurable | Wall type with real layers, correct extents |
 | 350 | As 300, plus interfaces with other systems | Openings, connections, head/base details coordinated |
 | 400 | Fabrication and installation detail | Framing members, fixings, for the fabricator |
@@ -42,8 +43,10 @@ One LOD number cannot express the five geometry aspects; when the purpose needs 
 write them as separate columns (for example location ±50 mm, dimensionality 3D,
 appearance not required).
 
-The BIMForum LOD Specification is a reference, not a contract: LOD obliges nobody until
-the contract or BEP adopts it with an element table.
+The VDCForum LOD Specification (formerly BIMForum; 2026 edition, October 2026) is a
+reference, not a contract: LOD obliges nobody until the contract or BEP adopts it with
+an element table. LOD 250 is optional and was introduced in the 2025 edition; it is not
+a replacement for LOD 300 when full design resolution is required.
 
 ## 4. Build the matrix
 
@@ -60,7 +63,8 @@ uv run scripts/loin_matrix_check.py loin-matrix.csv --ids-dir ids/
 It flags missing required columns, rows without element, stage, purpose, supplier or
 receiver, properties not written as `PropertySet.Property`, rows with properties but no
 IDS file (or, with `--ids-dir`, an IDS file that does not exist), duplicate
-element/classification/stage rows and LOD cells without a BIMForum value. Exit code 1
+element/classification/stage rows and LOD cells without a VDCForum value (100, 200, 250,
+300, 350, 400 or 500). Exit code 1
 means findings.
 
 1. List elements by classification (rows) and stages or milestones (columns).
@@ -85,7 +89,7 @@ means findings.
 
 * **"The model is LOD 300."** LOD applies per element and stage, never to a whole model.
 * **LOD 400 is not "more accurate 300";** it is fabrication content, usually by the trade contractor.
-* **LOD 500 is about verification,** not geometry detail; the BIMForum spec itself does not define it in depth (2025 edition).
+* **LOD 500 is about verification,** not geometry detail; the VDCForum spec itself does not define it in depth (2026 edition).
 * **Higher LOD everywhere is not better:** it costs time and file size with no purpose.
 * **Geometry and information progress separately:** a LOD 200 object may need full FM data, and vice versa.
 * **Regional terms differ;** state which definition the contract uses.
@@ -98,4 +102,7 @@ means findings.
   (`ids-validation`) for data and by review for geometry, which no IDS checks.
 * `loin_matrix_check.py` checks the form of the matrix, not whether a requirement is
   sensible, nor that property names exist in the IFC schema or the IDS.
-* The BIMForum specification is updated yearly; cite the edition the contract adopts.
+* The VDCForum (formerly BIMForum) specification is updated yearly; cite the edition the
+  contract adopts (2026 edition: https://vdcforum.org/resource-library/lod-specification-2026-english/).
+* LOD 250 is an optional intermediate level: a matrix written against a pre-2025 edition
+  has no 250, so add it only when the contract adopts the 2025 or 2026 edition.

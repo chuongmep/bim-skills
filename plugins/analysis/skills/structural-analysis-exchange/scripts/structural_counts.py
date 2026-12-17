@@ -87,13 +87,21 @@ def node_xyz(connection, scale: float) -> tuple[float, float, float] | None:
 
 
 def member_details(model) -> dict[str, dict]:
-    """Profile, material, end nodes and release names of each named curve member."""
+    """Profile, material, end nodes and release names of each named curve member.
+
+    Members with an identical Name are keyed by name plus their GlobalId instead of
+    overwriting each other; names are not unique in real structural exports.
+    """
     import ifcopenshell.util.element as ue
     import ifcopenshell.util.unit as uu
 
     scale = uu.calculate_unit_scale(model)
     out: dict[str, dict] = {}
-    for member in model.by_type("IfcStructuralCurveMember"):
+    curve_members = [m for m in model.by_type("IfcStructuralCurveMember") if m.Name]
+    name_counts: dict[str, int] = {}
+    for member in curve_members:
+        name_counts[member.Name] = name_counts.get(member.Name, 0) + 1
+    for member in curve_members:
         if not member.Name:
             continue
         mat = ue.get_material(member, should_inherit=True)
@@ -116,7 +124,12 @@ def member_details(model) -> dict[str, dict]:
             cond = rel.AppliedCondition
             releases.append(cond.Name if cond is not None and cond.Name else "-")
         length = math.dist(nodes[0], nodes[1]) if len(nodes) == 2 else None
-        out[member.Name] = {
+        member_key = (
+            member.Name
+            if name_counts[member.Name] == 1
+            else f"{member.Name} [{member.GlobalId or member.id()}]"
+        )
+        out[member_key] = {
             "guid": member.GlobalId,
             "profile": sorted(profiles),
             "material": sorted(m or "" for m in materials),
@@ -136,7 +149,12 @@ def load_totals(model) -> dict[str, list[float]]:
     except Exception:  # no force unit declared: SI newton
         force = 1.0
     totals: dict[str, list[float]] = {}
-    for group in model.by_type("IfcStructuralLoadGroup"):
+    groups = list(model.by_type("IfcStructuralLoadGroup"))
+    name_counts: dict[str, int] = {}
+    for group in groups:
+        name = group.Name or f"#{group.id()}"
+        name_counts[name] = name_counts.get(name, 0) + 1
+    for group in groups:
         sums = [0.0, 0.0, 0.0]
         for rel in group.IsGroupedBy or []:
             for action in rel.RelatedObjects or []:
@@ -148,7 +166,9 @@ def load_totals(model) -> dict[str, list[float]]:
                 ):
                     for i, attr in enumerate(("ForceX", "ForceY", "ForceZ")):
                         sums[i] += (getattr(load, attr) or 0.0) * force / 1000.0
-        totals[group.Name or f"#{group.id()}"] = [round(v, 6) for v in sums]
+        name = group.Name or f"#{group.id()}"
+        key = name if name_counts[name] == 1 else f"{name} [{group.GlobalId or group.id()}]"
+        totals[key] = [round(v, 6) for v in sums]
     return totals
 
 

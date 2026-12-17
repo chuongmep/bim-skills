@@ -78,8 +78,10 @@ Last verified: 2026-12-17. GA4 also has an AI Assistant channel (medium `ai-assi
 or referrals from listed assistants; AI Overviews are not included).
 
 * Build links with [scripts/utm_build.py](scripts/utm_build.py): lower-cases values,
-  keeps query strings and fragments, predicts the GA4 channel, flags "Unassigned" and
-  own-domain sources (exit 1 on errors):
+  keeps query strings and fragments, predicts the GA4 channel (including sources on
+  multi-part suffixes such as `google.co.uk` and `www.google.com.au`), flags "Unassigned"
+  and own-domain sources (full-host comparison, so `example.org` is not your
+  `example.com` and `partner.co.uk` is not your `example.co.uk`; exit 1 on errors):
 
   ```bash
   uv run scripts/utm_build.py links.csv --own-domain example.com --output tagged.csv
@@ -107,8 +109,10 @@ decisions and owners with `meeting-notes`.
   data or a paid source. Do not invent them.
 * UTM + GA4 attribution is directional, not causal. For causal answers run holdout or
   geo tests.
-* `utm_build.py` predicts the channel with short source lists; GA4's own source
-  categories and any custom channel groups can classify differently.
+* `utm_build.py` predicts the channel with short source lists and common public-suffix
+  rules; GA4's own source categories, unusual domains and any custom channel groups can
+  classify differently. Pass each own domain with `--own-domain` (subdomains count as
+  yours; other domains that share a name do not).
 * The plan cannot fix capacity: if no one owns a channel weekly, drop the channel.
 
 ## Pitfalls

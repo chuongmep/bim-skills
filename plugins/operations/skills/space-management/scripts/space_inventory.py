@@ -9,7 +9,9 @@ classification, department (optional property) and area. Areas come from a quant
 (NetFloorArea, else GrossFloorArea; Qto_SpaceBaseQuantities first, then any other
 IfcElementQuantity such as the IFC2X3 ``BaseQuantities``) or from ``--area Pset.Prop``,
 converted to m2 with the quantity's own unit or the file's AREAUNIT (an SI prefix applies to
-the metre, so MILLI is mm2; conversion-based units such as square feet are followed).
+the metre, so MILLI is mm2; conversion-based units such as square feet are followed). With
+no AREAUNIT declared, the IFC SI default (square metre) is assumed, never the squared
+length scale.
 
 Findings:
 
@@ -86,16 +88,18 @@ def unit_to_si(unit) -> float:
 
 
 def area_scale(model) -> float:
-    """Factor from the project AREAUNIT to m2 (length scale squared if none is declared)."""
-    import ifcopenshell.util.unit as uu
+    """Factor from the project AREAUNIT to m2.
 
+    An SI prefix applies to the metre, so MILLI = mm2. When no AREAUNIT is declared,
+    IFC's SI default is the square metre: use 1.0, never the squared length scale.
+    """
     project = (model.by_type("IfcProject") or [None])[0]
     context = getattr(project, "UnitsInContext", None)
     unit = next(
         (u for u in (context.Units if context else []) if getattr(u, "UnitType", None) == "AREAUNIT"), None
     )
     if unit is None:
-        return uu.calculate_unit_scale(model) ** 2
+        return 1.0
     return unit_to_si(unit)
 
 
@@ -146,8 +150,14 @@ def storey_of(space):
 
 def classification(space) -> str:
     import ifcopenshell.util.classification as uc
+    import ifcopenshell.util.element as ue
 
-    for ref in uc.get_references(space):
+    refs = uc.get_references(space)
+    if not refs:
+        # Spaces are often classified on their IfcSpaceType, not on the occurrence.
+        space_type = ue.get_type(space)
+        refs = uc.get_references(space_type) if space_type else []
+    for ref in refs:
         code = getattr(ref, "Identification", None) or getattr(ref, "ItemReference", None)
         if code:
             return code

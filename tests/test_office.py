@@ -332,7 +332,9 @@ def test_xlsx_modern_errors_names_and_hidden_sheets(
     wb = Workbook()
     ws = wb.active
     ws["A1"] = "#SPILL!"
+    ws["A1"].data_type = "e"  # a real error value, as Excel stores it
     ws["A2"] = "#CALC!"
+    ws["A2"].data_type = "e"
     wb.defined_names["Rate"] = DefinedName("Rate", attr_text="#REF!")
     wb.create_sheet("Secret").sheet_state = "veryHidden"
     path = tmp_path / "modern.xlsx"
@@ -409,3 +411,15 @@ def test_bilingual_table_flags(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert bilingual.main([str(source), str(source), "--output", str(csv_out)]) == 1  # all untranslated
     assert csv_out.read_text(encoding="utf-8-sig").startswith("n,where,source,target,flags")
     assert bilingual.main([str(source), str(tmp_path / "en.pptx")]) == 2
+
+
+def test_xlsx_text_that_looks_like_an_error_is_not_an_error_value(tmp_path: Path) -> None:
+    wb = Workbook()
+    ws = wb.active
+    ws["A1"] = "Status"
+    for row, text in ((2, "#N/A"), (3, "#DIV/0!"), (4, "#REF!")):
+        ws[f"A{row}"] = text
+        ws[f"A{row}"].data_type = "s"  # stored as text, not as an Excel error value
+    path = tmp_path / "text-errors.xlsx"
+    wb.save(path)
+    assert xlsx.main([str(path)]) == 0

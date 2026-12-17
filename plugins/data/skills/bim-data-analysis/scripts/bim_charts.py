@@ -14,11 +14,12 @@ Examples::
     uv run scripts/bim_charts.py project.sqlite completeness --pset Pset_WallCommon --out fill.png
     uv run scripts/bim_charts.py v1.sqlite diff --against v2.sqlite --format csv
 
-``counts`` leaves out spatial elements (site, building, storey, space; ``--all-classes``
-keeps them). Elements without a storey are shown as "(no storey)". With several models in
-the input, storeys are keyed "model: storey", because "Level 1" of the architectural and
-the structural model are different storeys; storeys are ordered by elevation and drawn as
-stacked bars.
+``counts`` and ``completeness`` leave out spatial elements (site, building, storey, space)
+and non-physical feature elements (openings, projections, virtual elements;
+``--all-classes`` keeps them). Elements without a storey are shown as "(no storey)". With
+several models in the input, storeys are keyed "model: storey", because "Level 1" of the
+architectural and the structural model are different storeys; storeys are ordered by
+elevation and drawn as stacked bars.
 
 Limits: the charts show what the exporter wrote (missing Psets look like empty data),
 ``diff`` matches GlobalIds only (no property changes: use model-diff), and counts are model
@@ -58,6 +59,21 @@ SPATIAL_CLASSES = {
     "IfcMarineFacility",
     "IfcMarinePart",
     "IfcFacilityPartCommon",
+}
+NON_PHYSICAL_CLASSES = {
+    "IfcFeatureElement",
+    "IfcFeatureElementAddition",
+    "IfcFeatureElementSubtraction",
+    "IfcOpeningElement",
+    "IfcOpeningStandardCase",
+    "IfcProjectionElement",
+    "IfcSurfaceFeature",
+    "IfcVoidingFeature",
+    "IfcVirtualElement",
+    "IfcEdgeFeature",
+    "IfcChamferEdgeFeature",
+    "IfcRoundedEdgeFeature",
+    "IfcEarthworksCut",
 }
 NO_STOREY = "(no storey)"
 DIFF_COLOURS = {"removed": "#d55e00", "added": "#0072b2", "kept": "#bbbbbb"}  # colour-blind safe
@@ -111,7 +127,8 @@ def filter_models(frames: dict[str, pl.DataFrame], models: list[str] | None) -> 
 def counts(frames: dict[str, pl.DataFrame], by: str | None, all_classes: bool = False) -> pl.DataFrame:
     elements = frames["elements"]
     if not all_classes:
-        elements = elements.filter(~pl.col("ifc_class").is_in(sorted(SPATIAL_CLASSES)))
+        excluded = SPATIAL_CLASSES | NON_PHYSICAL_CLASSES
+        elements = elements.filter(~pl.col("ifc_class").is_in(sorted(excluded)))
     several = elements["model"].n_unique() > 1
     if by == "storey":
         label = pl.col("storey").fill_null(NO_STOREY)
@@ -150,9 +167,13 @@ def completeness(
     pset: str | None,
     classes: list[str] | None,
     top: int,
+    all_classes: bool = False,
 ) -> pl.DataFrame:
     """Share of elements per class with a non-empty value, for each chosen property."""
     elements = frames["elements"].select("model", "guid", "ifc_class")
+    if not all_classes:
+        excluded = SPATIAL_CLASSES | NON_PHYSICAL_CLASSES
+        elements = elements.filter(~pl.col("ifc_class").is_in(sorted(excluded)))
     if classes:
         elements = elements.filter(pl.col("ifc_class").is_in(classes))
     filled = (
@@ -343,7 +364,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", action="append", help="only this model (file stem); repeatable")
     parser.add_argument("--by", choices=["storey", "model"], help="counts: split bars by storey or model")
     parser.add_argument(
-        "--all-classes", action="store_true", help="counts: keep spatial elements (site, storey, space)"
+        "--all-classes",
+        action="store_true",
+        help="counts/completeness: keep spatial and other non-physical elements "
+        "(site, storey, space, openings)",
     )
     parser.add_argument("--pset", help="completeness: only properties of this property set")
     parser.add_argument(
@@ -385,7 +409,7 @@ def main(argv: list[str] | None = None) -> int:
             title = args.title or "Elements per IFC class" + (f" and {args.by}" if args.by else "")
             note = source_note(frames)
         elif args.chart == "completeness":
-            data = completeness(frames, args.properties, args.pset, args.classes, args.top)
+            data = completeness(frames, args.properties, args.pset, args.classes, args.top, args.all_classes)
             title = args.title or "Property completeness by IFC class"
             note = source_note(frames)
         else:

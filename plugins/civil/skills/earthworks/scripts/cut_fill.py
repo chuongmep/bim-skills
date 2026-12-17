@@ -273,10 +273,15 @@ def main(argv: list[str] | None = None) -> int:
     cells: list | None = [] if args.grid_csv else None
     v = volumes(eg, fg, args.cell, boundary, cells, args.strip_depth)
     if args.grid_csv:
-        with args.grid_csv.open("w", newline="", encoding="utf-8") as fh:
-            w = csv.writer(fh)
-            w.writerow(["easting", "northing", "dz"])
-            w.writerows((round(x, 3), round(y, 3), round(dz, 4)) for x, y, dz in cells)
+        try:
+            args.grid_csv.parent.mkdir(parents=True, exist_ok=True)
+            with args.grid_csv.open("w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["easting", "northing", "dz"])
+                w.writerows((round(x, 3), round(y, 3), round(dz, 4)) for x, y, dz in cells)
+        except OSError as exc:
+            print(f"error: cannot write {args.grid_csv}: {exc}", file=sys.stderr)
+            return 2
     result = {
         "existing": eg_name,
         "design": fg_name,

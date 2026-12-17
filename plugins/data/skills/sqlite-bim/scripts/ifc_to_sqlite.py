@@ -5,20 +5,23 @@
 """Flatten one or more IFC models into a SQLite database (and optional CSV files) for analysis.
 
 Tables: models, elements, properties, quantities, materials (one row per value, long
-format) plus views v_counts and v_props. Quantities are stored in SI (m, m2, m3, kg, s),
-each converted with the file's own unit for its kind (LENGTHUNIT, AREAUNIT, VOLUMEUNIT,
-MASSUNIT, TIMEUNIT); the raw value and the factor are kept. Properties keep their IFC
-measure type (``measure_type``); length, area, volume and mass measures also get ``num_si``,
-because a ``Width`` property in a Revit mm export is 900, not 0.9. Enumerated and list values
-are joined with "; ", complex properties are flattened to ``Complex.Sub``. ``models`` records
-the authoring tool, the header time stamp and the SHA-256 of each file, so a table can be
-traced back to the exact file. Power BI, Databricks, pandas and any SQL tool can read it.
+format) plus views v_counts and v_props. ``elements`` holds physical elements and spatial
+elements: ``IfcFeatureElement`` (openings, projections, voiding features) and
+``IfcVirtualElement`` are not counted, matching ``ifc_summary.py``. Quantities are stored
+in SI (m, m2, m3, kg, s), each converted with the file's own unit for its kind
+(LENGTHUNIT, AREAUNIT, VOLUMEUNIT, MASSUNIT, TIMEUNIT); the raw value and the factor are
+kept. Properties keep their IFC measure type (``measure_type``); length, area, volume and
+mass measures also get ``num_si``, because a ``Width`` property in a Revit mm export is
+900, not 0.9. Enumerated and list values are joined with "; ", complex properties are
+flattened to ``Complex.Sub``. ``models`` records the authoring tool, the header time stamp
+and the SHA-256 of each file, so a table can be traced back to the exact file. Power BI,
+Databricks, pandas and any SQL tool can read it.
 
 Not exported: geometry, placements, systems and groups, space boundaries, classification
 references, material layer thicknesses.
 
 Exit codes: 0 written, 2 bad input (missing or unreadable file, duplicate model names,
-existing output without --overwrite).
+existing output or CSV files without --overwrite, unwritable output path).
 
 Examples::
 
@@ -219,7 +222,12 @@ def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
         ),
     )
     spatial = "IfcSpatialStructureElement" if ifc.schema == "IFC2X3" else "IfcSpatialElement"
-    products = list(ifc.by_type("IfcElement")) + list(ifc.by_type(spatial))
+    physical = [
+        e
+        for e in ifc.by_type("IfcElement")
+        if not e.is_a("IfcFeatureElement") and not e.is_a("IfcVirtualElement")
+    ]
+    products = physical + list(ifc.by_type(spatial))
     seen: set[str] = set()
     duplicates: list[str] = []
     for el in products:
@@ -308,7 +316,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("models", nargs="+", type=Path, help="IFC files")
     parser.add_argument("-o", "--output", type=Path, required=True, help="SQLite file to create")
     parser.add_argument("--csv", type=Path, metavar="DIR", help="also write one CSV per table")
-    parser.add_argument("--overwrite", action="store_true", help="replace an existing output file")
+    parser.add_argument(
+        "--overwrite", action="store_true", help="replace an existing output file and CSV files"
+    )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -321,13 +331,25 @@ def main(argv: list[str] | None = None) -> int:
     if len(set(names)) != len(names):
         print("error: model file names must be unique (they become the 'model' key)", file=sys.stderr)
         return 2
+    if args.csv and any((args.csv / f"{table}.csv").exists() for table in TABLES):
+        if not args.overwrite:
+            print(f"error: {args.csv} already has CSV files; use --overwrite", file=sys.stderr)
+            return 2
     if args.output.exists():
         if not args.overwrite:
             print(f"error: {args.output} exists; use --overwrite", file=sys.stderr)
             return 2
-        args.output.unlink()
-
-    con = sqlite3.connect(args.output)
+        try:
+            args.output.unlink()
+        except OSError as exc:
+            print(f"error: cannot replace {args.output}: {exc}", file=sys.stderr)
+            return 2
+    try:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        con = sqlite3.connect(args.output)
+    except (OSError, sqlite3.Error) as exc:
+        print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+        return 2
     try:
         con.executescript(SCHEMA)
         for path, name in zip(args.models, names, strict=True):
@@ -341,7 +363,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{path.name}: {count} elements", file=sys.stderr)
         con.commit()
         if args.csv:
-            write_csv(con, args.csv)
+            try:
+                write_csv(con, args.csv)
+            except OSError as exc:
+                print(f"error: cannot write CSV files to {args.csv}: {exc}", file=sys.stderr)
+                return 2
     finally:
         con.close()
     print(f"wrote {args.output}", file=sys.stderr)

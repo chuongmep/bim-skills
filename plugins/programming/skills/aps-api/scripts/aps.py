@@ -503,6 +503,28 @@ def _webhook_headers(client: Client) -> dict[str, str]:
     return {"x-ads-region": client.region} if client.region != "US" else {}
 
 
+def _webhook_next_url(next_value: Any) -> str | None:
+    """Resolve the Webhooks list `links.next` value.
+
+    The Webhooks API returns a relative path such as ``/hooks?pageState=...`` (or a bare
+    base64 pageState), unlike Data Management's absolute ``links.next.href``.
+    """
+    if isinstance(next_value, dict):
+        next_value = next_value.get("href") or next_value.get("pageState") or next_value.get("next")
+    if not next_value:
+        return None
+    value = str(next_value)
+    if value.startswith("http"):
+        return value
+    if value.startswith("/webhooks/v1"):
+        return value
+    if value.startswith("/"):
+        return "/webhooks/v1" + value
+    if value.startswith("?"):
+        return "/webhooks/v1/hooks" + value
+    return "/webhooks/v1/hooks?pageState=" + quote(value)
+
+
 def cmd_webhooks(client: Client, args: argparse.Namespace) -> Any:
     hooks = (
         f"/webhooks/v1/systems/{quote(args.system)}/events/{quote(args.event)}/hooks"
@@ -524,17 +546,24 @@ def cmd_webhooks(client: Client, args: argparse.Namespace) -> Any:
                         "scope": json.dumps(hook.get("scope"), ensure_ascii=False),
                     }
                 )
-            nxt = (page.get("links") or {}).get("next")
-            url = nxt.get("href") if isinstance(nxt, dict) else nxt
+            url = _webhook_next_url((page.get("links") or {}).get("next"))
         return rows
     if args.action == "create":
         if not args.callback.lower().startswith("https://"):
             raise ApsError("--callback must be an https:// URL reachable from the internet")
         body: dict[str, Any] = {"callbackUrl": args.callback, "scope": {"folder": args.folder}}
         if args.attribute:
-            body["hookAttribute"] = json.loads(Path(args.attribute).read_text(encoding="utf-8"))
+            try:
+                body["hookAttribute"] = json.loads(Path(args.attribute).read_text(encoding="utf-8"))
+            except json.JSONDecodeError as err:
+                raise ApsError(f"--attribute {args.attribute}: not valid JSON ({err})") from err
+        # Create Hook requires data:read + data:write (APS Webhooks reference).
         status, headers, _ = client.raw(
-            "POST", hooks, scopes="data:read", json_body=body, headers=_webhook_headers(client)
+            "POST",
+            hooks,
+            scopes="data:read data:write",
+            json_body=body,
+            headers=_webhook_headers(client),
         )
         location = {k.lower(): v for k, v in headers.items()}.get("location", "")
         return {
@@ -542,9 +571,12 @@ def cmd_webhooks(client: Client, args: argparse.Namespace) -> Any:
             "hookId": location.rstrip("/").rsplit("/", 1)[-1] or None,
             "location": location,
         }
-    # delete
+    # delete (also requires data:read + data:write)
     status, _, _ = client.raw(
-        "DELETE", f"{hooks}/{quote(args.hook_id)}", scopes="data:read", headers=_webhook_headers(client)
+        "DELETE",
+        f"{hooks}/{quote(args.hook_id)}",
+        scopes="data:read data:write",
+        headers=_webhook_headers(client),
     )
     return {"status": status, "deleted": args.hook_id}
 

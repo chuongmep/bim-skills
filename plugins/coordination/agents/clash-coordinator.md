@@ -21,7 +21,10 @@ Process:
    `clash-detection/scripts/federation_check.py` on the IFC models and stop on its
    findings (different origins, map conversions or storey levels): clashes between
    misaligned models are meaningless. Flag a missing discipline.
-2. Run duplicates per model first, then the clash matrix. Keep the issues JSON files.
+2. Run the clash matrix. The starter matrix has test 10 (`Duplicates`) enabled; on a
+   large federation, set test 10 to `"enabled": false` in a matrix copy and run
+   `ifc_clash.py <model> --mode duplicates` per model instead, so duplicates are not
+   tested twice. Keep the issues JSON files.
 3. Triage. Then review the critical and major groups yourself: check that the owner and
    severity make sense, identify false positives and say which matrix change removes them.
 4. Produce the pack: a summary table (groups by discipline x severity, `data.discipline`),

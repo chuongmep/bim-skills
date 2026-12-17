@@ -1,6 +1,6 @@
 # /// script
-# requires-python = ">=3.10"
-# dependencies = ["specklepy==2026.9.3"]
+# requires-python = ">=3.11"
+# dependencies = ["specklepy[bundle]==2026.9.3"]
 # ///
 """Inventory a Speckle model version: objects per speckle_type, units, missing properties.
 
@@ -14,19 +14,25 @@ Examples::
     uv run scripts/speckle_inventory.py "https://app.speckle.systems/projects/P/models/M" --format json
     uv run scripts/speckle_inventory.py --from-json dump.json --format csv
 
-A model URL without ``@version`` takes the latest version. ``--from-json`` reads an object
-tree saved as JSON (``operations.serialize`` output or any dict tree with ``speckle_type``),
+A model URL without ``@version`` takes the latest version. ``--from-json`` reads a legacy
+object-graph dump (``operations.serialize`` output or any dict tree with ``speckle_type``),
 with no server.
 
-Counted: every object reached from the root, except the meshes under ``displayValue``
-(viewer geometry, often several per element; ``--include-display`` counts them too).
-"Elements" are objects that carry a ``displayValue``; the report counts how many of them have
-no ``properties`` (v3 connectors) or ``parameters`` (v2 connectors) member, how many have no
-``applicationId`` (the authoring tool's id, the only stable key across sends: ``id`` is a
-content hash and changes whenever the object changes) and which ``units`` they use.
+Speckle 2026.9 publishes a version as a **bundle** with no root object: the script loads
+it with ``operations.receive3`` (the 2026.9 Python path) and reads its ``Model.objects``.
+Versions with a legacy ``referencedObject`` (before 2026.9, not converted by the server)
+still load through ``operations.receive``. ``--include-display`` counts viewer meshes in
+legacy object trees; bundle geometry is held in relations, not as separate objects.
+
+Counted on the bundle path: every object in the version, and as "elements" the objects
+with geometry. The report counts how many elements have no properties (instance or type),
+how many have no ``applicationId`` (the authoring tool's id, the only stable key across
+sends: ``id`` is a content hash and changes whenever the object changes) and which
+``units`` they use.
 
 Tested API: specklepy 2026.9.3 (``client.version.get(version_id, project_id)``,
-``Version.referenced_object``). Pin it; names changed between releases.
+``operations.receive3(account, project_id, model_id, version_id)``). Pin it; names change
+between releases, and the script needs Python 3.11 or newer (the SDK's minimum).
 
 Exit codes: 0 inventory written, 2 bad input (no token, bad URL, server or network error).
 """
@@ -91,7 +97,42 @@ def walk(root: Any, include_display: bool = False, limit: int = 2_000_000):
             stack.extend(child for child in children if is_object(child))
 
 
+def inventory_model(model: Any, include_display: bool = False) -> dict:
+    """Inventory a 2026.9 bundle Model: objects, geometry relations, properties, units."""
+    del include_display  # bundle geometry is held in relations, not as objects
+    types: Counter[str] = Counter()
+    units: Counter[str] = Counter()
+    elements = no_props = no_app_id = 0
+    examples: list[str] = []
+    for obj in model.objects:
+        types[str(obj["speckle_type"] or "?")] += 1
+        if not obj.geometries:
+            continue
+        elements += 1
+        unit = obj["units"] or getattr(model, "units", None)
+        if unit:
+            units[str(unit)] += 1
+        if not (obj.properties or obj.type_properties):
+            no_props += 1
+            if len(examples) < 5:
+                examples.append(str(obj.application_id or "?"))
+        if not obj.application_id:
+            no_app_id += 1
+    return {
+        "objects": sum(types.values()),
+        "by_speckle_type": dict(types.most_common()),
+        "elements_with_display": elements,
+        "elements_without_properties": no_props,
+        "elements_without_application_id": no_app_id,
+        "examples_without_properties": examples,
+        "units": dict(units.most_common()),
+    }
+
+
 def inventory(root: Any, include_display: bool = False) -> dict:
+    """Inventory a bundle Model or a legacy Base/dict object tree."""
+    if hasattr(root, "objects") and hasattr(root, "bundle"):
+        return inventory_model(root, include_display)
     types: Counter[str] = Counter()
     units: Counter[str] = Counter()
     elements = no_props = no_app_id = 0
@@ -122,30 +163,42 @@ def inventory(root: Any, include_display: bool = False) -> dict:
 
 
 def receive(url: str, token: str):
-    """Receive the root object of a model version with specklepy (network)."""
+    """Load a model version: a 2026.9 bundle with receive3, or a legacy object graph."""
     from specklepy.api import operations
     from specklepy.api.client import SpeckleClient
+    from specklepy.api.credentials import get_account_from_token
     from specklepy.transports.server import ServerTransport
 
     parts = parse_url(url)
     client = SpeckleClient(host=parts["host"], use_ssl=parts["scheme"] == "https")
     client.authenticate_with_token(token)
-    project, version_id = parts["project"], parts["version"]
+    project, model_id = parts["project"], parts["model"]
+    version_id = parts["version"]
     if not version_id:
-        latest = client.version.get_versions(parts["model"], project, limit=1).items
+        latest = client.version.get_versions(model_id, project, limit=1).items
         if not latest:
-            raise InputError(f"model {parts['model']} has no versions")
+            raise InputError(f"model {model_id} has no versions")
         version_id = latest[0].id
     version = client.version.get(version_id, project)
-    transport = ServerTransport(stream_id=project, client=client)
-    root = operations.receive(version.referenced_object, transport)
-    return root, {
+    reference = version.referenced_object or ""
+    info = {
         "project": project,
-        "model": parts["model"],
+        "model": model_id,
         "version": version_id,
         "source_application": version.source_application,
         "created_at": str(version.created_at),
     }
+    if reference.startswith("bundle."):
+        # 2026.9 versions have no root object: load the bundle as a Model.
+        server_url = f"{parts['scheme']}://{parts['host']}"
+        account = get_account_from_token(token, server_url)
+        root = operations.receive3(account, project, model_id, version_id, mark_received=False)
+    else:
+        if not reference:
+            raise InputError(f"version {version_id} has no referenced object")
+        transport = ServerTransport(stream_id=project, client=client)
+        root = operations.receive(reference, transport)
+    return root, info
 
 
 def render(result: dict, fmt: str) -> str:
@@ -181,12 +234,19 @@ def main(argv: list[str] | None = None) -> int:
         epilog="Token: environment variable SPECKLE_TOKEN. Exit codes: 0 done, 2 bad input.",
     )
     parser.add_argument("url", nargs="?", help="model URL: https://HOST/projects/ID/models/ID[@VERSION]")
-    parser.add_argument("--from-json", type=Path, help="read a saved object tree instead of a server")
-    parser.add_argument("--include-display", action="store_true", help="also count displayValue meshes")
+    parser.add_argument(
+        "--from-json", type=Path, help="read a legacy saved Base object tree instead of a server"
+    )
+    parser.add_argument(
+        "--include-display",
+        action="store_true",
+        help="also count displayValue meshes in legacy object trees (bundle geometry is not objects)",
+    )
     parser.add_argument("--format", choices=["table", "json", "csv"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    root: Any = None
     try:
         if args.from_json:
             if not args.from_json.is_file():
@@ -216,8 +276,12 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # specklepy raises GraphQL, transport and auth errors
         print(f"error: {type(exc).__name__}: {str(exc).splitlines()[0] if str(exc) else ''}", file=sys.stderr)
         return 2
+    finally:
+        close = getattr(root, "close", None)  # a received bundle Model owns temporary files
+        if callable(close):
+            close()
     if result["objects"] and not result["elements_with_display"]:
-        print("warning: no object has a displayValue; is this the model root?", file=sys.stderr)
+        print("warning: no element has geometry/displayValue; is this the model root?", file=sys.stderr)
     print(render(result, args.format))
     return 0
 

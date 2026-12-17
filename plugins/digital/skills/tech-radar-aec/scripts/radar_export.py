@@ -209,7 +209,7 @@ def analyse(
             status, moved = "Moved Out", -1
         ring_name = rings[ring_i] if ring_i is not None else e.get("ring", "")
         if ring_i is not None and ring_name.lower() == "trial" and not e.get("owner"):
-            add("trial-no-owner", name, "Trial needs a named owner and a pilot plan")
+            add("trial-no-owner", name, "Trial needs a named owner (and a pilot plan)")
         if (
             ring_i is not None
             and ring_name.lower() == "adopt"

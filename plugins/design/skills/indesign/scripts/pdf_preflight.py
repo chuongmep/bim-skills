@@ -19,6 +19,10 @@ Checks, each a finding (exit 1) when it fails:
 * ``forbidden-text`` (with ``--forbid WORD``, repeatable): the word in metadata, XMP or
   extractable page text (case-insensitive). Names inside images or outlined text cannot
   be found.
+* ``filename-not-anonymous`` (with ``--anonymous`` and ``--forbid``): a forbidden word in
+  the file name, ignoring case, spaces and punctuation (``StudioName_entry.pdf`` matches
+  ``Studio Name``); without ``--anonymous`` the same match is reported as
+  ``forbidden-text``.
 
 It does not check image resolution, colour spaces or output intents, and it cannot read
 XMP metadata embedded in placed images inside the PDF: check those in Acrobat
@@ -46,6 +50,11 @@ STANDARD_14 = {
     "Times-BoldItalic", "Symbol", "ZapfDingbats",
 }  # fmt: skip
 INFO_KEYS = ("/Title", "/Author", "/Creator", "/Subject", "/Keywords")
+
+
+def compact(text: str) -> str:
+    """Case-fold and drop spaces and punctuation, for matching names in file names."""
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFC", text).casefold())
 
 
 def _size(value: str) -> tuple[float, float]:
@@ -156,10 +165,22 @@ def check(
         haystack = unicodedata.normalize(
             "NFC", " ".join([*metadata.values(), xmp_text, page_text])
         ).casefold()
+        file_haystack = unicodedata.normalize("NFC", path.name).casefold()
+        file_compact = compact(path.name)
         for word in forbid:
-            if unicodedata.normalize("NFC", word).casefold() in haystack:
+            normal = unicodedata.normalize("NFC", word).casefold()
+            if normal in haystack:
                 findings.append(
                     {"rule": "forbidden-text", "detail": f"'{word}' found in metadata or page text"}
+                )
+            compact_word = compact(word)
+            in_name = normal in file_haystack or (len(compact_word) >= 3 and compact_word in file_compact)
+            if in_name:
+                findings.append(
+                    {
+                        "rule": "filename-not-anonymous" if anonymous else "forbidden-text",
+                        "detail": f"'{word}' found in file name {path.name!r}",
+                    }
                 )
     return {
         "file": str(path),

@@ -13,9 +13,9 @@ check the repository before quoting a rule in a contract.
 | ALB004 | implementer agreement | Aggregated to IfcProject, directly or through a parent alignment | `not-in-project` |
 | ALB005 | disabled | STATION/POSITION referents positioned to the alignment | - |
 | ALB010 | industry practice | An alignment with a horizontal layout nests at least one IfcReferent | info `no-referents` |
-| ALB012 | implementer agreement | Vertical RadiusOfCurvature empty unless CIRCULARARC/PARABOLICARC; PARABOLICARC: R = HorizontalLength / (EndGradient - StartGradient), tolerance 1e-3 | `vertical-radius` |
+| ALB012 | implementer agreement | Vertical RadiusOfCurvature empty unless CIRCULARARC/PARABOLICARC; PARABOLICARC: R = HorizontalLength / (EndGradient - StartGradient), tolerance 1e-3 m | `vertical-radius` |
 | ALB015 | implementer agreement | Every layout ends with a segment of length 0 | `no-zero-length-end` |
-| ALB021 | implementer agreement | Axis IfcSegmentedReferenceCurve needs cant; IfcGradientCurve needs vertical and no cant; Axis IfcCompositeCurve means no vertical or cant | `representation-type` |
+| ALB021 | implementer agreement | An Axis representation exists; Axis IfcSegmentedReferenceCurve needs cant; IfcGradientCurve needs vertical and no cant; Axis IfcCompositeCurve means no vertical or cant; RepresentationType is Curve2D/Curve3D; vertical/cant layouts have a FootPrint | `representation-type` |
 | ALB022 | implementer agreement | Representation and layout have the same number of segments | `segment-count` |
 | ALB023 | implementer agreement | Each representation segment has the curve type of its layout segment | `segment-type` (horizontal, vertical) |
 | ALB030 | implementer agreement | ObjectPlacement is IfcLocalPlacement | `placement` |

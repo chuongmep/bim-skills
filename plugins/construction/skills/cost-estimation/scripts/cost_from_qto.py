@@ -372,10 +372,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     total = round(sum(line["amount"] for line in lines), 2)
     if args.out:
-        with args.out.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=OUT_FIELDS)
-            writer.writeheader()
-            writer.writerows(lines)
+        try:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            with args.out.open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(fh, fieldnames=OUT_FIELDS)
+                writer.writeheader()
+                writer.writerows(lines)
+        except OSError as exc:
+            print(f"error: cannot write {args.out}: {exc}", file=sys.stderr)
+            return 2
     currencies = sorted({line["currency"] for line in lines if line["currency"]})
     result = {
         "lines": lines,

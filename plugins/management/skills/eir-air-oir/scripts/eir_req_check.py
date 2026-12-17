@@ -14,10 +14,14 @@ Input: the CSV from step 7 of the eir-air-oir workflow, one row per requirement:
 Checks per row:
 
 * ``requirement_id`` present, unique and shaped like ``EIR-A01`` (``--id-pattern``);
-* ``stage``, ``check_method`` and ``accepted_by`` filled;
-* ``threshold`` is measurable: optional comparator (``<=``, ``>=``, ``<``, ``>``, ``=``), a
-  number and an optional unit (``%``, ``mm``, ``m``, ``deg``, ``days``), e.g. ``100 %``,
-  ``<= 25 mm``, ``0``;
+* ``stage``, ``element_group``, ``spec``, ``check_method`` and ``accepted_by`` filled;
+* ``threshold`` is measurable: an optional limit word (``within``, ``at least``,
+  ``no more than``...), a comparator (``<=``, ``>=``, ``<``, ``>``, ``=``, ``≤``, ``≥``),
+  a number and a unit, optionally followed by explanatory text. Examples that pass:
+  ``100 %``, ``<= 25 mm``, ``≤ 25 mm``, ``0 open critical clashes``,
+  ``100 % of applicable specifications pass``, ``>= 2 hours``, ``<= 15 kWh/m2/yr``,
+  ``within 5 working days``, and a bare ``0``. The unit may be ``%``, a length, area,
+  volume, mass, time, energy, count or rate unit; ``minimal clashes`` still fails;
 * ``check_method`` starts with a known method word (``--methods``; default ids, naming,
   clash, model, audit, cobie, bcf, schedule, survey, review, manual);
 * an IDS method names a ``.ids`` file in ``spec``; with ``--spec-root`` (default: the CSV's
@@ -52,8 +56,18 @@ from typing import Any
 COLUMNS = ["requirement_id", "stage", "element_group", "spec", "threshold", "check_method", "accepted_by"]
 DEFAULT_ID_PATTERN = r"^EIR-[A-Z]{1,3}[0-9]+(\.[0-9]+)?$"
 DEFAULT_METHODS = "ids,naming,clash,model,audit,cobie,bcf,schedule,survey,review,manual"
-THRESHOLD = re.compile(
-    r"^(<=|>=|<|>|=|==)?\s*[0-9]+(\.[0-9]+)?\s*(%|mm|m|deg|°|day|days|items?|issues?|clashes?)?$",
+# Normalised (lower-case, squared/cubed folded, °C -> degc) units that make a threshold measurable.
+THRESHOLD_UNITS = {
+    "%", "mm", "cm", "m", "km", "m2", "m3", "ha", "kg", "g", "t", "tonne", "deg", "degc", "k",
+    "day", "week", "month", "year", "hour", "hr", "min", "sec", "s", "item", "issue", "clash",
+    "point", "pc", "no", "count", "unit", "kwh", "mwh", "wh", "kw", "mw", "w", "kwp", "lux",
+    "lx", "db", "dba", "pa", "kpa", "mpa", "bar", "ppm", "hz", "v", "a", "ohm", "kn", "n",
+}  # fmt: skip
+THRESHOLD_START = re.compile(
+    r"^\s*(?:(?:within|at\s+least|at\s+most|no\s+more\s+than|not\s+more\s+than|"
+    r"not\s+less\s+than|maximum|minimum|max|min|up\s+to|less\s+than|more\s+than|under|over|"
+    r"below|above)\s+)?(?P<comparator><=|>=|≤|≥|<|>|==|=)?\s*"
+    r"(?P<number>\d+(?:\.\d+)?)\s*(?P<unit>[^\s,;]+)?",
     re.IGNORECASE,
 )
 
@@ -103,6 +117,42 @@ def issue_key(kind: str, subject: str) -> str:
     return hashlib.sha1(f"{kind}|{subject}".encode()).hexdigest()[:12]
 
 
+def normalize_unit(token: str) -> str:
+    unit = token.strip().strip(".,;:()[]}").lower()
+    unit = unit.replace("²", "2").replace("³", "3").replace("°c", "degc").replace("°", "deg")
+    if unit.endswith("es") and unit[:-2] in THRESHOLD_UNITS:
+        unit = unit[:-2]
+    elif unit.endswith("s") and unit[:-1] in THRESHOLD_UNITS:
+        unit = unit[:-1]
+    return unit
+
+
+def unit_recognized(token: str) -> bool:
+    unit = normalize_unit(token)
+    if not unit:
+        return False
+    if unit in THRESHOLD_UNITS:
+        return True
+    # Compound rate/area units such as kWh/m2/yr, W/m2, kg/m3, m/s, L/s.
+    return re.fullmatch(r"[a-z][a-z0-9]*(?:/[a-z0-9]+)+", unit) is not None
+
+
+def threshold_is_measurable(value: str) -> bool:
+    """A threshold starts with a number (after an optional limit/comparator) and carries a unit."""
+    text = value.strip()
+    match = THRESHOLD_START.match(text)
+    if not match:
+        return False
+    unit = match.group("unit") or ""
+    rest = text[match.end() :]
+    if unit and unit_recognized(unit):
+        return True
+    # The unit may follow explanatory words: "0 open critical clashes", "within 5 working days".
+    if any(unit_recognized(token) for token in re.findall(r"[A-Za-zµ°%][A-Za-z0-9µ°²³%/._-]*", rest)):
+        return True
+    return not unit and not rest.strip()
+
+
 def check(
     rows: list[dict[str, str]], id_pattern: str, methods: list[str], spec_root: Path | None
 ) -> list[dict[str, Any]]:
@@ -137,19 +187,23 @@ def check(
             add(row, "duplicate-id", "major", "Duplicate requirement_id", f"also on line {seen[rid]}")
         elif rid:
             seen[rid] = row["_line"]
-        for column in ("stage", "check_method", "accepted_by"):
+        for column in ("stage", "element_group", "check_method", "accepted_by"):
             if not row.get(column):
                 add(row, f"missing-{column}", "major", f"Missing {column}", f"'{column}' is empty")
+        spec = row.get("spec", "")
+        if not spec:
+            add(row, "missing-spec", "major", "Missing spec", "'spec' is empty (IDS file or rule name)")
         threshold = row.get("threshold", "")
         if not threshold:
             add(row, "missing-threshold", "major", "No threshold", "state the pass level, e.g. '100 %'")
-        elif not THRESHOLD.match(threshold):
+        elif not threshold_is_measurable(threshold):
             add(
                 row,
                 "vague-threshold",
                 "major",
                 "Threshold not measurable",
-                f"'{threshold}': use a comparator, a number and a unit, e.g. '<= 25 mm' or '100 %'",
+                f"'{threshold}': start with a comparator or limit, a number and a unit, "
+                "e.g. '<= 25 mm', '100 %' or '0 open critical clashes'",
             )
         method = row.get("check_method", "")
         first = re.split(r"[^a-z0-9]+", method.lower(), maxsplit=1)[0] if method else ""
@@ -161,8 +215,7 @@ def check(
                 "Unknown check method",
                 f"'{method}' does not start with one of: {', '.join(methods)}",
             )
-        spec = row.get("spec", "")
-        if first == "ids":
+        if first == "ids" and spec:
             if not spec.lower().endswith(".ids"):
                 add(
                     row,

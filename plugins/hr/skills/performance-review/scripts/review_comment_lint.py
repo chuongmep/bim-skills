@@ -4,9 +4,11 @@
 """Lint performance review comments before they are shared or calibrated.
 
 Input: a CSV with columns ``employee``, ``rating`` (optional) and ``comment``, or a text /
-Markdown file where each blank-line-separated paragraph is one comment.
+Markdown file where each blank-line-separated paragraph is one comment. Markdown heading
+lines are ignored rather than linted as comments.
 
 Checks (each one finding):
+  empty-comment       a CSV row for an employee has no comment at all
   personality-label   labels about the person ("lazy", "attitude", "abrasive",
                       "not a team player", "emotional"...) instead of behaviour and results
   no-specifics        no number or date anywhere in the comment: likely no example
@@ -106,18 +108,28 @@ def load(path: Path) -> list[dict]:
         reader.fieldnames = header
         items = []
         for line, row in enumerate(reader, start=2):
+            employee = (row.get("employee") or "").strip()
+            rating = (row.get("rating") or "").strip()
             comment = (row.get("comment") or "").strip()
-            if comment:
-                items.append(
-                    {
-                        "id": (row.get("employee") or "").strip() or f"row {line}",
-                        "rating": (row.get("rating") or "").strip(),
-                        "comment": comment,
-                    }
-                )
+            if not comment and not employee and not rating:
+                continue
+            items.append(
+                {
+                    "id": employee or f"row {line}",
+                    "rating": rating,
+                    "comment": comment,
+                }
+            )
         return items
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
-    return [{"id": f"paragraph {i}", "rating": "", "comment": p} for i, p in enumerate(paragraphs, 1)]
+    items = []
+    for i, block in enumerate(re.split(r"\n\s*\n", text), 1):
+        lines = [
+            line for line in block.splitlines() if line.strip() and not re.match(r"^\s{0,3}#{1,6}\s", line)
+        ]
+        comment = "\n".join(lines).strip()
+        if comment:
+            items.append({"id": f"paragraph {i}", "rating": "", "comment": comment})
+    return items
 
 
 def rating_level(value: str) -> int | None:
@@ -145,6 +157,9 @@ def lint(items: list[dict]) -> list[dict]:
 
     for item in items:
         comment = item["comment"]
+        if not comment:
+            add("empty-comment", item, "no comment: write the result, evidence and a development point")
+            continue
         labels = sorted({m.group(0).lower() for m in LABELS.finditer(comment)})
         if labels:
             add("personality-label", item, f"describe behaviour and results instead of: {', '.join(labels)}")

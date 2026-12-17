@@ -49,8 +49,10 @@ uv run scripts/ppm_schedule.py register.csv tasks.csv -o schedule.csv
 `service`, `compliance`, `cost`. `tasks.csv`: `asset_type`, `task`, `frequency` (ISO
 8601 `P1W`, `P3M`, `P1Y`, `P2Y`), `duration_h`, `trade`, `statutory`, `reference`. Output:
 one row per visit and week, hours per trade (total, mean and peak week). Start weeks are
-levelled per trade, longest tasks first; a P2Y task falls on half the assets of its type
-this year. Findings (exit code 1): `no-task`, `critical-no-task`,
+levelled per trade, longest tasks first; months are exact 52/12 weeks (a `P1M` task gets
+12 visits a year, not 13), and a period that does not divide 52 weeks is phased across
+assets so the annual total stays close to 52/period. A P2Y task falls on half the assets
+of its type this year. Findings (exit code 1): `no-task`, `critical-no-task`,
 `statutory-no-reference`, `bad-frequency` (including sub-weekly tasks, which belong on a
 route) and `bad-duration`. Load the levelled plan into the CMMS; group visits into routes
 by location and trade.

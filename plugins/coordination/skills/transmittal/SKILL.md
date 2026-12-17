@@ -49,7 +49,7 @@ uv run scripts/check_issue_set.py issue-folder/ document-register.csv
 ```
 
 It reports register lines without a file, files not on the register, two revisions of
-one document, a file-name revision that differs from the register, missing formats,
+one document, a file-name revision that differs from the register or is missing, missing formats,
 empty (0-byte) files, Windows copies (`name (1).pdf`), and register lines with
 suitability `S0` or, with `--allowed-status S1 S2 ...`, codes outside the project list
 (exit 0 match, 1 problems, 2 bad input). `--format csv` gives the problems as a table

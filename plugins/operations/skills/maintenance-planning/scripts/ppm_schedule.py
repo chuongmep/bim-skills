@@ -14,11 +14,14 @@ Inputs:
                  ``P1Y``, ``P2Y``...), ``duration_h``, ``trade``, ``statutory`` (yes/no) and
                  optionally ``reference`` (the regulation or standard behind a statutory task)
 
-Each asset gets every task of its type. Months are 52/12 weeks, rounded. Start weeks are
-levelled per trade: tasks are placed longest first, each at the offset (within its period)
-that keeps that trade's peak week lowest. A task with a period over 52 weeks is planned
-this year on 52/period of the assets of that type (a P2Y task on every other asset); the
-CMMS must alternate the years. Sub-weekly tasks (``P1D``) are not planned here: put them on a route.
+Each asset gets every task of its type. Months are 52/12 weeks, exact (a ``P1M`` task is
+4.33 weeks, so it gets 12 visits a year, not 13). Start weeks are levelled per trade:
+tasks are placed longest first, each at the phase (within its period) that keeps that
+trade's peak week lowest; a period that does not divide 52 weeks is phased across assets
+so the annual total stays close to 52/period. A task with a period over 52 weeks is
+planned this year on 52/period of the assets of that type (a P2Y task on every other
+asset); the CMMS must alternate the years. Sub-weekly tasks (``P1D``, ``P6D``) are not
+planned here: put them on a route.
 
 Findings (exit code 1):
 
@@ -43,6 +46,7 @@ import argparse
 import csv
 import io
 import json
+import math
 import re
 import statistics
 import sys
@@ -77,14 +81,14 @@ def read_csv(path: Path, required: set[str]) -> list[dict]:
     return [{k: (v or "").strip() for k, v in r.items() if k} for r in reader]
 
 
-def period_weeks(text: str) -> int | None:
-    """ISO 8601 duration to whole weeks (months are 52/12 weeks); None if unreadable or < 1 week."""
+def period_weeks(text: str) -> float | None:
+    """ISO 8601 duration to weeks (months are 52/12 weeks, exact); None if unreadable or < 1 week."""
     match = FREQ.match((text or "").strip().upper())
     if not match or text.strip().upper() == "P":
         return None
     y, m, w, d = (int(g or 0) for g in match.groups())
-    weeks = y * WEEKS + round(m * WEEKS / 12) + w + d / 7
-    return round(weeks) if weeks >= 1 else None
+    weeks = y * WEEKS + m * WEEKS / 12 + w + d / 7
+    return weeks if weeks >= 1 else None
 
 
 def criticality(row: dict) -> int | None:
@@ -134,18 +138,38 @@ def schedule(register: list[dict], tasks: list[dict]) -> dict:
     seen: dict[tuple, int] = defaultdict(int)
     for job in sorted(jobs, key=lambda j: (-j["hours"], j["weeks"], j["asset"], j["task"])):
         trade = load[job["trade"]]
-        if job["weeks"] > WEEKS:  # this year for WEEKS/period of the assets (Bresenham share)
+        period = job["weeks"]
+        if period > WEEKS:  # this year for WEEKS/period of the assets (Bresenham share)
             k = (job["asset_type"], job["task"])
             n, seen[k] = seen[k], seen[k] + 1
-            if (n + 1) * WEEKS // job["weeks"] == n * WEEKS // job["weeks"]:
+            if math.floor((n + 1) * WEEKS / period) == math.floor(n * WEEKS / period):
                 continue
+            candidates = [[offset] for offset in range(WEEKS)]
+        else:
+            # Try each phase within the period and keep every visit inside the 52 weeks.
+            # floor(offset + k*period) gives a P1M task 12 visits at every phase; a period
+            # that does not divide 52 weeks gets 2 visits for some phases and 1 for others,
+            # so the total across assets stays close to 52/period.
+            candidates = []
+            for offset in range(min(math.ceil(period), WEEKS)):
+                weeks = []
+                k = 0
+                while True:
+                    # The tiny epsilon keeps an exact multiple of the period (for example
+                    # 3 x 52/3 weeks for P4M) out of the year: 51.99999999999999 must be 52.
+                    w = math.floor(offset + k * period + 1e-9)
+                    if w >= WEEKS:
+                        break
+                    weeks.append(w)
+                    k += 1
+                if weeks:
+                    candidates.append(weeks)
         best, best_peak = 0, None
-        for offset in range(min(job["weeks"], WEEKS)):
-            weeks = list(range(offset, WEEKS, job["weeks"]))
+        for index, weeks in enumerate(candidates):
             peak = max((trade[w] + job["hours"] for w in weeks), default=0.0)
             if best_peak is None or peak < best_peak - 1e-9:
-                best, best_peak = offset, peak
-        for w in range(best, WEEKS, job["weeks"]):
+                best, best_peak = index, peak
+        for w in candidates[best]:
             trade[w] += job["hours"]
             visits.append(
                 {

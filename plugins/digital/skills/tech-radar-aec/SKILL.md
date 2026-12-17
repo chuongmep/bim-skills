@@ -62,9 +62,13 @@ Gate rules (defaults; adjust and record):
 
 * `security` 1 blocks Trial and Adopt.
 * `lock_in` 1 needs a written exit plan (`exit_plan`) before Trial.
-* Trial needs an owner and a pilot plan (`innovation-proposal`); Adopt needs the pilot
-  report and a named standard page.
+* Trial needs a named owner and a pilot plan (`innovation-proposal`); Adopt needs a pilot
+  report or project evidence link and a named standard page. The register check enforces
+  the owner (`trial-no-owner`) and the report/evidence link (`adopt-no-report`); record the
+  pilot plan and standard page in the entry or its linked documents.
 * An Assess entry older than 12 months with no owner is removed, not kept "just in case".
+  The script flags any entry ringed more than 12 months ago with no future review
+  (`stale-entry`); the panel decides whether to remove it.
 
 ## 5. Cadence
 

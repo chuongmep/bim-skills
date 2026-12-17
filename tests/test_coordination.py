@@ -204,6 +204,43 @@ def test_federation_needs_two_models(federation, sample_ifc, tmp_path):
     assert federation.main([str(sample_ifc), str(tmp_path / "missing.ifc")]) == 2
 
 
+def _with_map_conversion(src: Path, dst: Path, scale: float, crs: str = "EPSG:25832") -> Path:
+    """Add the same map conversion to a model, using its own project unit scale."""
+    import math
+
+    import ifcopenshell
+
+    model = ifcopenshell.open(str(src))
+    ctx = model.by_type("IfcGeometricRepresentationContext")[0]
+    map_unit = model.createIfcSIUnit(UnitType="LENGTHUNIT", Name="METRE")
+    model.createIfcMapConversion(
+        SourceCRS=ctx,
+        TargetCRS=model.createIfcProjectedCRS(Name=crs, MapUnit=map_unit),
+        Eastings=580_000.0,
+        Northings=1_200_000.0,
+        OrthogonalHeight=5.0,
+        XAxisAbscissa=math.cos(0.1),
+        XAxisOrdinate=math.sin(0.1),
+        Scale=scale,
+    )
+    model.write(str(dst))
+    return dst
+
+
+def test_federation_compares_effective_scale_and_crs(federation, sample_ifc, sample_ifc_mm, tmp_path, capsys):
+    # Same georeference in a metre model (Scale 1.0) and a millimetre model (Scale 0.001):
+    # both effective scales are 1.0, so F02 must not report a critical mismatch.
+    a = _with_map_conversion(sample_ifc, tmp_path / "arch-m.ifc", 1.0)
+    b = _with_map_conversion(sample_ifc_mm, tmp_path / "str-mm.ifc", 0.001)
+    assert federation.main([str(a), str(b), "--format", "json"]) == 0, capsys.readouterr().out
+    capsys.readouterr()
+    # A different CRS with the same numbers is not the same georeference.
+    c = _with_map_conversion(sample_ifc_mm, tmp_path / "str-mm-other-crs.ifc", 0.001, crs="EPSG:25833")
+    assert federation.main([str(a), str(c), "--format", "json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert [f["check"] for f in findings] == ["F02"]
+
+
 # --------------------------------------------------------------------------- rfi-writer
 @pytest.fixture(scope="module")
 def rfi_stats():
@@ -443,6 +480,37 @@ def test_tracker_warns_when_fewer_models_and_ignores_example_rows(tracker_tool, 
 def test_tracker_asset_has_no_example_rows():
     asset = PLUGINS / "coordination/skills/coordination-meeting/assets/clash-tracker.csv"
     assert len(asset.read_text(encoding="utf-8").strip().splitlines()) == 1
+
+
+def test_tracker_empty_coverage_closes_nothing(tracker_tool, tmp_path, capsys):
+    import csv
+
+    tracker = tmp_path / "tracker.csv"
+    first = _run_file(
+        tmp_path / "r1.json",
+        [("a", "01"), ("b", "02")],
+        ["m.ifc"],
+        coverage=["01", "02"],
+    )
+    assert tracker_tool.main([str(tracker), str(first), "--date", "2026-12-01", "--in-place"]) == 0
+    # A run where every test was skipped sends coverage: [] (present, but no test ran).
+    empty = _run_file(tmp_path / "r2.json", [], ["m.ifc"], coverage=[])
+    assert tracker_tool.main([str(tracker), str(empty), "--date", "2026-12-08", "--in-place"]) == 0
+    captured = capsys.readouterr()
+    assert "coverage lists no tests that ran" in captured.err
+    with open(tracker, encoding="utf-8") as fh:
+        rows = {r["key"]: r for r in csv.DictReader(fh)}
+    assert {k: r["status"] for k, r in rows.items()} == {"a": "open", "b": "open"}
+    # A grouped issue spanning two tests keeps the row open when only one test ran.
+    tracker2 = tmp_path / "tracker2.csv"
+    first2 = _run_file(tmp_path / "g1.json", [("g", "01; 02")], ["m.ifc"], coverage=["01", "02"])
+    assert tracker_tool.main([str(tracker2), str(first2), "--date", "2026-12-01", "--in-place"]) == 0
+    capsys.readouterr()
+    partial = _run_file(tmp_path / "g2.json", [], ["m.ifc"], coverage=["01"])
+    assert tracker_tool.main([str(tracker2), str(partial), "--date", "2026-12-08", "--in-place"]) == 0
+    assert "not run this time were kept open" in capsys.readouterr().err
+    with open(tracker2, encoding="utf-8") as fh:
+        assert {r["key"]: r["status"] for r in csv.DictReader(fh)} == {"g": "open"}
 
 
 # --------------------------------------------------------------------------- model-diff

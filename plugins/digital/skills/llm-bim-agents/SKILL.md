@@ -102,15 +102,18 @@ is regenerated: they change on every build.
    uv run scripts/run_eval.py assets/eval-set.csv answers.csv --format json --min-pass 0.95
    ```
 
-   It reports pass rate, pass^k (share of questions right in every run),
-   wrong-but-confident answers, refusals, and mean tool calls, tokens and time. Exit 1
-   below `--min-pass` (0.9), `--min-pass-k` (0.8) or above `--max-wrong-confident` (0).
+   It reports pass rate, pass^k (share of questions right in every run; an edit run
+   without a verdict makes its question fail pass^k), wrong-but-confident answers,
+   refusals, and mean tool calls, tokens and time. Exit 1 below `--min-pass` (0.9),
+   `--min-pass-k` (0.8) or above `--max-wrong-confident` (0).
 4. Re-run after each change to prompts, tools, server or LLM model. A wrong-but-confident
    answer is worse than a refusal; an agent that needs 40 tool calls for a door count is
    not usable even when correct.
 
 The scorer matches text: numeric answers by the first number not also in the question,
-`exact` answers by containment. Read the per-question table before trusting a pass.
+`exact` answers by containment. When the expected number is 0, "zero", "none" and a
+negated count such as "There are no doors" count as 0 (a refusal with no zero statement
+is still a refusal). Read the per-question table before trusting a pass.
 
 ## 5. Logging and audit
 

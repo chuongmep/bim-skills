@@ -100,11 +100,14 @@ its evidence.
 Before the panel meets, run
 `uv run scripts/scorecard_summary.py <scorecards.csv...>` (`--format json`, `csv` or
 `issues` for issues@1): it prints per candidate and competency the mean, min, max and
-number of scores, the weighted mean and a no-hire flag, and flags scores out of range,
-scores without evidence, impression words ("seems", "culture fit"), unscored rows,
-interviewers 2+ points apart (calibrate those first), different questions for candidates
-in the same round and scores submitted after the panel met. Exit 1 means findings; fix
-or discuss them before deciding.
+number of scores, the weighted mean, a no-hire flag and an incomplete flag (a competency,
+especially a must-have, with no score), and flags scores out of range, scores without
+evidence, evidence with no score, impression words ("seems", "culture fit"), unscored
+rows, interviewers whose mean scores differ by 2+ points on one competency (calibrate
+those first; several questions scored by one interviewer are averaged, not treated as
+rater disagreement), different questions for candidates in the same round and scores
+submitted after the panel met. Exit 1 means findings; fix or discuss them before
+deciding.
 
 ## 6. Work sample
 
@@ -155,7 +158,9 @@ Track in a sheet (`spreadsheet-builder`):
   imperfect predictors.
 * `scorecard_summary.py` checks recorded data only: it cannot tell whether the evidence is
   true, whether the questions were job-related, or whether scores were changed before
-  `submitted_at` was written. Its impression-word list is English and incomplete.
+  `submitted_at` was written. Its impression-word list is English and incomplete. An
+  `incomplete` candidate or a `no-score` finding must be resolved before the decision;
+  the script does not invent a score.
 * Pay transparency, salary-history bans, background checks, retention periods and AI
   rules are jurisdiction-specific and change; dates above are verified 2026-12-17 only.
 

@@ -70,9 +70,10 @@ Common risks: ransomware, data leak, key person dependency, unsupported software
 Before each quarterly review, check the register with
 [scripts/risk_register_check.py](scripts/risk_register_check.py)
 (`uv run scripts/risk_register_check.py risk-register.csv`): it flags a rating that is not
-likelihood × impact, scores outside 1-5, ratings of 15 or more without an owner, action
-or due date, overdue due dates on open risks, and risks not reviewed for more than 90
-days (`--max-age`). Exit `1` when anything is flagged; `--format issues` gives
+likelihood × impact, scores outside 1-5, a due date that is not a YYYY-MM-DD date (so
+overdue cannot be checked), ratings of 15 or more without an owner, action or due date,
+overdue due dates on open risks, and risks not reviewed for more than 90 days
+(`--max-age`). Exit `1` when anything is flagged; `--format issues` gives
 `bim-skills/issues@1`.
 
 ## 5. Vendors and assets

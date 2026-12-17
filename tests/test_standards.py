@@ -126,6 +126,37 @@ def test_register_missing_column_is_input_error(tmp_path: Path) -> None:
     assert naming.main(["validate", "--register", str(register)]) == 2
 
 
+def test_register_single_column_still_validates_its_codes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    register = tmp_path / "register.csv"
+    register.write_text(
+        "container_name,status,revision\nPRJ1-ABC-ZZ-01-DR-A-0001,S5,P01\nPRJ1-ABC-ZZ-01-DR-A-0002,S2,X9\n",
+        encoding="utf-8",
+    )
+    # Status-only: S5 is withdrawn and must fail even though no revision column was given.
+    assert naming.main(["validate", "--register", str(register), "--status-col", "status"]) == 1
+    out = capsys.readouterr().out
+    assert "S5" in out and "not an allowed status" in out
+    # Revision-only: X9 is not a valid revision code.
+    assert naming.main(["validate", "--register", str(register), "--revision-col", "revision"]) == 1
+    out = capsys.readouterr().out
+    assert "X9" in out and "not a valid revision" in out
+
+
+def test_register_single_column_accepts_valid_codes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    register = tmp_path / "register.csv"
+    register.write_text(
+        "container_name,status,revision\nPRJ1-ABC-ZZ-01-DR-A-0001,S2,P01\n",
+        encoding="utf-8",
+    )
+    assert naming.main(["validate", "--register", str(register), "--status-col", "status"]) == 0
+    assert naming.main(["validate", "--register", str(register), "--revision-col", "revision"]) == 0
+    capsys.readouterr()
+
+
 @pytest.mark.parametrize("encoding", ["cp1252", "utf-16", "utf-8-sig"])
 def test_name_list_in_windows_encodings(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], encoding: str
@@ -782,6 +813,25 @@ def test_midp_forecast_and_kpis(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "md"]) == 1
     out = capsys.readouterr().out
     assert "Delivered: 2/4 (50 %)" in out and "on time: 1/2 (50 %)" in out
+    assert "delivered late: 1; overdue (not delivered): 0" in out
+    assert "| ARC | 2 | 2 | 1 | 1 | 0 |" in out
+
+
+def test_midp_kpis_count_delivered_late_and_overdue(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "tidp.csv"
+    path.write_text(
+        "container_name,title,task_team,planned_date,actual_date\n"
+        "PRJ1-ARC-ZZ-01-DR-A-0001,A,ARC,2027-03-01,2027-03-01\n"  # on time
+        "PRJ1-ARC-ZZ-01-DR-A-0002,B,ARC,2027-03-01,2027-03-05\n"  # delivered late
+        "PRJ1-ARC-ZZ-01-DR-A-0003,C,ARC,2027-03-01,\n",  # overdue, not delivered
+        encoding="utf-8",
+    )
+    assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "md"]) == 1
+    out = capsys.readouterr().out
+    assert "Delivered: 2/3 (67 %); on time: 1/2 (50 %); delivered late: 1; overdue (not delivered): 1" in out
+    assert "| ARC | 3 | 2 | 1 | 1 | 1 |" in out
 
 
 # --- uniclass-omniclass: review v0.9.1 -------------------------------------------------
@@ -919,6 +969,54 @@ def test_eir_check_input_errors(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert "error:" in capsys.readouterr().err
 
 
+def test_eir_check_accepts_template_thresholds_and_units(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "project.ids").write_text("<ids/>", encoding="utf-8")
+    (tmp_path / "energy.ids").write_text("<ids/>", encoding="utf-8")
+    path = tmp_path / "eir.csv"
+    path.write_text(
+        EIR_HEADER
+        + "EIR-A01,3,All containers,naming-config.json,100 %,naming check,Client IM\n"
+        + "EIR-A02,3,All models,project.ids,"
+        + "100 % of applicable specifications pass,IDS validation,Client IM\n"
+        + "EIR-A03,3,All models,clash matrix,0 open critical clashes,clash detection,Lead IM\n"
+        + "EIR-A04,3,Walls,project.ids,≤ 25 mm,IDS validation,Client IM\n"
+        + "EIR-A05,3,Energy,energy.ids,<= 15 kWh/m2/yr,IDS validation,Client IM\n"
+        + "EIR-A06,3,Access,review,>= 2 hours,manual review,Client IM\n"
+        + "EIR-A07,3,Access,review,within 5 working days,manual review,Client IM\n"
+        + "EIR-A08,3,Access,review,0,manual review,Client IM\n",
+        encoding="utf-8",
+    )
+    assert eir_check.main([str(path)]) == 0
+    assert "8 requirement(s), 0 issue(s)" in capsys.readouterr().out
+
+
+def test_eir_check_rejects_number_without_a_unit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "eir.csv"
+    path.write_text(
+        EIR_HEADER + "EIR-A01,3,Walls,review.csv,5 approximately,manual review,Client IM\n",
+        encoding="utf-8",
+    )
+    assert eir_check.main([str(path), "--format", "issues"]) == 1
+    titles = {i["title"] for i in json.loads(capsys.readouterr().out)["issues"]}
+    assert "Threshold not measurable: EIR-A01" in titles
+
+
+def test_eir_check_flags_missing_element_group_and_spec(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "eir.csv"
+    path.write_text(
+        EIR_HEADER + "EIR-A01,3,,,100 %,naming check,Client IM\n",
+        encoding="utf-8",
+    )
+    assert eir_check.main([str(path), "--format", "issues"]) == 1
+    titles = {i["title"] for i in json.loads(capsys.readouterr().out)["issues"]}
+    assert "Missing element_group: EIR-A01" in titles
+    assert "Missing spec: EIR-A01" in titles
+
+
 # --- bep-builder: bep_check.py -----------------------------------------------------------
 
 bep_check = load_script(f"{SKILLS}/bep-builder/scripts/bep_check.py")
@@ -932,11 +1030,35 @@ GOOD_POST_BEP = """# BIM Execution Plan (post-appointment)
 |---|---|---|---|---|
 | Delivery team information manager | A. Person | Org | Authorization | a.person@example.com |
 
+## 3. Information delivery strategy
+
 ### 3.2 Federation strategy and information container breakdown
 
 | Volume / system code | Description | Model container | Owner task team |
 |---|---|---|---|
 | ZZ | Whole building | PRJ1-ABC-ZZ-ZZ-M3-A-0001 | ARC |
+
+## 4. Information standard
+
+| Topic | Rule |
+|---|---|
+| Naming | PRJ1-ABC-ZZ-ZZ-M3-A-0001 |
+
+## 5. Information production methods and procedures
+
+## 6. Information exchange
+
+## 7. Common data environment
+
+## 8. Software, hardware and IT
+
+## 10. Risks
+
+## 11. Mobilization and production tests
+
+## 12. Handover and asset information
+
+## 13. BEP change control
 
 ## Appendix A - EIR compliance matrix
 
@@ -995,5 +1117,67 @@ def test_bep_check_pre_template_and_type_detection(
     untitled = tmp_path / "x.md"
     untitled.write_text("# Plan\n", encoding="utf-8")
     assert bep_check.main([str(untitled)]) == 2
-    assert bep_check.main([str(untitled), "--type", "pre"]) == 0
-    capsys.readouterr()
+    # An empty pre-appointment BEP is not a clean BEP.
+    assert bep_check.main([str(untitled), "--type", "pre", "--format", "issues"]) == 1
+    titles = {i["title"] for i in json.loads(capsys.readouterr().out)["issues"]}
+    assert "Missing section: information management roles" in titles
+    assert "Missing section: information delivery strategy" in titles
+
+
+def _write_bep(tmp_path: Path, text: str) -> Path:
+    bep = tmp_path / "bep.md"
+    bep.write_text(text, encoding="utf-8")
+    return bep
+
+
+def test_bep_check_compliance_no_and_partial_fail(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    text = GOOD_POST_BEP.replace(
+        "| EIR-A01 | Names conform | 4 | Yes | |",
+        "| EIR-A01 | Names conform | 4 | No | not met in this BEP |",
+    ).replace(
+        "| EIR-A02 | IDS passes | 5.2 | Yes | |",
+        "| EIR-A02 | IDS passes | 5.2 | Partial | IDS still draft |",
+    )
+    bep = _write_bep(tmp_path, text)
+    args = [str(bep), "--eir-csv", str(_eir_csv(tmp_path / "eir.csv"))]
+    assert bep_check.main([*args, "--format", "issues"]) == 1
+    titles = {i["title"] for i in json.loads(capsys.readouterr().out)["issues"]}
+    assert "EIR requirement not compliant: EIR-A01" in titles
+    assert "EIR requirement only partially compliant: EIR-A02" in titles
+
+
+def test_bep_check_compliance_missing_value_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    text = GOOD_POST_BEP.replace(
+        "| EIR-A01 | Names conform | 4 | Yes | |", "| EIR-A01 | Names conform | 4 |  | |"
+    ).replace("| EIR-A02 | IDS passes | 5.2 | Yes | |", "| EIR-A02 | IDS passes | 5.2 | TBD | |")
+    bep = _write_bep(tmp_path, text)
+    args = [str(bep), "--eir-csv", str(_eir_csv(tmp_path / "eir.csv"))]
+    assert bep_check.main([*args, "--format", "issues"]) == 1
+    titles = {i["title"] for i in json.loads(capsys.readouterr().out)["issues"]}
+    assert "EIR compliance not stated: EIR-A01" in titles
+    assert "EIR compliance not stated: EIR-A02" in titles
+
+
+def test_bep_check_requires_appendix_a_with_eir_csv(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = GOOD_POST_BEP.split("## Appendix A")[0].rstrip() + "\n"
+    bep = _write_bep(tmp_path, text)
+    args = [str(bep), "--eir-csv", str(_eir_csv(tmp_path / "eir.csv"))]
+    assert bep_check.main([*args, "--format", "issues"]) == 1
+    titles = {i["title"] for i in json.loads(capsys.readouterr().out)["issues"]}
+    assert "No EIR compliance matrix (Appendix A)" in titles
+    assert not any(t.startswith("EIR requirement") for t in titles)
+
+
+def test_bep_check_requires_mobilization_and_change_control(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = GOOD_POST_BEP.replace("## 11. Mobilization and production tests", "## 11. Other checks").replace(
+        "## 13. BEP change control", "## 13. Other changes"
+    )
+    bep = _write_bep(tmp_path, text)
+    assert bep_check.main([str(bep), "--format", "issues"]) == 1
+    titles = {i["title"] for i in json.loads(capsys.readouterr().out)["issues"]}
+    assert "Missing section: mobilization and production tests" in titles
+    assert "Missing section: BEP change control" in titles

@@ -363,7 +363,9 @@ def _mm_model(area_unit_prefix: str | None) -> ifcopenshell.file:
     storey.Elevation = 3000.0
     qto = run("pset.add_qto", f, product=storey, name="Qto_BuildingStoreyBaseQuantities")
     run("pset.edit_qto", f, qto=qto, properties={"GrossHeight": 3500.0})
-    area = 20.0 if area_unit_prefix is None else 20_000_000.0  # 20 m2
+    # No AREAUNIT means the IFC SI default (m2), not the squared millimetre length unit;
+    # only an explicit MILLI AREAUNIT makes the value 20_000_000 mm2.
+    area = 20_000_000.0 if area_unit_prefix == "MILLI" else 20.0  # 20 m2
     qto = run("pset.add_qto", f, product=space, name="Qto_SpaceBaseQuantities")
     run(
         "pset.edit_qto",
@@ -379,7 +381,7 @@ def _mm_model(area_unit_prefix: str | None) -> ifcopenshell.file:
 
 @pytest.mark.parametrize("area_unit_prefix", [None, "MILLI", "none"])
 def test_cobie_converts_lengths_and_areas_to_si(area_unit_prefix: str | None) -> None:
-    """None: area unit m2; MILLI: mm2; "none": no area unit, so (length unit)^2 = mm2."""
+    """None: area unit m2; MILLI: mm2; "none": no area unit, so the IFC SI default m2."""
     sheets = cobie.extract(_mm_model(area_unit_prefix), "fm@example.com", ["IfcFurniture"])
     (floor,) = sheets["Floor"]
     assert floor["Elevation"] == 3.0 and floor["Height"] == 3.5

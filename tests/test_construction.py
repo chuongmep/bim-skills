@@ -1148,3 +1148,195 @@ def test_crane_and_progress_summary_in_a_mm_model(
     )  # no status yet
     r = json.loads(capsys.readouterr().out)
     assert r["weight_unit"] == "m3" and r["rows"][0]["weight_total"] == pytest.approx(6.0)
+
+
+# --- regressions: setting-out IFC2X3, progress dates, storey climb, bad 4D dates ---
+
+
+def _ifc2x3_georef_model(path: Path, *, owner_site: bool = False) -> Path:
+    """IFC2X3, mm project units, one column at (1000, 2000) mm, ePSet georeference on project/site."""
+    m = ifcopenshell.file(schema="IFC2X3")
+    new = ifcopenshell.guid.new
+    mm = m.createIfcSIUnit(None, "LENGTHUNIT", "MILLI", "METRE")
+    project = m.createIfcProject(new(), Name="P", UnitsInContext=m.createIfcUnitAssignment([mm]))
+    site = m.createIfcSite(new(), Name="Site")
+    storey = m.createIfcBuildingStorey(new(), Name="L1")
+    m.createIfcRelAggregates(new(), RelatingObject=project, RelatedObjects=[site])
+    m.createIfcRelAggregates(new(), RelatingObject=site, RelatedObjects=[storey])
+    placement = m.createIfcLocalPlacement(
+        None, m.createIfcAxis2Placement3D(m.createIfcCartesianPoint((1000.0, 2000.0, 0.0)), None, None)
+    )
+    column = m.createIfcColumn(new(), Name="C1", ObjectPlacement=placement)
+    m.createIfcRelContainedInSpatialStructure(new(), RelatedElements=[column], RelatingStructure=storey)
+    owner = site if owner_site else project
+
+    def pset(name: str, values: dict) -> None:
+        props = [
+            m.createIfcPropertySingleValue(
+                key,
+                None,
+                m.createIfcLengthMeasure(value)
+                if key in ("Eastings", "Northings", "OrthogonalHeight")
+                else (m.createIfcIdentifier(value) if isinstance(value, str) else m.createIfcReal(value)),
+                None,
+            )
+            for key, value in values.items()
+        ]
+        p = m.createIfcPropertySet(new(), Name=name, HasProperties=props)
+        m.createIfcRelDefinesByProperties(new(), RelatedObjects=[owner], RelatingPropertyDefinition=p)
+
+    pset(
+        "ePSet_MapConversion",
+        {
+            "Eastings": 500000.0,
+            "Northings": 5600000.0,
+            "OrthogonalHeight": 0.0,
+            "XAxisAbscissa": 1.0,
+            "XAxisOrdinate": 0.0,
+            "Scale": 0.001,
+        },
+    )
+    pset("ePSet_ProjectedCRS", {"Name": "EPSG:25832", "MapUnit": "METRE"})
+    m.write(str(path))
+    return path
+
+
+@pytest.mark.parametrize("owner_site", [False, True])
+def test_setting_out_reads_ifc2x3_epset_georeference(
+    owner_site: bool, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    model = _ifc2x3_georef_model(tmp_path / f"s{owner_site}.ifc", owner_site=owner_site)
+    out = tmp_path / "points.csv"
+    assert (
+        setting_out.main(
+            [str(model), "--no-grids", "--class", "IfcColumn", "--require-georef", "--out", str(out)]
+        )
+        == 0
+    )
+    (row,) = list(csv.DictReader(out.open(encoding="utf-8")))
+    assert row["id"] == "C1"
+    assert float(row["E"]) == pytest.approx(500001.0, abs=1e-3)
+    assert float(row["N"]) == pytest.approx(5600002.0, abs=1e-3)
+    assert float(row["Z"]) == pytest.approx(0.0, abs=1e-3)
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    assert (
+        setting_out.main([str(model), "--no-grids", "--class", "IfcColumn", "--out", str(blocker / "p.csv")])
+        == 2
+    )
+
+
+def test_progress_rejects_invalid_updated_on(sample_ifc_copy: Path, tmp_path: Path, capsys) -> None:
+    m = ifcopenshell.open(str(sample_ifc_copy))
+    gid = m.by_type("IfcWall")[0].GlobalId
+    csv_path = tmp_path / "p.csv"
+    csv_path.write_text(
+        f"GlobalId,Status,ActualStart,ActualFinish,UpdatedOn\n{gid},Installed,2027-01-01,2027-01-02,not-a-date\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out.ifc"
+    assert progress.main([str(sample_ifc_copy), str(csv_path), "-o", str(out)]) == 1
+    captured = capsys.readouterr()
+    assert "bad-date" in captured.out and "0 of 1 row(s)" in captured.out
+    # --data-date must report the row, not abort with an uncaught ValueError.
+    assert (
+        progress.main([str(sample_ifc_copy), str(csv_path), "-o", str(out), "--data-date", "2027-01-31"]) == 1
+    )
+    captured = capsys.readouterr()
+    assert "bad-date" in captured.out and "Traceback" not in captured.err
+
+
+def _space_contained_model(path: Path) -> Path:
+    """A wall contained in an IfcSpace, which is aggregated in Level 1."""
+    api = ifcopenshell.api
+    m = ifcopenshell.file(schema="IFC4")
+    project = api.root.create_entity(m, ifc_class="IfcProject", name="P")
+    api.unit.assign_unit(m, length={"is_metric": True, "raw": "METERS"})
+    storey = api.root.create_entity(m, ifc_class="IfcBuildingStorey", name="Level 1")
+    space = api.root.create_entity(m, ifc_class="IfcSpace", name="Office 101")
+    api.aggregate.assign_object(m, products=[storey], relating_object=project)
+    api.aggregate.assign_object(m, products=[space], relating_object=storey)
+    wall = api.root.create_entity(m, ifc_class="IfcWall", name="W1")
+    api.spatial.assign_container(m, products=[wall], relating_structure=space)
+    q = api.pset.add_qto(m, product=wall, name="Qto_WallBaseQuantities")
+    api.pset.edit_qto(m, qto=q, properties={"NetVolume": 2.4})
+    pset = api.pset.add_pset(m, product=wall, name="CPset_Progress")
+    api.pset.edit_pset(m, pset=pset, properties={"Status": "Installed"})
+    m.write(str(path))
+    return path
+
+
+def test_storey_climbs_through_space_container(tmp_path: Path, capsys) -> None:
+    path = _space_contained_model(tmp_path / "space.ifc")
+    assert qto.main([str(path), "--class", "IfcWall", "--format", "json"]) == 0
+    rows = json.loads(capsys.readouterr().out)["rows"]
+    assert rows[0]["storey"] == "Level 1" and rows[0]["NetVolume_m3"] == pytest.approx(2.4)
+    assert (
+        progress_summary.main(
+            [
+                str(path),
+                "--class",
+                "IfcWall",
+                "--credit",
+                "Installed=1",
+                "--weight",
+                "NetVolume",
+                "--group-by",
+                "storey",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    rows = json.loads(capsys.readouterr().out)["rows"]
+    assert rows[0]["storey"] == "Level 1" and rows[0]["percent_complete"] == 100.0
+    tasks = write(
+        tmp_path / "tasks.csv",
+        "id,name,start,finish,selector\nT1,Walls,2027-01-04,2027-01-15,class=IfcWall;storey=Level 1\n",
+    )
+    assert sched.main([str(path), str(tasks), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["per_task"] == {"T1": 1}
+
+
+def test_schedule_does_not_write_bad_date_task_time(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tasks = write(
+        tmp_path / "bad.csv",
+        "id,name,start,finish,selector\nT1,Walls,2027-01-10,2027-01-05,class=IfcWall\n",
+    )
+    out = tmp_path / "4d.ifc"
+    assert sched.main([str(sample_ifc), str(tasks), "--write-ifc", str(out), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert "bad-dates" in {f["rule"] for f in info["findings"]}
+    model = ifcopenshell.open(str(out))
+    (task,) = model.by_type("IfcTask")
+    assert task.TaskTime is None
+
+
+def test_qto_output_path_error_returns_two(sample_ifc: Path, tmp_path: Path, capsys) -> None:
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    assert qto.main([str(sample_ifc), "--csv", str(blocker / "qto.csv")]) == 2
+    assert "cannot write" in capsys.readouterr().err
+
+
+def test_cost_and_schedule_output_path_errors_return_two(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    takeoff = write(tmp_path / "qto.csv", "type,count,NetVolume_m3\nA,2,3.0\n")
+    rates = write(
+        tmp_path / "rates.csv",
+        "key,quantity,code,description,unit,rate,source,date\nA,NetVolume_m3,C,c,m3,10,s,2026-12-01\n",
+    )
+    assert cost.main([str(takeoff), str(rates), "--out", str(blocker / "e.csv")]) == 2
+    assert "cannot write" in capsys.readouterr().err
+    tasks = write(
+        tmp_path / "tasks.csv",
+        "id,name,start,finish,selector\nT1,Walls,2027-01-04,2027-01-15,class=IfcWall\n",
+    )
+    assert sched.main([str(sample_ifc), str(tasks), "--out", str(blocker / "links.csv")]) == 2
+    assert "cannot write" in capsys.readouterr().err

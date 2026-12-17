@@ -58,7 +58,8 @@ Rules and the transformation order: [references/ifc-georeferencing.md](reference
   for an agreed grid-to-ground factor) and `IfcRigidOperation` (a translation only, e.g. for
   truncated coordinates or a geographic CRS).
 * All model contexts share the same coordinate operation (GRF001).
-* IFC2X3: `ePSet_MapConversion` and `ePSet_ProjectedCRS` on IfcProject or IfcSite.
+* IFC2X3: `ePSet_MapConversion` and `ePSet_ProjectedCRS` on IfcProject or IfcSite
+  (`ePset_` is accepted as an alias; the project and site are both read).
 * IfcSite RefLatitude/RefLongitude are approximate: never place a model by them; use
   `crs_probe.py --site-lat/--site-lon` to see whether they agree with the map conversion.
 
@@ -76,7 +77,9 @@ the rotation implied by TrueNorth. Findings, each with the GRF rule it mirrors: 
 `no-crs-code` and `no-crs-wkt` (GRF006), `crs-name-form` (GRF004/GRF006), `unit-scale`
 (GRF005), `context-operations` (GRF001), `north-mismatch`, and between files
 `crs-mismatch`, `offset-mismatch`, `rotation-mismatch`, `scale-mismatch` and
-`site-mismatch`. `--allow-crs-name NAME` turns a custom name into a warning for internal
+`site-mismatch`. For two `IfcGeographicCRS` files the degree offsets are converted to
+metres (using the site latitude) before comparing with `--offset-tolerance`.
+`--allow-crs-name NAME` turns a custom name into a warning for internal
 work; the validation service still fails it. `--format issues` writes `bim-skills/issues@1`
 with a stable `data.key` for `clash-triage` and `bcf-workflow`.
 

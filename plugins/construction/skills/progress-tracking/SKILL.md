@@ -101,7 +101,9 @@ keeps the numbers out of hand-made slides.
 * `progress_to_ifc.py` follows elements by GlobalId only: an element deleted and
   re-created in the authoring tool loses its progress (reported as `unknown-guid`).
 * It does not check the order of status values (Accepted before Installed) or that
-  statuses agree with the 4D task dates.
+  statuses agree with the 4D task dates. `ActualStart`, `ActualFinish` and `UpdatedOn`
+  must all be ISO dates; an invalid one is a `bad-date` finding and the row is not
+  written.
 * `progress_summary.py` credits whole elements: a wall half built is whatever status it
   carries; split elements or use zones for finer progress.
 * Reality capture shows surfaces, not completion: a fixed but uninspected element and an

@@ -25,13 +25,18 @@ LM-83-23; last verified 2026-12-17 on LEEDuser). The scale only reads sDA; ASE i
 run. The grid must be regular: with an irregular grid the share of points is not the
 share of area.
 
+Every space in ``--spaces`` must have at least one grid point. A space with no grid
+points cannot be assessed: it is reported (``empty_spaces``), counted as failing when a
+target is given, and no LEED points are awarded from an incomplete grid.
+
 Examples::
 
     uv run scripts/grid_passing.py sda.csv --spaces rooms.csv --threshold 50 --min-percent 55
     uv run scripts/grid_passing.py ase.csv --threshold 250 --compare gt --max-percent 10 --format json
 
-Exit codes: 0 every space passes (or no target given), 1 a space fails or points fall in
-no space (unless ``--allow-outside``), 2 usage or input error.
+Exit codes: 0 every space passes (or no target given), 1 a space fails, a space has no
+grid points, or points fall in no space (unless ``--allow-outside``), 2 usage or input
+error.
 """
 
 from __future__ import annotations
@@ -104,18 +109,33 @@ def evaluate(
     min_pct: float | None,
     max_pct: float | None,
     cell_area: float | None,
+    space_names: list[str] | None = None,
 ) -> list[dict]:
-    groups: dict[str, list[float]] = {}
+    groups: dict[str, list[float]] = {name: [] for name in (space_names or [])}
     for space, value in points:
         if space is not None:
             groups.setdefault(space, []).append(value)
     results = []
+    has_target = min_pct is not None or max_pct is not None
     for space in sorted(groups):
         values = groups[space]
+        if not values:
+            row = {
+                "space": space,
+                "points": 0,
+                "meeting": 0,
+                "percent": None,
+                "pass": False if has_target else None,
+            }
+            if cell_area:
+                row["area_m2"] = None
+                row["area_meeting_m2"] = None
+            results.append(row)
+            continue
         meets = sum(1 for v in values if (v > threshold if compare == "gt" else v >= threshold))
         pct = 100.0 * meets / len(values)
         ok = None
-        if min_pct is not None or max_pct is not None:
+        if has_target:
             ok = (min_pct is None or pct >= min_pct) and (max_pct is None or pct <= max_pct)
         row = {"space": space, "points": len(values), "meeting": meets, "percent": round(pct, 1), "pass": ok}
         if cell_area:
@@ -172,14 +192,29 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     results = evaluate(
-        points, args.threshold, args.compare, args.min_percent, args.max_percent, args.cell_area
+        points,
+        args.threshold,
+        args.compare,
+        args.min_percent,
+        args.max_percent,
+        args.cell_area,
+        space_names=list(polygons) if polygons else None,
     )
+    empty_spaces = [r["space"] for r in results if r["points"] == 0]
+    incomplete = bool(empty_spaces)
     if not results:
         print("warning: no grid point falls inside a space", file=sys.stderr)
         return 1
+    if empty_spaces:
+        print(
+            f"warning: {len(empty_spaces)} space(s) have no grid points and cannot be assessed: "
+            + ", ".join(empty_spaces[:10])
+            + (" ..." if len(empty_spaces) > 10 else ""),
+            file=sys.stderr,
+        )
     if outside:
         print(f"warning: {outside} grid point(s) fall in no space and are not counted", file=sys.stderr)
-    total = summary(results, args.cell_area, args.scale)
+    total = summary(results, args.cell_area, args.scale, incomplete=incomplete, empty_spaces=empty_spaces)
 
     if args.format == "json":
         out = {
@@ -188,6 +223,8 @@ def main(argv: list[str] | None = None) -> int:
             "spaces": results,
             "total": total,
             "outside": outside,
+            "incomplete": incomplete,
+            "empty_spaces": empty_spaces,
         }
         print(json.dumps(out, indent=2))
     elif args.format == "csv":
@@ -196,36 +233,57 @@ def main(argv: list[str] | None = None) -> int:
         writer.writerows(results)
     else:
         for r in results:
+            if r["points"] == 0:
+                print(f"{r['space']}: no grid points (not assessed)")
+                continue
             verdict = "" if r["pass"] is None else ("  pass" if r["pass"] else "  FAIL")
-            area = f", {r['area_meeting_m2']} of {r['area_m2']} m2" if "area_m2" in r else ""
+            area = f", {r['area_meeting_m2']} of {r['area_m2']} m2" if r.get("area_m2") is not None else ""
             print(f"{r['space']}: {r['percent']} % of {r['points']} points{area}{verdict}")
-        area = f", {total['area_meeting_m2']} of {total['area_m2']} m2" if "area_m2" in total else ""
+        area = (
+            f", {total['area_meeting_m2']} of {total['area_m2']} m2"
+            if total.get("area_m2") is not None
+            else ""
+        )
+        mean = "n/a" if total["mean_of_spaces"] is None else f"{total['mean_of_spaces']} %"
         print(
             f"TOTAL (area-weighted): {total['percent']} % of {total['points']} points{area}"
-            f" (mean of spaces {total['mean_of_spaces']} %)"
+            f" (mean of spaces {mean})"
         )
         if "points_scored" in total:
             print(f"  {args.scale}: {total['points_scored']} point(s)")
+        if incomplete:
+            print(f"  incomplete: {len(empty_spaces)} space(s) have no grid points; no LEED points awarded")
     failed = any(r["pass"] is False for r in results)
-    return 1 if failed or (outside and not args.allow_outside) else 0
+    return 1 if failed or (outside and not args.allow_outside) or incomplete else 0
 
 
-def summary(results: list[dict], cell_area: float | None, scale: str | None) -> dict:
+def summary(
+    results: list[dict],
+    cell_area: float | None,
+    scale: str | None,
+    incomplete: bool = False,
+    empty_spaces: list[str] | None = None,
+) -> dict:
     """Area-weighted share over all spaces (a regular grid: points stand for area)."""
     points = sum(r["points"] for r in results)
     meeting = sum(r["meeting"] for r in results)
     pct = 100.0 * meeting / points if points else 0.0
+    percents = [r["percent"] for r in results if r["percent"] is not None]
     total = {
         "points": points,
         "meeting": meeting,
         "percent": round(pct, 1),
-        "mean_of_spaces": round(sum(r["percent"] for r in results) / len(results), 1),
+        "mean_of_spaces": round(sum(percents) / len(percents), 1) if percents else None,
     }
     if cell_area:
-        total["area_m2"] = round(points * cell_area, 2)
-        total["area_meeting_m2"] = round(meeting * cell_area, 2)
-    if scale:
+        areas = [r for r in results if r.get("area_m2") is not None]
+        total["area_m2"] = round(sum(r["area_m2"] for r in areas), 2) if areas else None
+        total["area_meeting_m2"] = round(sum(r["area_meeting_m2"] for r in areas), 2) if areas else None
+    if scale and not incomplete:
         total["points_scored"] = sum(1 for step in LEED_SCALES[scale] if pct >= step)
+    if incomplete:
+        total["incomplete"] = True
+        total["empty_spaces"] = empty_spaces or []
     return total
 
 

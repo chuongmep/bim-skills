@@ -2293,12 +2293,20 @@ def main(argv: list[str] | None = None) -> int:
     if errors and not findings and len(errors) == len(files):
         return 2
     if repo and args.record:
-        record_scan(args.ledger or DEFAULT_LEDGER, repo, findings, repo.get("since"), repo["verdict"])
+        try:
+            record_scan(args.ledger or DEFAULT_LEDGER, repo, findings, repo.get("since"), repo["verdict"])
+        except OSError as exc:
+            print(f"error: cannot write ledger {args.ledger or DEFAULT_LEDGER}: {exc}", file=sys.stderr)
+            return 2
         print(f"recorded scan in {args.ledger or DEFAULT_LEDGER}", file=sys.stderr)
 
     if args.sanitize:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        sanitize(args.inputs[0], findings, args.output, args.min_severity, allow)
+        try:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            sanitize(args.inputs[0], findings, args.output, args.min_severity, allow)
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
         print(f"wrote sanitized copy {args.output}", file=sys.stderr)
 
     shown = [f for f in findings if RANK[f["severity"]] >= RANK[args.min_severity]]
@@ -2322,8 +2330,12 @@ def main(argv: list[str] | None = None) -> int:
         text = json.dumps(to_issues(shown, models), indent=2, ensure_ascii=False)
 
     if args.output and not args.sanitize:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(text + "\n", encoding="utf-8")
+        try:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(text + "\n", encoding="utf-8")
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(text)

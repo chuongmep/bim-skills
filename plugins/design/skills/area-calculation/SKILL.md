@@ -106,6 +106,8 @@ What it does:
 * Flags spaces without the quantity, net above gross, spaces off any storey, no spaces,
   a total that misses `--expect-total`, and (with `--compare`) groups that moved more
   than `--compare-abs` m² plus `--tolerance` % since a previous `--format json` run.
+  The JSON stores `quantity`, `group_by` and `predefined_type`; `--compare` refuses
+  (exit 2) a previous run with a different basis instead of reporting false changes.
 * `--from-geometry` measures spaces that lack the quantity from their body geometry
   (plan footprint of the space solid) and reports `sources` (quantity vs geometry). That
   figure is the modelled space outline, not a net area to any standard: use it to find

@@ -92,11 +92,15 @@ def spiral_xy(seg: dict, s: float) -> tuple[float, float, float]:
 
 
 def curvature(value: str | None) -> float:
-    """1 / radius; a missing or INF radius is a tangent (0)."""
+    """1 / radius; a missing, INF or 0 radius is a tangent (0)."""
     if not value or value.strip().upper() in ("INF", "INFINITY"):
         return 0.0
     radius = float(value)
-    return 0.0 if math.isinf(radius) else 1.0 / radius
+    if math.isinf(radius) or radius == 0:  # some exporters write 0 for a tangent end
+        return 0.0
+    if radius < 0:
+        raise ValueError(f"spiral radius must not be negative, got {radius}")
+    return 1.0 / radius
 
 
 def station_equations(path: Path, name: str | None) -> list[tuple[float, float]]:
@@ -157,16 +161,30 @@ def elements(path: Path, name: str | None) -> tuple[str, float, list[dict]]:
             prev_dir = seg["dir"]
         elif kind == "Curve":
             center = point(el, "Center")
+            pi = point(el, "PI")
+            ccw = (el.get("rot") or "ccw").lower() == "ccw"
+            sign = 1 if ccw else -1
+            if center is None and pi is not None:
+                # LandXML 1.2 allows Start + PI + End without Center.
+                d1 = math.atan2(pi[1] - start[1], pi[0] - start[0])
+                d2 = math.atan2(end[1] - pi[1], end[0] - pi[0])
+                turn = abs((d2 - d1 + math.pi) % (2 * math.pi) - math.pi)
+                if turn < 1e-12:
+                    raise ValueError(f"Curve at sta {station:.3f} has a PI but no deflection")
+                tangent = math.dist(start, pi)
+                radius = float(el.get("radius") or tangent / math.tan(turn / 2))
+                if radius <= 0:
+                    raise ValueError(f"Curve at sta {station:.3f} needs a positive radius")
+                left = (-math.sin(d1), math.cos(d1))
+                center = (start[0] + sign * radius * left[0], start[1] + sign * radius * left[1])
             if center is None:
-                raise ValueError(f"Curve at sta {station:.3f} has no Center")
+                raise ValueError(f"Curve at sta {station:.3f} has no Center or PI")
             radius = math.dist(center, start)
             a1 = math.atan2(start[1] - center[1], start[0] - center[0])
             a2 = math.atan2(end[1] - center[1], end[0] - center[0])
-            ccw = (el.get("rot") or "ccw").lower() == "ccw"
             sweep = (a2 - a1) % (2 * math.pi) if ccw else (a1 - a2) % (2 * math.pi)
             length = float(el.get("length") or radius * sweep)
             seg.update(center=center, radius=radius, a1=a1, ccw=ccw)
-            sign = 1 if ccw else -1
             prev_dir = a1 + sign * length / radius + sign * math.pi / 2
         else:
             length = float(el.get("length") or 0)
@@ -358,14 +376,18 @@ def main(argv: list[str] | None = None) -> int:
     fields += (["design_z"] if pvis else []) + (["deck_z"] if pvis and deck else []) + [*extra, "error"]
     if no_z:
         print(f"warning: {no_z} station(s) outside the profile have no design_z", file=sys.stderr)
-    fh = args.output.open("w", newline="", encoding="utf-8") if args.output else sys.stdout
     try:
-        w = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n", extrasaction="ignore")
-        w.writeheader()
-        w.writerows(out)
-    finally:
-        if args.output:
-            fh.close()
+        fh = args.output.open("w", newline="", encoding="utf-8") if args.output else sys.stdout
+        try:
+            w = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n", extrasaction="ignore")
+            w.writeheader()
+            w.writerows(out)
+        finally:
+            if args.output:
+                fh.close()
+    except OSError as exc:
+        print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+        return 2
     print(
         f"{name}: stations {segs[0]['station']:.3f} to {end_station:.3f}, "
         f"{len(out) - errors} placed, {errors} error(s)",

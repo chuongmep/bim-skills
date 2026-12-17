@@ -38,7 +38,9 @@ One row per IfcSpace (number, name, storey, zones, classification, department, a
 m², `AreaBasis`) and totals per storey, classification, zone and department. Areas come
 from `Qto_SpaceBaseQuantities` (net, else gross), else any quantity set with those names
 (IFC2X3 `BaseQuantities`), in the quantity's or the file's area unit, or from
-`--area Pset.Prop`. The script **warns when bases are mixed**; `--basis net` or `gross`
+`--area Pset.Prop`. With no AREAUNIT declared the IFC SI default (m²) is assumed, never
+the squared length scale. Classification is read from the space, else from its
+`IfcSpaceType`. The script **warns when bases are mixed**; `--basis net` or `gross`
 takes only that quantity. Findings (exit code 1): `duplicate-number`, `no-number`,
 `missing-area`, `zero-area` (typically a Revit room that is not enclosed: fix the room
 bounding, not the number), `no-storey`, `no-classification`; skip one with `--ignore`.
@@ -98,8 +100,10 @@ against the plans yearly. Space data that drifts is replaced by spreadsheets.
   measurement and its `area_check.py` the design-stage area report).
 * `utilisation.py` counts presence per interval; it cannot tell booked from walk-in use,
   compute no-shows without a booking source alongside, or correct sensor miscounts.
-  Available hours default to observed dates × 10 h; give `--available-hours` for a real
-  calendar (holidays, opening hours).
+  Available hours default to each space's own observed dates × 10 h; `--available-hours`
+  is one global value for every space. Give it for a real calendar (holidays, opening
+  hours), and keep start/end timestamps consistently offset-aware or naive (mixed rows
+  are reported `bad-row`).
 
 ## Pitfalls
 

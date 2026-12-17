@@ -116,6 +116,14 @@ def issue_key(issue: dict[str, Any]) -> tuple[str, bool]:
     return (str(key), True) if key else (str(issue.get("id") or ""), False)
 
 
+def issue_tests(issue: dict[str, Any]) -> list[str]:
+    """Clash test names of an issue (a grouped issue can carry several)."""
+    data = issue.get("data") or {}
+    if isinstance(data.get("tests"), list):
+        return [str(t).strip() for t in data["tests"] if str(t).strip()]
+    return [t.strip() for t in str(data.get("test") or "").split(";") if t.strip()]
+
+
 def accepted(row: dict[str, str]) -> bool:
     """A clash the team accepted (false positive, approved as built): never reopened."""
     status = row["status"].lower()
@@ -169,23 +177,42 @@ def update(
         if status.lower() in DONE and not row["closed"]:
             row["closed"] = today
             stats["closed"] += 1
-    run_tests = {str((i.get("data") or {}).get("test") or "") for i in issues} - {""}
+    run_tests = {t for i in issues for t in issue_tests(i)}
     not_run: set[str] = set()
     silent: set[str] = set()
+    unverifiable: list[str] = []
     for row in rows:
-        if row["key"] and row["key"] not in seen and row["status"].lower() not in DONE:
-            if tests_ran is not None and row["test"] and row["test"] not in tests_ran:
-                not_run.add(row["test"])
-                continue  # its test did not run: absence proves nothing
-            if tests_ran is None and row["test"] and row["test"] not in run_tests:
-                silent.add(row["test"])
-            row["status"] = "resolved"
-            row["closed"] = today
-            stats["closed"] += 1
+        if not (row["key"] and row["key"] not in seen and row["status"].lower() not in DONE):
+            continue
+        row_tests = {t for t in str(row["test"] or "").split(";") if t.strip()}
+        if tests_ran is not None:
+            if not row_tests:
+                # With coverage known, a row without a test cannot be proven fixed.
+                unverifiable.append(row["key"])
+                continue
+            if not row_tests <= tests_ran:
+                not_run |= row_tests - tests_ran
+                continue  # one of its tests did not run: absence proves nothing
+        elif row_tests and not row_tests <= run_tests:
+            silent.update(row_tests - run_tests)
+        row["status"] = "resolved"
+        row["closed"] = today
+        stats["closed"] += 1
+    if tests_ran is not None and not tests_ran:
+        print(
+            "warning: coverage lists no tests that ran; no rows were closed",
+            file=sys.stderr,
+        )
     if not_run:
         print(
             f"warning: rows of {len(not_run)} test(s) not run this time were kept open: "
             + ", ".join(f"'{t}'" for t in sorted(not_run)),
+            file=sys.stderr,
+        )
+    if unverifiable:
+        print(
+            f"warning: {len(unverifiable)} row(s) have no test name and were kept open "
+            "while coverage is known",
             file=sys.stderr,
         )
     if silent:
@@ -272,7 +299,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         doc = read_run(args.issues)
         coverage = [c.get("test") for c in doc.get("coverage") or [] if isinstance(c, dict)]
-        tests_ran = set(args.tests) if args.tests else ({str(t) for t in coverage if t} or None)
+        coverage_present = "coverage" in doc and doc.get("coverage") is not None
+        if args.tests:
+            tests_ran = set(args.tests)
+        elif coverage_present:
+            # A present-but-empty coverage list means no test ran, not "coverage unknown".
+            tests_ran = {str(t) for t in coverage if t}
+        else:
+            tests_ran = None
         rows, stats = update(read_tracker(args.tracker), list(doc.get("issues", [])), today, tests_ran)
     except InputError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -286,8 +320,8 @@ def main(argv: list[str] | None = None) -> int:
     stats["models"] = len(doc.get("models") or [])
     stats["tests"] = (
         len(tests_ran)
-        if tests_ran
-        else len({str((i.get("data") or {}).get("test") or "") for i in doc.get("issues", [])} - {""})
+        if tests_ran is not None
+        else len({t for i in doc.get("issues", []) for t in issue_tests(i)})
     )
     if not args.no_history:
         write_history(args.history or out.with_name(f"{out.stem}-history.csv"), today, stats)

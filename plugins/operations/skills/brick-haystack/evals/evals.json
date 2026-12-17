@@ -16,12 +16,12 @@
     {
       "id": "brick-version",
       "prompt": "Which Brick version should we target in December 2026?",
-      "expected_output": "Brick 1.5.0 (October 2026) is current; summarises its changes (rec:Collection, connectedTo removed, Riser to rec:ServiceShaft, QUDT quantities); 223P not yet published.",
+      "expected_output": "Brick 1.5.0 (October 2026) is current; summarises its changes (rec:Collection, connectedTo removed, Riser to rec:ServiceShaft, QUDT quantities); ANSI/ASHRAE 223-2026 was published (listed 4 December 2026) and applies where the owner adopts it.",
       "files": [],
       "assertions": [
         "Names Brick 1.5.0 as the current release",
         "Mentions at least two 1.5 changes",
-        "Says ASHRAE 223P was not yet published",
+        "Says ANSI/ASHRAE 223-2026 is published (not that it is unpublished)",
         "Advises writing the version the platform reads"
       ]
     }

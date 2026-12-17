@@ -424,3 +424,55 @@ def test_action_log_bad_input(tmp_path: Path, capsys) -> None:
     assert "missing column(s)" in capsys.readouterr().err
     assert actions.main([str(tmp_path / "none.csv")]) == 2
     assert actions.main([str(bad), "--today", "10/03/2027"]) == 2
+
+
+def inject_textbox(path: Path, entries: list[tuple[str, str | None]]) -> None:
+    """Add a VML text box with the given (text, style_id) paragraphs to the body."""
+    paragraphs = []
+    for text, style in entries:
+        ppr = f'<w:pPr><w:pStyle w:val="{style}"/></w:pPr>' if style else ""
+        paragraphs.append(f"<w:p>{ppr}<w:r><w:t>{text}</w:t></w:r></w:p>")
+    injected = (
+        '<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml"><v:textbox>'
+        "<w:txbxContent>" + "".join(paragraphs) + "</w:txbxContent></v:textbox></v:shape>"
+        "</w:pict></w:r></w:p>"
+    )
+    with zipfile.ZipFile(path) as zin:
+        files = {name: zin.read(name) for name in zin.namelist()}
+    document = files["word/document.xml"].decode("utf-8").replace("</w:body>", injected + "</w:body>")
+    files["word/document.xml"] = document.encode("utf-8")
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zout:
+        for name, content in files.items():
+            zout.writestr(name, content)
+
+
+def test_check_reads_text_boxes_for_placeholders_and_headings(tmp_path: Path, capsys) -> None:
+    doc = Document()
+    doc.core_properties.title = "Report"
+    doc.add_heading("Scope", 1)
+    path = tmp_path / "textbox.docx"
+    doc.save(path)
+    inject_textbox(path, [("[Client name]", None), ("Textbox heading", "Heading3")])
+    assert tool.main(["check", str(path), "--format", "json"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert any(f["rule"] == "placeholder-left" and "[Client name]" in f["detail"] for f in findings)
+    assert any(f["rule"] == "skipped-heading-level" and "Heading 3" in f["detail"] for f in findings)
+
+
+def test_release_check_sees_a_formatting_only_tracked_change(tmp_path: Path, capsys) -> None:
+    doc = Document()
+    doc.core_properties.title = "Report"
+    doc.add_paragraph("Text.")
+    path = tmp_path / "format-change.docx"
+    doc.save(path)
+    with zipfile.ZipFile(path) as zin:
+        parts = {name: zin.read(name) for name in zin.namelist()}
+    xml = parts["word/document.xml"].decode("utf-8")
+    change = '<w:pPr><w:pPrChange w:id="7" w:author="Reviewer"><w:pPr/></w:pPrChange></w:pPr>'
+    parts["word/document.xml"] = xml.replace("<w:p>", f"<w:p>{change}", 1).encode("utf-8")
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zout:
+        for name, data in parts.items():
+            zout.writestr(name, data)
+    assert tool.main(["release-check", str(path), "--allow-metadata", "--format", "json"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert "tracked-changes" in rules

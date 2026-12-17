@@ -110,15 +110,32 @@ def weight_of(model, element, name: str, scales: dict) -> tuple[float | None, st
     return None, ""
 
 
-def storey_of(element):
+def storey_of(element) -> object | None:
+    """The IfcBuildingStorey an element belongs to, climbing through spaces and aggregates.
+
+    Elements can be contained in an IfcSpace (or aggregated to an assembly); the storey is
+    one level further up, not the space name.
+    """
     import ifcopenshell.util.element as ue
 
-    current = element
-    while current is not None:
+    current, seen = element, set()
+    while current is not None and current.id() not in seen:
+        seen.add(current.id())
         container = ue.get_container(current)
         if container is not None:
-            return container
-        current = ue.get_aggregate(current)
+            if container.is_a("IfcBuildingStorey"):
+                return container
+            current = container
+            continue
+        parent = ue.get_aggregate(current)
+        if parent is None:
+            return None
+        if parent.is_a("IfcBuildingStorey"):
+            return parent
+        if parent.is_a("IfcSpatialElement") and current.is_a("IfcSpatialElement"):
+            current = parent
+            continue
+        current = parent
     return None
 
 

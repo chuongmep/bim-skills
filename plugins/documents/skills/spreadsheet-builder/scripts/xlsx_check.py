@@ -5,9 +5,11 @@
 """Check an Excel workbook (.xlsx/.xlsm) for the mistakes that break spreadsheets.
 
 Findings:
-  error-value            cells showing #REF!, #DIV/0!, #VALUE!, #N/A, #NAME?, #NUM!, #NULL!,
-                         or a newer error (#SPILL!, #CALC!, #FIELD!, #BLOCKED!, #CONNECT!,
-                         #BUSY!, #UNKNOWN!, #PYTHON!, #GETTING_DATA)
+  error-value            cells whose value is an Excel error (#REF!, #DIV/0!, #VALUE!, #N/A,
+                         #NAME?, #NUM!, #NULL!, or a newer #SPILL!, #CALC!, #FIELD!,
+                         #BLOCKED!, #CONNECT!, #BUSY!, #UNKNOWN!, #PYTHON!, #GETTING_DATA).
+                         A cell that merely holds the text "#N/A" (stored as text) is not
+                         an error value
   broken-reference       formulas that contain #REF!
   broken-name            a defined name that points at #REF!
   external-link          formulas that point to another workbook, or a stored external link
@@ -50,13 +52,6 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-# Classic errors plus those of dynamic arrays, data types, linked data and Python in Excel
-# (Microsoft support pages, last verified: 2026-12-17).
-ERRORS = {
-    "#REF!", "#DIV/0!", "#VALUE!", "#N/A", "#NAME?", "#NUM!", "#NULL!",
-    "#SPILL!", "#CALC!", "#FIELD!", "#BLOCKED!", "#CONNECT!", "#BUSY!", "#UNKNOWN!", "#PYTHON!",
-    "#GETTING_DATA",
-}  # fmt: skip
 # A sheet prefix (Sheet!, 'Sheet name'!) is matched first and kept as is, so sheet names such
 # as FY2024 or Q1 are not read as cells. A cell reference must not touch a name character on
 # either side, so defined names such as RATE2024 and functions such as LOG10( are left alone.
@@ -199,8 +194,9 @@ def check(
         for row in ws.iter_rows():
             for cell in row:
                 v = formula_text(cell.value)
-                cached = values[cell.coordinate].value
-                if isinstance(cached, str) and cached.strip().upper() in ERRORS:
+                cached_cell = values[cell.coordinate]
+                cached = cached_cell.value
+                if cached_cell.data_type == "e" and isinstance(cached, str):
                     add("error-value", ws.title, cell.coordinate, cached)
                 if v is not None:
                     n_formulas += 1

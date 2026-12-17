@@ -11,6 +11,12 @@ response and resolution targets, the open backlog by age, top categories, reopen
 average CSAT and problem candidates (categories with ``--repeat`` or more tickets in the
 last ``--window`` days).
 
+SLA percentages count every ticket that should have been answered or resolved by
+``--as-of``: a ticket with no first response counts as a first-response breach
+(``unanswered``), and an open ticket past its resolution target counts against the
+resolution percentage (``open_past_target``). Tickets created after ``--as-of`` are
+excluded from the SLA percentages and the backlog.
+
 Targets are clock hours ``first:resolution`` per priority (defaults P1 0.25:8, P2 1:24,
 P3 8:72, P4 16:240); override with ``--sla P2=2:48``. Clock hours, not business hours, and
 no paused time: a trend for the weekly review, not contract reporting.
@@ -27,6 +33,7 @@ import argparse
 import csv
 import io
 import json
+import re
 import statistics
 import sys
 import unicodedata
@@ -58,7 +65,11 @@ def read_csv(path: Path) -> list[dict[str, str]]:
         except UnicodeDecodeError:
             text = data.decode("cp1252")
     text = unicodedata.normalize("NFC", text)
-    reader = csv.DictReader(io.StringIO(text))
+    try:
+        dialect = csv.Sniffer().sniff(text.split("\n", 1)[0], delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel
+    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
     if not reader.fieldnames:
         raise InputError(f"{path} has no header row")
     rows = []
@@ -126,27 +137,39 @@ def report(rows: list[dict[str, str]], sla: dict, as_of: datetime, window: int, 
     for prio in sorted({t["priority"] for t in tickets}):
         group = [t for t in tickets if t["priority"] == prio]
         target = sla.get(prio)
-        responded = [t for t in group if t["first_response"]]
-        resolved = [t for t in group if t["resolved"]]
+        eligible = [t for t in group if t["created"] <= as_of]
+        responded = [t for t in eligible if t["first_response"]]
+        resolved = [t for t in eligible if t["resolved"]]
         res_hours = [hours(t["created"], t["resolved"]) for t in resolved]
         entry = {
             "tickets": len(group),
+            "eligible": len(eligible),
             "resolved": len(resolved),
+            "unanswered": sum(1 for t in eligible if t["first_response"] is None),
+            "open_past_target": None,
             "median_resolution_h": round(statistics.median(res_hours), 1) if res_hours else None,
             "target_h": {"first_response": target[0], "resolution": target[1]} if target else None,
         }
         if target:
             ok_first = sum(1 for t in responded if hours(t["created"], t["first_response"]) <= target[0])
+            # A ticket counts against resolution once it is resolved or its resolution target has passed.
+            open_past = [
+                t for t in eligible if t["resolved"] is None and hours(t["created"], as_of) > target[1]
+            ]
+            resolution_due = len(resolved) + len(open_past)
             ok_res = sum(1 for h in res_hours if h <= target[1])
             entry["first_response_within_pct"] = (
-                round(100 * ok_first / len(responded), 1) if responded else None
+                round(100 * ok_first / len(eligible), 1) if eligible else None
             )
-            entry["resolution_within_pct"] = round(100 * ok_res / len(resolved), 1) if resolved else None
+            entry["resolution_within_pct"] = (
+                round(100 * ok_res / resolution_due, 1) if resolution_due else None
+            )
+            entry["open_past_target"] = len(open_past)
         per_priority[prio] = entry
 
     backlog = Counter()
     for t in tickets:
-        if t["resolved"] is None:
+        if t["resolved"] is None and t["created"] <= as_of:
             age = (as_of - t["created"]).total_seconds() / 86400
             label = next(lbl for limit, lbl in AGE_BUCKETS if limit is None or age < limit)
             backlog[label] += 1
@@ -181,17 +204,24 @@ def to_table(r: dict) -> str:
     out = [
         f"Tickets: {r['tickets']} (as of {r['as_of']})",
         "",
-        "Priority  Tickets  Resolved  1st resp in SLA  Resolved in SLA  Median h",
+        "Priority  Tickets  Unanswered  Open > target  1st resp in SLA  Resolved in SLA  Median h",
     ]
     for prio, e in r["per_priority"].items():
         first = e.get("first_response_within_pct")
         res = e.get("resolution_within_pct")
+        open_past = "-" if e.get("open_past_target") is None else str(e["open_past_target"])
         out.append(
-            f"{prio:<9} {e['tickets']:>7}  {e['resolved']:>8}  "
+            f"{prio:<9} {e['tickets']:>7}  {e.get('unanswered', 0):>10}  {open_past:>13}  "
             f"{'-' if first is None else f'{first}%':>15}  {'-' if res is None else f'{res}%':>15}  "
             f"{'-' if e['median_resolution_h'] is None else e['median_resolution_h']:>8}"
         )
-    out += ["", "Open backlog by age: " + ", ".join(f"{k}: {v}" for k, v in r["backlog_by_age"].items())]
+    unanswered = sum(e.get("unanswered", 0) for e in r["per_priority"].values())
+    open_past = sum(e.get("open_past_target") or 0 for e in r["per_priority"].values())
+    out += [
+        "",
+        f"Unanswered tickets: {unanswered}; open past resolution target: {open_past}",
+        "Open backlog by age: " + ", ".join(f"{k}: {v}" for k, v in r["backlog_by_age"].items()),
+    ]
     out.append("Top categories: " + ", ".join(f"{c} ({n})" for c, n in r["top_categories"]))
     out.append(f"Reopen rate: {r['reopen_rate_pct'] if r['reopen_rate_pct'] is not None else '-'}%")
     out.append(
@@ -223,7 +253,13 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         sla = parse_sla(args.sla)
-        as_of = parse_time(args.as_of) if args.as_of else datetime.now(timezone.utc).replace(tzinfo=None)
+        if args.as_of:
+            as_of = parse_time(args.as_of)
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.as_of.strip()):
+                # A report "as of 2026-12-18" includes tickets raised during that day.
+                as_of = as_of.replace(hour=23, minute=59, second=59)
+        else:
+            as_of = datetime.now(timezone.utc).replace(tzinfo=None)
         rows = read_csv(args.tickets)
     except (InputError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -240,7 +276,11 @@ def main(argv: list[str] | None = None) -> int:
         )
     text = json.dumps(r, indent=2, ensure_ascii=False) if args.format == "json" else to_table(r)
     if args.output:
-        args.output.write_text(text + "\n", encoding="utf-8")
+        try:
+            args.output.write_text(text + "\n", encoding="utf-8")
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
     else:
         print(text)
     return 0

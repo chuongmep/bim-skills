@@ -34,7 +34,8 @@ Issue with a warning per issue. ``validate`` is a structural check written from 
 and 3.0 schemas; it does not run the official XSD.
 
 Exit codes: 0 success (validate: no problems), 1 validate found problems, 2 bad input
-(missing or unreadable file, not issues JSON, two issues with the same key).
+(missing or unreadable file, not issues JSON, an issue missing its title, malformed
+elements/location/labels/data, or two issues with the same key).
 """
 
 from __future__ import annotations
@@ -199,11 +200,60 @@ def viewpoint_xml(issue: dict, viewpoint_guid: str) -> bytes:
     return _xml(info)
 
 
+def validate_issues(issues: object, models: object) -> None:
+    """Enforce the documented minimum: title, and well-formed optional fields."""
+    if not isinstance(issues, list):
+        raise ValueError("'issues' must be a list")
+    if not isinstance(models, list) or not all(isinstance(m, str) for m in models):
+        raise ValueError("'models' must be a list of file names")
+    for n, issue in enumerate(issues, start=1):
+        where = f"issue {n}"
+        if not isinstance(issue, dict):
+            raise ValueError(f"{where}: must be an object")
+        title = issue.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError(f"{where}: needs a non-empty 'title'")
+        label = f"{where} ({title[:40]!r})"
+        ident = issue.get("id")
+        if ident is not None and not isinstance(ident, str):
+            raise ValueError(f"{label}: 'id' must be a string")
+        data = issue.get("data")
+        if data is not None and not isinstance(data, dict):
+            raise ValueError(f"{label}: 'data' must be an object")
+        for field in ("status", "severity", "category"):
+            value = issue.get(field)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"{label}: '{field}' must be a string")
+        labels = issue.get("labels")
+        if labels is not None and (
+            not isinstance(labels, list) or not all(isinstance(x, str) for x in labels)
+        ):
+            raise ValueError(f"{label}: 'labels' must be a list of strings")
+        elements = issue.get("elements")
+        if elements is not None:
+            if not isinstance(elements, list):
+                raise ValueError(f"{label}: 'elements' must be a list")
+            for element in elements:
+                if not isinstance(element, dict):
+                    raise ValueError(f"{label}: every element must be an object with a 'guid'")
+                guid = element.get("guid")
+                if not isinstance(guid, str) or not guid.strip():
+                    raise ValueError(f"{label}: every element needs a non-empty 'guid'")
+        location = issue.get("location")
+        if location is not None and (
+            not isinstance(location, (list, tuple))
+            or len(location) != 3
+            or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in location)
+        ):
+            raise ValueError(f"{label}: 'location' must be [x, y, z] in metres")
+
+
 def from_issues(document: dict, output: Path, author: str, project_code: str = "") -> int:
     if not isinstance(document, dict) or document.get("schema") != "bim-skills/issues@1":
         raise ValueError("input is not bim-skills/issues@1 JSON (see docs/conventions.md)")
     issues = document.get("issues", [])
     models = document.get("models", [])
+    validate_issues(issues, models)
     source = str(document.get("source") or "bim-skills")
     keyed = [(issue, *issue_key(issue, source)) for issue in issues]
     keys = [k for _, k, _ in keyed if k]
@@ -231,6 +281,13 @@ def from_issues(document: dict, output: Path, author: str, project_code: str = "
             f"warning: {len(unstable)} issue(s) have no data.key (e.g. {unstable[0]}); their topic "
             "GUIDs come from source and id, which are renumbered every run, so a later round can "
             "overwrite an unrelated topic",
+            file=sys.stderr,
+        )
+    unanchored = [str(issue.get("title") or "?") for issue, k, _ in keyed if not k]
+    if unanchored:
+        print(
+            f"warning: {len(unanchored)} issue(s) have neither data.key nor id (e.g. "
+            f"{unanchored[0]!r}); their topic GUIDs are random, so a later round cannot match them",
             file=sys.stderr,
         )
     output.parent.mkdir(parents=True, exist_ok=True)

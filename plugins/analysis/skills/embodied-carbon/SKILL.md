@@ -138,6 +138,8 @@ uncertainty. A carbon number without its scope and sources cannot be used.
   biogenic uptake as -1 in A1-A3 and its release as +1 in C3/C4. Compare bio-based
   options over A-C.
 * Module D (reuse, recycling, energy recovery credits) is never subtracted from A-C.
+  D rows are valid in the factors table; `factors_check.py` allows them and accepts
+  negative factors for module D (a D credit), while negative A-C factors remain findings.
 * A factor in the wrong declared unit is off by the density or the thickness: check each
   EPD's declared unit (m³, tonne, m² at a stated thickness) before writing it in the CSV.
 * Adding the architectural and the structural model's totals counts shared slabs, walls

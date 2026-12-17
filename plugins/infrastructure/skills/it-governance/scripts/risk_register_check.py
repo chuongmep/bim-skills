@@ -8,6 +8,7 @@ Flags per risk:
 
 * ``bad-score``      likelihood or impact not a whole number from 1 to 5
 * ``wrong-rating``   rating is not likelihood x impact
+* ``bad-date``       due_date is present but not a YYYY-MM-DD date (so overdue could be missed)
 * ``high-no-owner``  rating 15 or more without an owner, an action or a due date
 * ``overdue``        an open risk whose due date has passed
 * ``stale``          last_reviewed older than ``--max-age`` days (default 90) or missing
@@ -47,6 +48,7 @@ REQUIRED = (
 SEVERITY = {
     "bad-score": "major",
     "wrong-rating": "major",
+    "bad-date": "major",
     "high-no-owner": "major",
     "overdue": "minor",
     "stale": "minor",
@@ -134,7 +136,10 @@ def check(rows: list[dict[str, str]], as_of: date, max_age: int) -> list[dict]:
             gaps = [c for c in ("owner", "actions", "due_date") if not row.get(c)]
             if gaps:
                 flag(row, "high-no-owner", f"rating {expected} without {', '.join(gaps)}")
-        due = parse_date(row["due_date"])
+        due_raw = row["due_date"]
+        due = parse_date(due_raw)
+        if due_raw and due is None:
+            flag(row, "bad-date", f"due_date {due_raw!r} is not YYYY-MM-DD; overdue cannot be checked")
         if due and due < as_of:
             flag(row, "overdue", f"due {due.isoformat()}, status {row['status'] or 'empty'}")
         reviewed = parse_date(row["last_reviewed"])
@@ -203,7 +208,11 @@ def main(argv: list[str] | None = None) -> int:
         lines.append(f"\n{len(rows)} risk(s), {len(findings)} finding(s)")
         text = "\n".join(lines)
     if args.output:
-        args.output.write_text(text + "\n", encoding="utf-8")
+        try:
+            args.output.write_text(text + "\n", encoding="utf-8")
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
     else:
         print(text)
     return 1 if findings else 0

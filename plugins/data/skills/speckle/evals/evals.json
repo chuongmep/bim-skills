@@ -23,6 +23,18 @@
         "Recommends v3 connectors",
         "Warns against mixing generations"
       ]
+    },
+    {
+      "id": 3,
+      "prompt": "Our inventory script calls operations.receive(version.referenced_object, transport) and fails on models published by a 2026.9 Speckle connector. How should we load the version?",
+      "expected_output": "A 2026.9 version is a bundle with no root object: use operations.receive3(account, project_id, model_id, version_id) and iterate model.objects; install specklepy[bundle]==2026.9.3 on Python 3.11+; keep the legacy receive path only for unconverted pre-2026.9 versions.",
+      "files": [],
+      "assertions": [
+        "States that a 2026.9 version is a bundle with no root object and that referenced_object is a bundle reference, not a content hash",
+        "Uses operations.receive3(account, project_id, model_id, version_id) instead of operations.receive(referenced_object)",
+        "Requires the bundle extra (specklepy[bundle]==2026.9.3) and Python 3.11 or newer",
+        "Keeps the legacy receive path only for unconverted pre-2026.9 versions"
+      ]
     }
   ]
 }

@@ -91,9 +91,16 @@ uv run scripts/egress_calc.py model.ifc --factors factors.csv --format issues > 
 
 It contains no code values. It reports occupant load and capacity width per space and
 per storey (storeys in elevation order), rounds loads up per space unless `--round` says
-otherwise (the code decides), and exits 1 when a space use has no factor row or a space
-has no area quantity (issues@1 for `bcf-workflow`). Exit distribution, converging
-routes (step 2 across storeys), travel distance and dead ends stay manual.
+otherwise (the code decides), and exits 1 when a space use has no factor row, a space
+has no area quantity, GFA and room spaces are mixed, or no space matches
+`--predefined-type` (issues@1 for `bcf-workflow`).
+
+Only one area basis is summed: sub-spaces aggregated into another IfcSpace are left out
+and listed as `nested`; by default GFA spaces are left out when room spaces are present
+too, with a `mixed-space-types` finding. Pass `--predefined-type GFA` (or `all`, or a
+comma-separated list such as `SPACE,INTERNAL`) when the code measures a different basis.
+This is the same rule as `area_check.py`. Exit distribution, converging routes (step 2
+across storeys), travel distance and dead ends stay manual.
 
 ## 4. Turn rules into model checks
 
