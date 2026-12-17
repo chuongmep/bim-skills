@@ -1,6 +1,6 @@
 ---
 name: email-writer
-description: Drafts and improves work emails in Vietnamese or English - purpose in the first line, the action and deadline for the reader, structure and length by type (request, reply, follow-up, status update, escalation, decline, introduction, meeting request and recap), tone set by the relationship, and a pre-send check. Use when the user asks to write, reply to, shorten, translate or improve an email or a similar work message. Drafts only; the user sends. Not for meeting minutes (meeting-notes), RFIs (rfi-writer) or document transmittals (transmittal).
+description: Drafts and improves work emails in the user's language - purpose in the first line, the action and deadline for the reader, structure and length by type (request, reply, follow-up, status update, escalation, decline, introduction, meeting request and recap), tone set by the relationship, and a pre-send check. Use when the user asks to write, reply to, shorten, translate or improve an email or a similar work message. Drafts only; the user sends. Not for meeting minutes (meeting-notes), RFIs (rfi-writer) or document transmittals (transmittal).
 ---
 
 # Email writer
@@ -44,11 +44,11 @@ Keep it under about 150 words. If it needs more, attach a document and summarise
 
 ## Tone
 
-* **Vietnamese:** use the correct form of address (Kính gửi Anh/Chị/Ông/Bà + name, or
-  "Chào anh/chị" for colleagues). Be polite but direct. Close with "Trân trọng," plus
-  the name and title.
-* **English:** "Dear …" or "Hi …" as the relationship allows. Prefer plain verbs
-  ("please confirm") to hedging ("I was wondering if…"). Close with "Best regards,".
+* Write in the language the user asks for, or the language of the email you answer. Use
+  the forms of address and the closing customary for that language and relationship
+  (titles, honorifics, formal or informal "you").
+* Be polite but direct. Prefer plain verbs ("please confirm") to hedging ("I was
+  wondering if…").
 * Mirror the recipient's level of formality. With a new client or someone senior,
   be more formal.
 * Use no emoji, no all-caps and no "urgent" unless it really is urgent. State the
