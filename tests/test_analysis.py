@@ -421,9 +421,11 @@ def test_gbxml_doors_dangling_zero_and_polygon(tmp_path: Path, capsys: pytest.Ca
     path.write_text(xml, encoding="utf-8")
     assert gbxml.main([str(path), "--format", "json"]) == 1
     r = json.loads(capsys.readouterr().out)
-    assert r["wwr"]["S"]["wwr"] == pytest.approx(0.2)  # 6 / 30, the door is not glazing
+    # s2 has only a polygon in the y=0 plane, outward normal -y: south, like s1
+    assert r["wwr"]["S"]["wall_m2"] == pytest.approx(30.0 + 12.0)
+    assert r["wwr"]["S"]["wwr"] == pytest.approx(6 / 42, abs=1e-3)  # the door is not glazing
     assert r["wwr"]["S"]["door_m2"] == pytest.approx(2.1)
-    assert r["wwr"]["?"]["wall_m2"] == pytest.approx(12.0)  # from the polygon
+    assert "?" not in r["wwr"]
     rules = {f["rule"]: f["detail"] for f in r["findings"]}
     assert rules == {"dangling-space-ref": ["s2 -> spX"], "shade-with-space": ["s3"], "zero-area": ["s3"]}
 
@@ -501,3 +503,88 @@ def test_structural_counts_and_compare(
     assert structural.main([str(sample_ifc)]) == 1
     assert "no structural analysis entities" in capsys.readouterr().err
     assert structural.main([str(tmp_path / "none.ifc")]) == 2
+
+
+# --- review v0.9.1: severe fixes -------------------------------------------------------
+
+
+def test_carbon_source_per_module_and_module_gap(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = _carbon_bq_model(tmp_path / "bq.ifc")
+    factors = tmp_path / "f.csv"
+    factors.write_text(
+        "material,unit,factor,density,source,module,biogenic\n"
+        "Concrete,m3,300,,EPD-A,A1-A3,\nConcrete,m3,10,,transport est,A4,\nPaint,m2,2,,EPD-P,A1-A3,\n",
+        encoding="utf-8",
+    )
+    assert carbon.main([str(path), str(factors), "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    src = {row["material"]: row["source"] for row in r["by_material"]}
+    # the source of every module is kept, not the last one read
+    assert src["Concrete"] == {"A1-A3": "EPD-A", "A4": "transport est"}
+    assert src["Paint"] == {"A1-A3": "EPD-P"}
+    # Paint has no A4 while Concrete has: the A4 total is incomplete, say so
+    gaps = {w["rule"]: w["detail"] for w in r["warnings"]}
+    assert gaps["module-gap"] == ["Paint: no A4"]
+    carbon.main([str(path), str(factors)])
+    out = capsys.readouterr().out
+    assert "A1-A3: EPD-A; A4: transport est" in out and "module-gap" in out
+
+
+GBXML_BIG_WINDOW = """<?xml version="1.0"?>
+<gbXML xmlns="http://www.gbxml.org/schema" lengthUnit="Meters" areaUnit="SquareMeters">
+ <Campus id="c"><Building id="b"><Space id="sp1"/></Building>
+ <Surface id="w1" surfaceType="ExteriorWall"><AdjacentSpaceId spaceIdRef="sp1"/>
+  <PlanarGeometry><PolyLoop>
+   <CartesianPoint><Coordinate>0</Coordinate><Coordinate>0</Coordinate><Coordinate>0</Coordinate></CartesianPoint>
+   <CartesianPoint><Coordinate>0</Coordinate><Coordinate>10</Coordinate><Coordinate>0</Coordinate></CartesianPoint>
+   <CartesianPoint><Coordinate>0</Coordinate><Coordinate>10</Coordinate><Coordinate>3</Coordinate></CartesianPoint>
+   <CartesianPoint><Coordinate>0</Coordinate><Coordinate>0</Coordinate><Coordinate>3</Coordinate></CartesianPoint>
+  </PolyLoop></PlanarGeometry>
+  <Opening id="o1" openingType="FixedWindow">
+   <RectangularGeometry><Width>20</Width><Height>2</Height></RectangularGeometry></Opening>
+ </Surface>
+ </Campus>
+</gbXML>
+"""
+
+
+def test_gbxml_opening_exceeds_host_and_polygon_azimuth(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "big.xml"
+    path.write_text(GBXML_BIG_WINDOW, encoding="utf-8")
+    assert gbxml.main([str(path), "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    # wall in the x=0 plane, points counter-clockwise seen from +x: outward normal +x, east
+    assert set(r["wwr"]) == {"E"} and r["wwr"]["E"]["wall_m2"] == pytest.approx(30.0)
+    rules = {f["rule"]: f["detail"] for f in r["findings"]}
+    assert rules["opening-exceeds-host"] == ["w1 (openings 40.0 > surface 30.0)"]
+
+
+def test_grid_passing_multipart_space_and_area_weighted_total(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rooms = tmp_path / "rooms.csv"
+    # space A in two separate parts; space B is a square with a hole (a core)
+    rows = ["space,part,x,y"]
+    rows += [f"A,1,{x},{y}" for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))]
+    rows += [f"A,2,{x},{y}" for x, y in ((5, 0), (6, 0), (6, 1), (5, 1))]
+    rows += [f"B,outer,{x},{y}" for x, y in ((10, 0), (13, 0), (13, 3), (10, 3))]
+    rows += [f"B,core,{x},{y}" for x, y in ((11, 1), (12, 1), (12, 2), (11, 2))]
+    rooms.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    pts = ["x,y,value", "0.5,0.5,80", "5.5,0.5,80"]  # both in A
+    pts += ["10.5,0.5,80", "12.5,0.5,0", "10.5,2.5,0", "12.5,2.5,0"]  # B outer ring
+    pts += ["11.5,1.5,99"]  # in the core: no space
+    grid_csv = tmp_path / "g.csv"
+    grid_csv.write_text("\n".join(pts) + "\n", encoding="utf-8")
+    args = [str(grid_csv), "--spaces", str(rooms), "--threshold", "50", "--cell-area", "1"]
+    assert grid.main([*args, "--format", "json", "--allow-outside", "--scale", "leed-v5"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    spaces = {s["space"]: s for s in r["spaces"]}
+    assert spaces["A"]["points"] == 2 and spaces["A"]["percent"] == 100.0
+    assert spaces["B"]["points"] == 4 and spaces["B"]["percent"] == 25.0
+    # area-weighted over all spaces: 3 of 6 points, not the mean of 100 % and 25 %
+    assert r["total"]["percent"] == 50.0 and r["total"]["mean_of_spaces"] == 62.5
+    assert r["total"]["area_m2"] == 6 and r["total"]["points_scored"] == 1  # LEED v5: 40 % -> 1
+    assert r["outside"] == 1
+    assert grid.main(args) == 1  # a point in no space still fails without --allow-outside

@@ -34,7 +34,10 @@ Only leaf elements are counted: an aggregate (IfcCurtainWall, IfcStair, IfcRoof,
 IfcElementAssembly...) that is decomposed into parts is skipped and its parts are counted,
 so nothing is counted twice. Skipped aggregates are listed under ``aggregates_skipped``.
 
-Findings: no-material, no-factor, no-quantity. ``--elements-csv`` writes one row per element
+Findings: no-material, no-factor, no-quantity. Warning ``module-gap`` (does not change the
+exit code): a material lacks a module that other materials have, so that module's total
+is short. ``by_material`` gives the source of each module (``{"A1-A3": "EPD x", ...}``).
+``--elements-csv`` writes one row per element
 and material (GlobalId, class, name, material, quantity, unit, kgCO2e) to trace hotspots.
 
 Examples::
@@ -259,7 +262,8 @@ def assess(
     biogenic: dict[str, float] = defaultdict(float)
     findings: dict[str, set] = defaultdict(set)
     not_assessed: dict[str, set] = defaultdict(set)
-    sources = {}
+    sources: dict[str, dict[str, str]] = defaultdict(dict)
+    modules_of: dict[str, set[str]] = defaultdict(set)
     rows: list[dict] = []
     skipped: list[str] = []
     if classes:
@@ -317,7 +321,8 @@ def assess(
                 by_module[row["module"]] += kg
                 if row["biogenic"]:
                     biogenic[name] += qty * row["biogenic"]
-                sources[name] = row["source"]
+                sources[name][row["module"]] = row["source"]
+                modules_of[name].add(row["module"])
                 rows.append(
                     {
                         "GlobalId": element.GlobalId,
@@ -331,6 +336,14 @@ def assess(
                     }
                 )
     total = sum(by_material.values())
+    # A module that some materials have and others lack leaves that module's total short.
+    all_modules = set().union(*modules_of.values()) if modules_of else set()
+    warnings: dict[str, list[str]] = defaultdict(list)
+    if len(all_modules) > 1:
+        for name in sorted(modules_of):
+            missing = sorted(all_modules - modules_of[name] - {"unspecified"})
+            if missing:
+                warnings["module-gap"].append(f"{name}: no {', '.join(missing)}")
     return {
         "file": str(ifc_path),
         "elements_assessed": len(elements),
@@ -338,7 +351,7 @@ def assess(
         "per_m2_floor": round(total / floor_area, 3) if floor_area else None,
         "by_module": {k: round(v, 3) for k, v in sorted(by_module.items())},
         "by_material": [
-            {"material": k, "kgCO2e": round(v, 3), "source": sources[k]}
+            {"material": k, "kgCO2e": round(v, 3), "source": dict(sorted(sources[k].items()))}
             for k, v in sorted(by_material.items(), key=lambda kv: -kv[1])
         ],
         "by_class": {k: round(v, 3) for k, v in sorted(by_class.items(), key=lambda kv: -kv[1])},
@@ -346,6 +359,7 @@ def assess(
         "biogenic_by_material": {k: round(v, 3) for k, v in sorted(biogenic.items())},
         "aggregates_skipped": sorted(skipped),
         "findings": [{"rule": r, "detail": sorted(v)} for r, v in sorted(findings.items())],
+        "warnings": [{"rule": r, "detail": v} for r, v in sorted(warnings.items())],
         "not_assessed": [{"rule": r, "detail": sorted(v)} for r, v in sorted(not_assessed.items())],
         "elements": rows,
     }
@@ -411,13 +425,19 @@ def main(argv: list[str] | None = None) -> int:
             for module, kg in result["by_module"].items():
                 print(f"  module {module}: {kg:,.1f}")
         for row in result["by_material"]:
-            print(f"  {row['material']}: {row['kgCO2e']:,.1f}  [{row['source'] or 'no source'}]")
+            src = "; ".join(
+                f"{m}: {s or 'no source'}" if m != "unspecified" else (s or "no source")
+                for m, s in row["source"].items()
+            )
+            print(f"  {row['material']}: {row['kgCO2e']:,.1f}  [{src}]")
         if result["biogenic_by_material"]:
             print(f"  biogenic carbon (not in the total): {result['biogenic_kgCO2e']:,.1f} kgCO2e")
         if result["aggregates_skipped"]:
             print(f"  aggregates counted through their parts: {len(result['aggregates_skipped'])}")
         for f in result["findings"]:
             print(f"  [{f['rule']}] {len(f['detail'])}: {', '.join(f['detail'][:8])}")
+        for f in result["warnings"]:
+            print(f"  warning [{f['rule']}] {len(f['detail'])}: {', '.join(f['detail'][:8])}")
         for f in result["not_assessed"]:
             print(f"  info, not assessed [{f['rule']}] {len(f['detail'])}: {', '.join(f['detail'][:8])}")
     return 1 if result["findings"] else 0

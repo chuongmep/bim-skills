@@ -13,7 +13,7 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 |---|---|
 | Life-cycle modules (EN 15978) | A1-A3 product (most common at design stage), A4 transport, A5 construction, B use and replacement, C end of life, D beyond the boundary (report separately) |
 | Building parts | Substructure, frame, envelope, internal finishes, services; state what is excluded |
-| Method | RICS whole life carbon (2nd edition), EN 15978, the certification's own rules (LEED, EDGE) |
+| Method | EN 15978 (the 2026 edition replaces 2011 and aligns with EN 15804+A2; many methods and regulations still cite 2011: state the edition), applied through a method such as the RICS whole life carbon assessment (2nd edition), or the certification's own rules (LEED, EDGE) |
 | Reference unit | Total kgCO2e and kgCO2e per m² gross floor area (state which area standard) |
 
 Results are only comparable with the same scope, method and area definition.
@@ -23,14 +23,20 @@ Results are only comparable with the same scope, method and area definition.
 * **Product EPDs** (EN 15804+A2 or ISO 21930) when the product is known; check the
   validity date, the declared unit and the modules covered.
 * **Generic data** at early stages: ICE database (Circular Ecology), EC3 (Building
-  Transparency), national databases. Use conservative values when unsure.
+  Transparency), national databases. ICE moved to v4.0 (December 2024) and v4.1; the free
+  ICE *Educational* release (v5.0, June 2026) is for teaching, and project or software use
+  needs the paid licence (IC+). Record the database version on every row. Last verified:
+  2026-12-17 (circularecology.com).
+* **Without a product EPD**, take the generic value for the region and add the
+  database's own uplift or a stated contingency, and say so; do not pick the lowest value
+  found.
 * Keep one factors CSV per project:
 
   ```csv
   material,unit,factor,density,source,module,biogenic
   Concrete C30*,m3,300,,EPD xxx (2025),A1-A3,
   Concrete C30*,m3,12,,transport estimate,A4,
-  Reinforcement steel,kg,1.99,7850,ICE v3.0 UK average,A1-A3,
+  Reinforcement steel,kg,1.99,7850,ICE v4.1 (licence checked),A1-A3,
   Glulam*,m3,150,470,EPD yyy,A1-A3,-700
   Glulam*,m3,720,470,EPD yyy,C3-C4,
   ```

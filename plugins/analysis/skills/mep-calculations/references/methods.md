@@ -56,6 +56,11 @@ The load tool does the calculation; check what went in and what came out:
 | US plumbing codes (IPC, UPC) | DFU (drainage), WSFU (supply) | pipe size from the code's DFU tables; supply demand from the WSFU (Hunter) curve |
 | Other national codes | as the code defines | the code's own tables for the building type |
 
+EN 12056-2: when `K * sqrt(sum DU)` is smaller than the largest single appliance DU on the
+section, the design flow is that largest DU (one WC or a floor gully alone still has to
+flow). Add continuous flows (pumps, cooling, process) and rainwater on combined systems
+on top of `Q_ww`. `scripts/fixture_flow.py` applies both rules per section.
+
 Steps: count fixtures per stack and branch from the model (plumbing fixture schedule, or
 IfcSanitaryTerminal / IfcFlowTerminal by type), sum units per section, convert to flow,
 size (`mep_sizing.py pipe` for pressure pipes; code tables and fill ratio for gravity

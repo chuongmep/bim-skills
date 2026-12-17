@@ -12,10 +12,13 @@ Reports the units declared on the root, then these findings:
   with fewer than 2 adjacent spaces, or an exterior or ground surface with none;
 * ``orphan-opening``: an opening on a Shade or Air surface;
 * ``shade-with-space``: a Shade surface that names a space (tools may treat it as envelope);
-* ``zero-area``: a surface or opening whose geometry has no area.
+* ``zero-area``: a surface or opening whose geometry has no area;
+* ``opening-exceeds-host``: the openings of a surface add up to more than its area (a WWR
+  above 1 is impossible: the opening belongs to another surface or has the wrong size).
 
 The window-to-wall ratio (WWR) is the glazed opening area over the gross exterior wall
-area, per orientation (N, E, S, W from the surface azimuth) and in total. Glazed openings
+area, per orientation (N, E, S, W from the RectangularGeometry azimuth, else from the
+outward normal of the PlanarGeometry polygon, +y taken as north) and in total. Glazed openings
 are FixedWindow, OperableWindow, FixedSkylight, OperableSkylight and SlidingDoor (and
 openings without an ``openingType``); NonSlidingDoor, Air and other opaque openings are
 reported as ``door_m2`` and not counted. Areas come from RectangularGeometry width and
@@ -34,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -71,8 +75,8 @@ def number(elem: ET.Element | None, name: str) -> float | None:
         return None
 
 
-def polygon_area(elem: ET.Element) -> float | None:
-    """Area of the first PlanarGeometry PolyLoop (Newell's method), or None without one."""
+def newell(elem: ET.Element) -> tuple[float, float, float] | None:
+    """Newell normal (length = twice the area) of the first PlanarGeometry PolyLoop."""
     planar = child(elem, "PlanarGeometry")
     loop = child(planar, "PolyLoop") if planar is not None else None
     if loop is None:
@@ -83,14 +87,35 @@ def polygon_area(elem: ET.Element) -> float | None:
         if len(coords) == 3:
             pts.append(coords)
     if len(pts) < 3:
-        return 0.0
+        return (0.0, 0.0, 0.0)
     nx = ny = nz = 0.0
     for i, (x1, y1, z1) in enumerate(pts):
         x2, y2, z2 = pts[(i + 1) % len(pts)]
         nx += (y1 - y2) * (z1 + z2)
         ny += (z1 - z2) * (x1 + x2)
         nz += (x1 - x2) * (y1 + y2)
-    return 0.5 * (nx * nx + ny * ny + nz * nz) ** 0.5
+    return nx, ny, nz
+
+
+def polygon_area(elem: ET.Element) -> float | None:
+    """Area of the first PlanarGeometry PolyLoop (Newell's method), or None without one."""
+    n = newell(elem)
+    return None if n is None else 0.5 * (n[0] ** 2 + n[1] ** 2 + n[2] ** 2) ** 0.5
+
+
+def polygon_azimuth(elem: ET.Element) -> float | None:
+    """Azimuth (degrees clockwise from +y) of the polygon's outward normal.
+
+    gbXML orders PolyLoop points counter-clockwise seen from outside, so the Newell normal
+    points out. None for a horizontal or degenerate surface.
+    """
+    n = newell(elem)
+    if n is None:
+        return None
+    horizontal, norm = math.hypot(n[0], n[1]), math.hypot(*n)
+    if norm == 0 or horizontal < 1e-6 * norm:
+        return None
+    return math.degrees(math.atan2(n[0], n[1])) % 360
 
 
 def rect_area(elem: ET.Element) -> float | None:
@@ -143,12 +168,20 @@ def check(path: Path) -> dict:
         area = rect_area(s)
         if area is not None and area <= 1e-9:
             findings["zero-area"].append(sid)
+        opening_total = 0.0
         for o in openings:
             o_area = rect_area(o)
             if o_area is not None and o_area <= 1e-9:
                 findings["zero-area"].append(f"{sid}/{o.get('id', '?')}")
+            opening_total += o_area or 0.0
+        if area and opening_total > area * (1 + 1e-6):
+            findings["opening-exceeds-host"].append(
+                f"{sid} (openings {opening_total * scale**2 if scale else opening_total:.1f}"
+                f" > surface {area * scale**2 if scale else area:.1f})"
+            )
         if stype == "ExteriorWall" and scale:
-            side = orientation(number(child(s, "RectangularGeometry"), "Azimuth"))
+            azimuth = number(child(s, "RectangularGeometry"), "Azimuth")
+            side = orientation(azimuth if azimuth is not None else polygon_azimuth(s))
             wall[side] += (area or 0.0) * scale**2
             for o in openings:
                 kind = o.get("openingType")

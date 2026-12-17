@@ -8,14 +8,17 @@ license: MIT
 
 ## 1. Choose and confirm the system
 
-| System | Owner | Notes |
+| System | Owner | Current version and notes |
 |---|---|---|
-| LEED | USGBC / GBCI | LEED v5 launched in April 2025 (embodied carbon becomes a prerequisite); v4.1 is still used by projects registered under it. Check which version the project can still register under |
+| LEED | USGBC / GBCI | **v5** (BD+C, ID+C, O+M; launched April 2025, reference guide November 2025): 110 points; Certified 40, Silver 50, Gold 60, Platinum 80, and Platinum also needs decarbonisation credit minimums (for example an embodied carbon reduction under MRc2). Prerequisites that need BIM data: EAp1 Operational Carbon Projection and Decarbonization Plan, EAp2 Minimum Energy Efficiency (ASHRAE 90.1-2019 with addendum cr, or 90.1-2022; 2022 only from 1 January 2028), MRp2 Quantify and Assess Embodied Carbon (A1-A3 of structure, enclosure and hardscape, top three hotspots). **v4/v4.1** commercial registration stays open until 30 June 2027 (extended in June 2026); USGBC recommends v5 |
+| BREEAM | BRE | **New Construction V7** (UK and International) opened for registration on 30 September 2025; older New Construction versions closed to new registrations on 27 January 2026. V7.1 has been released (its scope and dates by region: check breeam.com) |
 | EDGE | IFC (World Bank Group), certified by approved bodies | At least 20 % predicted savings in energy, water and materials against a local baseline, in the EDGE app; since version 3 the materials indicator is embodied carbon. EDGE v4 was presented in August 2026: check which version the project registers under (go-live date unverified) |
-| BREEAM, Green Mark, WELL, national systems | Their own bodies | Choose by market, client and investor requirements |
+| Green Mark, WELL, national systems | Their own bodies | Choose by market, client and investor requirements; read the current version's criteria before planning |
 
-Last verified: 2026-12 (EDGE v4 webinar page on edgebuildings.com). This skill is the one
-home for rating-system versions; other skills point here.
+Last verified: 2026-12-17 (LEEDuser credit pages for LEED v5 NC; CaGBC and NRCA on the v4/v4.1
+extension; BRE and breeam.com V7 FAQ; EDGE v4 webinar page). The Platinum decarbonisation
+minimums are from secondary summaries: read them in the guide. This skill is the one home
+for rating-system versions; other skills point here.
 
 ## 2. Credit tracker
 
