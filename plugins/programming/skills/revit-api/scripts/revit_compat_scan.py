@@ -51,30 +51,75 @@ class Rule:
 # Sources: Revit "What's New" API pages per year (help.autodesk.com, rvtdocs.com);
 # Revit 2027 SDK notes (blog.autodesk.io). Last verified: 2026-12-17.
 RULES = [
-    Rule("display-unit-type", r"\bDisplayUnitType\b|\bUnitType\.UT_", 2022, True,
-         "ForgeTypeId: UnitTypeId / SpecTypeId"),
-    Rule("parameter-type", r"\bParameterType\b", 2023, True,
-         "ForgeTypeId: SpecTypeId, Definition.GetDataType()"),
-    Rule("built-in-parameter-group", r"\bBuiltInParameterGroup\b|\.ParameterGroup\b", 2025, True,
-         "GroupTypeId, Definition.GetGroupTypeId()"),
-    Rule("appdomain-remoting", r"\bAppDomain\.CreateDomain\b|System\.Runtime\.Remoting|\b\w*[Tt]hread\w*\.Abort\(\)", 2025, True,
-         ".NET 8 has no AppDomains, Remoting or Thread.Abort: AssemblyLoadContext, IPC, CancellationToken",
-         ("cs",)),
-    Rule("element-id-integer-value", r"\.IntegerValue\b", 2026, True,
-         "ElementId.Value (long, Revit 2024+)"),
-    Rule("element-id-int", r"new\s+ElementId\s*\(\s*\(int\)|\(int\)\s*[\w.]*Id\.Value\b", 2026, True,
-         "ids are long: new ElementId(long), store Value as long", ("cs",)),
-    Rule("binary-formatter", r"\bBinaryFormatter\b", 2027, True,
-         "always throws on .NET 9+ (Revit 2027 and 2025.5/2026.5 on .NET 10): System.Text.Json"),
-    Rule("mechanical-zone", r"\.NewZone\s*\(|\bZoneServiceType\b|\bZone\.(AddSpaces|RemoveSpaces)\b", 2027, True,
-         "GenericZone"),
+    Rule(
+        "display-unit-type",
+        r"\bDisplayUnitType\b|\bUnitType\.UT_",
+        2022,
+        True,
+        "ForgeTypeId: UnitTypeId / SpecTypeId",
+    ),
+    Rule(
+        "parameter-type",
+        r"\bParameterType\b",
+        2023,
+        True,
+        "ForgeTypeId: SpecTypeId, Definition.GetDataType()",
+    ),
+    Rule(
+        "built-in-parameter-group",
+        r"\bBuiltInParameterGroup\b|\.ParameterGroup\b",
+        2025,
+        True,
+        "GroupTypeId, Definition.GetGroupTypeId()",
+    ),
+    Rule(
+        "appdomain-remoting",
+        r"\bAppDomain\.CreateDomain\b|System\.Runtime\.Remoting|\b\w*[Tt]hread\w*\.Abort\(\)",
+        2025,
+        True,
+        ".NET 8 has no AppDomains, Remoting or Thread.Abort: AssemblyLoadContext, IPC, CancellationToken",
+        ("cs",),
+    ),
+    Rule("element-id-integer-value", r"\.IntegerValue\b", 2026, True, "ElementId.Value (long, Revit 2024+)"),
+    Rule(
+        "element-id-int",
+        r"new\s+ElementId\s*\(\s*\(int\)|\(int\)\s*[\w.]*Id\.Value\b",
+        2026,
+        True,
+        "ids are long: new ElementId(long), store Value as long",
+        ("cs",),
+    ),
+    Rule(
+        "binary-formatter",
+        r"\bBinaryFormatter\b",
+        2027,
+        True,
+        "always throws on .NET 9+ (Revit 2027 and 2025.5/2026.5 on .NET 10): System.Text.Json",
+    ),
+    Rule(
+        "mechanical-zone",
+        r"\.NewZone\s*\(|\bZoneServiceType\b|\bZone\.(AddSpaces|RemoveSpaces)\b",
+        2027,
+        True,
+        "GenericZone",
+    ),
     Rule("mass-surface-data", r"\bMassSurfaceData\w*", 2027, True, "removed without a direct replacement"),
-    Rule("rebar-hook-orientation", r"\bRebarHookOrientation\b|\bHookOrient[01]\b", 2027, True,
-         "RebarTerminationOrientation"),
+    Rule(
+        "rebar-hook-orientation",
+        r"\bRebarHookOrientation\b|\bHookOrient[01]\b",
+        2027,
+        True,
+        "RebarTerminationOrientation",
+    ),
     Rule("viewport-positioning", r"\bViewportPositioning\b", 2027, True, "see the 2027 What's New API page"),
     Rule("stairs-curve-type", r"\bSTAIRS_CURVE_TYPE\b", 2027, True, "see the 2027 What's New API page"),
-    Rule("cloud-region-constant", r"\bCloudRegion(US|EMEA)\b", 2027, False,
-         "ModelPathUtils.GetAllCloudRegions()"),
+    Rule(
+        "cloud-region-constant",
+        r"\bCloudRegion(US|EMEA)\b",
+        2027,
+        False,
+        "ModelPathUtils.GetAllCloudRegions()",
+    ),
     Rule("axm-import", r"\bAXMImportOptions\b", 2027, False, "AXM import is deprecated; plan a replacement"),
 ]
 
@@ -189,7 +234,9 @@ def collect(paths: list[Path]) -> list[tuple[Path, Path]]:
 def to_issues(hits: list[dict], paths: list[Path]) -> dict:
     issues = []
     for n, hit in enumerate(hits, 1):
-        key = hashlib.sha1(f"revit-compat|{hit['rule']}|{hit['file']}|{hit['code']}".encode()).hexdigest()[:12]
+        key = hashlib.sha1(f"revit-compat|{hit['rule']}|{hit['file']}|{hit['code']}".encode()).hexdigest()[
+            :12
+        ]
         issues.append(
             {
                 "id": f"RC-{n:04d}",
@@ -217,7 +264,9 @@ def to_issues(hits: list[dict], paths: list[Path]) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("paths", nargs="+", type=Path, help=".cs/.py files or folders (searched recursively)")
-    parser.add_argument("--from", dest="year_from", type=int, default=2024, help="oldest Revit year supported")
+    parser.add_argument(
+        "--from", dest="year_from", type=int, default=2024, help="oldest Revit year supported"
+    )
     parser.add_argument("--to", dest="year_to", type=int, default=2027, help="newest Revit year targeted")
     parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     args = parser.parse_args(argv)

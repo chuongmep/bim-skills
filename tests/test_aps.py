@@ -463,7 +463,9 @@ def test_unknown_region_exits_2_for_every_command(
 def test_lower_case_region_is_accepted(server: FakeAps, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APS_CLIENT_ID", "id")
     monkeypatch.setenv("APS_CLIENT_SECRET", "secret")
-    server.on("GET", "/modelderivative/v2/designdata/URN/manifest", (200, {"status": "success", "derivatives": []}))
+    server.on(
+        "GET", "/modelderivative/v2/designdata/URN/manifest", (200, {"status": "success", "derivatives": []})
+    )
     assert aps.main(["--region", "emea", "manifest", "URN"]) == 0
     assert server.sent("GET", "/manifest")[0].headers.get("Region") == "EMEA"
 
@@ -495,9 +497,22 @@ def test_webhooks_list_create_delete(server: FakeAps, capsys: pytest.CaptureFixt
     server.on(
         "GET",
         "/webhooks/v1/hooks",
-        (200, {"data": [{"hookId": "H1", "system": "data", "event": "dm.version.added", "status": "active",
-                         "callbackUrl": "https://example.org/cb", "scope": {"folder": "urn:f"}}],
-               "links": {"next": None}}),
+        (
+            200,
+            {
+                "data": [
+                    {
+                        "hookId": "H1",
+                        "system": "data",
+                        "event": "dm.version.added",
+                        "status": "active",
+                        "callbackUrl": "https://example.org/cb",
+                        "scope": {"folder": "urn:f"},
+                    }
+                ],
+                "links": {"next": None},
+            },
+        ),
     )
     assert aps.main(["webhooks", "list"], client=client()) == 0
     assert "H1" in capsys.readouterr().out
@@ -507,11 +522,24 @@ def test_webhooks_list_create_delete(server: FakeAps, capsys: pytest.CaptureFixt
         "/webhooks/v1/systems/data/events/dm.version.added/hooks",
         (201, b"", {"Location": f"{BASE}/webhooks/v1/systems/data/events/dm.version.added/hooks/H2"}),
     )
-    assert aps.main(
-        ["webhooks", "create", "--event", "dm.version.added", "--callback", "https://example.org/cb",
-         "--folder", "urn:f", "--format", "json"],
-        client=client(region="EMEA"),
-    ) == 0
+    assert (
+        aps.main(
+            [
+                "webhooks",
+                "create",
+                "--event",
+                "dm.version.added",
+                "--callback",
+                "https://example.org/cb",
+                "--folder",
+                "urn:f",
+                "--format",
+                "json",
+            ],
+            client=client(region="EMEA"),
+        )
+        == 0
+    )
     created = json.loads(capsys.readouterr().out)
     assert created["hookId"] == "H2"
     post = server.sent("POST", "/hooks")[0]
@@ -522,11 +550,25 @@ def test_webhooks_list_create_delete(server: FakeAps, capsys: pytest.CaptureFixt
     assert aps.main(["webhooks", "delete", "H2", "--event", "dm.version.added"], client=client()) == 0
 
 
-def test_webhooks_create_rejects_non_https_callback(server: FakeAps, capsys: pytest.CaptureFixture[str]) -> None:
-    assert aps.main(
-        ["webhooks", "create", "--event", "dm.version.added", "--callback", "http://x/cb", "--folder", "urn:f"],
-        client=client(),
-    ) == 2
+def test_webhooks_create_rejects_non_https_callback(
+    server: FakeAps, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        aps.main(
+            [
+                "webhooks",
+                "create",
+                "--event",
+                "dm.version.added",
+                "--callback",
+                "http://x/cb",
+                "--folder",
+                "urn:f",
+            ],
+            client=client(),
+        )
+        == 2
+    )
     assert "https" in capsys.readouterr().err
 
 

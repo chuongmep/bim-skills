@@ -52,7 +52,9 @@ Runner = Callable[[list[str], float], tuple[int | None, bytes]]
 def run_process(cmd: list[str], timeout: float) -> tuple[int | None, bytes]:
     """Run accoreconsole; returns (exit code or None on timeout, combined output)."""
     try:
-        done = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout, check=False)
+        done = subprocess.run(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout, check=False
+        )
         return done.returncode, done.stdout
     except subprocess.TimeoutExpired as err:
         return None, err.stdout or b""
@@ -158,10 +160,16 @@ def main(argv: list[str] | None = None, runner: Runner | None = None) -> int:
     parser.add_argument("--accoreconsole", help="full path to accoreconsole.exe (overrides --version)")
     parser.add_argument("--product", help="vertical to load, e.g. C3D for Civil 3D")
     parser.add_argument("--language", default="en-US", help="language pack (default en-US)")
-    parser.add_argument("--isolate", action="store_true", help="run with a throw-away user profile (/isolate)")
+    parser.add_argument(
+        "--isolate", action="store_true", help="run with a throw-away user profile (/isolate)"
+    )
     parser.add_argument("--timeout", type=float, default=600, help="seconds per drawing (default 600)")
-    parser.add_argument("--no-save-check", action="store_true", help="the script does not save (audit, export)")
-    parser.add_argument("--error-pattern", action="append", help="extra regex that marks a log line as an error")
+    parser.add_argument(
+        "--no-save-check", action="store_true", help="the script does not save (audit, export)"
+    )
+    parser.add_argument(
+        "--error-pattern", action="append", help="extra regex that marks a log line as an error"
+    )
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -176,9 +184,14 @@ def main(argv: list[str] | None = None, runner: Runner | None = None) -> int:
         print(f"error: cannot read {args.script}: {err}", file=sys.stderr)
         return 2
     if not script.endswith(("\n", "\r")):
-        print("warning: the script does not end with a newline; its last command may never run", file=sys.stderr)
+        print(
+            "warning: the script does not end with a newline; its last command may never run", file=sys.stderr
+        )
     if not re.search(r"(?im)^\s*_?\.?(Q?SAVE|SAVEAS)\b", script) and not args.no_save_check:
-        print("warning: no SAVE/QSAVE/SAVEAS in the script; pass --no-save-check if that is intended", file=sys.stderr)
+        print(
+            "warning: no SAVE/QSAVE/SAVEAS in the script; pass --no-save-check if that is intended",
+            file=sys.stderr,
+        )
     if not collect(args.inputs):
         print("error: no .dwg files in the inputs", file=sys.stderr)
         return 2

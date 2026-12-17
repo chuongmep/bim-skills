@@ -504,9 +504,11 @@ def _webhook_headers(client: Client) -> dict[str, str]:
 
 
 def cmd_webhooks(client: Client, args: argparse.Namespace) -> Any:
-    hooks = f"/webhooks/v1/systems/{quote(args.system)}/events/{quote(args.event)}/hooks" if getattr(
-        args, "event", None
-    ) else None
+    hooks = (
+        f"/webhooks/v1/systems/{quote(args.system)}/events/{quote(args.event)}/hooks"
+        if getattr(args, "event", None)
+        else None
+    )
     if args.action == "list":
         rows, url = [], "/webhooks/v1/hooks"
         while url:
@@ -535,7 +537,11 @@ def cmd_webhooks(client: Client, args: argparse.Namespace) -> Any:
             "POST", hooks, scopes="data:read", json_body=body, headers=_webhook_headers(client)
         )
         location = {k.lower(): v for k, v in headers.items()}.get("location", "")
-        return {"status": status, "hookId": location.rstrip("/").rsplit("/", 1)[-1] or None, "location": location}
+        return {
+            "status": status,
+            "hookId": location.rstrip("/").rsplit("/", 1)[-1] or None,
+            "location": location,
+        }
     # delete
     status, _, _ = client.raw(
         "DELETE", f"{hooks}/{quote(args.hook_id)}", scopes="data:read", headers=_webhook_headers(client)
@@ -721,7 +727,9 @@ def build_parser() -> argparse.ArgumentParser:
     h = hook_sub.add_parser("verify", help="check x-adsk-signature of a saved callback body (offline)")
     _common(h, top=False)
     h.add_argument("body", help="file with the raw request body, byte for byte")
-    h.add_argument("--secret", default=os.environ.get("APS_WEBHOOK_SECRET"), help="secret token (APS_WEBHOOK_SECRET)")
+    h.add_argument(
+        "--secret", default=os.environ.get("APS_WEBHOOK_SECRET"), help="secret token (APS_WEBHOOK_SECRET)"
+    )
     h.add_argument("--signature", required=True, help="x-adsk-signature header value, sha1hash=...")
     h.set_defaults(func=None)
     return parser
@@ -743,7 +751,10 @@ def main(argv: list[str] | None = None, client: Client | None = None) -> int:
         if verify_signature(body, args.secret, args.signature):
             print("signature ok")
             return 0
-        print("signature does not match: wrong secret, or the body was changed (use the raw bytes)", file=sys.stderr)
+        print(
+            "signature does not match: wrong secret, or the body was changed (use the raw bytes)",
+            file=sys.stderr,
+        )
         return 1
     if client is None and args.region.upper() not in MD_REGIONS:
         print(

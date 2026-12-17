@@ -66,7 +66,7 @@ def test_compat_scan_python_getattr_fallback_is_not_a_hit(tmp_path: Path, capsys
         "﻿value = getattr(eid, 'Value', None)\n"
         "if value is None:\n"
         "    value = eid.IntegerValue\n"
-        "other = el.Id.IntegerValue\n".encode("utf-8")
+        "other = el.Id.IntegerValue\n".encode()
     )
     assert compat.main([str(py), "--format", "issues"]) == 1
     doc = json.loads(capsys.readouterr().out)
@@ -118,15 +118,22 @@ def test_manifest_finds_bad_guid_missing_parts_and_duplicates(tmp_path: Path, ca
     folder = _addin_folder(tmp_path, 2026)
     (folder / "A.addin").write_text(GOOD, encoding="utf-8")
     (folder / "B.addin").write_text(GOOD.replace("MyAddin.Application", "Other.App"), encoding="utf-8")
-    bad = GOOD.replace("3c2b6f9e-1d1a-4c47-9b1e-6a1f0f1b2c3d", "not-a-guid").replace(
-        "<VendorId>ACME</VendorId>", ""
-    ).replace("MyAddin\\MyAddin.dll", "Missing.dll")
+    bad = (
+        GOOD.replace("3c2b6f9e-1d1a-4c47-9b1e-6a1f0f1b2c3d", "not-a-guid")
+        .replace("<VendorId>ACME</VendorId>", "")
+        .replace("MyAddin\\MyAddin.dll", "Missing.dll")
+    )
     (folder / "C.addin").write_text(bad, encoding="utf-8")
     (folder / "D.addin").write_text("<RevitAddIns><AddIn", encoding="utf-8")
     assert manifest.main([str(folder), "--format", "json"]) == 1
     rules = {(Path(f["file"]).name, f["rule"]) for f in json.loads(capsys.readouterr().out)}
     assert ("B.addin", "duplicate-id") in rules
-    assert {("C.addin", "addin-id"), ("C.addin", "vendor"), ("C.addin", "assembly"), ("D.addin", "xml")} <= rules
+    assert {
+        ("C.addin", "addin-id"),
+        ("C.addin", "vendor"),
+        ("C.addin", "assembly"),
+        ("D.addin", "xml"),
+    } <= rules
 
 
 def test_manifest_programdata_for_2027_is_critical(tmp_path: Path, capsys) -> None:
@@ -164,7 +171,7 @@ def _dwgs(tmp_path: Path, *names: str) -> Path:
     return folder
 
 
-def _script(tmp_path: Path, text: str = "_.NETLOAD \"x.dll\"\nMYCMD\n_.QSAVE\n") -> Path:
+def _script(tmp_path: Path, text: str = '_.NETLOAD "x.dll"\nMYCMD\n_.QSAVE\n') -> Path:
     scr = tmp_path / "run.scr"
     scr.write_text(text, encoding="utf-8")
     return scr
@@ -178,7 +185,7 @@ def test_acc_batch_reads_utf16_log_and_checks_save(tmp_path: Path, capsys) -> No
         calls.append(cmd)
         dwg = Path(cmd[cmd.index("/i") + 1])
         if dwg.name == "bad.dwg":
-            return 0, "Command: MYCMD\r\nUnknown command \"MYCMD\".\r\n".encode("utf-16-le")
+            return 0, 'Command: MYCMD\r\nUnknown command "MYCMD".\r\n'.encode("utf-16-le")
         if dwg.name == "good.dwg":
             import os
             import time
@@ -188,7 +195,17 @@ def test_acc_batch_reads_utf16_log_and_checks_save(tmp_path: Path, capsys) -> No
 
     out = tmp_path / "out"
     code = acc.main(
-        [str(folder), "--script", str(_script(tmp_path)), "--out", str(out), "--product", "C3D", "--format", "json"],
+        [
+            str(folder),
+            "--script",
+            str(_script(tmp_path)),
+            "--out",
+            str(out),
+            "--product",
+            "C3D",
+            "--format",
+            "json",
+        ],
         runner=fake,
     )
     assert code == 1
@@ -202,14 +219,38 @@ def test_acc_batch_reads_utf16_log_and_checks_save(tmp_path: Path, capsys) -> No
 def test_acc_batch_timeout_and_no_save_check(tmp_path: Path, capsys) -> None:
     folder = _dwgs(tmp_path, "a.dwg")
     scr = _script(tmp_path, "_.AUDIT _Y\n")
-    assert acc.main([str(folder), "--script", str(scr), "--out", str(tmp_path / "o"), "--no-save-check"],
-                    runner=lambda c, t: (0, b"Command: _.AUDIT\nTotal errors found 0 fixed 0\n")) == 0
+    assert (
+        acc.main(
+            [str(folder), "--script", str(scr), "--out", str(tmp_path / "o"), "--no-save-check"],
+            runner=lambda c, t: (0, b"Command: _.AUDIT\nTotal errors found 0 fixed 0\n"),
+        )
+        == 0
+    )
     capsys.readouterr()
-    assert acc.main([str(folder), "--script", str(scr), "--out", str(tmp_path / "o2"), "--no-save-check"],
-                    runner=lambda c, t: (0, b"Command: _.AUDIT\nError: eLockViolation\n")) == 1
+    assert (
+        acc.main(
+            [str(folder), "--script", str(scr), "--out", str(tmp_path / "o2"), "--no-save-check"],
+            runner=lambda c, t: (0, b"Command: _.AUDIT\nError: eLockViolation\n"),
+        )
+        == 1
+    )
     capsys.readouterr()
-    assert acc.main([str(folder), "--script", str(scr), "--out", str(tmp_path / "o3"), "--no-save-check",
-                     "--format", "json"], runner=lambda c, t: (None, b"")) == 1
+    assert (
+        acc.main(
+            [
+                str(folder),
+                "--script",
+                str(scr),
+                "--out",
+                str(tmp_path / "o3"),
+                "--no-save-check",
+                "--format",
+                "json",
+            ],
+            runner=lambda c, t: (None, b""),
+        )
+        == 1
+    )
     assert json.loads(capsys.readouterr().out)[0]["status"] == "timeout"
 
 
@@ -219,8 +260,20 @@ def test_acc_batch_usage_errors(tmp_path: Path, capsys) -> None:
     empty = tmp_path / "empty"
     empty.mkdir()
     assert acc.main([str(empty), "--script", str(_script(tmp_path)), "--out", str(tmp_path / "o")]) == 2
-    assert acc.main([str(folder), "--script", str(_script(tmp_path)), "--out", str(tmp_path / "o"),
-                     "--accoreconsole", str(tmp_path / "missing.exe")]) == 2
+    assert (
+        acc.main(
+            [
+                str(folder),
+                "--script",
+                str(_script(tmp_path)),
+                "--out",
+                str(tmp_path / "o"),
+                "--accoreconsole",
+                str(tmp_path / "missing.exe"),
+            ]
+        )
+        == 2
+    )
     err = capsys.readouterr().err
     assert "no .dwg" in err and "accoreconsole.exe not found" in err
 

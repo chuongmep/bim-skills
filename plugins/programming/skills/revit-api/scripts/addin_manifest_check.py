@@ -69,12 +69,16 @@ def _year_of(path: Path, override: int | None) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def check_manifest(path: Path, year: int | None, check_assembly: bool) -> tuple[list[dict], list[tuple[str, str]]]:
+def check_manifest(
+    path: Path, year: int | None, check_assembly: bool
+) -> tuple[list[dict], list[tuple[str, str]]]:
     findings: list[dict] = []
     ids: list[tuple[str, str]] = []
 
     def add(rule: str, severity: str, message: str, addin: str = "") -> None:
-        findings.append({"file": str(path), "addin": addin, "rule": rule, "severity": severity, "message": message})
+        findings.append(
+            {"file": str(path), "addin": addin, "rule": rule, "severity": severity, "message": message}
+        )
 
     try:
         root = ET.fromstring(read_text(path))
@@ -127,7 +131,11 @@ def check_manifest(path: Path, year: int | None, check_assembly: bool) -> tuple[
                 f"use C:\\Program Files\\Autodesk\\Revit\\Addins\\{year} (all users) or %AppData% (one user)",
             )
         if year < FIRST_PROGRAM_FILES_YEAR and "\\program files\\autodesk\\revit\\addins\\" in text:
-            add("folder", "major", f"Revit {year} reads all-users add-ins from %ProgramData%, not Program Files")
+            add(
+                "folder",
+                "major",
+                f"Revit {year} reads all-users add-ins from %ProgramData%, not Program Files",
+            )
     return findings, ids
 
 
@@ -172,7 +180,9 @@ def to_issues(findings: list[dict], paths: list[Path]) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("paths", nargs="+", type=Path, help=".addin files or folders (searched recursively)")
-    parser.add_argument("--year", type=int, help="Revit year these manifests are for (default: from the path)")
+    parser.add_argument(
+        "--year", type=int, help="Revit year these manifests are for (default: from the path)"
+    )
     parser.add_argument(
         "--no-assembly-check", action="store_true", help="do not check that <Assembly> files exist (staging)"
     )
@@ -205,13 +215,21 @@ def main(argv: list[str] | None = None) -> int:
             scope = f"{year}|{guid}"
             if scope in seen:
                 findings.append(
-                    {"file": str(path), "addin": where.split(":", 1)[1], "rule": "duplicate-id", "severity": "major",
-                     "message": f"AddInId {guid} also used by {seen[scope]}: Revit loads only one of them"}
+                    {
+                        "file": str(path),
+                        "addin": where.split(":", 1)[1],
+                        "rule": "duplicate-id",
+                        "severity": "major",
+                        "message": f"AddInId {guid} also used by {seen[scope]}: Revit loads only one of them",
+                    }
                 )
             else:
                 seen[scope] = where
     if years == {None}:
-        print("warning: no Addins/<year> folder in the path and no --year: folder rules not checked", file=sys.stderr)
+        print(
+            "warning: no Addins/<year> folder in the path and no --year: folder rules not checked",
+            file=sys.stderr,
+        )
     findings.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], f["file"]))
     if args.format == "json":
         print(json.dumps(findings, indent=2, ensure_ascii=False))
