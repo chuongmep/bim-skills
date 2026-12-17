@@ -22,7 +22,7 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
   Data shortcuts keep the drawings small and the ownership clear. They are read-only
   references: the consumer cannot edit the object, and a renamed or moved source breaks
   the path until it is fixed with *Data Shortcuts > Repair Broken References*. Use xrefs for
-  background graphics only. On Autodesk Docs, use cloud data shortcuts (Collaboration
+  background graphics only. On Forma Data Management (formerly Autodesk Docs), use cloud data shortcuts (Collaboration
   for Civil 3D) instead of a file-server working folder; data for Forma goes through the
   Civil 3D data exchange (public beta in 2026, unverified for later releases).
 * **Styles and label sets:** take them from the company template. Never format objects

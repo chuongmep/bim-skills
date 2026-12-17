@@ -30,8 +30,8 @@ Names below use "Rules", "Results" and "Report" for both the 2025-2026 tab and t
 window. Sources: Navisworks 2027 help, *Clash Tests*; Graitec, *Navisworks 2027*
 (2026-05-14). Check the help of your release when a label differs.
 
-Many teams now run automatic clash detection in Autodesk Construction Cloud (ACC) Model
-Coordination instead of Clash Detective; its results come through the APS API
+Many teams now run automatic clash detection in Autodesk Forma (Autodesk Construction Cloud, ACC,
+until March 2026) Model Coordination instead of Clash Detective; its results come through the APS API
 (`aps-api`, `references/forma-acc.md`), not this converter. The Navisworks Coordination
 Issues add-in opens Model Coordination models and views in Navisworks and lets you work
 with Model Coordination issues there (Navisworks 2020 and later).

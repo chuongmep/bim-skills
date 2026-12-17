@@ -1,6 +1,6 @@
 {
   "name": "operations",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Operations and facility management with BIM: COBie handover, FM asset registers from IFC, maintenance planning, digital twin architecture, IoT and BMS integration, Brick and Haystack semantic models (IFC to Brick), and space management.",
   "author": {
     "name": "bim-skills contributors"

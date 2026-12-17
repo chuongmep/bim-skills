@@ -76,7 +76,8 @@ compatibility: "Needs Autodesk Revit. The issue check script needs uv and Python
 * **DWG:** export setup, layer mapping and coordinates: `cad-interop` (the one home for
   DWG export).
 * Use print or view sets to save sheet selections.
-* **Cloud publish:** for a cloud workshared model, publish the sheet set to Autodesk Docs
+* **Cloud publish:** for a cloud workshared model, publish the sheet set to Forma Data Management
+  (formerly Autodesk Docs)
   so the CDE holds the issued sheets; folder states and permissions: `cde-administration`.
 * Check the exported files, not only the Revit views: missing fonts, line weights, and
   images that did not export.

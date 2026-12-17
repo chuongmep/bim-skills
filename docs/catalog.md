@@ -6,7 +6,7 @@ There is one plugin per work area.
 |---|---|---|
 | **modeling** | 3dsmax, allplan, archicad, autocad, blender, bonsai-blenderbim, bricscad-bim, cad-interop, civil3d, formit, freecad, microstation-openroads, revit-documentation, revit-families, revit-model-health, revit-modeling, shared-coordinates, sketchup, tekla-structures, vectorworks, point-cloud-processing, scan-to-bim, lod-loin-guide, template-setup | – |
 | **design** | ai-render, computational-design, grasshopper, illustrator, indesign, photoshop, render-engines, rhino-inside-revit, rhino-modeling, ui-ux-design, web-ui-components, area-calculation, building-codes | design-brief, site-analysis, accessibility-design, generative-design, autodesk-forma |
-| **planning** | delay-analysis, ms-project, primavera-p6, schedule-quality-check, schedule-updating, scheduling-fundamentals, scheduling-tools | asta-powerproject, synchro-4d, linear-scheduling, resource-loading, schedule-risk-analysis |
+| **planning** | delay-analysis, ms-project, primavera-p6, schedule-quality-check, schedule-risk-analysis, schedule-updating, scheduling-fundamentals, scheduling-tools | asta-powerproject, synchro-4d, linear-scheduling, resource-loading |
 | **management** | iso-19650, bep-builder, eir-air-oir, midp-tidp, naming-convention, uniclass-omniclass | cde-platforms, bim-scope-fee, bim-manual |
 | **coordination** | model-health-check, ids-validation, naming-convention-check, parameter-completeness, qaqc-report, clash-detection, clash-matrix, clash-triage, navisworks-clash, coordination-meeting, model-diff, rfi-writer, transmittal | solibri-checking, issue-platforms |
 | **data** | ifc, ids-authoring, bcf-workflow, sqlite-bim, bim-data-analysis, powerbi-bim, databricks-bim, speckle, schedule-excel-roundtrip | – |

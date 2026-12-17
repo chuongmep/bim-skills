@@ -111,7 +111,7 @@ location.
   round, or the returned BCF no longer matches.
 * Viewpoints without a camera still select elements, but some viewers then open at the
   default view. Pass `location` whenever you have it.
-* Autodesk Construction Cloud (ACC) Issues maps BCF fields its own way: import one test
+* Autodesk Forma (formerly Autodesk Construction Cloud, ACC) Issues maps BCF fields its own way: import one test
   topic before sending hundreds.
 
 ## Limits

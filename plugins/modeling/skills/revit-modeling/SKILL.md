@@ -25,7 +25,7 @@ compatibility: "Needs Autodesk Revit."
    architecture, tick *Room Bounding* in the link's type properties first; linked walls
    do not bound host rooms otherwise.
 5. **Worksharing:** create the central model on a server, or in the cloud with Revit
-   Cloud Worksharing (Autodesk Docs, BIM Collaborate Pro), and work in local copies.
+   Cloud Worksharing (Forma Data Management, formerly Autodesk Docs; BIM Collaborate Pro), and work in local copies.
 
 ## Worksharing rules
 
