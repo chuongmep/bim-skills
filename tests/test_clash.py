@@ -690,3 +690,34 @@ def test_matrix_arc_mep_test_skips_insulation(clash, sample_ifc_copy):
     names = [t.name for t in clash.load_config(MATRIX)]
     assert not any(n.startswith(("11", "12", "13", "14")) for n in names)  # shipped disabled
     assert {t["name"][:2] for t in raw["tests"]} >= {"11", "12", "13", "14"}
+
+
+def test_triage_ifc2x3_generic_mep_classes(triage):
+    rules = triage.load_rules(None)
+    seg = lambda name, model="m.ifc": {"ifc_class": "IfcFlowSegment", "name": name, "model": model}  # noqa: E731
+    assert triage.discipline(seg("Duct 400x300"), rules) == "HVAC"
+    assert triage.discipline(seg("Pipe DN50"), rules) == "PLU"
+    assert triage.discipline(seg("Cable tray 300"), rules) == "ELE"
+    assert triage.discipline(seg("Segment 1", "PRJ-HVAC-01.ifc"), rules) == "HVAC"
+    assert triage.discipline(seg("Segment 1"), rules) == "MEP"
+    assert triage.discipline({"ifc_class": "IfcEnergyConversionDevice", "name": "AHU-01"}, rules) == "HVAC"
+    assert triage.responsible(["STR", "MEP"], rules) == "MEP"
+
+
+def test_triage_list_json_is_an_input_error(triage, tmp_path, capsys):
+    src = tmp_path / "list.json"
+    src.write_text("[]", encoding="utf-8")
+    assert triage.main([str(src)]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+def test_triage_max_distance_ignores_clearance_gaps(triage, tmp_path):
+    beam = {"guid": "B1", "ifc_class": "IfcBeam", "name": "B1", "model": "s.ifc"}
+    duct = {"guid": "D1", "ifc_class": "IfcDuctSegment", "name": "D1", "model": "m.ifc"}
+    hard = _clash("CL-1", [beam, duct], distance=0.03)
+    gap = _clash("CL-2", [beam, {**duct, "guid": "D2"}], distance=0.04)
+    gap["data"]["mode"] = "clearance"
+    src = _write_issues(tmp_path / "in.json", [hard, gap])
+    _, doc = _run_json(triage, [str(src)], tmp_path / "out.json")
+    group = next(i for i in doc["issues"] if len(i["data"]["members"]) == 2)
+    assert group["data"]["max_distance"] == pytest.approx(0.03)
