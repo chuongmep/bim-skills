@@ -18,7 +18,7 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 | Grid vs ground | Projected distances differ from ground distances by the scale factor; large sites must decide which one the model uses |
 
 **National grids with local zones.** Many national grids (for example OSGB36, RD New,
-VN-2000) also have local transverse Mercator zones with their own central meridian and
+Gauss-Krüger) also have local transverse Mercator zones with their own central meridian and
 scale factor, used for cadastre and construction surveys; many of these zones have no EPSG
 code. Then the IFC holds a custom CRS name (or, in IFC 4.3, IfcWellKnownText): record the
 projection, central meridian, k0 and false easting in the BEP, fill `MapProjection` and
@@ -51,7 +51,7 @@ Check and compare files:
 ```bash
 uv run scripts/georef_check.py arch.ifc str.ifc civil.ifc
 uv run scripts/georef_check.py site.ifc --offset-tolerance 0.005 --format json
-uv run scripts/georef_check.py a.ifc b.ifc --allow-crs-name "Site grid TM 105-45"
+uv run scripts/georef_check.py a.ifc b.ifc --allow-crs-name "Site grid TM 3-01"
 ```
 
 It reports the map conversion (with IFC 4.3 scale factors and the effective scale), CRS

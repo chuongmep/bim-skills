@@ -248,10 +248,10 @@ def test_alignment_vertical_clothoid_skips_height_check(
 
 
 # --------------------------------------------------------------------------- georeferencing
-def georeferenced(src: Path, dst: Path, eastings: float, crs_name: str = "EPSG:3405") -> Path:
+def georeferenced(src: Path, dst: Path, eastings: float, crs_name: str = "EPSG:25831") -> Path:
     m = ifcopenshell.open(str(src))
     ctx = m.by_type("IfcGeometricRepresentationContext")[0]
-    crs = m.createIfcProjectedCRS(Name=crs_name, GeodeticDatum="VN-2000")
+    crs = m.createIfcProjectedCRS(Name=crs_name, GeodeticDatum="ETRS89")
     m.createIfcMapConversion(
         SourceCRS=ctx,
         TargetCRS=crs,
@@ -273,7 +273,7 @@ def test_georef_consistent_and_mismatch(
     assert georef.main([str(a), str(b), "--format", "json"]) == 0
     info = json.loads(capsys.readouterr().out)["files"][0]
     assert info["map_conversion"]["rotation_deg"] == pytest.approx(math.degrees(0.1))
-    assert info["crs"]["name"] == "EPSG:3405"
+    assert info["crs"]["name"] == "EPSG:25831"
     c = georeferenced(sample_ifc, tmp_path / "c.ifc", 580_000.5, crs_name="Local grid")
     assert georef.main([str(a), str(c), str(sample_ifc), "--format", "json"]) == 1
     rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
@@ -292,7 +292,7 @@ def georeferenced_in(src: Path, dst: Path, eastings: float, unit: str | None, ro
         map_unit = m.createIfcConversionBasedUnit(dims, "LENGTHUNIT", "FOOT", factor)
     else:
         map_unit = m.createIfcSIUnit(UnitType="LENGTHUNIT", Prefix=unit, Name="METRE") if unit else metre
-    crs = m.createIfcProjectedCRS(Name="EPSG:3405", MapUnit=map_unit)
+    crs = m.createIfcProjectedCRS(Name="EPSG:25831", MapUnit=map_unit)
     per_metre = {None: 1.0, "MILLI": 1000.0, "FOOT": 1 / 0.3048}[unit]
     m.createIfcMapConversion(
         SourceCRS=ctx,
@@ -342,7 +342,7 @@ def georef_4x3(
     path: Path,
     *,
     factor: float = 1.0,
-    crs_name: str = "VN-2000 / TM-3 105-45",
+    crs_name: str = "ETRS89 / Local TM 3-01",
     wkt: bool = False,
     site_x: float = 0.0,
 ) -> Path:
@@ -359,11 +359,11 @@ def georef_4x3(
     )
     f.createIfcSite(GlobalId=ifcopenshell.guid.new(), Name="Site", ObjectPlacement=placement)
     crs = f.createIfcProjectedCRS(
-        Name=crs_name, GeodeticDatum="VN-2000", MapProjection="TM-3", MapZone="105-45"
+        Name=crs_name, GeodeticDatum="ETRS89", MapProjection="TM-3", MapZone="3-01"
     )
     if wkt:
         f.createIfcWellKnownText(
-            WellKnownText='PROJCRS["VN-2000 / TM-3 105-45", ...]', CoordinateReferenceSystem=crs
+            WellKnownText='PROJCRS["ETRS89 / Local TM 3-01", ...]', CoordinateReferenceSystem=crs
         )
     f.createIfcMapConversionScaled(
         SourceCRS=ctx,
@@ -385,11 +385,11 @@ def georef_4x3(
 def test_georef_ifc4x3_scaled_custom_crs_and_site(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     a = georef_4x3(tmp_path / "a.ifc", factor=0.9999)
     b = georef_4x3(tmp_path / "b.ifc", factor=0.9999)
-    name = "VN-2000 / TM-3 105-45"
+    name = "ETRS89 / Local TM 3-01"
     assert georef.main([str(a), str(b), "--allow-crs-name", name, "--format", "json"]) == 0
     info = json.loads(capsys.readouterr().out)["files"][0]
     assert info["map_conversion"]["scale_xyz"] == pytest.approx([0.9999, 0.9999, 1.0])
-    assert info["crs"]["map_projection"] == "TM-3" and info["crs"]["map_zone"] == "105-45"
+    assert info["crs"]["map_projection"] == "TM-3" and info["crs"]["map_zone"] == "3-01"
     # Without --allow-crs-name a custom name needs a code; IfcWellKnownText also counts.
     assert georef.main([str(a), "--format", "json"]) == 1
     assert [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]] == ["no-crs-code"]

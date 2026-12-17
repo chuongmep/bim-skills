@@ -37,7 +37,7 @@ Examples::
 
     uv run scripts/georef_check.py arch.ifc str.ifc civil.ifc
     uv run scripts/georef_check.py site.ifc --offset-tolerance 0.005 --format json
-    uv run scripts/georef_check.py a.ifc b.ifc --allow-crs-name "Site grid TM 105-45"
+    uv run scripts/georef_check.py a.ifc b.ifc --allow-crs-name "Site grid TM 3-01"
 
 Exit codes: 0 consistent, 1 findings, 2 usage or read error.
 """

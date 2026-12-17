@@ -193,5 +193,5 @@ acronym the first time it appears in a file.
 Stay country-neutral: no national laws, decrees, circulars or national codes (they go
 stale fast and are noise for most users). Tell the reader to check the local rules of
 the project's jurisdiction instead. A national system may appear as one example in a
-list of several (national grids such as OSGB36, RD New or VN-2000). `validate_repo.py`
-fails on Vietnamese law and code references (`COUNTRY_SPECIFIC`).
+list of several (national grids such as OSGB36 or RD New). `validate_repo.py`
+fails on national law and code references (`COUNTRY_SPECIFIC`).
