@@ -1,0 +1,168 @@
+# /// script
+# requires-python = ">=3.10"
+# ///
+"""Turn a daylight grid result into "% of area passing" per space, with pass/fail per target.
+
+The grid CSV has one row per sensor point: ``x,y,value`` and optionally ``space`` (the
+column names can be changed with ``--x``, ``--y``, ``--value``, ``--space``). Points
+without a space are assigned with ``--spaces``, a CSV of polygon vertices in order:
+``space,x,y`` (one row per vertex, same plan coordinates and units as the grid).
+
+A point meets the threshold when ``value >= threshold`` (``--compare ge``, sDA, DF,
+illuminance) or ``value > threshold`` (``--compare gt``, ASE hours above 250). The result
+per space is the share of points that meet it. Pass/fail needs ``--min-percent`` (sDA: at
+least 55 % of points) or ``--max-percent`` (ASE: at most 10 % of points). With a regular
+grid the share of points equals the share of area; ``--cell-area`` (m²) adds the area.
+
+Examples::
+
+    uv run scripts/grid_passing.py sda.csv --spaces rooms.csv --threshold 50 --min-percent 55
+    uv run scripts/grid_passing.py ase.csv --threshold 250 --compare gt --max-percent 10 --format json
+
+Exit codes: 0 every space passes (or no target given), 1 a space fails or points fall in
+no space, 2 usage or input error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from pathlib import Path
+
+
+def read_csv(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8-sig", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    if not rows:
+        raise ValueError(f"{path.name} has no rows")
+    return rows
+
+
+def number(row: dict[str, str], key: str, line: int, name: str) -> float:
+    try:
+        return float(row[key])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError(f"{name} line {line}: column {key!r} must be a number") from None
+
+
+def read_polygons(path: Path) -> dict[str, list[tuple[float, float]]]:
+    polygons: dict[str, list[tuple[float, float]]] = {}
+    for n, row in enumerate(read_csv(path), start=2):
+        name = (row.get("space") or "").strip()
+        if not name:
+            raise ValueError(f"{path.name} line {n}: space is empty")
+        polygons.setdefault(name, []).append((number(row, "x", n, path.name), number(row, "y", n, path.name)))
+    for name, pts in polygons.items():
+        if len(pts) < 3:
+            raise ValueError(f"{path.name}: space {name!r} has fewer than 3 vertices")
+    return polygons
+
+
+def inside(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
+    """Even-odd ray casting."""
+    hit = False
+    j = len(poly) - 1
+    for i, (xi, yi) in enumerate(poly):
+        xj, yj = poly[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            hit = not hit
+        j = i
+    return hit
+
+
+def evaluate(
+    points: list[tuple[str | None, float]],
+    threshold: float,
+    compare: str,
+    min_pct: float | None,
+    max_pct: float | None,
+    cell_area: float | None,
+) -> list[dict]:
+    groups: dict[str, list[float]] = {}
+    for space, value in points:
+        if space is not None:
+            groups.setdefault(space, []).append(value)
+    results = []
+    for space in sorted(groups):
+        values = groups[space]
+        meets = sum(1 for v in values if (v > threshold if compare == "gt" else v >= threshold))
+        pct = 100.0 * meets / len(values)
+        ok = None
+        if min_pct is not None or max_pct is not None:
+            ok = (min_pct is None or pct >= min_pct) and (max_pct is None or pct <= max_pct)
+        row = {"space": space, "points": len(values), "meeting": meets, "percent": round(pct, 1), "pass": ok}
+        if cell_area:
+            row["area_m2"] = round(len(values) * cell_area, 2)
+            row["area_meeting_m2"] = round(meets * cell_area, 2)
+        results.append(row)
+    return results
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("grid", type=Path, help="grid result CSV (x,y,value[,space])")
+    parser.add_argument("--spaces", type=Path, help="space polygons CSV (space,x,y per vertex)")
+    parser.add_argument("--threshold", type=float, required=True, help="value a point must reach")
+    parser.add_argument("--compare", choices=["ge", "gt"], default="ge", help="value >= or > threshold")
+    parser.add_argument("--min-percent", type=float, help="pass when at least this %% of points meet it")
+    parser.add_argument("--max-percent", type=float, help="pass when at most this %% of points meet it")
+    parser.add_argument("--cell-area", type=float, help="area per grid point, m2 (regular grid)")
+    parser.add_argument("--x", default="x")
+    parser.add_argument("--y", default="y")
+    parser.add_argument("--value", default="value")
+    parser.add_argument("--space", default="space", help="space column of the grid CSV")
+    parser.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+    try:
+        rows = read_csv(args.grid)
+        polygons = read_polygons(args.spaces) if args.spaces else {}
+        if not polygons and args.space not in rows[0]:
+            raise ValueError(f"the grid has no {args.space!r} column: give --spaces")
+        if args.cell_area is not None and args.cell_area <= 0:
+            raise ValueError("--cell-area must be positive")
+        points: list[tuple[str | None, float]] = []
+        outside = 0
+        for n, row in enumerate(rows, start=2):
+            value = number(row, args.value, n, args.grid.name)
+            space = (row.get(args.space) or "").strip() or None
+            if space is None and polygons:
+                x, y = number(row, args.x, n, args.grid.name), number(row, args.y, n, args.grid.name)
+                space = next((name for name, poly in polygons.items() if inside(x, y, poly)), None)
+            if space is None:
+                outside += 1
+            points.append((space, value))
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    results = evaluate(
+        points, args.threshold, args.compare, args.min_percent, args.max_percent, args.cell_area
+    )
+    if not results:
+        print("warning: no grid point falls inside a space", file=sys.stderr)
+        return 1
+    if outside:
+        print(f"warning: {outside} grid point(s) fall in no space and are not counted", file=sys.stderr)
+
+    if args.format == "json":
+        print(json.dumps({"threshold": args.threshold, "compare": args.compare, "spaces": results}, indent=2))
+    elif args.format == "csv":
+        writer = csv.DictWriter(sys.stdout, fieldnames=list(results[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(results)
+    else:
+        for r in results:
+            verdict = "" if r["pass"] is None else ("  pass" if r["pass"] else "  FAIL")
+            area = f", {r['area_meeting_m2']} of {r['area_m2']} m2" if "area_m2" in r else ""
+            print(f"{r['space']}: {r['percent']} % of {r['points']} points{area}{verdict}")
+    failed = any(r["pass"] is False for r in results)
+    return 1 if failed or outside else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
