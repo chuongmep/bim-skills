@@ -83,6 +83,25 @@ def test_block_definition_geometry_is_not_a_model_object(
     assert info["bounding_box"][3] == 5000
 
 
+def test_block_instance_far_from_origin_is_a_finding(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = build_model(tmp_path / "site.3dm", tagged=True)
+    model = rhino3dm.File3dm.Read(str(path))
+    # a small block defined at the origin, placed 20 km away (model in mm)
+    geometry = [rhino3dm.Point(rhino3dm.Point3d(0, 0, 0)), rhino3dm.Point(rhino3dm.Point3d(1000, 1000, 0))]
+    index = model.InstanceDefinitions.Add("Tree", "", "", "", rhino3dm.Point3d(0, 0, 0), geometry, [])
+    attrs = rhino3dm.ObjectAttributes()
+    attrs.LayerIndex = 1
+    attrs.Name = "T1"
+    model.Objects.AddInstanceObject(index, rhino3dm.Transform.Translation(20_000_000, 0, 0), attrs)
+    assert model.Write(str(path), 8)
+    assert tool.main([str(path), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    assert "large-coordinates" in {f["rule"] for f in info["findings"]}
+    assert info["bounding_box"][3] == pytest.approx(20_001_000)
+
+
 def test_rejects_bad_input(tmp_path: Path) -> None:
     assert tool.main([str(tmp_path / "missing.3dm")]) == 2
     broken = tmp_path / "broken.3dm"
