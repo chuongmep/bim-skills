@@ -144,7 +144,8 @@ def lint(root: Path) -> list[dict]:
                     add(
                         "integer-value",
                         "major",
-                        f"line {i + 1}: ElementId.IntegerValue is removed in Revit 2026; read Value with a fallback",
+                        f"line {i + 1}: ElementId.IntegerValue is removed in Revit 2026; "
+                        "read Value with a fallback",
                         script,
                     )
     return findings

@@ -1,0 +1,38 @@
+{
+  "skill_name": "autocad-api",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Run our cleanup.scr over 300 DWG files with accoreconsole and tell me which ones failed.",
+      "expected_output": "Uses acc_batch.py on copies with --out, explains the UTF-16 log, error patterns, the save check and that exit codes of accoreconsole are not reliable.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/acc_batch.py (or an equivalent loop) on copies, never on the source files",
+        "Says the accoreconsole exit code is not reliable and the log must be read",
+        "Mentions that the log is UTF-16",
+        "Checks that each output file was saved"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our AutoCAD 2026 plug-in bundle in %ProgramData%\\Autodesk\\ApplicationPlugins stopped loading after the update.",
+      "expected_output": "Explains AutoCAD 2026 (R25.1) removed ProgramData loading; move to %ProgramFiles%\\Autodesk\\ApplicationPlugins or %AppData%; temporary LoadFromProgramData registry override needs admin.",
+      "files": [],
+      "assertions": [
+        "States that AutoCAD 2026-based products no longer load bundles from ProgramData",
+        "Gives %ProgramFiles%\\Autodesk\\ApplicationPlugins (all users) or %AppData% (one user)",
+        "Mentions the LoadFromProgramData override only as temporary"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Can I use our C# .NET plug-in in AutoCAD LT?",
+      "expected_output": "No: AutoCAD LT has no .NET, ObjectARX or ActiveX; AutoLISP only from LT 2024.",
+      "files": [],
+      "assertions": [
+        "Says AutoCAD LT has no .NET API",
+        "Offers AutoLISP without vla-/vlax- functions as the LT route"
+      ]
+    }
+  ]
+}

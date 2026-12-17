@@ -126,9 +126,8 @@ and the object handle) so they can go on to BCF.
 
 ## Headless batch
 
-Use `acc_batch.py` from the `autocad-api` skill with `--product C3D` so the Civil 3D
-objects load (`uv run scripts/acc_batch.py in/ --script c3d.scr --out out/ --product C3D`,
-run from that skill's folder). If Civil objects still come up as proxies, the forum
+Use the batch script `acc_batch.py` of the `autocad-api` skill with `--product C3D` so
+the Civil 3D objects load (its SKILL.md has the command). If Civil objects still come up as proxies, the forum
 practice is to load `AecBase.dbx` with `/ld` (see `references/accoreconsole.md` there;
 unverified, confirm on your release). Only core assemblies load: no UI calls.
 

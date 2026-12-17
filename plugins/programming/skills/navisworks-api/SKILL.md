@@ -41,7 +41,8 @@ public class ClashExport : AddInPlugin
   ribbon from a XAML file).
 * **Deploy:** copy to `<Navisworks install>\Plugins\<Name>\<Name>.dll`. The folder name
   must match the DLL name. For several versions, use an autoloader bundle in
-  `%APPDATA%\Autodesk\ApplicationPlugins`. Plug-ins target **.NET Framework 4.8**
+  `%APPDATA%\Autodesk\ApplicationPlugins` (folders per host and year:
+  `references/deployment.md` in the `revit-api` skill). Plug-ins target **.NET Framework 4.8**
   (Navisworks 2024-2026; 2027 unverified, check the SDK readme and the
   [publisher guidelines](https://aps.autodesk.com/node/3048)), and a binary works only
   in the major release it was built for: one build per release. Table for all Autodesk
