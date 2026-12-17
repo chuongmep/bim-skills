@@ -56,7 +56,11 @@ uv run scripts/schedule_compare.py source.xer converted.xer --format json > comp
 
 `--match code` pairs P6 Activity ID with Activity ID, or MS Project ID with ID; use
 `--match name` across tools, where IDs change. `--tolerance-days` (default 1) sets what
-counts as a difference; `--project` picks one project in a multi-project XER. Exit code 0
+counts as a difference; `--project` picks one project in a multi-project XER. Names used
+more than once on a side ("Pour slab") are not paired: the script warns and lists them as
+`unmatched_duplicates`, so check those by hand or rename them first. Constraints are
+counted in one vocabulary (P6 Start On and Mandatory Start both count as must-start-on;
+secondary constraints included), so a correct conversion shows no constraint difference. Exit code 0
 means no differences, 1 differences found, 2 a read error. The same script compares two
 updates of one schedule (`schedule-updating`).
 

@@ -536,3 +536,31 @@ def test_compare_bad_input(tmp_path: Path) -> None:
     bad = tmp_path / "bad.xml"
     bad.write_text("<Root/>", encoding="utf-8")
     assert compare.main([str(good), str(bad)]) == 2
+
+
+def test_compare_constraint_vocabulary_and_secondary(tmp_path: Path) -> None:
+    tasks = [list(t) for t in GOOD_TASKS[:3]]
+    tasks[1][8] = "CS_MANDSTART"  # P6 Mandatory Start = MS Project Must Start On
+    tasks[2][8] = "CS_MSO"
+    rows = [(*t, "CS_MEOA" if i == 2 else "") for i, t in enumerate(tasks)]
+    text = xer(rows, [(1, 2, 1, "PR_FS", 0)]).replace("early_end_date", "early_end_date\tcstr_type2")
+    f = tmp_path / "c.xer"
+    f.write_text(text, encoding="cp1252")
+    s = compare.summary(compare.read(f, None))
+    assert s["constraints"] == {"finish-no-earlier-than": 1, "must-start-on": 2}
+    msp = tmp_path / "c.xml"
+    msp.write_text(
+        MSP.replace("<ConstraintType>2</ConstraintType>", "<ConstraintType>6</ConstraintType>"), "utf-8"
+    )
+    assert compare.summary(compare.read(msp, None))["constraints"] == {"finish-no-earlier-than": 1}
+
+
+def test_compare_duplicate_names_are_not_paired(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = tmp_path / "dup.xml"
+    f.write_text(MSP_PROGRESS.replace("<Name>Build</Name>", "<Name>Design</Name>"), encoding="utf-8")
+    assert compare.main([str(f), str(f), "--match", "name", "--format", "json"]) == 1
+    captured = capsys.readouterr()
+    r = json.loads(captured.out)
+    assert r["unmatched_duplicates"] == ["Design"]
+    assert r["only_in_source"] == [] and r["only_in_target"] == []
+    assert "1 name(s) used more than once in the source" in captured.err

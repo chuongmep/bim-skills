@@ -11,7 +11,12 @@ than --tolerance-days.
 
 Activities are matched by --match:
   code  P6 Activity ID (task_code) / Microsoft Project ID; use when IDs survived the move
-  name  activity name (first occurrence wins); use when IDs were renumbered
+  name  activity name; use when IDs were renumbered. Names used more than once on a side
+        are not paired: they are warned about and listed as unmatched
+
+Constraints use one vocabulary for both formats (the Microsoft Project names): P6 Start
+On and Mandatory Start both count as must-start-on, as a conversion maps them (likewise
+Finish On / Mandatory Finish). The P6 secondary constraint (cstr_type2) is counted too.
 
 Examples::
 
@@ -31,25 +36,26 @@ from datetime import datetime
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+# One vocabulary for both formats, so a correct P6 <-> MSPDI conversion compares equal.
 P6_CONSTRAINT = {
-    "CS_MSO": "start-on",
-    "CS_MSOA": "start-on-or-after",
-    "CS_MSOB": "start-on-or-before",
-    "CS_MEO": "finish-on",
-    "CS_MEOA": "finish-on-or-after",
-    "CS_MEOB": "finish-on-or-before",
-    "CS_MANDSTART": "mandatory-start",
-    "CS_MANDFIN": "mandatory-finish",
+    "CS_MSO": "must-start-on",
+    "CS_MANDSTART": "must-start-on",
+    "CS_MEO": "must-finish-on",
+    "CS_MANDFIN": "must-finish-on",
+    "CS_MSOA": "start-no-earlier-than",
+    "CS_MSOB": "start-no-later-than",
+    "CS_MEOA": "finish-no-earlier-than",
+    "CS_MEOB": "finish-no-later-than",
     "CS_ALAP": "as-late-as-possible",
 }
 MSP_CONSTRAINT = {
     "1": "as-late-as-possible",
     "2": "must-start-on",
     "3": "must-finish-on",
-    "4": "start-on-or-after",
-    "5": "start-on-or-before",
-    "6": "finish-on-or-after",
-    "7": "finish-on-or-before",
+    "4": "start-no-earlier-than",
+    "5": "start-no-later-than",
+    "6": "finish-no-earlier-than",
+    "7": "finish-no-later-than",
 }
 MSP_LINK = {"0": "FF", "1": "FS", "2": "SF", "3": "SS"}
 
@@ -115,7 +121,9 @@ def read_xer(path: Path, project: str | None) -> dict:
                 ),
                 "finish": date(t.get("act_end_date") or t.get("early_end_date") or t.get("target_end_date")),
                 "float_days": tf / hpd if tf is not None else None,
-                "constraint": P6_CONSTRAINT.get(t.get("cstr_type") or "", t.get("cstr_type") or None),
+                "constraints": [
+                    P6_CONSTRAINT.get(c, c) for c in (t.get("cstr_type"), t.get("cstr_type2")) if c
+                ],
             }
         )
     ids = {a["id"] for a in acts}
@@ -157,7 +165,7 @@ def read_msp(path: Path) -> dict:
                 "start": date(text(t, "ActualStart") or text(t, "Start")),
                 "finish": date(text(t, "ActualFinish") or text(t, "Finish")),
                 "float_days": slack / 10 / mpd if slack is not None else None,
-                "constraint": MSP_CONSTRAINT.get(text(t, "ConstraintType") or "0"),
+                "constraints": [c for c in [MSP_CONSTRAINT.get(text(t, "ConstraintType") or "0")] if c],
             }
         )
         for link in t.findall(q("PredecessorLink")):
@@ -187,7 +195,7 @@ def summary(s: dict) -> dict:
         "milestones": sum(a["milestone"] for a in acts),
         "relationships": len(s["relationships"]),
         "relationship_types": dict(sorted(Counter(r[2] for r in s["relationships"]).items())),
-        "constraints": dict(sorted(Counter(a["constraint"] for a in acts if a["constraint"]).items())),
+        "constraints": dict(sorted(Counter(c for a in acts for c in a["constraints"]).items())),
         "start": iso(min(starts) if starts else None),
         "finish": iso(max(finishes) if finishes else None),
         "data_date": iso(s["data_date"]),
@@ -195,13 +203,19 @@ def summary(s: dict) -> dict:
 
 
 def compare(a: dict, b: dict, key: str, tol: float) -> dict:
-    def index(s: dict) -> dict:
-        out: dict = {}
-        for act in s["activities"]:
-            out.setdefault(act[key], act)
-        return out
+    def index(s: dict) -> tuple[dict, list[str]]:
+        counts = Counter(act[key] for act in s["activities"])
+        dupes = sorted(str(k) for k, n in counts.items() if n > 1)
+        return {act[key]: act for act in s["activities"] if counts[act[key]] == 1}, dupes
 
-    ia, ib = index(a), index(b)
+    (ia, dupes_a), (ib, dupes_b) = index(a), index(b)
+    for side, dupes in (("source", dupes_a), ("target", dupes_b)):
+        if dupes:
+            print(
+                f"warning: {len(dupes)} {key}(s) used more than once in the {side}, not paired: "
+                + ", ".join(dupes[:10]),
+                file=sys.stderr,
+            )
     diffs = []
     for k in ia.keys() & ib.keys():
         x, y = ia[k], ib[k]
@@ -238,8 +252,9 @@ def compare(a: dict, b: dict, key: str, tol: float) -> dict:
         "source": sa,
         "target": sb,
         "totals_differ": totals,
-        "only_in_source": sorted(map(str, ia.keys() - ib.keys())),
-        "only_in_target": sorted(map(str, ib.keys() - ia.keys())),
+        "only_in_source": sorted(str(k) for k in ia.keys() - ib.keys() if str(k) not in dupes_b),
+        "only_in_target": sorted(str(k) for k in ib.keys() - ia.keys() if str(k) not in dupes_a),
+        "unmatched_duplicates": sorted(set(dupes_a) | set(dupes_b)),
         "differences": sorted(diffs, key=lambda r: str(r["key"])),
     }
 
@@ -278,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
         for field in sa:
             mark = "  *" if field in result["totals_differ"] else ""
             print(f"{field:<20} {sa[field]!s:<28} {sb[field]!s}{mark}")
-        for side in ("only_in_source", "only_in_target"):
+        for side in ("only_in_source", "only_in_target", "unmatched_duplicates"):
             if result[side]:
                 print(f"{side.replace('_', ' ')}: {len(result[side])}: {', '.join(result[side][:20])}")
         print(f"activities differing by more than {args.tolerance_days} day(s): {len(result['differences'])}")
@@ -289,6 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         result["totals_differ"]
         or result["only_in_source"]
         or result["only_in_target"]
+        or result["unmatched_duplicates"]
         or result["differences"]
     )
     return 1 if found else 0
