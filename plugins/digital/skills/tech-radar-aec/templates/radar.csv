@@ -1,0 +1,4 @@
+name,ring,quadrant,isNew,status,description
+IDS 1.0,Adopt,Standards,TRUE,New,"buildingSMART Information Delivery Specification: machine-checkable information requirements; use for EIR checks with IfcTester."
+IFC 4.3,Trial,Standards,TRUE,New,"ISO 16739-1:2024; adds infrastructure (alignment, road, rail, bridge). Trial on infrastructure projects; check authoring-tool export support."
+BCF 3.0,Assess,Standards,FALSE,No Change,"BIM Collaboration Format with an updated API; assess tool support before switching from BCF 2.1."

@@ -51,7 +51,13 @@ One per team or office, trained first, with time allowed in their week (for exam
 ## 5. Measure adoption
 
 * Leading: licences activated, weekly active users, projects set up on the new
-  standard, help-desk tickets by topic (`help-desk`).
+  standard, help-desk tickets by topic (`help-desk`). Where the numbers come from:
+  * Vendor desktop and cloud tools: the vendor's usage report in its admin portal
+    (Autodesk, Bentley and others; see `license-management` §2).
+  * Microsoft 365 and Teams apps: Microsoft 365 admin center usage reports.
+  * Network-licensed tools: licence server logs (`license-management`).
+  * In-house add-ins and scripts: a usage log written by the tool itself (with staff
+    informed).
 * Outcome: the metric that justified the tool (`innovation-proposal`).
 * Slow waves need support, not reminders; ask why (missing training, a real workflow
   gap, too much at once, no visible benefit) and fix the cause.

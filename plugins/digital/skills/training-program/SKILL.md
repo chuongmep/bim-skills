@@ -20,8 +20,9 @@ Matrix: roles (modeller, BIM coordinator, BIM/information manager, designer, pro
 manager, site engineer, executive) × competencies (tool skills, firm standards,
 ISO 19650 process, coordination, data and IFC, automation) with the target level per
 cell. Copy [templates/competency-matrix.csv](templates/competency-matrix.csv) (7 roles ×
-6 competency groups with sample target levels). Keep competencies few and specific ("produces a federated clash report to the
-firm template"), not vague ("knows Navisworks").
+6 competency groups with sample target levels). Keep competencies few and specific
+("produces a federated clash report to the firm template"), not vague ("knows
+Navisworks").
 
 ## 2. Assess and find the gaps
 

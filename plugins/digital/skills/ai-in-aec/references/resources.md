@@ -12,8 +12,10 @@ maintained and matches your software version and license needs before depending 
 
 ## New projects (2026)
 
-Created in 2026. Young projects: check recent activity, issues and license before
-depending on one.
+Created in 2026; repositories with no clear licence were dropped. Before depending on one,
+check its licence file and apply the
+selection criteria in `llm-bim-agents` (licence, read-only mode, undoable edits,
+supported versions, activity in the last six months).
 
 ### Core
 
@@ -26,8 +28,5 @@ depending on one.
 
 | Repository | Use | Created |
 |---|---|---|
-| [KamaiEnterprises/aec-geometric-bench](https://github.com/KamaiEnterprises/aec-geometric-bench) | Benchmark for data extraction from PDF construction drawings; no clear license | 2026-08 |
-| [hamzaabduljabbar/construction-drawing-analyzer](https://github.com/hamzaabduljabbar/construction-drawing-analyzer) | Claude skill to split, classify construction drawing sheets; no clear license | 2026-05 |
-| [A-SHOJAEI/ConstructDrawingAI](https://github.com/A-SHOJAEI/ConstructDrawingAI) | Extracts structured data and quantities from 2D drawings; no clear license | 2026-07 |
 | [Yytsi/floorplan-to-3d](https://github.com/Yytsi/floorplan-to-3d) | Floor plan segmentation (CubiCasa5K) extruded to 3D | 2026-05 |
 | [constructelligence-lab/construction-agent-skills](https://github.com/constructelligence-lab/construction-agent-skills) | 46 agent skills for estimating, scheduling, site, safety | 2026-09 |
