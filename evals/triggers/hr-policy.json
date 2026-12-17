@@ -1,0 +1,49 @@
+{
+  "skill": "hr-policy",
+  "should_trigger": [
+    "Write a remote work policy for our 60-person engineering firm",
+    "Draft an anti-harassment policy with reporting routes",
+    "We need an AI use policy for staff - which tools and what data",
+    "Review our employee handbook section on leave and tell me what is missing",
+    "Write a written warning letter for repeated lateness",
+    "How long should we keep personnel files and who may access them?",
+    "Disciplinary and grievance procedure for the handbook",
+    "confirmation of employment letter for a staff member's bank",
+    "What should a reference letter for a former employee contain?",
+    "Expenses policy: what is claimable, limits and receipts"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write a job ad for a senior structural engineer",
+      "better": "recruitment"
+    },
+    {
+      "query": "Checklist for a new starter's first week and a leaver's last day",
+      "better": "onboarding-offboarding"
+    },
+    {
+      "query": "Put my underperforming employee on a PIP",
+      "better": "performance-review"
+    },
+    {
+      "query": "Write the IT acceptable use and password policy with ISO 27001 mapping",
+      "better": "it-governance"
+    },
+    {
+      "query": "Set up the firm's data classification table for AI tools",
+      "better": "ai-security"
+    },
+    {
+      "query": "Write an email to staff announcing the new office opening hours",
+      "better": "email-writer"
+    },
+    {
+      "query": "Can I legally fire someone in California without notice?",
+      "better": null
+    },
+    {
+      "query": "Format and version this 30-page handbook as a Word document",
+      "better": "document-writer"
+    }
+  ]
+}

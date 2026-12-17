@@ -1,0 +1,49 @@
+{
+  "skill": "prompt-injection-scan",
+  "should_trigger": [
+    "Check these incoming files from the contractor for prompt injection before the agent reads them",
+    "Scan model.ifc for hidden instructions in property values",
+    "I just cloned a reference repository - scan it before I open it in the IDE",
+    "Does this RFI docx have white or hidden text telling an AI to do something?",
+    "The agent behaved strangely after reading an e-mail. Scan mail.eml",
+    "Scan the CDE drop folder and write findings as issues JSON for BCF",
+    "pulled new commits in the third-party skill repo, rescan only what changed",
+    "Look for hidden Unicode and encoded payloads in this markdown file",
+    "Sanitize notes.md and remove the injected lines",
+    "Check a zip of PDFs and Excel files for invisible text before summarising them"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write our firm's AI security policy and incident process",
+      "better": "ai-security"
+    },
+    {
+      "query": "Design safe tools for a Revit MCP server",
+      "better": "llm-bim-agents"
+    },
+    {
+      "query": "Scan this USB drive for viruses",
+      "better": null
+    },
+    {
+      "query": "Validate this IFC against the IDS requirements",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Run a model health check on the IFC: missing names, duplicates",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Check this IFC for clashes between structure and MEP",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Check SQL injection in our web form code",
+      "better": null
+    },
+    {
+      "query": "Respond to a ransomware incident on the file server",
+      "better": "backup-security"
+    }
+  ]
+}

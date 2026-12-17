@@ -1,0 +1,49 @@
+{
+  "skill": "performance-review",
+  "should_trigger": [
+    "Help me write annual review comments for a modeller who missed several deadlines",
+    "Set SMART goals for a BIM coordinator for next year",
+    "Prepare my 1-to-1 agenda with a junior engineer",
+    "Give feedback with SBI about a presentation that went badly",
+    "Calibrate ratings across three design teams before we share them",
+    "Write a performance improvement plan with measurable targets",
+    "OKRs for the digital team this year",
+    "my team member is underperforming, what do I do before it gets formal",
+    "Self-assessment template for the annual review",
+    "How to link the review to promotion and pay fairly"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Run the end-of-probation review for the new starter",
+      "better": "onboarding-offboarding"
+    },
+    {
+      "query": "Write the disciplinary procedure for the handbook",
+      "better": "hr-policy"
+    },
+    {
+      "query": "Design a training plan to close the team's Revit skills gaps",
+      "better": "training-program"
+    },
+    {
+      "query": "Write interview scoring rubrics for the hiring panel",
+      "better": "recruitment"
+    },
+    {
+      "query": "Review the performance of our Revit model, it opens slowly",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "Take minutes from today's 1-to-1 notes and list actions",
+      "better": "meeting-notes"
+    },
+    {
+      "query": "Benchmark CPU performance for our rendering workstations",
+      "better": "workstation-standards"
+    },
+    {
+      "query": "How do I review a pull request on GitHub?",
+      "better": null
+    }
+  ]
+}

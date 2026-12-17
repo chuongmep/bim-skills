@@ -1,0 +1,48 @@
+{
+  "skill": "low-code-automation",
+  "should_trigger": [
+    "Automate: when a file lands in the SharePoint folder, check its name and notify the team in Teams",
+    "Power Automate vs n8n vs Zapier for our office approvals - which one?",
+    "Nightly IFC and PDF export from Revit models - how can we schedule it?",
+    "Build an RFI approval flow that logs to a register and replies to the sender",
+    "Document and hand over the flows our ex-colleague built in Power Automate",
+    "Governance for citizen developers: who may build flows and with which connectors?",
+    "my Zapier flow creates duplicate rows when it retries, how do I fix it",
+    "When should we stop using Power Automate and write proper code?",
+    "Send clash results summary to a Teams channel every morning automatically"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write a Revit add-in in C# that renumbers sheets",
+      "better": "revit-api"
+    },
+    {
+      "query": "Create a Grasshopper definition for a parametric facade",
+      "better": "computational-design"
+    },
+    {
+      "query": "Build a Dynamo graph that places families from Excel coordinates",
+      "better": "dynamo"
+    },
+    {
+      "query": "Set up a GitHub Actions pipeline to build and sign our add-in",
+      "better": "devops-ci-cd"
+    },
+    {
+      "query": "Make a Power BI dashboard from our model data",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Build an Excel workbook with formulas for the door schedule",
+      "better": "spreadsheet-builder"
+    },
+    {
+      "query": "Write a pyRevit button script that exports selected views",
+      "better": "pyrevit"
+    },
+    {
+      "query": "What is the difference between RPA and APIs?",
+      "better": null
+    }
+  ]
+}

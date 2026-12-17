@@ -1,0 +1,48 @@
+{
+  "skill": "digital-strategy",
+  "should_trigger": [
+    "Write a 3-year digital and BIM strategy for our 120-person architecture firm",
+    "Assess our firm's BIM maturity across people, process, technology and data",
+    "We need a capability roadmap for digital transformation - what goes in year 1 vs year 3?",
+    "Set digital KPIs for the board: leading and lagging, with baselines",
+    "Our government is mandating BIM on public projects from 2028. How do we align the firm strategy to it?",
+    "Draft the governance section of our digital strategy: steering group and decision rights",
+    "digital maturity heat map by office and discipline",
+    "What budget categories should a firm-wide BIM strategy include?",
+    "Review this digital strategy draft and tell me what is missing"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write the BIM execution plan for the hospital project",
+      "better": "bep-builder"
+    },
+    {
+      "query": "Explain ISO 19650 information states and the approval process for shared containers",
+      "better": "iso-19650"
+    },
+    {
+      "query": "Make a business case for piloting a reality capture tool on one site",
+      "better": "innovation-proposal"
+    },
+    {
+      "query": "Plan the rollout of ACC to all offices with champions and a communication plan",
+      "better": "technology-adoption"
+    },
+    {
+      "query": "Build a competency matrix for modellers and BIM coordinators",
+      "better": "training-program"
+    },
+    {
+      "query": "Set up an IT steering group and IT policy set with ISO 27001 mapping",
+      "better": "it-governance"
+    },
+    {
+      "query": "Create the marketing plan for next year with channels and budget",
+      "better": "marketing-plan"
+    },
+    {
+      "query": "What is the difference between BIM level 2 and digital twins in general?",
+      "better": null
+    }
+  ]
+}

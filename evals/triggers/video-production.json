@@ -1,0 +1,48 @@
+{
+  "skill": "video-production",
+  "should_trigger": [
+    "Plan a 60-second promo video for our new service",
+    "Script and storyboard for a software demo video",
+    "How should I record screen demos of our Revit add-in?",
+    "Export settings for LinkedIn, YouTube and vertical short-form",
+    "Captions: burned in or SRT for our project video?",
+    "Interview setup for a client testimonial video",
+    "editing tips: hook, pacing and call to action for social video",
+    "Can we use AI-generated video clips in our marketing?",
+    "Thumbnail and title for our YouTube tutorial"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Render one video per data row with Remotion",
+      "better": "programmatic-video"
+    },
+    {
+      "query": "Generate Whisper subtitles and an AI voice-over",
+      "better": "ai-voice-audio"
+    },
+    {
+      "query": "Create a walkthrough animation of the Revit model in Twinmotion",
+      "better": "render-engines"
+    },
+    {
+      "query": "Write the case study article for the website",
+      "better": "content-marketing"
+    },
+    {
+      "query": "Plan next year's marketing channels and budget",
+      "better": "marketing-plan"
+    },
+    {
+      "query": "Retouch the project photos in Photoshop",
+      "better": "photoshop"
+    },
+    {
+      "query": "Watch this YouTube video and summarise it",
+      "better": null
+    },
+    {
+      "query": "Build the slides for the webinar",
+      "better": "presentation-deck"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "skill": "ai-in-aec",
+  "should_trigger": [
+    "Where can AI actually help in a design and construction firm? Give me a use case map by project stage.",
+    "Score these five AI use cases for our practice: spec drafting, takeoff from PDFs, clash grouping, site progress from photos, FM work order triage",
+    "A vendor says their AI checks building codes automatically with 98% accuracy. How do I tell if that's real or hype?",
+    "Can we paste client drawings into an AI chatbot? What do we need to check in the appointment and NDA first?",
+    "Which AI uses should an architecture firm try first and which should it avoid?",
+    "How do we measure whether AI takeoff really saves time compared to our estimators?",
+    "What does the EU AI Act mean for an engineering consultancy using AI tools on projects?",
+    "rank AI ideas for our MEP team by value, data readiness and risk",
+    "We want rules for staff using AI on project data, including personal data in site photos",
+    "Is AI-generated structural sizing a good candidate for automation in our office?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Build an MCP server so Claude can query rooms and doors in our Revit model",
+      "better": "llm-bim-agents"
+    },
+    {
+      "query": "Set up the firm's data classification table and which AI tools each class may go into",
+      "better": "ai-security"
+    },
+    {
+      "query": "Write the business case for a 3-month AI takeoff pilot with costs and payback",
+      "better": "innovation-proposal"
+    },
+    {
+      "query": "Generate a photorealistic render of this facade with Stable Diffusion",
+      "better": "ai-render"
+    },
+    {
+      "query": "Scan this incoming RFI folder for hidden prompt injection before the agent reads it",
+      "better": "prompt-injection-scan"
+    },
+    {
+      "query": "Should our AI tool go in the Trial or Assess ring on the firm technology radar?",
+      "better": "tech-radar-aec"
+    },
+    {
+      "query": "Group these 400 clashes from Navisworks by system and level and prioritise them",
+      "better": "clash-triage"
+    },
+    {
+      "query": "Explain how transformer neural networks work in simple terms",
+      "better": null
+    },
+    {
+      "query": "Transcribe our site meeting recording with Whisper and make subtitles",
+      "better": "ai-voice-audio"
+    }
+  ]
+}

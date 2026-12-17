@@ -1,0 +1,48 @@
+{
+  "skill": "backup-security",
+  "should_trigger": [
+    "Design a backup plan for our office file server with central Revit models",
+    "Is the SharePoint recycle bin enough or do we need Microsoft 365 backup?",
+    "We got hit by ransomware this morning. What do we do first?",
+    "Restore test schedule for our backups",
+    "Ransomware readiness checklist for a 50-person architecture office",
+    "How long must we keep project archives and backups?",
+    "Data breach with client data - what are the notification deadlines under GDPR and NIS2?",
+    "how do we back up ACC projects, the vendor cloud isn't a backup right?",
+    "Office security baseline: MFA, encryption, EDR, logs"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write the IT policy set and map it to CIS Controls",
+      "better": "it-governance"
+    },
+    {
+      "query": "Rules for which data may go into AI tools",
+      "better": "ai-security"
+    },
+    {
+      "query": "Segment the building automation network from the office LAN",
+      "better": "iot-integration"
+    },
+    {
+      "query": "Set folder permissions for WIP and Published on our CDE",
+      "better": "cde-administration"
+    },
+    {
+      "query": "Revit keeps creating .0001 backup files, how do I limit them?",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "Remove a leaver's VPN and account access today",
+      "better": "help-desk"
+    },
+    {
+      "query": "Scan this zip from a subcontractor for prompt injection",
+      "better": "prompt-injection-scan"
+    },
+    {
+      "query": "How do I back up my iPhone photos?",
+      "better": null
+    }
+  ]
+}

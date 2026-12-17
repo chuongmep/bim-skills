@@ -1,0 +1,48 @@
+{
+  "skill": "license-management",
+  "should_trigger": [
+    "We have 120 Autodesk named-user seats but only 90 people use them. How do we reclaim them?",
+    "Prepare for a Bentley licence audit next quarter",
+    "Renewal calendar for all our design software contracts",
+    "Compare named-user, network and Flex token licensing for occasional users",
+    "Build a licence register for Autodesk, Graphisoft, McNeel and Adobe",
+    "Bentley charged us for overuse - how does usage-based licensing work?",
+    "entitlement vs usage report from vendor portals each month",
+    "Assign licences through directory groups instead of by hand",
+    "Cost optimisation for our software licences before renewal"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Revit says licence not valid on my laptop this morning",
+      "better": "it-support"
+    },
+    {
+      "query": "Deploy the licensed software to all workstations with SCCM",
+      "better": "software-deployment"
+    },
+    {
+      "query": "Remove a leaver's accounts, licences and CDE access",
+      "better": "help-desk"
+    },
+    {
+      "query": "Which open-source licence should I choose for my script repo, MIT or GPL?",
+      "better": null
+    },
+    {
+      "query": "Check whether the F5-TTS weights can be used for a commercial voice-over",
+      "better": "ai-voice-audio"
+    },
+    {
+      "query": "Store and renew the code-signing certificate for our add-in pipeline",
+      "better": "devops-ci-cd"
+    },
+    {
+      "query": "Approve a new AI SaaS tool and review its vendor terms",
+      "better": "ai-security"
+    },
+    {
+      "query": "Build an IT risk register including licence non-compliance",
+      "better": "it-governance"
+    }
+  ]
+}
