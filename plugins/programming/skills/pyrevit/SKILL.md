@@ -1,8 +1,8 @@
 ---
 name: pyrevit
-description: "pyRevit tools for Revit - extension, tab, panel and pushbutton folder structure with bundle.yaml and icons, smart, URL, invoke and content buttons, the pyrevit module (revit, DB, forms, script), selection, transactions, forms.alert, SelectFromList and WPF windows, output window with print_md, linkify and charts, event hooks and Routes, CPython vs IronPython engines, user config and logging, units, testing on a copy, deploying extensions to a team from git with the pyrevit CLI, the pyRevit Agent Runtime that lets MCP agents such as Claude Code run queries and approved changes in a live Revit model (pyrevit mcp, run_query, run_modify), and when to move to a C# add-in. Use when the user writes, debugs or deploys a pyRevit button or extension, or connects an AI agent to Revit through pyRevit. Not for Dynamo graphs (dynamo), compiled C# add-ins (revit-api) or designing agent tools in general (llm-bim-agents)."
+description: "Builds, debugs and deploys pyRevit buttons and extensions for Revit (bundle folders and bundle.yaml, the pyrevit module, forms and output, engines, settings, team deployment from git with the pyrevit CLI), lints an extension before release, and connects AI agents such as Claude Code to a live Revit model through the pyRevit Agent Runtime (MCP). Use when the user writes, debugs or deploys a pyRevit button, script.py or .extension, asks which Python engine to use in pyRevit, or wants an agent to query or change Revit through pyRevit. Not for Dynamo graphs (dynamo), compiled C# add-ins (revit-api) or designing agent tools in general (llm-bim-agents)."
 license: MIT
-compatibility: "Needs Autodesk Revit with pyRevit installed."
+compatibility: "Needs Autodesk Revit with pyRevit installed; pyrevit_ext_lint.py needs uv and Python 3.10+ only."
 ---
 
 # pyRevit
@@ -27,9 +27,16 @@ MyExt.extension/
 ```
 
 Order follows the `layout` list in the parent's `bundle.yaml`; a bundle without `layout`
-shows all children. From pyRevit 7.2 docs, children missing from a `layout` are hidden
-(6.0-7.1 showed them after the listed ones). Reload pyRevit after adding buttons; script
-edits apply on the next click.
+shows all children. In 6.0-7.1 children missing from a `layout` show after the listed
+ones; the develop-branch docs (unreleased as of 2026-12-17, latest release 7.1) hide
+them, so list every child now. Reload pyRevit after adding buttons; script edits apply
+on the next click.
+
+Before pushing an extension, run
+[scripts/pyrevit_ext_lint.py](scripts/pyrevit_ext_lint.py):
+`uv run scripts/pyrevit_ext_lint.py MyExt.extension` (missing scripts and icons, invalid
+`bundle.yaml`, children outside `layout`, `IntegerValue` without a fallback, engine
+conflicts; exit 1 on findings, `--format issues` for issues@1).
 
 ## Script skeleton
 
@@ -79,15 +86,21 @@ CLI (`pyrevit run`, `clones`, `caches`):
   line; an `engine: type` key in `bundle.yaml` takes precedence.
 * Use CPython for `numpy`/`pandas`; .NET interop and some pyRevit forms differ there
   (unported forms raise `PyRevitCPythonNotSupported`), so test in the engine you ship.
+* IronPython 2.7 is Python 2: no f-strings, `str` is bytes-like, most PyPI packages do not
+  import, and tight loops run several times slower than CPython. Move loops over 10k+
+  elements into a collector filter, or into a C# helper.
 
 ## Several Revit versions
 
 * `ElementId.Value` (64-bit) exists from Revit 2024; `IntegerValue` is removed in 2026.
   Code for 2023 and later: `getattr(eid, "Value", None)` with an `IntegerValue` fallback.
-* Revit 2025-2026 run on .NET 8 and 2027 on .NET 10: .NET Framework assemblies in `lib/`
-  or `bin/` may not load there, and old `clr.AddReference` names can fail. Ship one build
-  per framework or limit the button with `min_revit_version`/`max_revit_version` in
-  `bundle.yaml`.
+* Revit 2025-2026 run on .NET 8, 2027 and the 2025.5/2026.5 updates on .NET 10: .NET
+  Framework 4.8 assemblies in `lib/` or `bin/` do not load there, a .NET 8 build usually
+  does, and old `clr.AddReference` names can fail. Re-test every DLL after each update;
+  ship one build per framework or limit the button with
+  `min_revit_version`/`max_revit_version` in `bundle.yaml`.
+* The pyRevit release that first supports Revit 2027 is not confirmed here (unverified):
+  check the pyRevit release notes before rolling 2027 out to a team.
 * Test each button on every Revit year you support, for example
   `pyrevit run script.py model.rvt --revit=2024` and again with `--revit=2026`.
 * pyRevit ships a static Revit API compatibility checker in its repository
@@ -135,10 +148,16 @@ pyrevit agent status
   [references/agent-runtime.md](references/agent-runtime.md). For agent design in
   general, see `llm-bim-agents`.
 
-## When to move to C#
+## Limits and when to move to C#
 
-Events and updaters, dockable panes, heavy UI, large-model performance, CI tests and a
-signed installer point to a C# add-in (`revit-api`). Graph-based one-off work: `dynamo`.
+* `IUpdater`s and event handlers do not survive pyRevit reloads reliably, dockable panes
+  and heavy UI are awkward, and large-model performance is limited by the engine: these
+  point to a C# add-in (`revit-api`), as do CI tests and a signed installer.
+* An extension has no signed installer of its own: trust comes from the git repo and the
+  machines' pyRevit set-up.
+* The Routes server has no authentication: never expose it beyond localhost or a trusted
+  network ([references/extension-features.md](references/extension-features.md)).
+* The Agent Runtime has no sandbox (see above). Graph-based one-off work: `dynamo`.
 
 ## Units
 
@@ -149,16 +168,10 @@ signed installer point to a C# add-in (`revit-api`). Graph-based one-off work: `
 
 ## Pitfalls
 
-* `ElementId.IntegerValue` is removed in Revit 2026: read `Value` with an `IntegerValue`
-  fallback for older years (Several Revit versions).
-* From pyRevit 7.2 docs, children missing from a `layout` list are hidden: add new buttons
-  to the parent's `bundle.yaml`.
-* `pyrevit extensions update` overwrites local edits to tracked files: never edit a
-  deployed extension in place.
-* Under CPython, unported pyRevit forms raise `PyRevitCPythonNotSupported`: test in the
-  engine you ship.
-* The Agent Runtime has no sandbox: scripts reach the file system and network as the user,
-  so keep policy `ask` and run `dry_run=true` first.
+* A button that works on your machine but not the team's: usually an engine or a DLL
+  that only your machine has (CPython packages, `lib/` builds). Test from a fresh clone.
+* Different pyRevit versions on team machines load the same extension differently
+  (layout rules, engines): pin one version for the team.
 
 ## Resources
 

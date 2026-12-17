@@ -355,3 +355,149 @@ def test_rhino_issues_output_has_stable_keys(tmp_path: Path, capsys) -> None:
     assert {i["elements"][0]["guid"] for i in far} == set(ids[1:3])
     assert far[0]["location"][0] > 19_000  # centre in metres
     assert {i["category"] for i in first["issues"]} <= {"geometry", "data", "naming", "model-health"}
+
+
+# ---------------------------------------------------------------- dyn_inspect
+
+dyn = load_script("plugins/programming/skills/dynamo/scripts/dyn_inspect.py")
+
+
+def _graph(nodes: list[dict], version: str = "3.3.0.6316", **extra) -> dict:
+    views = [
+        {"Id": n["Id"], "Name": n.pop("_name", "Node"), "IsSetAsInput": n.pop("_input", False)} for n in nodes
+    ]
+    graph = {
+        "Uuid": "g",
+        "IsCustomNode": False,
+        "Name": "graph",
+        "Nodes": nodes,
+        "NodeLibraryDependencies": [
+            {"Name": "Clockwork", "Version": "2.6.0", "ReferenceType": "Package", "Nodes": []}
+        ],
+        "Bindings": [],
+        "View": {"Dynamo": {"Version": version}, "NodeViews": views},
+    }
+    graph.update(extra)
+    return graph
+
+
+PY = "PythonNodeModels.PythonNode, PythonNodeModels"
+
+
+def test_dyn_inspect_flags_engines_integer_value_and_paths(tmp_path: Path, capsys) -> None:
+    nodes = [
+        {"ConcreteType": PY, "Id": "a", "Engine": "IronPython2", "Code": "x = 1", "_name": "Old python"},
+        {
+            "ConcreteType": PY,
+            "Id": "b",
+            "Engine": "CPython3",
+            "_name": "Ids",
+            "Code": "ids = [e.Id.IntegerValue for e in els]\npath = 'C:\\\\temp\\\\out.xlsx'",
+        },
+        {
+            "ConcreteType": PY,
+            "Id": "c",
+            "Engine": "PythonNet3",
+            "_name": "Safe",
+            "Code": "v = getattr(eid, 'Value', None)\nif v is None:\n    v = eid.IntegerValue",
+        },
+        {
+            "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+            "Id": "d",
+            "InputValue": "\\\\\\\\server\\\\share\\\\doors.csv",
+            "_name": "File",
+            "_input": True,
+        },
+    ]
+    path = tmp_path / "doors.dyn"
+    path.write_text(json.dumps(_graph(nodes)), encoding="utf-8")
+    assert dyn.main([str(path), "--target", "2027", "--format", "json"]) == 1
+    report = json.loads(capsys.readouterr().out)[0]
+    assert [n["engine"] for n in report["python_nodes"]] == ["IronPython2", "CPython3", "PythonNet3"]
+    found = {(f["rule"], f["node_id"], f["severity"]) for f in report["findings"]}
+    assert ("python-engine", "a", "major") in found
+    assert ("python-engine", "b", "minor") in found
+    assert ("integer-value", "b", "major") in found
+    assert not [f for f in report["findings"] if f["node_id"] == "c"]  # guarded and PythonNet3
+    assert ("hard-coded-path", "b", "minor") in found and ("hard-coded-path", "d", "minor") in found
+    assert ("package", "", "minor") in found  # saved in 3.x, target Dynamo 4
+    assert report["inputs"] == ["File"]
+
+
+def test_dyn_inspect_ready_graph_exits_0_and_issues_keys(tmp_path: Path, capsys) -> None:
+    nodes = [{"ConcreteType": PY, "Id": "a", "Engine": "PythonNet3", "Code": "OUT = IN[0]", "_input": True}]
+    path = tmp_path / "ok.dyn"
+    path.write_text(json.dumps(_graph(nodes, version="4.0.2.1")), encoding="utf-8")
+    assert dyn.main([str(tmp_path), "--format", "issues"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["schema"] == "bim-skills/issues@1"
+    assert all(len(i["data"]["key"]) == 12 for i in doc["issues"])
+    assert {i["severity"] for i in doc["issues"]} <= {"info"}
+
+
+def test_dyn_inspect_older_target_and_legacy_and_bad_input(tmp_path: Path, capsys) -> None:
+    nodes = [{"ConcreteType": PY, "Id": "a", "Engine": "PythonNet3", "Code": "x"}]
+    path = tmp_path / "new.dyn"
+    path.write_text(json.dumps(_graph(nodes, version="4.0.2.1")), encoding="utf-8")
+    assert dyn.main([str(path), "--target", "2024", "--format", "json"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)[0]["findings"]}
+    assert {"python-engine", "newer-dynamo"} <= rules
+    legacy = tmp_path / "old.dyn"
+    legacy.write_text('<Workspace Version="1.3.4.6666"></Workspace>', encoding="utf-8")
+    assert dyn.main([str(legacy)]) == 1
+    bad = tmp_path / "bad.dyn"
+    bad.write_text("{not json", encoding="utf-8")
+    assert dyn.main([str(bad)]) == 2
+    assert dyn.main([str(tmp_path / "missing.dyn")]) == 2
+
+
+# ---------------------------------------------------------------- pyrevit_ext_lint
+
+lint = load_script("plugins/programming/skills/pyrevit/scripts/pyrevit_ext_lint.py")
+
+
+def _extension(tmp_path: Path) -> Path:
+    ext = tmp_path / "MyExt.extension"
+    panel = ext / "MyTab.tab" / "Tools.panel"
+    good = panel / "Renumber.pushbutton"
+    good.mkdir(parents=True)
+    (good / "script.py").write_text(
+        "v = getattr(eid, 'Value', None)\nif v is None:\n    v = eid.IntegerValue\n", encoding="utf-8"
+    )
+    (good / "icon.png").write_bytes(b"\x89PNG")
+    (panel / "bundle.yaml").write_text("layout:\n  - Renumber\n", encoding="utf-8")
+    return ext
+
+
+def test_pyrevit_lint_clean_extension(tmp_path: Path) -> None:
+    assert lint.main([str(_extension(tmp_path))]) == 0
+
+
+def test_pyrevit_lint_findings(tmp_path: Path, capsys) -> None:
+    ext = _extension(tmp_path)
+    panel = ext / "MyTab.tab" / "Tools.panel"
+    bad = panel / "Export.pushbutton"
+    bad.mkdir()
+    (bad / "script.py").write_text("#! python3\nids = [e.Id.IntegerValue for e in els]\n", encoding="utf-8")
+    (bad / "bundle.yaml").write_text("engine:\n  clean: true\n", encoding="utf-8")
+    empty = panel / "Empty.pushbutton"
+    empty.mkdir()
+    (empty / "bundle.yaml").write_text("title: [unclosed\n", encoding="utf-8")
+    (panel / "bundle.yaml").write_text("layout:\n  - Renumber\n  - Gone\n  - '>>>>>'\n", encoding="utf-8")
+    assert lint.main([str(ext), "--format", "json"]) == 1
+    found = {(f["rule"], f["path"].split("/")[-1]) for f in json.loads(capsys.readouterr().out)}
+    assert {
+        ("integer-value", "script.py"),
+        ("engine-conflict", "script.py"),
+        ("no-icon", "Export.pushbutton"),
+        ("no-script", "Empty.pushbutton"),
+        ("bundle-yaml", "bundle.yaml"),
+        ("not-in-layout", "Export.pushbutton"),
+        ("layout-unknown", "Tools.panel"),
+    } <= found
+    assert not [f for f in found if f[1] == "Renumber.pushbutton"]
+
+
+def test_pyrevit_lint_bad_input(tmp_path: Path) -> None:
+    assert lint.main([str(tmp_path / "missing")]) == 2
+    assert lint.main([str(tmp_path)]) == 2  # no bundles

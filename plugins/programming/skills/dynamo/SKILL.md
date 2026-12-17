@@ -1,8 +1,8 @@
 ---
 name: dynamo
-description: "Dynamo for Revit visual programming - graph structure and naming groups, inputs for Dynamo Player, list levels and lacing (@L1, @L2, shortest, longest, cross product), replication, Python nodes (PythonNet3, CPython3, IronPython) with the engine per Revit/Dynamo version and RevitAPI boilerplate, creating elements from Python, transactions and UnwrapElement, units, packages and version pinning, element binding, performance with Freeze, common errors and debugging, and when to move to pyRevit or C#. Use when the user builds, reviews, debugs or hands over a Dynamo graph or a Python node inside Dynamo. Not for pyRevit buttons (pyrevit), compiled add-ins (revit-api), Dynamo for Civil 3D nodes and API (civil3d-api) or Grasshopper (grasshopper)."
+description: "Dynamo for Revit visual programming - graph structure and naming groups, inputs for Dynamo Player, list levels and lacing (@L1, @L2, shortest, longest, cross product), replication, Python nodes (PythonNet3, CPython3, IronPython) with the engine per Revit/Dynamo version and RevitAPI boilerplate, creating elements from Python, transactions and UnwrapElement, units, packages and version pinning, element binding, performance with Freeze, common errors and debugging, a graph inspection script that checks engines, packages and Revit 2027 readiness, and when to move to pyRevit or C#. Use when the user builds, reviews, debugs, upgrades or hands over a Dynamo graph (.dyn) or a Python node inside Dynamo. Not for pyRevit buttons (pyrevit), compiled add-ins (revit-api), Dynamo for Civil 3D nodes and API (civil3d-api) or Grasshopper (grasshopper)."
 license: MIT
-compatibility: "Needs Autodesk Revit with Dynamo."
+compatibility: "Needs Autodesk Revit with Dynamo to run graphs; dyn_inspect.py needs uv and Python 3.10+ only."
 ---
 
 # Dynamo
@@ -19,8 +19,23 @@ has no Revit nodes. Dynamo for Civil 3D: see `civil3d-api`. Check the Dynamo ver
 * **Remember** (`Data.Remember`) keeps a value (a selection, a read file) cached in the
   `.dyn` between runs. It is in the core library from the Dynamo 3.x that ships with
   Revit 2025 (Revit 2025 What's New); earlier it came with the Generative Design package.
-* No hard-coded ids, paths or level names; expose them as inputs. Note the Revit, Dynamo
-  and package versions with the `.dyn`.
+* No hard-coded ids, paths or level names; expose them as inputs. Note the versions in a
+  Note node at the top left: `Revit 2026.5 | Dynamo 3.6 | Clockwork 2.6.0 | PythonNet3 |
+  author, date`.
+
+## Inspect a graph without opening it
+
+```bash
+uv run scripts/dyn_inspect.py "Place doors.dyn" --target 2027
+uv run scripts/dyn_inspect.py graphs/ --target 2026 --format issues > dynamo.issues.json
+```
+
+[scripts/dyn_inspect.py](scripts/dyn_inspect.py) lists the saved Dynamo version, every
+Python node and its engine, packages and versions, Player inputs and stored bindings, and
+flags engines missing in the target year's Dynamo, `.IntegerValue` without a fallback,
+hard-coded paths and ids, and Dynamo 1.x XML graphs. Exit 1 when a major finding blocks
+the target year. Run it before an upgrade and before handing graphs over; then open
+the graph in the target Revit, because it cannot run the code or check package builds.
 
 ## Lists, lacing and replication
 
@@ -48,7 +63,6 @@ from Autodesk.Revit.DB import BuiltInParameter
 clr.AddReference('RevitServices')
 from RevitServices.Persistence import DocumentManager
 from RevitServices.Transactions import TransactionManager
-from System.Collections import IEnumerable
 
 def id_of(eid):                     # Value from Revit 2024; IntegerValue up to 2025
     value = getattr(eid, "Value", None)
@@ -56,7 +70,7 @@ def id_of(eid):                     # Value from Revit 2024; IntegerValue up to 
 
 doc = DocumentManager.Instance.CurrentDBDocument
 x = IN[0]                           # one wall, a Python list, or a .NET list (PythonNet3)
-items = list(x) if isinstance(x, (list, tuple, IEnumerable)) and not isinstance(x, str) else [x]
+items = list(x) if hasattr(x, "__iter__") and not isinstance(x, str) else [x]
 walls, mark = UnwrapElement(items), IN[1]                # Dynamo wrappers -> API elements
 
 failed = []
@@ -70,8 +84,9 @@ TransactionManager.Instance.TransactionTaskDone()
 OUT = [IN[0], failed]   # a list, not a tuple: the same output on every engine
 ```
 
-* Written for CPython3 and PythonNet3 (input may arrive as a .NET list there, see
-  [references/python-engines.md](references/python-engines.md)); not yet run in
+* Written for CPython3 and PythonNet3. `hasattr(x, "__iter__")` treats Python lists and
+  .NET collections alike (Python.NET gives every `IEnumerable` `__iter__`; a single Dynamo
+  element has none), which avoids `isinstance` against a .NET interface. Not yet run in
   Revit 2027 (unverified): check `OUT` on a small model after switching engines.
 
 * Dynamo manages the transaction; do not open your own `Transaction`.
@@ -95,7 +110,14 @@ OUT = wall.ToDSType(False)   # False: Dynamo owns it, so element binding updates
 
 ## Packages
 
-* Pin versions, record them and install the same version on every machine.
+* Pin versions, record them and install the same version on every machine, per Dynamo
+  major version: Dynamo 4.x warns when you download a package published from Dynamo
+  before 4.0. It may still work (the warning is a caution, not a block), but those builds
+  target .NET 8: prefer a 4.x build and test the graph (Dynamo developer primer,
+  "Updating your packages for Dynamo 4.x"; last verified: 2026-12-17).
+* Nodes are not migrated between engines when you upgrade: each IronPython or CPython3
+  node keeps its engine until you switch it by hand (right-click the node or the Python
+  editor's engine list) and re-test it.
 * Prefer maintained packages with releases for your Dynamo version; an abandoned one
   breaks on the next Revit upgrade, so replace it with OOTB nodes or Python.
 
@@ -107,6 +129,9 @@ OUT = wall.ToDSType(False)   # False: Dynamo owns it, so element binding updates
   rebuild the creation step, when that is not wanted.
 * **Freeze** heavy or writing branches while developing; use **Manual** run mode.
 * Collect narrowly (category plus level or view); one Python node beats a chain of them.
+  Rule of thumb: above about 10k elements, replace chains of OOTB nodes with one Python
+  node that uses a `FilteredElementCollector`, and avoid Watch nodes on large lists (they
+  slow the UI).
 * Test on a detached copy before running on the live model.
 
 ## Debugging
@@ -131,19 +156,26 @@ OUT = wall.ToDSType(False)   # False: Dynamo owns it, so element binding updates
   `references/units.md` in the `revit-api` skill.
 * General unit rules (SI output, unit scales): `ifc`.
 
+## Limits
+
+* Dynamo for Revit runs only inside an open Revit session, on one model at a time.
+  Dynamo Player does not batch over many models: unattended batches need pyRevit
+  `pyrevit run` (see `pyrevit`), a journal-driven Revit, or a C# add-in; the Automation
+  API (`aps-api`) runs add-ins, and running `.dyn` graphs there is not an official engine
+  feature (unverified: check the current Automation API engine list).
+* Element binding is per user and per model file: it is not reliable when several users
+  of a workshared model run the same graph.
+* Python nodes have no debugger: test logic on small inputs and return intermediate
+  values through `OUT`.
+
 ## Pitfalls
 
-* New Python nodes in Dynamo 4.0 (Revit 2027) run PythonNet3, where .NET collections are
-  not converted to Python lists and enums are not ints: wrap with `list(...)` and use enum
-  members ([references/python-engines.md](references/python-engines.md)).
 * Opening your own `Transaction` in a Python node fails or splits the undo: use
   `TransactionManager.Instance.EnsureInTransaction`.
 * An API element returned without `ToDSType()` is not a Dynamo element: downstream Revit
   nodes and element binding do not work on it.
 * Lacing *Shortest* (the default) drops the extra items of the longer list without a
   warning: compare `List.Count` before and after.
-* Element binding saved in the `.dyn` can modify or replace elements when the graph runs in
-  another model: clear it or rebuild the creation step (Running and performance).
 
 ## Resources
 
