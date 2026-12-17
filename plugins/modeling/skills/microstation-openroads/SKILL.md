@@ -1,6 +1,6 @@
 ---
 name: microstation-openroads
-description: "Works in the Bentley design stack - MicroStation fundamentals (DGN, WorkSpaces and WorkSets, DGNLib standards, levels, references, design and sheet models, item types, geographic coordinate systems), OpenBuildings Designer for building models, OpenRoads Designer for terrain, horizontal and vertical geometry, templates and corridors (high level), sharing through the iTwin Platform and iModels (formerly iModelHub) with iTwin Synchronizer connectors, and IFC exchange. Use when the user models, references or publishes in MicroStation, OpenBuildings or OpenRoads, sets up Bentley standards, or exchanges Bentley models through IFC or iModels. Not for road design rules (alignment-corridor, earthworks), IFC for infrastructure schemas (ifc-infrastructure) or AutoCAD/Civil 3D (autocad, civil3d)."
+description: "Works in Bentley MicroStation, OpenBuildings Designer and OpenRoads Designer, and shares models through iTwin and iModels. Use when the user sets up WorkSpaces, WorkSets, DGNLibs or seed files, attaches references (coincident world, live nesting, working units), uses item types or sheet models, builds OpenRoads terrain and corridors, publishes with iTwin Synchronizer, or exports Bentley models to IFC. Not for road design criteria (alignment-corridor, earthworks), IFC 4.3 schemas (ifc-infrastructure) or Civil 3D (civil3d)."
 license: MIT
 compatibility: "Needs Bentley MicroStation or OpenRoads Designer."
 ---
@@ -52,7 +52,8 @@ current version and the organisation's WorkSpace before applying the details bel
 ## Sharing: iTwin and iModels
 
 * An **iModel** is a read-mostly, versioned database of the project, hosted on the
-  **iTwin Platform** (iModels API; the older iModelHub API is retired). Connectors, run
+  **iTwin Platform** (iModels API; the older iModelHub API is deprecated and being retired, so do not
+  start new work on it). Connectors, run
   through **iTwin Synchronizer** (desktop client or portal) or the Synchronization API,
   bring DGN, DWG, RVT and IFC in and update the iModel on each change.
 * Use iModels for review, clash and digital-twin use; keep authoring in the DGNs.

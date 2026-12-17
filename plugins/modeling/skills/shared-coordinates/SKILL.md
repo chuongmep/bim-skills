@@ -1,6 +1,6 @@
 ---
 name: shared-coordinates
-description: "Sets up and checks one coordinate system across all models and tools - the project coordinate strategy (CRS/EPSG, survey point, project base point, true north, height datum), how each tool stores it (Revit, AutoCAD/Civil 3D, Navisworks, Archicad, Tekla, SketchUp, Rhino, IFC IfcMapConversion), a coordination marker model, and checks that federated models line up. Use when the user starts a multi-discipline project, links or federates models that do not line up, georeferences a model, or writes the coordinate section of a BEP. Not for coordinate maths in Revit API code (revit-api) or GIS integration and CRS transforms (gis-bim)."
+description: "Sets up and checks one coordinate system across all models and tools. Use when federated models do not line up, a model sits far from the origin, the user writes the BEP coordinate strategy (EPSG, survey point, project base point, true north, height datum), acquires or publishes coordinates in Revit, writes IfcMapConversion on export, or makes a coordination marker model. Not for unit or scale errors in one exchange (cad-interop), CRS transforms and GIS (gis-bim) or Revit API coordinate code (revit-api)."
 license: MIT
 ---
 

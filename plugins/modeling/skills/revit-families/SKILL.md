@@ -1,6 +1,6 @@
 ---
 name: revit-families
-description: "Builds and reviews Revit loadable families that flex, schedule and stay light - choosing the template and category, reference planes and constraints, type vs instance and shared parameters, formulas, nested and shared families, visibility and detail levels, subcategories and materials, IFC class per family, naming, type catalogues with a check script, and a flex-test checklist before publishing to the library. Use when the user creates, fixes or audits a Revit family, a type catalogue (.txt) or a family library. Not for system families and project modelling (revit-modeling), IFC export setups and mapping files (ifc) or family code via the API (revit-api)."
+description: "Builds and checks Revit loadable families and type catalogues, with a catalogue check script. Use when the user creates or fixes a family that flexes wrong, sets reference planes, formulas, shared or nested parameters, detail-level visibility or the IFC export class, makes a heavy family lighter, writes a type catalogue (.txt), or publishes to a family library. Not for system families in a project (revit-modeling), IFC mapping files (ifc) or family code through the API (revit-api)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Family steps need Autodesk Revit; the script reads exported type catalogs without it."
 ---
@@ -55,10 +55,10 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
   libraries use the shared parameters `IfcExportAs` / `IfcExportType`; check which ones
   your exporter version reads (unverified per version). Mapping rules and syntax:
   `ifc`, references/export-mapping.md. Add the parameters the project's IDS needs.
-* **Property sets:** the family only carries the parameters. Revit 2027+ maps them to
-  property sets in *Export IFC > Modify Setup* (a saved property mapping setup that can
-  be imported and exported); older versions use the user-defined property set text file
-  (last verified: 2026-12).
+* **Property sets:** the family only carries the parameters. Revit 2026.3 and later map
+  them to property sets in *Export IFC > Modify Setup* (a saved property mapping setup that
+  can be imported and exported, still as text files); older versions use the user-defined
+  property set text file (last verified: 2026-12-17).
 
 ## 4. Graphics and weight
 

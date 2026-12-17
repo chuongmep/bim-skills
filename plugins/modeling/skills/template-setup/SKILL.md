@@ -1,6 +1,6 @@
 ---
 name: template-setup
-description: "Sets up and maintains a Revit project template (RTE) - what belongs in it (units, browser organisation, view templates, object, line and fill styles, text and dimension types, annotation families, title blocks, schedules, shared and project parameters, phases, workset defaults, DWG and IFC export mappings, starting view) and what does not, naming, discipline variants, the yearly version upgrade, change control with release notes, Transfer Project Standards caveats, and testing with a sample project. Use when the user builds, audits, upgrades or rolls out a Revit template. Not for modelling in a project (revit-modeling), families (revit-families) or sheets and views in a project (revit-documentation)."
+description: "Builds, audits and upgrades a company Revit project template (RTE). Use when the user decides what belongs in the template (units, view templates, styles, title blocks, parameters, export setups), upgrades it to a new Revit year, splits discipline variants, controls changes with release notes, repairs Transfer Project Standards damage, tests it with a sample project, or slims a heavy template. Not for project modelling (revit-modeling), families (revit-families), a project's sheets and views (revit-documentation) or software deployment (software-deployment)."
 license: MIT
 compatibility: "Needs Autodesk Revit."
 ---
@@ -30,9 +30,9 @@ compatibility: "Needs Autodesk Revit."
 
 **IFC export in the template:** keep the IFC export classes mapping file, a saved IFC setup
 per purpose (IFC version and MVD, *Coordinate Base = Shared Coordinates*, common property
-sets, base quantities, classification), its property mapping (Revit 2027+: a property
-mapping setup edited in *Modify Setup* and exported to a file; older: the user-defined
-property set `.txt`; last verified: 2026-12), and the built-in IFC type parameters on the
+sets, base quantities, classification), its property mapping (Revit 2026.3 and later: a
+property mapping setup edited in *Modify Setup* and exported to a file; older: the
+user-defined property set `.txt`; last verified: 2026-12-17), and the built-in IFC type parameters on the
 template's types. Store the files next to the
 template in the controlled folder. How to set each option: `ifc`,
 references/export-mapping.md.

@@ -1,6 +1,6 @@
 ---
 name: 3dsmax
-description: "Prepares architectural visualisation scenes in Autodesk 3ds Max - system units and gamma, bringing in Revit, Rhino, SketchUp and CAD models (File Link Manager, FBX, OBJ), cleaning and optimising geometry, converting materials, proxies and xref scenes for heavy assets, cameras and composition, and a render-ready checklist. Use when the user imports a BIM or CAD model into 3ds Max, optimises a heavy scene, or prepares a scene for V-Ray, Corona or Arnold. Not for render engine settings (design plugin, render-engines) or BIM authoring (revit-modeling)."
+description: "Prepares Autodesk 3ds Max scenes from Revit, Rhino, SketchUp or CAD models for rendering. Use when the user links or imports a BIM or CAD model into 3ds Max (File Link Manager, FBX, SKP), has a slow or heavy viz scene, wrong units, black faces or missing maps, converts materials, sets up cameras, or readies a scene for V-Ray, Corona or Arnold. Not for render engine settings (render-engines) or BIM authoring (revit-modeling)."
 license: MIT
 compatibility: "Needs Autodesk 3ds Max (Windows)."
 ---

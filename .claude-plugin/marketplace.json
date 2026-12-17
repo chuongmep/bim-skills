@@ -8,7 +8,7 @@
       "name": "modeling",
       "source": "./plugins/modeling",
       "description": "Model authoring across tools: Revit (modelling, families, documentation, model health), AutoCAD, Civil 3D, 3ds Max, SketchUp, Archicad, Tekla Structures, Bonsai, Blender, FreeCAD, FormIt, MicroStation/OpenRoads, Allplan, Vectorworks and BricsCAD BIM, plus shared coordinates and CAD/BIM exchange, with DXF and LandXML check scripts.",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "category": "modeling",
       "keywords": [
         "modeling",
@@ -107,7 +107,7 @@
       "name": "data",
       "source": "./plugins/data",
       "description": "BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS authoring, BCF, IFC export mapping, and analytics with SQLite, Polars, Matplotlib/Seaborn charts, Power BI and Databricks.",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "category": "data",
       "keywords": [
         "ifc",
@@ -320,6 +320,6 @@
   ],
   "metadata": {
     "description": "Agent skills and Claude Code plugins for BIM, openBIM and AEC daily work: IFC, QA/QC, clash detection and information-management standards.",
-    "version": "0.9.0"
+    "version": "0.9.1"
   }
 }

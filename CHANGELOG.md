@@ -5,6 +5,26 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-17
+
+modeling and data at 0.9.1; other plugins stay at 0.9.0.
+
+### Fixed
+
+* modeling 0.9.1, data 0.9.1: version facts checked against vendor sources on 2026-12-17.
+  Revit IFC property mapping in *Modify Setup* dates from 2026.3, not 2027 (`revit-families`,
+  `template-setup`, `ifc` export mapping); Civil 3D drainage tools from 2026.2 and Daylight
+  Feature Line from 2026.1; `multiconn_archicad` is a community client, not official;
+  Archicad 30 noted; Bonsai 0.9.x alpha and Blender 5.3 / 5.2 LTS; USIBD LOA v3.1;
+  iModelHub API deprecated, not retired; FreeCAD 1.1.1 noted.
+
+### Changed
+
+* modeling 0.9.1: the 24 skill descriptions are rewritten around user intent (what the user
+  is doing or seeing, the words they type) instead of a list of contents, 24 % shorter
+  (15 915 to 12 071 characters), each still ending with "Not for ... (see ...)".
+  `tekla-structures` moves its note on Open API code from the description to the body.
+
 ## [0.9.0] - 2026-12-17
 
 Fixes from the second skill review of 2026-12-17 (3 P0, 47 P1, 110 P2, 54 P3 items), the

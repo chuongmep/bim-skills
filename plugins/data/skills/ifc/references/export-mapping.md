@@ -26,13 +26,13 @@ Run the summary ([query.md](query.md)) on the exported file and look for:
 2. **Property Sets tab**: enable *Export IFC common property sets* and *Export base
    quantities*. Turn *Export Revit property sets* off for deliverables unless the EIR
    wants them. Map parameters to property sets:
-   * **Revit 2027+**: use the *Property Mapping* drop-down in *Modify Setup*; the "..."
+   * **Revit 2026.3 and later**: use the *Property Mapping* drop-down in *Modify Setup*; the "..."
      button creates, edits, imports and exports mapping configurations (built-in sets or
      your own user-defined sets) without editing a text file. Export the configuration with
      the setup so the team shares it.
      ([What's New in Revit 2027](https://help.autodesk.com/cloudhelp/2027/ENU/Revit-WhatsNew/files/GUID-C057D715-1571-4D11-8F02-417F3B385577.htm), last verified: 2026-12)
-   * **Revit 2024-2026** (and 2027 if the team keeps text files; whether 2027 still reads
-     them is unverified): enable *Export user defined property sets* and point it to a
+   * **Revit 2024 to 2026.2** (and later releases when the team keeps text files; the
+     mapping configurations import and export as text files): enable *Export user defined property sets* and point it to a
      mapping file (template: [assets/revit-user-defined-psets.txt](../assets/revit-user-defined-psets.txt)).
 3. **Category mapping**: *File > Export > Options > IFC Options* (Export category
    mapping in recent versions). Map every category used in the model; save the mapping

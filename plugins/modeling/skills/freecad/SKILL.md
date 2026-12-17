@@ -1,6 +1,6 @@
 ---
 name: freecad
-description: "Models buildings in FreeCAD with the BIM workbench (formerly Arch) - units and document set-up, site/building/level structure, parametric walls, structures, windows and doors, spaces, NativeIFC (editing an IFC file directly) versus the classic FreeCAD document, TechDraw drawings, IFC import/export settings, and automation with the Python console, macros and headless freecadcmd. Use when the user models or documents a building in FreeCAD, chooses between NativeIFC and the classic workflow, exports FreeCAD to IFC, or scripts FreeCAD. Not for Blender-based IFC authoring (bonsai-blenderbim) or IFC checks after export (model-health-check, ids-validation)."
+description: "Models buildings in FreeCAD with the BIM workbench (formerly Arch), including NativeIFC. Use when the user models walls, windows and levels in FreeCAD, chooses NativeIFC or a classic .FCStd document, makes TechDraw drawings, sets IFC types and properties, exports FreeCAD to IFC (also headless with freecadcmd), fixes an IfcOpenShell import error or scripts FreeCAD in Python. Not for Bonsai (bonsai-blenderbim), IfcOpenShell scripts (ifc) or IFC checks after export (model-health-check, ids-validation)."
 license: MIT
 compatibility: "Needs FreeCAD with the BIM workbench."
 ---
@@ -73,7 +73,7 @@ Choose one per file and say which in the project notes.
   providers) may not work headless.
 * Pattern: open document, `doc.recompute()`, then call the IFC exporter on the Site
   object. A ready script written for FreeCAD 1.0 (`importers.exportIFC`; untested on 1.1,
-  released March 2026) is in [assets/export_ifc.py](assets/export_ifc.py): copy it
+  released March 2026, current 1.1.1) is in [assets/export_ifc.py](assets/export_ifc.py): copy it
   and run `FC_IN=house.FCStd FC_OUT=house.ifc freecadcmd export_ifc.py` (Windows forms
   are in the file). Older releases used the
   module `exportIFC`.

@@ -1,6 +1,6 @@
 ---
 name: lod-loin-guide
-description: "Explains and specifies Level of Development (LOD 100-500, BIMForum LOD Specification), LOD versus LOI versus LOG, and ISO 7817-1 Level of Information Need (geometry, alphanumeric, documentation by purpose, milestone and actor), and builds an element-by-stage LOD/LOIN matrix linked to EIR, BEP and IDS checks, with example rows for walls, doors and ducts. Use when the user writes a LOD or LOIN matrix, sets information requirements per stage, or argues about what a LOD number means. Not for writing the EIR itself (eir-air-oir) or authoring IDS files (ids-authoring)."
+description: "Explains Level of Development (BIMForum LOD 100-500) and ISO 7817-1 Level of Information Need, and builds element-by-stage LOD/LOIN matrices. Use when the user asks what a LOD number means (350 vs 300, whether 500 is more detail), compares LOD, LOI and LOG, sets geometry, property and document requirements per milestone, or writes a LOD/LOIN matrix for an EIR or BEP. Not for writing the EIR or BEP (eir-air-oir, bep-builder), IDS files (ids-authoring) or scan accuracy LOA (point-cloud-processing)."
 license: MIT
 ---
 
