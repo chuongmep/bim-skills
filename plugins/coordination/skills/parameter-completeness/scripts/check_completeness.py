@@ -46,6 +46,7 @@ checked, 2 usage error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -70,6 +71,11 @@ QUANTITY_UNITS = {
 
 class RequirementsError(ValueError):
     """Bad requirements file: exit 2."""
+
+
+def finding_key(*parts: Any) -> str:
+    """Stable identity of a finding across runs (conventions: issues data.key)."""
+    return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
 
 
 def known_in(cls: str) -> list[str]:
@@ -271,7 +277,14 @@ def to_issues(result: dict[str, Any], severity: str) -> dict[str, Any]:
             "elements": [g["element"]],
             "labels": ["completeness", g["requirement"]],
             "assigned_to": None,
-            "data": {"problems": g["problems"], "requirements": result["requirements"]},
+            "data": {
+                "problems": g["problems"],
+                "requirements": result["requirements"],
+                # requirement class + element: the issue stays the same while its problems change
+                "key": finding_key(
+                    "completeness", g["requirement"], g["element"]["guid"] or g["element"]["step_id"]
+                ),
+            },
         }
         for i, g in enumerate(result["gaps"], start=1)
     ]

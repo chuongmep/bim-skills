@@ -619,3 +619,53 @@ def test_health_issue_keys_are_stable(health, sample_ifc, tmp_path):
         assert all(len(i["data"]["key"]) == 12 for i in issues)
         keys.append([i["data"]["key"] for i in issues])
     assert keys[0] == keys[1] and len(set(keys[0])) == len(keys[0])
+
+
+def test_naming_typo_class_and_empty_runs(names, sample_ifc, tmp_path, capsys):
+    typo = tmp_path / "typo.json"
+    typo.write_text(json.dumps({"rules": [{"ifc_class": "IfcWal", "pattern": ".*"}]}), encoding="utf-8")
+    assert names.main([str(sample_ifc), "--rules", str(typo)]) == 2
+    assert "not an IFC class" in capsys.readouterr().err
+    other = tmp_path / "other.json"
+    other.write_text(
+        json.dumps({"rules": [{"ifc_class": "IfcAlignment", "pattern": ".*"}]}), encoding="utf-8"
+    )
+    assert names.main([str(sample_ifc), "--rules", str(other)]) == 1  # nothing checked must not pass
+    err = capsys.readouterr().err
+    assert "matched no entity" in err and "no name" in err
+
+
+def test_naming_issue_keys(names, sample_ifc, tmp_path):
+    out = tmp_path / "naming.json"
+    names.main([str(sample_ifc), "--rules", str(NAMING_RULES), "--format", "issues", "-o", str(out)])
+    keys = [i["data"]["key"] for i in read_issues(out)["issues"]]
+    assert keys and all(len(k) == 12 for k in keys) and len(set(keys)) == len(keys)
+
+
+def test_every_qaqc_producer_writes_stable_keys(
+    health, ids_validate, names, completeness, sample_ifc, tmp_path, capsys
+):
+    bcf_tool = load_script("plugins/data/skills/bcf-workflow/scripts/bcf_tool.py")
+    runs = {
+        "health": lambda o: health.main([str(sample_ifc), "--format", "issues", "-o", str(o)]),
+        "ids": lambda o: ids_validate.main([str(IDS_TEMPLATE), str(sample_ifc), "--issues", str(o)]),
+        "names": lambda o: names.main(
+            [str(sample_ifc), "--rules", str(NAMING_RULES), "--format", "issues", "-o", str(o)]
+        ),
+        "completeness": lambda o: completeness.main(
+            [str(sample_ifc), "--requirements", str(REQUIREMENTS), "--format", "issues", "-o", str(o)]
+        ),
+    }
+    for name, run in runs.items():
+        keys = []
+        for n in (1, 2):
+            out = tmp_path / f"{name}{n}.json"
+            run(out)
+            issues = read_issues(out)["issues"]
+            assert issues, name
+            keys.append([i["data"]["key"] for i in issues])
+        assert keys[0] == keys[1], name
+        assert len(set(keys[0])) == len(keys[0]), name
+        capsys.readouterr()
+        assert bcf_tool.main(["from-issues", str(out), "-o", str(tmp_path / f"{name}.bcf")]) == 0
+        assert "no data.key" not in capsys.readouterr().err, name

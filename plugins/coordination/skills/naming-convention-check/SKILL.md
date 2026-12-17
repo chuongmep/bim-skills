@@ -18,7 +18,10 @@ uv run scripts/check_names.py model.ifc --rules rules.json --report-unmatched
 uv run scripts/check_names.py model.ifc --rules rules.json --format issues -o naming-issues.json
 ```
 
-Exit `0` = compliant, `1` = violations, `2` = bad input or invalid rules file.
+Exit `0` = compliant, `1` = violations or nothing checked, `2` = bad input or invalid
+rules file (also an `ifc_class` that is not an IFC class, such as `IfcWal`). A rule that
+matches no entity is warned about on stderr. Issues carry a stable `data.key` (check
+kind, rule class and GlobalId; for duplicates the shared name).
 
 ## Rules file
 
