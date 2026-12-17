@@ -95,6 +95,33 @@ def test_xlsx_bad_input(tmp_path: Path) -> None:
     assert xlsx.main([str(bad)]) == 2
 
 
+def test_xlsx_unknown_sheet_is_input_error(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = make_workbook(tmp_path / "ok.xlsx", broken=False)
+    assert xlsx.main([str(path), "--sheet", "Nope"]) == 2
+    assert "no sheet named Nope (sheets: Calc)" in capsys.readouterr().err
+    assert xlsx.main([str(path), "--sheet", "Calc"]) == 0
+
+
+def test_xlsx_array_formula_and_copied_constants(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from openpyxl.worksheet.formula import ArrayFormula
+
+    wb = Workbook()
+    ws = wb.active
+    for r in range(2, 8):
+        ws[f"A{r}"] = r
+        ws[f"B{r}"] = f"=A{r}*2"  # one assumption copied down six rows
+    ws["D2"] = ArrayFormula("D2:D3", "=A2:A3*1.1")
+    path = tmp_path / "array.xlsx"
+    wb.save(path)
+    assert xlsx.main([str(path), "--format", "json"]) == 1
+    findings = [
+        f for f in json.loads(capsys.readouterr().out)["findings"] if f["rule"] == "hardcoded-constant"
+    ]
+    cells = {f["cell"]: f["detail"] for f in findings}
+    assert set(cells) == {"B2:B7", "D2"}
+    assert "6 cells" in cells["B2:B7"] and "1.1" in cells["D2"]
+
+
 def write_glossary(path: Path) -> Path:
     path.write_text(
         "term,translation,avoid\n"

@@ -53,9 +53,11 @@ The script reports:
 * links to other workbooks;
 * typed numbers inside a formula column (overwritten formulas);
 * formulas that break their column's pattern;
-* constants other than 0 and 1 used in arithmetic inside a formula (`=A2*1.1`).
+* constants other than 0 and 1 used in arithmetic inside a formula (`=A2*1.1`), once per
+  copied formula with its cell range.
 
-Error values are visible only after a recalculation.
+Array formulas are checked too. An unknown `--sheet` name stops with exit 2 and lists the
+sheets. Error values are visible only after a recalculation.
 
 Then test by hand:
 
