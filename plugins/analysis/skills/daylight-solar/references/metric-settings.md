@@ -33,3 +33,7 @@ runs. Record the parameters in the report.
 Give one row per space and metric, the floor area that passes, the design change tested
 for each failure, and plans of the grid results beside the table. `scripts/grid_passing.py`
 computes the share of points (and area) meeting the target per space from the grid CSV.
+
+For LEED v4.1 and v5 the score is the sDA averaged over all regularly occupied area: use
+the area-weighted `TOTAL` line of the script (`--scale leed-v4.1` or `leed-v5`), not the mean
+of the per-space percentages.

@@ -22,14 +22,24 @@ The load tool does the calculation; check what went in and what came out:
    *System Inspector* or the duct/pipe schedules, or IfcDistributionSystem members.
 2. For each section: friction `dp_f = R * L` (R in Pa/m from `mep_sizing.py`) plus fitting
    losses `dp_k = sum(zeta) * rho * v^2 / 2` (zeta from the fitting tables of ASHRAE
-   Fundamentals ch. 21-22, CIBSE Guide C, or the manufacturer).
+   Fundamentals duct and pipe chapters (ch. 21-22 in the 2021 edition; the 2025 numbering
+   is unverified), CIBSE Guide C, or the manufacturer).
 3. Add equipment and terminal losses (coils, filters at mid-life or dirty, valves, diffusers,
    strainers) from product data.
 4. The critical path is the route from the fan or pump to the terminal with the largest sum.
    Fan or pump duty = that sum plus the agreed margin. Balancing valves or dampers on the
    other branches absorb their surplus pressure.
 5. Verify: the total on the critical path equals the selected duty; the branch with the
-   least loss needs the largest balancing setting.
+   least loss needs the largest balancing setting. `scripts/critical_path.py` does steps
+   2-5 from a section table.
+
+Often missed on the critical path: duct leakage (by the specified airtightness class) and
+system effect at fan inlets and outlets add pressure that fitting tables do not show;
+filters are sized at their design (dirty) pressure drop, not clean. A rectangular duct of
+the same equivalent diameter as a round one carries the same flow at the same friction
+but at a lower velocity: check noise against the velocity, cost and insulation against the
+perimeter. Hot water at 60-80 °C has about a third of the kinematic viscosity of water at
+20 °C, so its friction is lower; glycol mixtures are more viscous and denser.
 
 ## Cable sizing (IEC 60364-5-52 approach)
 
@@ -43,9 +53,24 @@ The load tool does the calculation; check what went in and what came out:
    single-phase `dU = 2 * I * L * (R cos(phi) + X sin(phi))`.
    IEC 60364-5-52 Annex G (informative) gives 3 % lighting / 5 % other uses from a public LV
    supply, and 6 % / 8 % from a private supply; the national code may differ.
-5. Short-circuit: the cable withstands the fault energy (k^2 S^2 >= I^2 t) and the fault loop
-   impedance lets the device disconnect in time (IEC 60364-4-41).
+5. Short-circuit: the cable withstands the fault energy (k^2 S^2 >= I^2 t;
+   `scripts/adiabatic_check.py`, with the device's let-through I^2 t for fast devices) and
+   the fault loop impedance lets the device disconnect in time (IEC 60364-4-41).
 6. Take the largest section from steps 3-5.
+
+Rules that change the answer:
+
+* The voltage drop limit applies from the origin of the installation to the load: add the
+  upstream feeder and sub-main drops to the final circuit's drop before comparing.
+* Motors: check the voltage dip at starting (direct-on-line starting current is several
+  times the rated current; take it from the motor data) against the tolerance of the
+  motor and of other loads on the board, not only the running drop.
+* Loads rich in third harmonics (LED drivers, IT equipment, variable speed drives) load
+  the neutral of a four-core cable; with a high third-harmonic share, size the cable on
+  the neutral current (IEC 60364-5-52 gives reduction factors for this; check the clause
+  of the edition used).
+* Large conductors: reactance and skin effect matter, so use catalogue R and X instead of
+  resistivity.
 
 ## Drainage and water supply by fixture units
 

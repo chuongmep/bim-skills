@@ -13,7 +13,7 @@ Factors CSV: ``material,unit,factor[,density][,source][,module][,biogenic]``
   ``m2`` (factor x area) or ``item`` (factor per element).
 * ``factor``: kgCO2e per unit, taken from an EPD or a database, with the ``source`` noted.
 * ``module``: life-cycle module of the factor (``A1-A3``, ``A4``, ``A5``, ``C3``...); totals are
-  reported per module. Report module D yourself, apart from the total.
+  reported per module. Module D rows are reported as ``module_d_kgCO2e``, never in the total.
 * ``biogenic``: biogenic carbon per unit (kgCO2e, usually negative), reported as its own line
   and never added to the total.
 
@@ -58,6 +58,7 @@ import fnmatch
 import json
 import sys
 from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 VOLUME = ("NetVolume", "GrossVolume", "Volume")
@@ -260,6 +261,7 @@ def assess(
     by_class: dict[str, float] = defaultdict(float)
     by_module: dict[str, float] = defaultdict(float)
     biogenic: dict[str, float] = defaultdict(float)
+    module_d: dict[str, float] = defaultdict(float)
     findings: dict[str, set] = defaultdict(set)
     not_assessed: dict[str, set] = defaultdict(set)
     sources: dict[str, dict[str, str]] = defaultdict(dict)
@@ -316,6 +318,9 @@ def assess(
                     gaps["no-quantity"].add(f"{label} ({name}, needs {row['unit']})")
                     continue
                 kg = qty * row["factor"]
+                if row["module"].upper() == "D":  # beyond the boundary: never in the A-C total
+                    module_d[name] += kg
+                    continue
                 by_material[name] += kg
                 by_class[element.is_a()] += kg
                 by_module[row["module"]] += kg
@@ -346,7 +351,9 @@ def assess(
                 warnings["module-gap"].append(f"{name}: no {', '.join(missing)}")
     return {
         "file": str(ifc_path),
-        "elements_assessed": len(elements),
+        "schema": model.schema,
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "elements_in_scope": len(elements),
         "total_kgCO2e": round(total, 3),
         "per_m2_floor": round(total / floor_area, 3) if floor_area else None,
         "by_module": {k: round(v, 3) for k, v in sorted(by_module.items())},
@@ -357,6 +364,8 @@ def assess(
         "by_class": {k: round(v, 3) for k, v in sorted(by_class.items(), key=lambda kv: -kv[1])},
         "biogenic_kgCO2e": round(sum(biogenic.values()), 3),
         "biogenic_by_material": {k: round(v, 3) for k, v in sorted(biogenic.items())},
+        "module_d_kgCO2e": round(sum(module_d.values()), 3),
+        "module_d_by_material": {k: round(v, 3) for k, v in sorted(module_d.items())},
         "aggregates_skipped": sorted(skipped),
         "findings": [{"rule": r, "detail": sorted(v)} for r, v in sorted(findings.items())],
         "warnings": [{"rule": r, "detail": v} for r, v in sorted(warnings.items())],
@@ -403,7 +412,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     rows = result.pop("elements")
-    if not result["elements_assessed"]:
+    if not result["elements_in_scope"]:
         print("warning: no element matches the selected classes", file=sys.stderr)
         result["findings"].append({"rule": "no-elements", "detail": args.classes or ["IfcElement"]})
     if args.elements_csv:
@@ -432,6 +441,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {row['material']}: {row['kgCO2e']:,.1f}  [{src}]")
         if result["biogenic_by_material"]:
             print(f"  biogenic carbon (not in the total): {result['biogenic_kgCO2e']:,.1f} kgCO2e")
+        if result["module_d_by_material"]:
+            print(f"  module D (not in the total): {result['module_d_kgCO2e']:,.1f} kgCO2e")
         if result["aggregates_skipped"]:
             print(f"  aggregates counted through their parts: {len(result['aggregates_skipped'])}")
         for f in result["findings"]:

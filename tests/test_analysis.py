@@ -20,7 +20,7 @@ mep = load_script("plugins/analysis/skills/mep-calculations/scripts/mep_sizing.p
 
 FACTORS = """material,unit,factor,density,source
 Concrete C30*,m3,300,,EPD-123
-Mineral wool,kg,1.2,30,ICE v3
+Mineral wool,kg,1.2,30,ICE v4.1
 Steel S355,kg,1.5,7850,EPD-456
 """
 
@@ -588,3 +588,306 @@ def test_grid_passing_multipart_space_and_area_weighted_total(
     assert r["total"]["area_m2"] == 6 and r["total"]["points_scored"] == 1  # LEED v5: 40 % -> 1
     assert r["outside"] == 1
     assert grid.main(args) == 1  # a point in no space still fails without --allow-outside
+
+
+# --- review v0.9.1: moderate fixes -----------------------------------------------------
+
+
+def test_gbxml_refs_ids_location_and_issues(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    xml = """<?xml version="1.0"?>
+<gbXML xmlns="http://www.gbxml.org/schema" lengthUnit="Meters" areaUnit="SquareMeters">
+ <Campus id="c"><Building id="b"><Space id="sp1"/></Building>
+ <Surface id="s1" surfaceType="ExteriorWall" constructionIdRef="NOPE"><AdjacentSpaceId spaceIdRef="sp1"/>
+  <RectangularGeometry><Azimuth>90</Azimuth><Width>10</Width><Height>3</Height></RectangularGeometry>
+  <Opening id="s1" windowTypeIdRef="WT1">
+   <RectangularGeometry><Width>2</Width><Height>1</Height></RectangularGeometry></Opening>
+ </Surface>
+ </Campus>
+ <Construction id="C1"/><WindowType id="WT1"/>
+</gbXML>
+"""
+    path = tmp_path / "r.xml"
+    path.write_text(xml, encoding="utf-8")
+    assert gbxml.main([str(path), "--format", "json"]) == 1
+    captured = capsys.readouterr()
+    r = json.loads(captured.out)
+    rules = {f["rule"]: f["detail"] for f in r["findings"]}
+    assert rules == {"dangling-construction-ref": ["s1 constructionIdRef=NOPE"], "duplicate-id": ["s1"]}
+    assert "no-location" in captured.err
+    assert gbxml.main([str(path), "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)
+    assert issues["schema"] == "bim-skills/issues@1" and len(issues["issues"]) == 2
+    keys = {i["data"]["key"] for i in issues["issues"]}
+    gbxml.main([str(path), "--format", "issues"])
+    assert {i["data"]["key"] for i in json.loads(capsys.readouterr().out)["issues"]} == keys
+
+
+def _deep_structural_model(path: Path, profile: str, end_x: float, load_kn: float) -> Path:
+    """One beam B1 between two point connections, an IPE profile set and one point load (mm, N)."""
+    api = ifcopenshell.api
+    m = ifcopenshell.file(schema="IFC4")
+    api.root.create_entity(m, ifc_class="IfcProject", name="P")
+    api.unit.assign_unit(m, length={"is_metric": True, "raw": "MILLIMETERS"})
+    origin = m.createIfcLocalPlacement(
+        None, m.createIfcAxis2Placement3D(m.createIfcCartesianPoint((0.0, 0.0, 0.0)))
+    )
+    ctx = m.createIfcGeometricRepresentationContext(
+        None, "Model", 3, 1e-5, m.createIfcAxis2Placement3D(m.createIfcCartesianPoint((0.0, 0.0, 0.0)))
+    )
+
+    def node(name: str, x: float):
+        n = api.root.create_entity(m, ifc_class="IfcStructuralPointConnection", name=name)
+        n.ObjectPlacement = origin
+        vertex = m.createIfcVertexPoint(m.createIfcCartesianPoint((x, 0.0, 0.0)))
+        n.Representation = m.createIfcProductDefinitionShape(
+            None, None, [m.createIfcTopologyRepresentation(ctx, "Reference", "Vertex", [vertex])]
+        )
+        return n
+
+    beam = api.root.create_entity(m, ifc_class="IfcStructuralCurveMember", name="B1")
+    steel = api.material.add_material(m, name="S355")
+    pset = api.material.add_material_set(m, name="B1", set_type="IfcMaterialProfileSet")
+    prof = m.createIfcIShapeProfileDef("AREA", profile, None, 200.0, 100.0, 5.6, 8.5)
+    api.material.add_profile(m, profile_set=pset, material=steel, profile=prof)
+    api.material.assign_material(m, products=[beam], type="IfcMaterialProfileSet", material=pset)
+    pinned = m.createIfcBoundaryNodeCondition("Pinned")
+    for name, x in (("N1", 0.0), ("N2", end_x)):
+        m.createIfcRelConnectsStructuralMember(
+            ifcopenshell.guid.new(), None, None, None, beam, node(name, x), pinned, None, None, None
+        )
+    case = api.root.create_entity(m, ifc_class="IfcStructuralLoadCase", name="Live")
+    case.PredefinedType = "LOAD_CASE"
+    action = api.root.create_entity(m, ifc_class="IfcStructuralPointAction", name="F1")
+    action.AppliedLoad = m.createIfcStructuralLoadSingleForce("F", 0.0, 0.0, -load_kn * 1000.0)
+    m.createIfcRelAssignsToGroup(ifcopenshell.guid.new(), None, None, None, [action], None, case)
+    m.write(str(path))
+    return path
+
+
+def test_structural_deep_compare_and_issues(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    a = _deep_structural_model(tmp_path / "a.ifc", "IPE200", 6000.0, 10.0)
+    same = _deep_structural_model(tmp_path / "same.ifc", "IPE200", 6005.0, 10.0)  # 5 mm: within tol
+    b = _deep_structural_model(tmp_path / "b.ifc", "IPE220", 6500.0, 12.0)
+    assert structural.main([str(a), str(same), "--deep"]) == 0
+    capsys.readouterr()
+    assert structural.main([str(a), str(b), "--deep", "--format", "json"]) == 1
+    deep = {d["field"]: d for d in json.loads(capsys.readouterr().out)["deep"]}
+    assert deep["profile"]["before"] == ["IPE200"] and deep["profile"]["after"] == ["IPE220"]
+    assert deep["length_m"]["before"] == pytest.approx(6.0) and deep["length_m"]["after"] == pytest.approx(
+        6.5
+    )
+    assert deep["point loads Live (kN)"]["after"][2] == pytest.approx(-12.0)
+    assert structural.main([str(a), str(b), "--deep", "--format", "issues"]) == 1
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    assert len(issues) == 3 and all(len(i["data"]["key"]) == 12 for i in issues)
+    assert structural.main([str(a), "--deep"]) == 2
+
+
+def test_pipe_water_temperature_preset(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    mep.main(["pipe", "--flow", "2.5", "--format", "json"])
+    cold = json.loads(capsys.readouterr().out)[0]
+    mep.main(["pipe", "--flow", "2.5", "--fluid", "water-80c", "--format", "json"])
+    hot = json.loads(capsys.readouterr().out)[0]
+    assert hot["size"] == cold["size"] and hot["dp_pa_m"] < cold["dp_pa_m"]
+    assert hot["reynolds"] == pytest.approx(cold["reynolds"] * 1.0e-6 / 0.365e-6, rel=0.01)
+    assert mep.main(["duct", "--flow", "100", "--fluid", "water-80c"]) == 2
+    rows = tmp_path / "r.csv"
+    rows.write_text("id,system,flow\nA,duct,100\n", encoding="utf-8")
+    assert mep.main(["batch", str(rows), "--fluid", "water-50c"]) == 2
+    assert mep.rect_for(150, 2) == (200, 100)  # 25 mm steps for small ducts, not 400x100
+
+
+flow = load_script("plugins/analysis/skills/mep-calculations/scripts/fixture_flow.py")
+critical = load_script("plugins/analysis/skills/mep-calculations/scripts/critical_path.py")
+tracker = load_script("plugins/analysis/skills/green-certification/scripts/credit_tracker_check.py")
+
+
+def test_fixture_flow_tree_and_largest_du(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    csv_path = tmp_path / "f.csv"
+    csv_path.write_text(
+        "section,parent,fixture,count,du,continuous_l_s\n"
+        "B1,S1,WC,1,2.0,\n"  # one WC: 0.5*sqrt(2) = 0.71 < 2.0, the WC governs
+        "B2,S1,Washbasin,16,0.5,\n"  # 0.5*sqrt(8) = 1.41
+        "S1,,,,,0.3\n",
+        encoding="utf-8",
+    )
+    assert flow.main([str(csv_path), "--k", "0.5", "--format", "json"]) == 0
+    r = {s["section"]: s for s in json.loads(capsys.readouterr().out)["sections"]}
+    assert r["B1"]["design_flow_l_s"] == pytest.approx(2.0) and r["B1"]["governs"] == "largest DU"
+    assert r["B2"]["design_flow_l_s"] == pytest.approx(0.5 * math.sqrt(8), abs=1e-3)
+    # S1: sum DU 10 -> 0.5*sqrt(10) = 1.58 < 2.0 (largest DU), plus 0.3 continuous
+    assert r["S1"]["sum_du"] == 10 and r["S1"]["design_flow_l_s"] == pytest.approx(2.3)
+    csv_path.write_text("section,parent,fixture,count,du\nB1,X,WC,1,2\n", encoding="utf-8")
+    assert flow.main([str(csv_path), "--k", "0.5"]) == 2
+    csv_path.write_text("section,parent,fixture,count,du\nA,B,WC,1,2\nB,A,WC,1,2\n", encoding="utf-8")
+    assert flow.main([str(csv_path), "--k", "0.5"]) == 2
+    assert "loop" in capsys.readouterr().err
+
+
+def test_critical_path_and_surplus(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    csv_path = tmp_path / "s.csv"
+    csv_path.write_text(
+        "id,parent,flow,length,diameter_mm,sum_zeta,equip_pa,dp_pa_m\n"
+        "S1,,1.0,10,500,0,200,1.0\n"
+        "A,S1,0.5,20,400,0,50,1.0\n"
+        "B,S1,0.5,5,400,0,30,1.0\n",
+        encoding="utf-8",
+    )
+    assert critical.main([str(csv_path), "--margin", "10", "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    # S1 210 Pa; A 70 Pa; B 35 Pa -> critical S1>A = 280, B path 245, surplus 35
+    assert r["critical_terminal"] == "A" and r["critical_pa"] == pytest.approx(280.0)
+    assert r["duty_pa"] == pytest.approx(308.0)
+    assert {p["terminal"]: p["surplus_pa"] for p in r["paths"]} == {"A": 0.0, "B": 35.0}
+    # fittings: zeta 1 at the section velocity, computed friction when dp_pa_m is empty
+    csv_path.write_text("id,parent,flow,length,diameter_mm,sum_zeta\nS1,,1,10,500,1\n", encoding="utf-8")
+    critical.main([str(csv_path), "--flow-unit", "m3/s", "--format", "json"])
+    sec = json.loads(capsys.readouterr().out)["sections"]["S1"]
+    v = 1.0 / (math.pi * 0.25**2)
+    assert sec["fittings_pa"] == pytest.approx(1.2 * v**2 / 2, abs=0.01)
+    assert sec["friction_pa"] / 10 == pytest.approx(
+        mep.evaluate(1.0, 0.5, mep.FLUIDS["duct"])["dp_pa_m"], rel=1e-3
+    )
+    csv_path.write_text("id,parent,flow,length,diameter_mm\nS1,,1,10,500\nS2,,1,10,500\n", encoding="utf-8")
+    assert critical.main([str(csv_path)]) == 2
+
+
+def test_credit_tracker_check(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    template = Path("plugins/analysis/skills/green-certification/assets/credit-tracker.csv")
+    assert tracker.main([str(template), "--today", "2026-12-17", "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    rules = {f["rule"] for f in r["findings"]}
+    assert rules == {"yes-incomplete"}  # the template has no owners or due dates
+    ev = tmp_path / "evidence"
+    ev.mkdir()
+    (ev / "MRp2").mkdir()
+    t = tmp_path / "t.csv"
+    t.write_text(
+        "system,version,credit_code,credit_name,points_available,points_targeted,status,owner,evidence,"
+        "evidence_path,due,last_checked\n"
+        "LEED,v5 BD+C,MRp2,Embodied carbon,required,,Yes,Ann,LCA,MRp2,2027-01-10,2026-11-01\n"
+        "LEED,v5 BD+C,EAp2,Energy,required,,Maybe,,,EAp2,,\n"
+        "LEED,v5 BD+C,MRc2,Reduce EC,6,6,Yes,Ann,LCA,MRc2,2026-12-01,2025-01-01\n"
+        "LEED,v5 BD+C,EQc2,Daylight,1-4,3,Perhaps,,,,,\n",
+        encoding="utf-16",
+    )
+    assert (
+        tracker.main(
+            [
+                str(t),
+                "--today",
+                "2026-12-17",
+                "--target-level",
+                "certified",
+                "--evidence-dir",
+                str(ev),
+                "--format",
+                "json",
+            ]
+        )
+        == 1
+    )
+    r = json.loads(capsys.readouterr().out)
+    rules = {f["rule"]: f["detail"] for f in r["findings"]}
+    assert set(rules) == {
+        "prerequisite-not-yes",
+        "overdue",
+        "stale-check",
+        "evidence-missing",
+        "bad-status",
+        "below-target",
+    }
+    assert r["totals"]["LEED v5 BD+C"]["yes"] == 6
+    assert tracker.main([str(tmp_path / "none.csv")]) == 2
+
+
+factors_check = load_script("plugins/analysis/skills/embodied-carbon/scripts/factors_check.py")
+
+
+def test_carbon_module_d_apart_and_metadata(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = _carbon_bq_model(tmp_path / "bq.ifc")
+    factors = tmp_path / "f.csv"
+    factors.write_text(
+        "material,unit,factor,source,module\nConcrete,m3,300,EPD,A1-A3\nConcrete,m3,-20,EPD,D\nPaint,m2,2,EPD,A1-A3\n",
+        encoding="utf-8",
+    )
+    carbon.main([str(path), str(factors), "--format", "json"])
+    r = json.loads(capsys.readouterr().out)
+    assert r["total_kgCO2e"] == pytest.approx(540 + 2.0)  # D is not subtracted
+    assert r["module_d_kgCO2e"] == pytest.approx(-36.0) and "D" not in r["by_module"]
+    assert r["elements_in_scope"] == 2 and r["schema"] == "IFC4" and r["generated"].endswith("Z")
+
+
+def test_factors_check(tmp_path: Path, capsys: pytest.CaptureFixture[str], sample_ifc_copy: Path) -> None:
+    path = carbon_model(sample_ifc_copy)
+    factors = tmp_path / "f.csv"
+    factors.write_text(
+        "material,unit,factor,density,source,module,biogenic\n"
+        "Concrete*,m3,300,,EPD,A1-A3,\n"
+        "Concrete C30*,m3,250,,EPD,A1-A3,\n"  # never used: shadowed
+        "Concrete*,m3,10,,,A4,\n"  # no source
+        "Mineral wool,kg,1.2,,ICE v4.1,A1-A3,\n"  # kg without density; no A4 (warning)
+        "Glulam,m3,150,470,EPD,A1-A3,700\n"  # wrong biogenic sign
+        "Steel*,kg,1.5,7850,EPD,D,\n",
+        encoding="cp1252",
+    )
+    assert factors_check.main([str(factors), "--model", str(path), "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    rules = {f["rule"]: f["detail"] for f in r["findings"]}
+    assert set(rules) == {
+        "shadowed-pattern",
+        "no-source",
+        "kg-no-density",
+        "biogenic-sign",
+        "module-d-in-table",
+        "unmatched-material",
+    }
+    assert rules["unmatched-material"] == ["Timber"]
+    warnings = {w["rule"]: w["detail"] for w in r["warnings"]}
+    assert "'mineral wool': no A4" in warnings["module-gap"]
+    good = tmp_path / "ok.csv"
+    good.write_text("material,unit,factor,density,source\nConcrete*,m3,300,,EPD\n", encoding="utf-8")
+    assert factors_check.main([str(good)]) == 0
+    capsys.readouterr()
+    bad = tmp_path / "bad.csv"
+    bad.write_text("name,factor\nx,1\n", encoding="utf-8")
+    assert factors_check.main([str(bad)]) == 2
+
+
+adiabatic = load_script("plugins/analysis/skills/mep-calculations/scripts/adiabatic_check.py")
+calib = load_script("plugins/analysis/skills/energy-modeling/scripts/calibration_stats.py")
+
+
+def test_adiabatic_check(capsys: pytest.CaptureFixture[str]) -> None:
+    # 6 kA for 0.4 s: I2t = 1.44e7; k 115 -> S_min = sqrt(1.44e7) / 115 = 33.0 mm2
+    assert (
+        adiabatic.main(["--fault-ka", "6", "--time", "0.4", "--size", "16", "--k", "115", "--format", "json"])
+        == 1
+    )
+    r = json.loads(capsys.readouterr().out)
+    assert r["s_min_mm2"] == pytest.approx(math.sqrt(36e6 * 0.4) / 115, abs=0.01)
+    assert adiabatic.main(["--fault-ka", "6", "--time", "0.4", "--k", "115", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["size_mm2"] == 35
+    assert adiabatic.main(["--let-through", "45000", "--size", "2.5", "--k", "115"]) == 0
+    capsys.readouterr()
+    adiabatic.main(["--fault-ka", "1", "--time", "0.05", "--size", "2.5", "--k", "115"])
+    assert "let-through" in capsys.readouterr().err
+    assert adiabatic.main(["--size", "2.5", "--k", "115"]) == 2
+
+
+def test_calibration_stats(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    rows = ["period,measured,simulated"] + [
+        f"{m},100,{s}" for m, s in zip(range(1, 13), [95, 105] * 6, strict=True)
+    ]
+    path = tmp_path / "c.csv"
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    assert calib.main([str(path), "--interval", "monthly", "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["nmbe_percent"] == 0.0
+    assert r["cvrmse_percent"] == pytest.approx(math.sqrt(12 * 25 / 11) / 100 * 100, abs=0.01)
+    path.write_text("period,measured,simulated\n1,100,80\n2,100,80\n3,100,\n", encoding="utf-8")
+    assert calib.main([str(path), "--interval", "monthly", "--format", "json"]) == 1
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["nmbe_percent"] == pytest.approx(40.0)  # 40 / (1 * 100)
+    assert "1 row(s)" in captured.err
+    assert calib.main([str(path), "--interval", "hourly", "--measured", "nope"]) == 2

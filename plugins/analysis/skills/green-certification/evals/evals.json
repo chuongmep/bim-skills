@@ -1,0 +1,28 @@
+{
+  "skill_name": "green-certification",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We are starting a new office project and want LEED Gold. Should we register under v4.1 or v5, and which prerequisites need BIM data?",
+      "expected_output": "States v4/v4.1 commercial registration closes 30 June 2027 and USGBC recommends v5; lists EAp1, EAp2 (90.1 editions) and MRp2 as BIM-dependent v5 prerequisites; Gold is 60 points; advises checking the reference guide.",
+      "files": [],
+      "assertions": [
+        "Mentions the v4/v4.1 registration deadline of 30 June 2027",
+        "Names MRp2 Quantify and Assess Embodied Carbon and EAp2 Minimum Energy Efficiency as prerequisites",
+        "States Gold is 60 points",
+        "Tells the user to confirm in the current reference guide"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Check our credit tracker tracker.csv before tomorrow's design review; we are aiming for Silver.",
+      "expected_output": "Runs credit_tracker_check.py --target-level silver, reports totals and findings (prerequisites not Yes, missing owners or evidence, overdue items).",
+      "files": [],
+      "assertions": [
+        "Runs scripts/credit_tracker_check.py with --target-level silver",
+        "Reports Yes and Maybe points per system and version",
+        "Lists prerequisites that are not Yes"
+      ]
+    }
+  ]
+}
