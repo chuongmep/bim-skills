@@ -110,9 +110,19 @@ def test_qto_groups_and_sums(
     assert qto.main(args) == 0
     rows = json.loads(capsys.readouterr().out)["rows"]
     assert rows == [
-        {"class": "IfcWall", "type": "WAL-EXT-200", "count": 4, "Length_m": 20.0, "NetVolume_m3": 6.0}
+        {
+            "class": "IfcWall",
+            "type": "WAL-EXT-200",
+            "count": 4,
+            "count_missing": 0,
+            "Length_m": 20.0,
+            "NetVolume_m3": 6.0,
+        }
     ]
-    assert out.read_text(encoding="utf-8").splitlines()[0] == "class,type,count,Length_m,NetVolume_m3"
+    assert (
+        out.read_text(encoding="utf-8").splitlines()[0]
+        == "class,type,count,count_missing,Length_m,NetVolume_m3"
+    )
 
 
 def test_qto_counts_each_quantity_once_and_skips_dimensions(
@@ -132,7 +142,14 @@ def test_qto_counts_each_quantity_once_and_skips_dimensions(
     assert qto.main(args) == 0
     rows = json.loads(capsys.readouterr().out)["rows"]
     assert rows == [
-        {"class": "IfcWall", "count": 4, "GrossArea_m2": 60.0, "Length_m": 20.0, "NetVolume_m3": 6.0}
+        {
+            "class": "IfcWall",
+            "count": 4,
+            "count_missing": 0,
+            "GrossArea_m2": 60.0,
+            "Length_m": 20.0,
+            "NetVolume_m3": 6.0,
+        }
     ]
 
 
@@ -147,6 +164,7 @@ def test_qto_converts_each_quantity_with_its_own_unit(
     assert row == {
         "class": "IfcWall",
         "count": 1,
+        "count_missing": 0,
         "Length_m": pytest.approx(5.0),
         "NetSideArea_m2": pytest.approx(15.0),
         "NetVolume_m3": pytest.approx(3.0),
@@ -165,7 +183,14 @@ def test_qto_counts_aggregate_parts_once(sample_ifc_copy: Path, capsys: pytest.C
     assert [a["class"] for a in info["aggregates_skipped"]] == ["IfcCurtainWall"]
     # the plates carry the storey of their curtain wall, and the parent's 20 m2 is not added again
     assert info["rows"] == [
-        {"class": "IfcPlate", "type": "(no type)", "storey": "Level 1", "count": 2, "NetArea_m2": 20.0}
+        {
+            "class": "IfcPlate",
+            "type": "(no type)",
+            "storey": "Level 1",
+            "count": 2,
+            "count_missing": 0,
+            "NetArea_m2": 20.0,
+        }
     ]
     # an aggregate selected without its parts is still counted
     assert qto.main([str(sample_ifc_copy), "--class", "IfcCurtainWall", "--format", "json"]) == 0
@@ -543,7 +568,7 @@ def test_setting_out_grid_points_in_map_coordinates(
 
 
 def test_setting_out_elements_local(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert setting_out.main([str(sample_ifc), "--class", "IfcColumn"]) == 0
+    assert setting_out.main([str(sample_ifc), "--class", "IfcColumn"]) == 1  # duplicate column names
     captured = capsys.readouterr()
     assert "no map conversion" in captured.err
     rows = list(csv.DictReader(captured.out.splitlines()))
@@ -848,3 +873,247 @@ def test_schedule_summary_milestones_weekdays_and_predecessors(
         tmp_path / "bad.csv", "id,name,start,finish,selector,type\nX,x,2027-01-01,2027-01-02,,phase\n"
     )
     assert sched.main([str(sample_ifc), str(bad)]) == 2
+
+
+def test_crane_min_radius_critical_density_map_and_hook_chart(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    chart = write(tmp_path / "chart.csv", CHART)
+    near = [str(sample_ifc), "--crane", "6.5,1.0", "--chart", str(chart), "--class", "IfcColumn"]
+    near += ["--density", "2500", "--format", "json"]
+    crane.main(near)  # saddle jib: the trolley reaches 2 m, capacity of the first chart row
+    col = {r["name"]: r for r in json.loads(capsys.readouterr().out)["rows"]}["COL-300x300-02"]
+    assert col["radius_m"] == pytest.approx(2.0, abs=0.01) and col["capacity_t"] == 2.0
+    assert crane.main([*near, "--crane-type", "luffing"]) == 1  # below the 5 m minimum radius
+    col = {r["name"]: r for r in json.loads(capsys.readouterr().out)["rows"]}["COL-300x300-02"]
+    assert "inside-min-radius" in col["status"] and col["capacity_t"] is None
+    crane.main([*near, "--crane-type", "luffing", "--min-radius", "1.5"])
+    col = {r["name"]: r for r in json.loads(capsys.readouterr().out)["rows"]}["COL-300x300-02"]
+    assert col["status"] == "ok"
+
+    base = [str(sample_ifc), "--crane", "3.5,-5", "--chart", str(chart), "--class", "IfcColumn"]
+    assert crane.main([*base, "--density", "2500", "--critical", "0.6", "--format", "json"]) == 1
+    col = {r["name"]: r for r in json.loads(capsys.readouterr().out)["rows"]}["COL-300x300-02"]
+    assert col["status"] == "critical-lift"  # 0.675 t of 1 t
+    both = [*base, "--class", "IfcBeam", "--format", "json"]
+    crane.main([*both, "--density", "2500"])
+    assert "one --density" in capsys.readouterr().err  # one density for columns and beams
+    crane.main([*both, "--density-map", "IfcBeam=7850,IfcColumn=2500"])
+    rows = {r["name"]: r for r in json.loads(capsys.readouterr().out)["rows"]}
+    assert rows["BEA-300x500-01"]["mass_t"] == pytest.approx(1.44 * 7.85)
+    assert rows["COL-300x300-02"]["mass_t"] == pytest.approx(0.675)
+
+    hooks = write(tmp_path / "luffer.csv", "radius_m,capacity_t,hook_height_m\n5,2,10\n10,1,2.5\n15,0.5,2\n")
+    args = [str(sample_ifc), "--crane", "3.5,-5", "--chart", str(hooks), "--class", "IfcColumn"]
+    crane.main([*args, "--density", "2500", "--format", "json"])
+    col = {r["name"]: r for r in json.loads(capsys.readouterr().out)["rows"]}["COL-300x300-02"]
+    assert col["hook_height_m"] == 2.5 and "hook-height" in col["status"]
+    crane.main([*args, "--density", "2500"])
+    assert "GlobalId" in capsys.readouterr().out.splitlines()[0]
+    assert crane.main([*args, "--density-map", "IfcColumn"]) == 2
+
+
+def test_crane_issues_format(sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    chart = write(tmp_path / "chart.csv", CHART)
+    args = [str(sample_ifc), "--crane", "3.5,-5", "--chart", str(chart), "--class", "IfcBeam"]
+    assert crane.main([*args, "--density", "7850", "--format", "issues"]) == 1
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["schema"] == "bim-skills/issues@1" and doc["source"] == "construction/site-logistics"
+    issue = doc["issues"][0]
+    assert issue["elements"][0]["ifc_class"] == "IfcBeam" and issue["severity"] == "critical"
+    crane.main([*args, "--density", "7850", "--format", "issues"])
+    assert json.loads(capsys.readouterr().out)["issues"][0]["data"]["key"] == issue["data"]["key"]
+
+
+deviation_by_element = load_script(
+    "plugins/construction/skills/as-built-verification/scripts/deviation_by_element.py"
+)
+
+
+def test_deviation_percentiles_skipped_and_utf16(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    values = [0.001 * i for i in range(1, 101)] + ["nan"]  # 1..100 mm and one NaN
+    text = "//X,Y,Z,C2M signed distances\n" + "".join(f"0,0,0,{v}\n" for v in values)
+    asc = tmp_path / "c2m.asc"
+    asc.write_text(text, encoding="utf-16")
+    assert deviation.main([str(asc), "--tolerance", "0.2", "--format", "json"]) == 0
+    r = json.loads(capsys.readouterr().out)
+    assert r["skipped"] == 1 and r["points"] == 100
+    assert r["abs_percentiles"]["p50"] == pytest.approx(0.0505, abs=1e-6)
+    assert r["abs_percentiles"]["p95"] == pytest.approx(0.09505, abs=1e-6)
+    assert r["abs_percentiles"]["p99"] == pytest.approx(0.09901, abs=1e-6)
+    assert deviation.main([str(asc), "--tolerance", "0.2"]) == 0
+    out = capsys.readouterr().out
+    assert "P95" in out and "1 skipped" in out
+
+
+def test_deviation_by_element(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    rows = ["X,Y,Z,C2M signed distances,GlobalId"]
+    rows += [f"{i},0,0,0.002,WALL-OK" for i in range(60)]
+    rows += [f"{i},5,0,{0.03 if i < 20 else 0.001},WALL-BAD" for i in range(60)]
+    rows += ["0,9,0,0.001,SLAB-THIN"] * 3
+    points = write(tmp_path / "c2m.csv", "\n".join(rows) + "\n")
+    elements = write(
+        tmp_path / "elements.csv",
+        "GlobalId,class,name\nWALL-OK,IfcWall,W1\nWALL-BAD,IfcWall,W2\nSLAB-THIN,IfcSlab,S1\nCOL-NONE,IfcColumn,C1\n",
+    )
+    tolerances = write(tmp_path / "tol.csv", "class,minus,plus\nIfcWall,0.010,0.010\nIfcSlab,0.010,0.005\n")
+    args = [str(points), "--element-column", "GlobalId", "--elements", str(elements)]
+    args += ["--tolerances", str(tolerances), "--tolerance", "0.015", "--min-points", "50"]
+    assert deviation_by_element.main([*args, "--format", "json"]) == 1
+    result = {r["GlobalId"]: r for r in json.loads(capsys.readouterr().out)["elements"]}
+    assert result["WALL-OK"]["status"] == "ok"
+    assert result["WALL-BAD"]["status"] == "out" and result["WALL-BAD"]["out_percent"] == pytest.approx(
+        33.33, abs=0.01
+    )
+    assert result["SLAB-THIN"]["status"] == "no-coverage"  # 3 points < 50
+    assert result["COL-NONE"]["status"] == "no-coverage" and result["COL-NONE"]["points"] == 0
+    assert deviation_by_element.main([*args, "--format", "issues"]) == 1
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["schema"] == "bim-skills/issues@1"
+    by_guid = {i["elements"][0]["guid"]: i for i in doc["issues"]}
+    assert set(by_guid) == {"WALL-BAD", "SLAB-THIN", "COL-NONE"}
+    assert by_guid["WALL-BAD"]["category"] == "geometry" and by_guid["WALL-BAD"]["location"] == [
+        29.5,
+        5.0,
+        0.0,
+    ]
+    assert len({i["data"]["key"] for i in doc["issues"]}) == 3
+    # one file per element: the file name is the element id
+    per = write(tmp_path / "WALL-OK.asc", "//X,Y,Z,C2M signed distances\n" + "0,0,0,0.001\n" * 60)
+    assert deviation_by_element.main([str(per), "--tolerance", "0.01", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["elements"][0]["GlobalId"] == "WALL-OK"
+    assert deviation_by_element.main([str(per)]) == 2  # no tolerance
+
+
+def test_progress_date_logic_history_and_typed_dates(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    walls = ifcopenshell.open(str(sample_ifc)).by_type("IfcWall")
+    table = write(
+        tmp_path / "p.csv",
+        "GlobalId,Status,ActualStart,ActualFinish,UpdatedOn\n"
+        f"{walls[0].GlobalId},Accepted,2027-01-20,2027-01-10,2027-01-21\n"  # finish before start
+        f"{walls[1].GlobalId},Installed,2027-01-05,,2027-01-06\n"  # installed without a finish
+        f"{walls[2].GlobalId},In progress,2027-05-01,,2027-01-06\n"  # start after the data date
+        f"{walls[3].GlobalId},In progress,2027-01-05,,2027-01-05\n"
+        f"{walls[3].GlobalId},Installed,2027-01-05,2027-01-09,2027-01-09\n",
+    )
+    out = tmp_path / "out.ifc"
+    args = [str(sample_ifc), str(table), "-o", str(out), "--data-date", "2027-01-31", "--format", "json"]
+    assert progress.main(args) == 1
+    r = json.loads(capsys.readouterr().out)
+    rules = sorted(f["rule"] for f in r["findings"])
+    assert rules == ["duplicate-guid", "finish-before-start", "future-date", "status-without-date"]
+    assert progress.main([*args, "--history"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert "duplicate-guid" not in rules  # an append-only log repeats GlobalIds on purpose
+    model = ifcopenshell.open(str(out))
+    pset = model.by_guid(walls[3].GlobalId).IsDefinedBy
+    values = {
+        p.Name: p.NominalValue
+        for rel in pset
+        if rel.is_a("IfcRelDefinesByProperties") and rel.RelatingPropertyDefinition.Name == "CPset_Progress"
+        for p in rel.RelatingPropertyDefinition.HasProperties
+    }
+    assert values["ActualFinish"].is_a("IfcDate") and values["ActualFinish"].wrappedValue == "2027-01-09"
+    assert values["Status"].is_a("IfcLabel")
+    assert progress.main([*args[:4], "--data-date", "31/01/2027"]) == 2
+
+
+progress_summary = load_script("plugins/construction/skills/progress-tracking/scripts/progress_summary.py")
+
+
+def test_progress_summary_rules_of_credit(sample_ifc_copy: Path, tmp_path: Path, capsys) -> None:
+    path = with_wall_quantities(sample_ifc_copy)  # 4 walls, NetVolume 1.5 m3 each
+    walls = ifcopenshell.open(str(path)).by_type("IfcWall")
+    table = write(
+        tmp_path / "p.csv",
+        "GlobalId,Status\n"
+        f"{walls[0].GlobalId},Installed\n{walls[1].GlobalId},In progress\n{walls[2].GlobalId},Not started\n",
+    )
+    progressed = tmp_path / "progress.ifc"
+    assert progress.main([str(path), str(table), "-o", str(progressed)]) == 1  # Installed, no finish
+    capsys.readouterr()
+    credit = "Not started=0,In progress=0.5,Installed=1"
+    args = [str(progressed), "--class", "IfcWall", "--credit", credit, "--weight", "NetVolume"]
+    assert progress_summary.main([*args, "--group-by", "class", "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    (row,) = r["rows"]
+    assert row["weight_total"] == pytest.approx(6.0) and row["weight_earned"] == pytest.approx(2.25)
+    assert row["percent_complete"] == pytest.approx(37.5)
+    assert row["no_status"] == 1  # one wall has no status: counted at 0 and reported
+    assert r["weight_unit"] == "m3"
+    assert progress_summary.main([*args, "--weight", "count", "--format", "json"]) == 1
+    assert json.loads(capsys.readouterr().out)["rows"][0]["percent_complete"] == pytest.approx(37.5)
+    assert progress_summary.main([str(progressed), "--credit", "Installed=2"]) == 2
+    assert progress_summary.main([str(progressed), "--credit", credit, "--weight", "Nope"]) == 1
+
+
+qto_compare = load_script("plugins/construction/skills/quantity-takeoff/scripts/qto_compare.py")
+
+
+def test_qto_missing_per_group_required_quantities_and_csv(
+    sample_ifc_copy: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    walls = model.by_type("IfcWall")
+    for wall in walls[:3]:  # the fourth wall has no quantity set at all
+        q = ifcopenshell.api.pset.add_qto(model, product=wall, name="Qto_WallBaseQuantities")
+        props = {"Length": 5.0} if wall == walls[0] else {"Length": 5.0, "NetVolume": 1.5}
+        ifcopenshell.api.pset.edit_qto(model, qto=q, properties=props)
+    model.write(str(sample_ifc_copy))
+    args = [str(sample_ifc_copy), "--class", "IfcWall", "--group-by", "class", "--require", "NetVolume"]
+    assert qto.main([*args, "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    (row,) = info["rows"]
+    assert row["count"] == 4 and row["count_missing"] == 1 and row["missing_NetVolume"] == 2
+    assert {m["rule"] for m in info["missing_required"]} == {"missing-NetVolume"}
+    assert qto.main([*args, "--format", "csv"]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "class,count,count_missing,missing_NetVolume,Length_m,NetVolume_m3"
+    assert qto.main([*args[:-2], "--format", "table"]) == 1
+    assert "Wall" in capsys.readouterr().out.split("[missing-quantities]")[1]  # names listed in the table
+
+
+def test_qto_compare(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    old = write(
+        tmp_path / "rev1.csv",
+        "class,type,count,NetVolume_m3\nIfcWall,W1,4,6.0\nIfcSlab,S1,2,20.0\nIfcBeam,B1,1,1\n",
+    )
+    new = write(
+        tmp_path / "rev2.csv",
+        "class,type,count,NetVolume_m3\nIfcWall,W1,4,6.1\nIfcSlab,S1,2,22.0\nIfcColumn,C1,3,0.8\n",
+    )
+    assert qto_compare.main([str(old), str(new), "--key", "class,type", "--format", "json"]) == 1
+    r = json.loads(capsys.readouterr().out)
+    by = {(d["class"], d["type"], d["quantity"]): d for d in r["changes"]}
+    assert by[("IfcSlab", "S1", "NetVolume_m3")]["percent"] == pytest.approx(10.0)
+    assert by[("IfcSlab", "S1", "NetVolume_m3")]["flag"] == "over-tolerance"
+    assert by[("IfcWall", "W1", "NetVolume_m3")]["flag"] == ""  # 1.7 % under the 3 % default
+    assert by[("IfcColumn", "C1", "count")]["status"] == "new"
+    assert by[("IfcBeam", "B1", "count")]["status"] == "removed"
+    assert (
+        qto_compare.main([str(old), str(new), "--key", "class,type", "--tolerance", "15"]) == 1
+    )  # new/removed
+    capsys.readouterr()
+    assert qto_compare.main([str(old), str(old), "--key", "class,type"]) == 0
+    assert qto_compare.main([str(old), str(new), "--key", "zone"]) == 2
+
+
+def test_setting_out_duplicates_columns_storey_prefix_and_georef(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # the sample has two columns named COL-300x300-01 at one position: a controller rejects that file
+    assert setting_out.main([str(sample_ifc), "--no-grids", "--class", "IfcColumn"]) == 1
+    err = capsys.readouterr().err
+    assert "duplicate-id" in err and "COL-300x300-01" in err
+    args = [str(sample_ifc), "--no-grids", "--class", "IfcColumn", "--prefix-storey", "--columns", "id,N,E,Z"]
+    setting_out.main(args)
+    captured = capsys.readouterr()
+    rows = list(csv.DictReader(captured.out.splitlines()))
+    assert list(rows[0]) == ["id", "N", "E", "Z"]
+    assert all("/" in r["id"] or "-" in r["id"] for r in rows)
+    assert any(r["id"].startswith("Level 1-") or r["id"].startswith("Level 1/") for r in rows)
+    assert setting_out.main([str(sample_ifc), "--class", "IfcColumn", "--require-georef"]) == 1
+    assert "no map conversion" in capsys.readouterr().err
+    assert setting_out.main([str(sample_ifc), "--columns", "id,E,E,Z"]) == 2

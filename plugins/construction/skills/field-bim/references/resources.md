@@ -1,14 +1,18 @@
 # Resources
 
-Open-source repositories worth knowing for this skill. Check that a project is
-maintained and matches your software version and license needs before depending on it.
+Read this when you script setting-out points or field data beyond `setting_out.py`.
+Check that a project is maintained and matches your software version and licence before
+depending on it.
 
-## New projects (2026)
+## Established
 
-Created in 2026. Young projects: check recent activity, issues and license before
-depending on one.
+| Tool | Use |
+|---|---|
+| `ifcopenshell.util.geolocation` | Local to map coordinates through IfcMapConversion (`auto_xyz2enh`), as `setting_out.py` does |
+| `ifcopenshell.util.placement` | Element placement matrices for custom setting-out points |
+| [pyproj](https://pyproj4.github.io/pyproj/) | Grid and ground scale factors, CRS transformations (with `gis-bim`) |
 
-### Core
+## Young projects (created 2026)
 
 | Repository | Use | Created |
 |---|---|---|
