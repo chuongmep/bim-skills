@@ -1,6 +1,8 @@
 ---
 name: ids-authoring
-description: Writes buildingSMART IDS (Information Delivery Specification, .ids) files that define machine-checkable information requirements - applicability and requirement facets for entity, attribute, property, classification, material and partOf, with value restrictions (pattern, enumeration, range). Use when the user wants to turn EIR/LOIN requirements or a property checklist into an IDS, edit or fix an IDS file, or explain what an IDS specification checks. Not for running an IDS against a model (ids-validation) or JSON property checklists (parameter-completeness).
+description: "Writes buildingSMART IDS (Information Delivery Specification, .ids) files that define machine-checkable information requirements - applicability and requirement facets for entity, attribute, property, classification, material and partOf, with value restrictions (pattern, enumeration, range). Use when the user wants to turn EIR/LOIN requirements or a property checklist into an IDS, edit or fix an IDS file, or explain what an IDS specification checks. Not for running an IDS against a model (ids-validation) or JSON property checklists (parameter-completeness)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # IDS authoring
@@ -31,7 +33,7 @@ model, use the `ids-validation` skill in the coordination plugin.
 
 ## JSON spec format
 
-See [templates/ids-spec.json](templates/ids-spec.json) for a full example.
+See [assets/ids-spec.json](assets/ids-spec.json) for a full example.
 
 ```json
 {

@@ -1,6 +1,7 @@
 ---
 name: help-desk
-description: Runs a service desk process - intake channels and required ticket fields, categories, a priority matrix (impact x urgency), SLAs, response templates (acknowledge, need info, resolved), knowledge base articles, escalation tiers, incident vs problem vs request, the firm's one IT joiner, mover and leaver checklist (accounts, licences, CDE, VPN, devices), AEC categories (design software licences, CDE access, model performance), metrics (first response time, resolution time, reopen rate, CSAT) and a weekly review. Use when the user sets up or improves a help desk, writes ticket templates or SLAs, defines priorities and escalation, provisions or removes IT access for a starter or leaver, or reviews support metrics. Not for fixing a specific workstation fault (it-support) or the HR side of joining and leaving (onboarding-offboarding).
+description: "Runs a service desk process - intake channels and required ticket fields, categories, a priority matrix (impact x urgency), SLAs, response templates (acknowledge, need info, resolved), knowledge base articles, escalation tiers, incident vs problem vs request, the firm's one IT joiner, mover and leaver checklist (accounts, licences, CDE, VPN, devices), AEC categories (design software licences, CDE access, model performance), metrics (first response time, resolution time, reopen rate, CSAT) and a weekly review. Use when the user sets up or improves a help desk, writes ticket templates or SLAs, defines priorities and escalation, provisions or removes IT access for a starter or leaver, or reviews support metrics. Not for fixing a specific workstation fault (it-support) or the HR side of joining and leaving (onboarding-offboarding)."
+license: MIT
 ---
 
 # Help desk process
@@ -73,7 +74,7 @@ Escalate with notes, steps tried and logs; the ticket owner stays the single con
 
 ## 7. Knowledge base
 
-One article per issue, from [templates/kb-article.md](templates/kb-article.md): symptom (in the user's words), cause, fix steps, who may do it, last reviewed date. Write an article when a fix is used a second time; link articles from resolved tickets; review stale articles quarterly.
+One article per issue, from [assets/kb-article.md](assets/kb-article.md): symptom (in the user's words), cause, fix steps, who may do it, last reviewed date. Write an article when a fix is used a second time; link articles from resolved tickets; review stale articles quarterly.
 
 ## 8. Incident vs problem
 

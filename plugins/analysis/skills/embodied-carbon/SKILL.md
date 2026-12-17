@@ -1,6 +1,8 @@
 ---
 name: embodied-carbon
-description: Estimates embodied carbon of buildings from BIM models - scope and life-cycle modules (EN 15978, A1-A3 to C and D), the standards and methods (EN 15804 EPDs, ISO 21930, RICS whole life carbon), choosing factors (product EPDs, generic databases such as ICE, EC3, national data), mapping model materials to factors, a script that calculates kgCO2e from IFC materials and quantities, hotspots and design comparisons, and reporting with assumptions. Use when the user calculates or compares embodied carbon, prepares carbon input for certification, maps BIM materials to EPDs, or reviews a carbon assessment. Not for operational energy (energy-modeling) or certification scoring (green-certification).
+description: "Estimates embodied carbon of buildings from BIM models - scope and life-cycle modules (EN 15978, A1-A3 to C and D), the standards and methods (EN 15804 EPDs, ISO 21930, RICS whole life carbon), choosing factors (product EPDs, generic databases such as ICE, EC3, national data), mapping model materials to factors, a script that calculates kgCO2e from IFC materials and quantities, hotspots and design comparisons, and reporting with assumptions. Use when the user calculates or compares embodied carbon, prepares carbon input for certification, maps BIM materials to EPDs, or reviews a carbon assessment. Not for operational energy (energy-modeling) or certification scoring (green-certification)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Embodied carbon

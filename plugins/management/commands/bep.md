@@ -15,7 +15,7 @@ Input from the user: $ARGUMENTS
    short batches of at most 5 questions. Offer sensible defaults (for example IFC 4.3 ADD2 or
    IFC 4 ADD2 TC1 Reference View, BCF 3.0 (2.1 if a tool requires it), Uniclass 2015) and let the user accept them. Record unknowns
    as `TBC`; never invent names, dates or codes.
-4. Fill the matching template from the skill's `templates/` folder and save it as
+4. Fill the matching template from the skill's `assets/` folder and save it as
    `BEP-<project_code>-<pre|post>.md` in the current folder (ask before overwriting).
 5. Finish with: the file path, the EIR compliance summary (compliant / partial / missing
    counts) and the list of `TBC` items with who should answer each.

@@ -1,6 +1,8 @@
 ---
 name: parameter-completeness
-description: Measures information completeness of IFC models against a JSON requirements list (per IFC class - required attributes and Pset properties, optional allowed values and regex patterns), reporting percent filled per class and per field plus a gap list or bim-skills issues JSON. Use when the user asks how complete the data in a model is, to check LOD/LOIN or EIR/AIR property requirements, COBie readiness, or which elements are missing parameters. Not for .ids files (ids-validation, ids-authoring) or naming rules (naming-convention-check).
+description: "Measures information completeness of IFC models against a JSON requirements list (per IFC class - required attributes and Pset properties, optional allowed values and regex patterns), reporting percent filled per class and per field plus a gap list or bim-skills issues JSON. Use when the user asks how complete the data in a model is, to check LOD/LOIN or EIR/AIR property requirements, COBie readiness, or which elements are missing parameters. Not for .ids files (ids-validation, ids-authoring) or naming rules (naming-convention-check)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Parameter completeness
@@ -16,7 +18,7 @@ IDS file, use `ids-validation` instead - IDS is the formal, exchangeable equival
 From this skill folder:
 
 ```bash
-uv run scripts/check_completeness.py model.ifc --requirements templates/requirements.json
+uv run scripts/check_completeness.py model.ifc --requirements assets/requirements.json
 uv run scripts/check_completeness.py model.ifc --requirements req.json --format json -o completeness.json
 uv run scripts/check_completeness.py model.ifc --requirements req.json --format issues -o completeness-issues.json
 uv run scripts/check_completeness.py model.ifc --requirements req.json --min-percent 95   # gate
@@ -29,7 +31,7 @@ checks fails even with `--min-percent`, so a typo cannot pass a QA gate.
 
 ## Requirements file
 
-Start from [templates/requirements.json](templates/requirements.json):
+Start from [assets/requirements.json](assets/requirements.json):
 
 ```json
 {

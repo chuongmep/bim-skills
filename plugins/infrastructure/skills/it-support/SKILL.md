@@ -1,6 +1,7 @@
 ---
 name: it-support
-description: Troubleshoots workstations running BIM and CAD software (Revit, AutoCAD, Civil 3D, Navisworks, MicroStation, Archicad, Tekla, SketchUp) - structured triage (reproduce, scope, recent changes), installs and repairs with vendor installers and deployment packages, licence errors for named-user and network (FlexNet) licences, certified GPU drivers, add-in conflicts, profile and cache resets, network drives and VPN performance with large models, collecting logs such as Revit journal files, and when to escalate to vendor support. Use when a user reports a crash, slow model, failed install, licence error or graphics problem on a design workstation. Not for the ticket process or setting up and removing accounts for starters and leavers (help-desk) or for model content problems like warnings and file size (revit-model-health).
+description: "Troubleshoots workstations running BIM and CAD software (Revit, AutoCAD, Civil 3D, Navisworks, MicroStation, Archicad, Tekla, SketchUp) - structured triage (reproduce, scope, recent changes), installs and repairs with vendor installers and deployment packages, licence errors for named-user and network (FlexNet) licences, certified GPU drivers, add-in conflicts, profile and cache resets, network drives and VPN performance with large models, collecting logs such as Revit journal files, and when to escalate to vendor support. Use when a user reports a crash, slow model, failed install, licence error or graphics problem on a design workstation. Not for the ticket process or setting up and removing accounts for starters and leavers (help-desk) or for model content problems like warnings and file size (revit-model-health)."
+license: MIT
 ---
 
 # IT support for BIM and CAD workstations

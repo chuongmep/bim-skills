@@ -1,6 +1,8 @@
 ---
 name: speckle
-description: Speckle open-source data platform for AEC - projects, models and versions (formerly streams, branches and commits), connectors for Revit, Rhino, Grasshopper, AutoCAD, Civil 3D, Archicad, Tekla, Blender, Power BI and Excel, sending and receiving, the object model (Base objects, displayValue, properties), hosted vs self-hosted servers, SpecklePy with a token from an environment variable, automations, permissions and data privacy, units and coordinates on exchange, and Speckle vs IFC. Use when the user sets up or debugs a Speckle exchange, reads Speckle data in Python or Power BI, or chooses between Speckle and file-based exchange. Not for IFC files (ifc) or general CAD format exchange (cad-interop).
+description: "Speckle open-source data platform for AEC - projects, models and versions (formerly streams, branches and commits), connectors for Revit, Rhino, Grasshopper, AutoCAD, Civil 3D, Archicad, Tekla, Blender, Power BI and Excel, sending and receiving, the object model (Base objects, displayValue, properties), hosted vs self-hosted servers, SpecklePy with a token from an environment variable, automations, permissions and data privacy, units and coordinates on exchange, and Speckle vs IFC. Use when the user sets up or debugs a Speckle exchange, reads Speckle data in Python or Power BI, or chooses between Speckle and file-based exchange. Not for IFC files (ifc) or general CAD format exchange (cad-interop)."
+license: MIT
+compatibility: "Needs a Speckle server account (hosted or self-hosted) and a token; Python examples need specklepy."
 ---
 
 # Speckle

@@ -1,6 +1,7 @@
 ---
 name: backup-security
-description: Protects project data in an AEC office - backups (3-2-1, versioning vs backup, Microsoft 365 and CDE backup, restore tests, retention), ransomware readiness (immutable and offline copies, MFA, least privilege, patching, EDR), incident response with legal breach-notification deadlines (GDPR, NIS2), protecting central models and CDE data, and an office security baseline. Use when the user designs or reviews backups, plans restore tests, prepares for ransomware, responds to a security incident or data breach, or checks the office's technical security baseline. Not for policies, framework mapping and audits (it-governance), AI-specific controls (ai-security), building systems and OT networks (iot-integration) or CDE permissions in detail (cde-administration).
+description: "Protects project data in an AEC office - backups (3-2-1, versioning vs backup, Microsoft 365 and CDE backup, restore tests, retention), ransomware readiness (immutable and offline copies, MFA, least privilege, patching, EDR), incident response with legal breach-notification deadlines (GDPR, NIS2), protecting central models and CDE data, and an office security baseline. Use when the user designs or reviews backups, plans restore tests, prepares for ransomware, responds to a security incident or data breach, or checks the office's technical security baseline. Not for policies, framework mapping and audits (it-governance), AI-specific controls (ai-security), building systems and OT networks (iot-integration) or CDE permissions in detail (cde-administration)."
+license: MIT
 ---
 
 # Backup and security

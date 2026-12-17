@@ -1,6 +1,8 @@
 ---
 name: illustrator
-description: Produces architectural presentation graphics in Adobe Illustrator - importing DWG, DXF and PDF plans at a known scale, layer mapping, cleaning linework, layer, colour and lineweight conventions that match the office identity, analysis, programme and circulation diagrams, symbols, graphic styles and swatches, artboards, and exporting for boards (PDF/X, SVG, PNG) or placing into InDesign. Use when the user turns CAD or Make2D drawings into presentation plans, sections or diagrams, sets up an office Illustrator template, or exports vector graphics for a board. Not for render post-production (photoshop), board layout (indesign) or producing the linework in Rhino (rhino-modeling).
+description: "Produces architectural presentation graphics in Adobe Illustrator - importing DWG, DXF and PDF plans at a known scale, layer mapping, cleaning linework, layer, colour and lineweight conventions that match the office identity, analysis, programme and circulation diagrams, symbols, graphic styles and swatches, artboards, and exporting for boards (PDF/X, SVG, PNG) or placing into InDesign. Use when the user turns CAD or Make2D drawings into presentation plans, sections or diagrams, sets up an office Illustrator template, or exports vector graphics for a board. Not for render post-production (photoshop), board layout (indesign) or producing the linework in Rhino (rhino-modeling)."
+license: MIT
+compatibility: "Needs Adobe Illustrator."
 ---
 
 # Illustrator for architectural graphics

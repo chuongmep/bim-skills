@@ -1,6 +1,8 @@
 ---
 name: archicad
-description: Models and documents in Graphisoft Archicad to a BIM standard - template and attributes (layers and layer combinations, building materials with intersection priority, composites, complex profiles, pens and line types), stories and reference lines, Teamwork, renovation filters, graphic overrides and model view options, classifications and properties, GDL objects, and IFC export with translators. Use when the user models, documents or sets up a project in Archicad, writes or fixes a GDL object, or exports Archicad models to IFC for coordination. Not for Revit (revit-modeling) or IFC checks after export (model-health-check, ids-validation).
+description: "Models and documents in Graphisoft Archicad to a BIM standard - template and attributes (layers and layer combinations, building materials with intersection priority, composites, complex profiles, pens and line types), stories and reference lines, Teamwork, renovation filters, graphic overrides and model view options, classifications and properties, GDL objects, and IFC export with translators. Use when the user models, documents or sets up a project in Archicad, writes or fixes a GDL object, or exports Archicad models to IFC for coordination. Not for Revit (revit-modeling) or IFC checks after export (model-health-check, ids-validation)."
+license: MIT
+compatibility: "Needs Graphisoft Archicad."
 ---
 
 # Archicad

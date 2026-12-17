@@ -103,7 +103,7 @@ def test_missing_file_exit_2(tmp_path: Path) -> None:
 TEMPLATES = sorted(
     p
     for group in ("digital", "infrastructure", "hr", "marketing")
-    for p in (ROOT / "plugins" / group / "skills").glob("*/templates/*.csv")
+    for p in (ROOT / "plugins" / group / "skills").glob("*/assets/*.csv")
 )
 
 

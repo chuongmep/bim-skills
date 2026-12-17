@@ -1,6 +1,8 @@
 ---
 name: spreadsheet-builder
-description: Designs, builds and checks Excel workbooks (.xlsx) that others can trust and maintain - organisation template first, separate input, calculation and output areas, formulas instead of typed numbers, named ranges and data validation, consistent number formats and units, and a check for error values, broken or external references, overwritten formulas, inconsistent formulas and constants hidden in formulas. Use when the user asks for a spreadsheet, calculation sheet, tracker, register, budget or Excel template, or wants an existing workbook reviewed. Not for analysing large datasets (use a database or BI tool).
+description: "Designs, builds and checks Excel workbooks (.xlsx) that others can trust and maintain - organisation template first, separate input, calculation and output areas, formulas instead of typed numbers, named ranges and data validation, consistent number formats and units, and a check for error values, broken or external references, overwritten formulas, inconsistent formulas and constants hidden in formulas. Use when the user asks for a spreadsheet, calculation sheet, tracker, register, budget or Excel template, or wants an existing workbook reviewed. Not for analysing large datasets (use a database or BI tool)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Spreadsheet builder

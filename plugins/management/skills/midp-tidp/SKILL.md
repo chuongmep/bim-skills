@@ -1,6 +1,8 @@
 ---
 name: midp-tidp
-description: Plans and checks ISO 19650 information delivery - task information delivery plans (TIDP) per task team and the master information delivery plan (MIDP) for the delivery team. Includes a CSV template and a script that merges TIDPs into an MIDP and flags invalid container names, missing fields, bad dates, duplicates, unknown, late or circular predecessors, production starts after delivery, missing milestones and late or overdue deliverables. Use when the user asks for a MIDP, TIDP, information delivery plan, deliverables register, document register or drawing register, or wants to know which deliverables are late. Not for issuing or logging a transmittal (see transmittal) or validating container names in detail (see naming-convention).
+description: "Plans and checks ISO 19650 information delivery - task information delivery plans (TIDP) per task team and the master information delivery plan (MIDP) for the delivery team. Includes a CSV template and a script that merges TIDPs into an MIDP and flags invalid container names, missing fields, bad dates, duplicates, unknown, late or circular predecessors, production starts after delivery, missing milestones and late or overdue deliverables. Use when the user asks for a MIDP, TIDP, information delivery plan, deliverables register, document register or drawing register, or wants to know which deliverables are late. Not for issuing or logging a transmittal (see transmittal) or validating container names in detail (see naming-convention)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # MIDP and TIDP
@@ -15,7 +17,7 @@ The MIDP is a living register: update actual dates as containers are shared and 
 
 ## Template
 
-Copy [templates/tidp-template.csv](templates/tidp-template.csv), one file per task team.
+Copy [assets/tidp-template.csv](assets/tidp-template.csv), one file per task team.
 
 | Column | Required | Meaning |
 |---|---|---|

@@ -1,6 +1,7 @@
 ---
 name: knowledge-management
-description: Organises a firm's digital and BIM knowledge so people find and trust it - one home for standards, templates, families and content libraries, how-to guides and FAQs, a wiki or intranet structure, ownership and review dates, lessons learned from projects, communities of practice, search and tagging, and retiring outdated content. Use when the user sets up or cleans up a BIM wiki, standards library or content library, captures lessons learned, or wants staff to stop using outdated templates and guides. Not for training curricula (training-program) or document control of project files (cde-administration in infrastructure).
+description: "Organises a firm's digital and BIM knowledge so people find and trust it - one home for standards, templates, families and content libraries, how-to guides and FAQs, a wiki or intranet structure, ownership and review dates, lessons learned from projects, communities of practice, search and tagging, and retiring outdated content. Use when the user sets up or cleans up a BIM wiki, standards library or content library, captures lessons learned, or wants staff to stop using outdated templates and guides. Not for training curricula (training-program) or document control of project files (cde-administration in infrastructure)."
+license: MIT
 ---
 
 # Knowledge management
@@ -41,7 +42,7 @@ A copy is a fork: link to the home instead of pasting content into another page 
 * Turn repeated lessons into changes to the standard, template or training; a lesson
   that changes nothing is only a story.
 * Review the register quarterly with the digital team. Copy
-  [templates/lessons-register.csv](templates/lessons-register.csv) (id, project, stage,
+  [assets/lessons-register.csv](assets/lessons-register.csv) (id, project, stage,
   what happened, impact, cause, action, owner, standard changed, status).
 
 ## 5. Communities of practice

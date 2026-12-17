@@ -61,7 +61,7 @@ command found in a PI11 setting is also checked by PI04, so `curl … | bash` in
 
 ## Allow-list
 
-`templates/allow-list.json`:
+`assets/allow-list.json`:
 
 ```json
 {

@@ -1,6 +1,7 @@
 ---
 name: low-code-automation
-description: Automates office and project workflows without full software development - choosing between Power Automate, n8n, Zapier or Make, Excel and Office Scripts, and Dynamo or pyRevit for Revit-side tasks; connectors and authentication, error handling and retries, logging, ownership and documentation, governance (who may build, data access, approval), and when to escalate to proper code. Use when the user wants to automate a repetitive task (file transfers, notifications, approvals, reports, model exports), picks a low-code tool, or reviews or hands over an existing flow. Not for writing Revit, Rhino or AutoCAD add-ins (programming plugin) or Grasshopper and parametric design (computational-design).
+description: "Automates office and project workflows without full software development - choosing between Power Automate, n8n, Zapier or Make, Excel and Office Scripts, and Dynamo or pyRevit for Revit-side tasks; connectors and authentication, error handling and retries, logging, ownership and documentation, governance (who may build, data access, approval), and when to escalate to proper code. Use when the user wants to automate a repetitive task (file transfers, notifications, approvals, reports, model exports), picks a low-code tool, or reviews or hands over an existing flow. Not for writing Revit, Rhino or AutoCAD add-ins (programming plugin) or Grasshopper and parametric design (computational-design)."
+license: MIT
 ---
 
 # Low-code automation
@@ -55,7 +56,7 @@ supports.
 
 Each flow has a named owner and a deputy, plus one page: purpose, trigger, systems
 touched, account used, data accessed, failure behaviour, how to turn it off. Keep one row
-per flow in [templates/flow-register.csv](templates/flow-register.csv). Review yearly;
+per flow in [assets/flow-register.csv](assets/flow-register.csv). Review yearly;
 retire flows nobody owns.
 
 ## Governance

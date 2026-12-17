@@ -1,6 +1,8 @@
 ---
 name: grasshopper
-description: Designs, cleans up and reviews Grasshopper definitions - layout and naming conventions, data trees (graft, flatten, path mapping), clusters, script components (Python 3 and C# in Rhino 8), performance, plug-in dependencies, versioning .gh files, and running definitions as services with Hops, ghhops-server (Python) and Rhino.Compute. Use when the user builds or debugs a Grasshopper definition, has data tree problems, wants to share a definition with a team, or wants to call Python or a remote Grasshopper from Grasshopper. Not for Revit components (rhino-inside-revit) or design method choices (computational-design).
+description: "Designs, cleans up and reviews Grasshopper definitions - layout and naming conventions, data trees (graft, flatten, path mapping), clusters, script components (Python 3 and C# in Rhino 8), performance, plug-in dependencies, versioning .gh files, and running definitions as services with Hops, ghhops-server (Python) and Rhino.Compute. Use when the user builds or debugs a Grasshopper definition, has data tree problems, wants to share a definition with a team, or wants to call Python or a remote Grasshopper from Grasshopper. Not for Revit components (rhino-inside-revit) or design method choices (computational-design)."
+license: MIT
+compatibility: "Needs Rhino 8 with Grasshopper."
 ---
 
 # Grasshopper

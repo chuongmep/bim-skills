@@ -1,6 +1,7 @@
 ---
 name: digital-twin-architecture
-description: Designs digital twins of buildings and infrastructure that serve real use cases - starting from use cases and value, maturity levels, the reference architecture (data sources, integration, semantic model, storage, analytics, visualisation, actions), choosing platforms with a weighted evaluation matrix and a proof-of-concept checklist (Autodesk Tandem, Bentley iTwin, Azure Digital Twins with DTDL, AWS IoT TwinMaker, open-source stacks), ISO/IEC 30173 terms and ISO 19650-3 for the operational phase, BIM as the spatial backbone, data ownership, security and governance, and a phased roadmap. Use when the user plans, scopes or reviews a digital twin, compares twin platforms, or writes a twin architecture or roadmap. Not for sensor connectivity details (iot-integration) or the semantic model itself (brick-haystack).
+description: "Designs digital twins of buildings and infrastructure that serve real use cases - starting from use cases and value, maturity levels, the reference architecture (data sources, integration, semantic model, storage, analytics, visualisation, actions), choosing platforms with a weighted evaluation matrix and a proof-of-concept checklist (Autodesk Tandem, Bentley iTwin, Azure Digital Twins with DTDL, AWS IoT TwinMaker, open-source stacks), ISO/IEC 30173 terms and ISO 19650-3 for the operational phase, BIM as the spatial backbone, data ownership, security and governance, and a phased roadmap. Use when the user plans, scopes or reviews a digital twin, compares twin platforms, or writes a twin architecture or roadmap. Not for sensor connectivity details (iot-integration) or the semantic model itself (brick-haystack)."
+license: MIT
 ---
 
 # Digital twin architecture
@@ -44,7 +45,7 @@ asset tag) are the keys that join all other data.
 
 Score each platform against the use cases with weights agreed with the owner before
 the demos (scores 1-5, weighted sum; a "must" that fails rules the platform out). The
-matrix below is in [templates/platform-scoring.csv](templates/platform-scoring.csv), with
+matrix below is in [assets/platform-scoring.csv](assets/platform-scoring.csv), with
 a score column per platform:
 
 | Criterion | Weight (example) | What to check |

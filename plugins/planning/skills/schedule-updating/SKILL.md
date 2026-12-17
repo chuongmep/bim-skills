@@ -1,6 +1,7 @@
 ---
 name: schedule-updating
-description: Runs the schedule update cycle - setting the data date, collecting progress (actual start and finish, remaining duration, percent complete by a defined method), handling out-of-sequence progress with retained logic or progress override, re-forecasting, comparing to the baseline (start, finish and float variance, critical path changes), three to six week look-ahead schedules for site, progress S-curves of planned against actual or earned, the monthly schedule narrative, revision control and when to re-baseline. Use when the user updates a schedule with progress, prepares a look-ahead, a progress S-curve or a monthly schedule report, or asks whether to re-baseline. Not for model-based progress or 4D (progress-tracking, 4d-scheduling) or claims (delay-analysis).
+description: "Runs the schedule update cycle - setting the data date, collecting progress (actual start and finish, remaining duration, percent complete by a defined method), handling out-of-sequence progress with retained logic or progress override, re-forecasting, comparing to the baseline (start, finish and float variance, critical path changes), three to six week look-ahead schedules for site, progress S-curves of planned against actual or earned, the monthly schedule narrative, revision control and when to re-baseline. Use when the user updates a schedule with progress, prepares a look-ahead, a progress S-curve or a monthly schedule report, or asks whether to re-baseline. Not for model-based progress or 4D (progress-tracking, 4d-scheduling) or claims (delay-analysis)."
+license: MIT
 ---
 
 # Schedule updating

@@ -177,7 +177,7 @@ def write_tidp(path: Path, rows: list[str]) -> Path:
 
 
 def test_template_is_clean(capsys: pytest.CaptureFixture[str]) -> None:
-    template = ROOT / SKILLS / "midp-tidp/templates/tidp-template.csv"
+    template = ROOT / SKILLS / "midp-tidp/assets/tidp-template.csv"
     assert midp.main([str(template), "--as-of", "2027-01-01", "--format", "csv"]) == 0
     out = capsys.readouterr().out
     assert out.startswith("container_name,title,task_team,planned_date")
@@ -334,7 +334,7 @@ def test_midp_milestones(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
 # --- uniclass-omniclass -------------------------------------------------------------
 
 
-MAPPING = ROOT / SKILLS / "uniclass-omniclass/templates/example-mapping.csv"
+MAPPING = ROOT / SKILLS / "uniclass-omniclass/assets/example-mapping.csv"
 
 
 def test_list_reports_unclassified(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -1,6 +1,7 @@
 ---
 name: ai-security
-description: Secures the use of AI tools and AI agents in an organisation - inventory of approved tools and shadow AI, the firm's data classification table (public, internal, confidential, restricted) and what each class may go into, vendor and tenant settings review, identity and access for AI tools, prompt injection and untrusted content, permissions and sandboxing for agents, MCP servers and plugins, secrets and API keys, logging and monitoring, output review, and AI incident response. Use when the user approves an AI tool for staff, sets AI security rules, reviews an AI vendor, deploys MCP servers or agents with access to files, email or models, or investigates an AI-related incident. Not for scanning files or cloned repositories for injected instructions (prompt-injection-scan), choosing AI use cases (ai-in-aec), designing an agent's tools (llm-bim-agents) or general backup and ransomware controls (backup-security).
+description: "Secures the use of AI tools and AI agents in an organisation - inventory of approved tools and shadow AI, the firm's data classification table (public, internal, confidential, restricted) and what each class may go into, vendor and tenant settings review, identity and access for AI tools, prompt injection and untrusted content, permissions and sandboxing for agents, MCP servers and plugins, secrets and API keys, logging and monitoring, output review, and AI incident response. Use when the user approves an AI tool for staff, sets AI security rules, reviews an AI vendor, deploys MCP servers or agents with access to files, email or models, or investigates an AI-related incident. Not for scanning files or cloned repositories for injected instructions (prompt-injection-scan), choosing AI use cases (ai-in-aec), designing an agent's tools (llm-bim-agents) or general backup and ransomware controls (backup-security)."
+license: MIT
 ---
 
 # AI security
@@ -9,7 +10,7 @@ description: Secures the use of AI tools and AI agents in an organisation - inve
 
 * Inventory: tool, owner, users, data it can see, where data is stored, plan or tier,
   integrations (mail, drive, CDE, Revit, code repositories), review date. Copy
-  [templates/ai-tool-register.csv](templates/ai-tool-register.csv).
+  [assets/ai-tool-register.csv](assets/ai-tool-register.csv).
 * Find shadow AI: browser extensions, personal accounts, meeting bots, unapproved
   plugins. Offer an approved alternative before blocking.
 * Approval path: request → security and data review → pilot → approved list, with a

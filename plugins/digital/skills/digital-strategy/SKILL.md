@@ -1,6 +1,7 @@
 ---
 name: digital-strategy
-description: Writes a digital and BIM strategy for an AEC firm - current-state maturity assessment with defined levels 1-5 per area, vision and goals tied to business outcomes, a capability roadmap across people, process, technology and data, governance and decision rights, standards, training, budget and KPIs, and change management, including tying goals to national BIM mandates. Use when the user prepares or reviews a firm-wide digital or BIM strategy, assesses digital maturity, plans a multi-year roadmap or sets digital KPIs. Not for a single project's BIM execution plan (bep-builder), ISO 19650 process detail (iso-19650) or the case for one pilot (innovation-proposal).
+description: "Writes a digital and BIM strategy for an AEC firm - current-state maturity assessment with defined levels 1-5 per area, vision and goals tied to business outcomes, a capability roadmap across people, process, technology and data, governance and decision rights, standards, training, budget and KPIs, and change management, including tying goals to national BIM mandates. Use when the user prepares or reviews a firm-wide digital or BIM strategy, assesses digital maturity, plans a multi-year roadmap or sets digital KPIs. Not for a single project's BIM execution plan (bep-builder), ISO 19650 process detail (iso-19650) or the case for one pilot (innovation-proposal)."
+license: MIT
 ---
 
 # Digital strategy
@@ -66,7 +67,7 @@ competency levels and assessment are built with `training-program`.
 * KPIs: leading (training completion, projects on standard, adoption of tools) and
   lagging (rework hours, RFIs from coordination errors, delivery on time, margin).
   Set baseline and target; report quarterly, for example in `powerbi-bim`. Keep them in
-  [templates/kpi-register.csv](templates/kpi-register.csv) (goal, leading or lagging,
+  [assets/kpi-register.csv](assets/kpi-register.csv) (goal, leading or lagging,
   definition, baseline, target, source, owner, frequency).
 
 ## 7. Change management

@@ -6,11 +6,11 @@
 
 The spec describes storeys with walls, slabs, columns, beams and spaces. All
 dimensions in the spec are in metres; ``length_unit`` only chooses the unit
-written into the IFC file. See ``templates/building-spec.json`` for an example.
+written into the IFC file. See ``assets/building-spec.json`` for an example.
 
 Example::
 
-    uv run scripts/ifc_from_spec.py templates/building-spec.json -o new-building.ifc
+    uv run scripts/ifc_from_spec.py assets/building-spec.json -o new-building.ifc
 """
 
 from __future__ import annotations

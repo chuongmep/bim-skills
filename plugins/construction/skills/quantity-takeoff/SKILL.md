@@ -1,6 +1,8 @@
 ---
 name: quantity-takeoff
-description: Takes off quantities from BIM models in a way that can be traced and checked - agreeing the measurement rules first (NRM, CESMM, national norms), what the model can and cannot give (net vs gross, openings, finishes, items not modelled), exporting base quantities, a takeoff script that groups IFC quantities by class, type and storey in SI units without double counting aggregates, reconciliation against manual or 2D takeoff, and a takeoff report with assumptions. Use when the user needs quantities or a bill of quantities from Revit or IFC models, checks model quantities, or prepares quantities for cost estimating. Not for pricing (see cost-estimation) or 4D links (see 4d-scheduling).
+description: "Takes off quantities from BIM models in a way that can be traced and checked - agreeing the measurement rules first (NRM, CESMM, national norms), what the model can and cannot give (net vs gross, openings, finishes, items not modelled), exporting base quantities, a takeoff script that groups IFC quantities by class, type and storey in SI units without double counting aggregates, reconciliation against manual or 2D takeoff, and a takeoff report with assumptions. Use when the user needs quantities or a bill of quantities from Revit or IFC models, checks model quantities, or prepares quantities for cost estimating. Not for pricing (see cost-estimation) or 4D links (see 4d-scheduling)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Quantity takeoff from BIM

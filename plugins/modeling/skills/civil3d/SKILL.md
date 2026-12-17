@@ -1,6 +1,8 @@
 ---
 name: civil3d
-description: Models civil and site works in Autodesk Civil 3D - drawing set-up and coordinate system, points and description keys, surfaces (TIN from points, breaklines, boundaries), alignments, profiles and assemblies, corridors and sections, grading and feature lines, gravity and pressure pipe networks, data shortcuts between drawings, quantity takeoff, and exchange through LandXML, IFC and DWG - with a LandXML check script. Use when the user designs roads, site grading, drainage or utilities in Civil 3D, structures a Civil 3D project, or exchanges civil data with other tools. Not for IFC 4.3 rules (ifc-infrastructure in civil), road design criteria and earthworks method (alignment-corridor, earthworks), Civil 3D API code (civil3d-api) or plain drafting (autocad).
+description: "Models civil and site works in Autodesk Civil 3D - drawing set-up and coordinate system, points and description keys, surfaces (TIN from points, breaklines, boundaries), alignments, profiles and assemblies, corridors and sections, grading and feature lines, gravity and pressure pipe networks, data shortcuts between drawings, quantity takeoff, and exchange through LandXML, IFC and DWG - with a LandXML check script. Use when the user designs roads, site grading, drainage or utilities in Civil 3D, structures a Civil 3D project, or exchanges civil data with other tools. Not for IFC 4.3 rules (ifc-infrastructure in civil), road design criteria and earthworks method (alignment-corridor, earthworks), Civil 3D API code (civil3d-api) or plain drafting (autocad)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Modelling steps need Autodesk Civil 3D; the script reads LandXML files without it."
 ---
 
 # Civil 3D

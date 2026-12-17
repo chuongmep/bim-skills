@@ -73,7 +73,7 @@ def read_tracker(path: Path) -> list[dict[str, str]]:
         reader = csv.DictReader(fh)
         missing = [c for c in ("key", "status") if c not in (reader.fieldnames or [])]
         if missing:
-            raise InputError(f"{path}: missing column(s) {missing}; start from templates/clash-tracker.csv")
+            raise InputError(f"{path}: missing column(s) {missing}; start from assets/clash-tracker.csv")
         return [{c: (row.get(c) or "") for c in COLUMNS} for row in reader]
 
 

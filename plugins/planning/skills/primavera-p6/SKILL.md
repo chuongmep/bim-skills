@@ -1,6 +1,8 @@
 ---
 name: primavera-p6
-description: Works in Oracle Primavera P6 (Professional and EPPM) for construction schedules - EPS, OBS and project setup, WBS, activity types (task dependent, resource dependent, level of effort, WBS summary, milestones), calendars, relationships and lags, constraints, activity codes and user-defined fields, resources and roles, schedule options (retained logic vs progress override, longest path, total float calculation), baselines, updating with the data date, layouts and filters, global change, and XER or P6 XML exchange. Use when the user builds, updates, reviews or exports a schedule in P6, or asks about a P6 setting or XER file. Not for CPM concepts in general (scheduling-fundamentals), Microsoft Project (ms-project) or metric checks (schedule-quality-check).
+description: "Works in Oracle Primavera P6 (Professional and EPPM) for construction schedules - EPS, OBS and project setup, WBS, activity types (task dependent, resource dependent, level of effort, WBS summary, milestones), calendars, relationships and lags, constraints, activity codes and user-defined fields, resources and roles, schedule options (retained logic vs progress override, longest path, total float calculation), baselines, updating with the data date, layouts and filters, global change, and XER or P6 XML exchange. Use when the user builds, updates, reviews or exports a schedule in P6, or asks about a P6 setting or XER file. Not for CPM concepts in general (scheduling-fundamentals), Microsoft Project (ms-project) or metric checks (schedule-quality-check)."
+license: MIT
+compatibility: "Needs Oracle Primavera P6 Professional or EPPM."
 ---
 
 # Primavera P6

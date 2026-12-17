@@ -1,6 +1,7 @@
 ---
 name: performance-review
-description: Runs performance management - SMART goals and OKRs, regular 1-to-1s, mid-year and annual reviews, self-assessment, evidence-based feedback with the SBI model, rating scales and calibration, writing specific review comments about behaviour, development plans, handling underperformance and performance improvement plans fairly, and linking reviews to promotion and pay. Use when the user sets objectives, prepares a 1-to-1 or review, writes feedback or review comments, calibrates ratings, or plans a PIP. Not for probation of new starters (onboarding-offboarding), training design (training-program) or disciplinary policy wording (hr-policy).
+description: "Runs performance management - SMART goals and OKRs, regular 1-to-1s, mid-year and annual reviews, self-assessment, evidence-based feedback with the SBI model, rating scales and calibration, writing specific review comments about behaviour, development plans, handling underperformance and performance improvement plans fairly, and linking reviews to promotion and pay. Use when the user sets objectives, prepares a 1-to-1 or review, writes feedback or review comments, calibrates ratings, or plans a PIP. Not for probation of new starters (onboarding-offboarding), training design (training-program) or disciplinary policy wording (hr-policy)."
+license: MIT
 ---
 
 # Performance review
@@ -81,7 +82,7 @@ Per development area: goal, actions (on-the-job, mentoring, courses from
    the formal process in `hr-policy`. A PIP is a real chance to improve, not paperwork
    for an exit already decided.
 
-Copy [templates/pip.md](templates/pip.md) for the written plan and review record.
+Copy [assets/pip.md](assets/pip.md) for the written plan and review record.
 
 ## 9. Promotion and pay
 

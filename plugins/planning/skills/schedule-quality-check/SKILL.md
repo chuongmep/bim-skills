@@ -1,6 +1,8 @@
 ---
 name: schedule-quality-check
-description: Checks the quality of a CPM schedule before submission or after each update, using DCMA 14-point style metrics - missing logic, leads, lags, relationship types, hard constraints, high float, negative float, high duration, invalid dates, resources, missed tasks, critical path test, critical path and baseline execution indices, dangling and out-of-sequence activities - with a script that reads Primavera P6 XER and Microsoft Project XML. Use when the user reviews a schedule from a contractor, prepares a schedule for submission, or wants a pass or fail report on schedule health. Not for building the schedule (scheduling-fundamentals) , the monthly update process (schedule-updating) or comparing two schedules (scheduling-tools).
+description: "Checks the quality of a CPM schedule before submission or after each update, using DCMA 14-point style metrics - missing logic, leads, lags, relationship types, hard constraints, high float, negative float, high duration, invalid dates, resources, missed tasks, critical path test, critical path and baseline execution indices, dangling and out-of-sequence activities - with a script that reads Primavera P6 XER and Microsoft Project XML. Use when the user reviews a schedule from a contractor, prepares a schedule for submission, or wants a pass or fail report on schedule health. Not for building the schedule (scheduling-fundamentals) , the monthly update process (schedule-updating) or comparing two schedules (scheduling-tools)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Schedule quality check

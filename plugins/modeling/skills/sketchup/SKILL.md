@@ -1,6 +1,8 @@
 ---
 name: sketchup
-description: Models cleanly in SketchUp for design, presentation and handover - template and units, groups and components, tags (formerly layers) and folders, scenes and styles, LayOut documents, keeping files light, classification and IFC export for BIM workflows, and common extensions. Use when the user models in SketchUp, prepares a SketchUp model for LayOut, rendering or BIM exchange, or receives a messy SketchUp file. Not for Revit or Archicad modelling (revit-modeling, archicad).
+description: "Models cleanly in SketchUp for design, presentation and handover - template and units, groups and components, tags (formerly layers) and folders, scenes and styles, LayOut documents, keeping files light, classification and IFC export for BIM workflows, and common extensions. Use when the user models in SketchUp, prepares a SketchUp model for LayOut, rendering or BIM exchange, or receives a messy SketchUp file. Not for Revit or Archicad modelling (revit-modeling, archicad)."
+license: MIT
+compatibility: "Needs SketchUp (LayOut comes with SketchUp Pro)."
 ---
 
 # SketchUp

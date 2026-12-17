@@ -5,7 +5,7 @@
 """Merge task information delivery plans (TIDPs) into a master information delivery plan (MIDP).
 
 Each TIDP is a CSV with at least ``container_name``, ``title``, ``task_team`` and
-``planned_date`` (YYYY-MM-DD). See ``templates/tidp-template.csv`` for the full column set.
+``planned_date`` (YYYY-MM-DD). See ``assets/tidp-template.csv`` for the full column set.
 
 Checks performed:
 

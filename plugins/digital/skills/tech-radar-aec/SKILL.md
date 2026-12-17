@@ -1,6 +1,7 @@
 ---
 name: tech-radar-aec
-description: Runs a technology radar for an AEC firm - sources of candidates, rings (adopt, trial, assess, hold), quadrants (tools, platforms, techniques, standards), technology evaluation criteria (maturity, vendor, openness, security, cost, lock-in), entry format with evidence and dates, a quarterly review cadence, and publishing the radar to staff with build-your-own-radar (CSV) or a JSON radar. Use when the user sets up, updates or reviews a firm technology radar, decides which ring a tool or method belongs in, or turns news and vendor pitches into evidence-based entries. Not for AI use case scoring (ai-in-aec) or the pilot business case (innovation-proposal); daily news digests are outside this repository.
+description: "Runs a technology radar for an AEC firm - sources of candidates, rings (adopt, trial, assess, hold), quadrants (tools, platforms, techniques, standards), technology evaluation criteria (maturity, vendor, openness, security, cost, lock-in), entry format with evidence and dates, a quarterly review cadence, and publishing the radar to staff with build-your-own-radar (CSV) or a JSON radar. Use when the user sets up, updates or reviews a firm technology radar, decides which ring a tool or method belongs in, or turns news and vendor pitches into evidence-based entries. Not for AI use case scoring (ai-in-aec) or the pilot business case (innovation-proposal); daily news digests are outside this repository."
+license: MIT
 ---
 
 # Technology radar for AEC
@@ -67,7 +68,7 @@ case with `ai-in-aec` section 2. Move to Trial only with an owner and a pilot pl
     reads a CSV or Google Sheet with the columns `name,ring,quadrant,isNew,description`
     (rings and quadrants as text; `isNew` `TRUE`/`FALSE`; optional `status` = `New`,
     `Moved In`, `Moved Out` or `No Change` to show movement). Export the entry table to
-    that CSV each quarter; start from [templates/radar.csv](templates/radar.csv) (three
+    that CSV each quarter; start from [assets/radar.csv](assets/radar.csv) (three
     sample AEC entries).
   * [zalando/tech-radar](https://github.com/zalando/tech-radar) renders from a JSON
     list of entries (quadrant and ring as indexes, `moved` for movement); a static page

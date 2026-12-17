@@ -1,6 +1,8 @@
 ---
 name: revit-api
-description: Revit programming in C# end to end - scaffolding add-ins with the Nice3point templates and SDK (one codebase for Revit 2023-2027, .NET 8/10), the checklist for correct API code (internal units and ForgeTypeId, type vs instance parameters, StorageType, transactions and failures, collectors, element state, coordinates, version differences), inspecting live models with RevitLookup and RevitDBExplorer, reloading with RevitAddInManager, testing with Nice3point.TUnit.Revit, and packaging as MSI, EXE or .bundle. Use when the user writes, reviews, debugs, tests or deploys Revit add-in or API code, asks why a parameter or unit is wrong, or ports an add-in to a newer Revit. Not for Revit modelling practice (modeling plugin) or Rhino.Inside.Revit (design plugin).
+description: "Revit programming in C# end to end - scaffolding add-ins with the Nice3point templates and SDK (one codebase for Revit 2023-2027, .NET 8/10), the checklist for correct API code (internal units and ForgeTypeId, type vs instance parameters, StorageType, transactions and failures, collectors, element state, coordinates, version differences), inspecting live models with RevitLookup and RevitDBExplorer, reloading with RevitAddInManager, testing with Nice3point.TUnit.Revit, and packaging as MSI, EXE or .bundle. Use when the user writes, reviews, debugs, tests or deploys Revit add-in or API code, asks why a parameter or unit is wrong, or ports an add-in to a newer Revit. Not for Revit modelling practice (modeling plugin) or Rhino.Inside.Revit (design plugin)."
+license: MIT
+compatibility: "Needs Autodesk Revit 2023 or later on Windows and the .NET SDK to build add-ins."
 ---
 
 # Revit API
@@ -17,6 +19,12 @@ the one home for the rules of correct Revit API code.
 | Port to a newer Revit: .NET 8/10, removed APIs by year, dependency clashes | [references/porting.md](references/porting.md) |
 | Units, parameters, transactions, coordinates in depth | [references/units.md](references/units.md), [parameters.md](references/parameters.md), [transactions.md](references/transactions.md), [coordinates.md](references/coordinates.md) |
 | Run code in an open model through a Revit MCP server | Test with a rolled-back transaction first (see Review procedure) |
+
+Files to copy: [assets/RevitAddin.iss](assets/RevitAddin.iss) (Inno Setup installer, when
+packaging an EXE), [assets/WallTests.cs](assets/WallTests.cs) and
+[assets/TestsConfiguration.cs](assets/TestsConfiguration.cs) (a test project's first test and
+its configuration). Read [references/testing-alternatives.md](references/testing-alternatives.md)
+only when the project already uses another test framework (ricaun.RevitTest and others).
 
 ## The checklist
 

@@ -1,6 +1,8 @@
 ---
 name: revit-model-health
-description: Audits and cleans Revit models - warnings by type, file size and what drives it, purgeable content, imported CAD, in-place families, groups, unused views and design options, worksets and link status, rooms, duplicate marks, central model maintenance (audit, compact, detach) - and reports a scored health check (indicative thresholds, a score formula and a script that summarises the Revit warnings HTML export) with fixes in priority order. Use when a Revit model is slow, large, crashes or syncs badly, before a milestone or handover, when the user asks for a Revit model audit, or has a Revit warnings export to analyse. Not for IFC model checks (model-health-check in coordination), modelling rules (revit-modeling) or template content (template-setup).
+description: "Audits and cleans Revit models - warnings by type, file size and what drives it, purgeable content, imported CAD, in-place families, groups, unused views and design options, worksets and link status, rooms, duplicate marks, central model maintenance (audit, compact, detach) - and reports a scored health check (indicative thresholds, a score formula and a script that summarises the Revit warnings HTML export) with fixes in priority order. Use when a Revit model is slow, large, crashes or syncs badly, before a milestone or handover, when the user asks for a Revit model audit, or has a Revit warnings export to analyse. Not for IFC model checks (model-health-check in coordination), modelling rules (revit-modeling) or template content (template-setup)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Audit steps need Autodesk Revit; the script reads exported warnings without it."
 ---
 
 # Revit model health

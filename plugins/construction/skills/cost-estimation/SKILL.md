@@ -1,6 +1,8 @@
 ---
 name: cost-estimation
-description: Builds BIM-based cost estimates (5D) that can be traced and updated - estimate levels by design stage, linking model quantities to cost items and unit rates, rate build-up (labour, material, plant, overheads, profit), national unit-rate norms, contingency and escalation, a script that prices a takeoff CSV with a rates CSV, adds percentage lines and compares estimate revisions, and a cost report with assumptions. Use when the user prepares or reviews a cost estimate from model quantities, sets up 5D, compares design options by cost, or tracks cost changes between model revisions. Not for extracting quantities (see quantity-takeoff) or for investment or financial advice.
+description: "Builds BIM-based cost estimates (5D) that can be traced and updated - estimate levels by design stage, linking model quantities to cost items and unit rates, rate build-up (labour, material, plant, overheads, profit), national unit-rate norms, contingency and escalation, a script that prices a takeoff CSV with a rates CSV, adds percentage lines and compares estimate revisions, and a cost report with assumptions. Use when the user prepares or reviews a cost estimate from model quantities, sets up 5D, compares design options by cost, or tracks cost changes between model revisions. Not for extracting quantities (see quantity-takeoff) or for investment or financial advice."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Cost estimation (5D)
@@ -53,7 +55,7 @@ uv run scripts/cost_from_qto.py qto.csv rates.csv --key type --compare estimate-
 
 `qto.csv` comes from `qto_from_ifc.py --csv` (quantity columns in SI with the unit in the
 name, such as `NetVolume_m3`). `rates.csv` (start from
-[templates/rates.csv](templates/rates.csv)) has `key,quantity,code,description,unit,rate,source,date`:
+[assets/rates.csv](assets/rates.csv)) has `key,quantity,code,description,unit,rate,source,date`:
 `key` is the value of the takeoff column given by `--key` (type name, classification or
 cost code), `quantity` the takeoff column to price. A key may have several rows (concrete
 per m³, formwork per m²). The script reports takeoff rows with no rate (`unmapped`), units

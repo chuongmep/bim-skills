@@ -5,6 +5,14 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+### Changed
+
+* repo: skills follow the Agent Skills specification layout. Every skill `templates/` folder
+  is now `assets/`; every SKILL.md has `license: MIT`, double-quoted `description`, and a
+  `compatibility` line when it needs scripts (uv, Python 3.10+) or a host application.
+  SKILL.md names every file in `references/`, `assets/` and `scripts/` (one level deep).
+  The validator enforces these, and CI runs `skills-ref validate` on every skill.
+
 ## [0.8.0] - 2026-12-17
 
 Fixes from the full skill review of 2026-12-17 (20 P0, 89 P1, 205 P2, 100 P3 items). All

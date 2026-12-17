@@ -1,6 +1,8 @@
 ---
 name: ifc
-description: Everything IFC (Industry Foundation Classes, ISO 16739) with IfcOpenShell - how models are structured (schemas IFC2X3/IFC4/IFC4X3, entities, spatial structure, types, Pset and Qto sets, relationships, placements, units, GlobalIds), summarising and querying models into tables and CSV, bulk-editing properties and attributes on a copy, creating models from a JSON spec or Python, fixing IFC exports from Revit, Archicad and Tekla, and faster engines and MCP servers (ifcnext, IFClite). Use when the user asks how IFC represents something, opens, inspects, counts, schedules, edits, creates or repairs an IFC file, or fixes missing data after export. Not for IDS files (ids-authoring), BCF issues (bcf-workflow) or rule-based model checks (coordination plugin).
+description: "Everything IFC (Industry Foundation Classes, ISO 16739) with IfcOpenShell - how models are structured (schemas IFC2X3/IFC4/IFC4X3, entities, spatial structure, types, Pset and Qto sets, relationships, placements, units, GlobalIds), summarising and querying models into tables and CSV, bulk-editing properties and attributes on a copy, creating models from a JSON spec or Python, fixing IFC exports from Revit, Archicad and Tekla, and faster engines and MCP servers (ifcnext, IFClite). Use when the user asks how IFC represents something, opens, inspects, counts, schedules, edits, creates or repairs an IFC file, or fixes missing data after export. Not for IDS files (ids-authoring), BCF issues (bcf-workflow) or rule-based model checks (coordination plugin)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # IFC
@@ -113,6 +115,12 @@ stripping it.
   for common building elements, with predefined types.
 * [references/common-psets.md](references/common-psets.md): the standard properties most
   often required in EIRs.
+* [references/ifc-engines.md](references/ifc-engines.md): read when IfcOpenShell is too slow
+  or the user mentions ifcnext, IFClite or an IFC MCP server.
+* [assets/building-spec.json](assets/building-spec.json): a complete spec for
+  `ifc_from_spec.py`; copy and edit it when creating a model.
+* [assets/revit-user-defined-psets.txt](assets/revit-user-defined-psets.txt): copy it when a
+  Revit export needs custom property sets (user-defined mapping file).
 * Official documentation: <https://ifc43-docs.standards.buildingsmart.org/> and
   <https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/>.
 

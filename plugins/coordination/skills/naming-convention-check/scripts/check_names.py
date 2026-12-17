@@ -4,7 +4,7 @@
 # ///
 """Check element, type, storey and file names in an IFC model against a rules file.
 
-Rules file (JSON, see templates/naming-rules.json)::
+Rules file (JSON, see assets/naming-rules.json)::
 
     {
       "name": "Project naming rules v1",
@@ -26,7 +26,7 @@ Every issue carries a stable ``data.key`` (hash of check kind, rule class and Gl
 
 Usage::
 
-    uv run scripts/check_names.py model.ifc --rules templates/naming-rules.json
+    uv run scripts/check_names.py model.ifc --rules assets/naming-rules.json
     uv run scripts/check_names.py model.ifc --rules rules.json --format issues -o naming-issues.json
 
 Exit codes: 0 all names comply, 1 violations found (or nothing checked), 2 usage or input error.

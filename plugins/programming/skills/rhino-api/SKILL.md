@@ -1,6 +1,8 @@
 ---
 name: rhino-api
-description: Rhino programming and automation - RhinoCommon scripts and plug-ins (Python 3 or C# in the Rhino 8 ScriptEditor, rhinoscriptsyntax, C# plug-ins), reading .3dm files without Rhino through rhino3dm, units and tolerances, layers, attributes and user text, geometry types, transforms and undo, a .3dm inspection script for BIM handover, and driving Rhino and Grasshopper from Claude through an MCP server (rhinomcp, McNeel RhinoAI). Use when the user writes or debugs Rhino scripts, processes .3dm files in Python, prepares a Rhino model for Revit, IFC or Speckle, or wants Claude to model in Rhino directly. Not for manual Rhino modelling practice, commands and tolerances by project type (rhino-modeling), Grasshopper definitions (grasshopper) or Rhino.Inside.Revit (rhino-inside-revit).
+description: "Rhino programming and automation - RhinoCommon scripts and plug-ins (Python 3 or C# in the Rhino 8 ScriptEditor, rhinoscriptsyntax, C# plug-ins), reading .3dm files without Rhino through rhino3dm, units and tolerances, layers, attributes and user text, geometry types, transforms and undo, a .3dm inspection script for BIM handover, and driving Rhino and Grasshopper from Claude through an MCP server (rhinomcp, McNeel RhinoAI). Use when the user writes or debugs Rhino scripts, processes .3dm files in Python, prepares a Rhino model for Revit, IFC or Speckle, or wants Claude to model in Rhino directly. Not for manual Rhino modelling practice, commands and tolerances by project type (rhino-modeling), Grasshopper definitions (grasshopper) or Rhino.Inside.Revit (rhino-inside-revit)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Plug-ins and in-app scripts need Rhino 8; the script reads .3dm files without Rhino."
 ---
 
 # Rhino API

@@ -1,6 +1,7 @@
 ---
 name: lod-loin-guide
-description: Explains and specifies Level of Development (LOD 100-500, BIMForum LOD Specification), LOD versus LOI versus LOG, and ISO 7817-1 Level of Information Need (geometry, alphanumeric, documentation by purpose, milestone and actor), and builds an element-by-stage LOD/LOIN matrix linked to EIR, BEP and IDS checks, with example rows for walls, doors and ducts. Use when the user writes a LOD or LOIN matrix, sets information requirements per stage, or argues about what a LOD number means. Not for writing the EIR itself (eir-air-oir) or authoring IDS files (ids-authoring).
+description: "Explains and specifies Level of Development (LOD 100-500, BIMForum LOD Specification), LOD versus LOI versus LOG, and ISO 7817-1 Level of Information Need (geometry, alphanumeric, documentation by purpose, milestone and actor), and builds an element-by-stage LOD/LOIN matrix linked to EIR, BEP and IDS checks, with example rows for walls, doors and ducts. Use when the user writes a LOD or LOIN matrix, sets information requirements per stage, or argues about what a LOD number means. Not for writing the EIR itself (eir-air-oir) or authoring IDS files (ids-authoring)."
+license: MIT
 ---
 
 # LOD and Level of Information Need
@@ -39,7 +40,7 @@ LOIN describes need, not a number; a LOD label is at most a shorthand for its ge
 
 ## 4. Build the matrix
 
-Start from [templates/loin-matrix.csv](templates/loin-matrix.csv): one row per element,
+Start from [assets/loin-matrix.csv](assets/loin-matrix.csv): one row per element,
 classification and stage, with LOD, property sets, documents, supplier, receiver, purpose
 and the IDS file that checks it (same columns as `ids-authoring` needs).
 

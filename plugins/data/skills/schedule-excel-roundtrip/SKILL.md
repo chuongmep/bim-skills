@@ -1,6 +1,8 @@
 ---
 name: schedule-excel-roundtrip
-description: Export Revit schedules and element data to Excel and import edits back safely - approaches (schedule export to TXT, Dynamo, pyRevit, commercial tools, Revit MCP tools), UniqueId or ElementId as the key column, type vs instance parameters, read-only and calculated fields, units and number formats, Yes/No and empty values, data validation lists, locked key columns, change log, dry run with diff before writing, transactions per batch and re-export to verify. Use when the user wants to edit Revit parameters in Excel and bring the values back, or builds such a tool. Not for workbook design in general (spreadsheet-builder) or schedule layout inside Revit (revit-documentation).
+description: "Export Revit schedules and element data to Excel and import edits back safely - approaches (schedule export to TXT, Dynamo, pyRevit, commercial tools, Revit MCP tools), UniqueId or ElementId as the key column, type vs instance parameters, read-only and calculated fields, units and number formats, Yes/No and empty values, data validation lists, locked key columns, change log, dry run with diff before writing, transactions per batch and re-export to verify. Use when the user wants to edit Revit parameters in Excel and bring the values back, or builds such a tool. Not for workbook design in general (spreadsheet-builder) or schedule layout inside Revit (revit-documentation)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Export and import steps need Autodesk Revit (with Dynamo, pyRevit or a Revit MCP server)."
 ---
 
 # Revit schedule to Excel and back

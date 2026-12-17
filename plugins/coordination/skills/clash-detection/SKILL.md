@@ -1,6 +1,8 @@
 ---
 name: clash-detection
-description: Run clash detection on IFC models with IfcOpenShell - hard (intersection) clashes, clearance (soft) clashes and duplicate elements, within one model or across federated discipline models. Outputs a table, raw JSON or bim-skills issues JSON for triage and BCF. Use when the user asks to find clashes, collisions, interferences, overlaps or duplicates in .ifc files, to check MEP against structure, to federate models, or to run a clash matrix without Navisworks. Not for Navisworks Clash Detective or NWD/NWC files (navisworks-clash), planning which tests and tolerances to use (clash-matrix), or grouping and assigning results (clash-triage).
+description: "Run clash detection on IFC models with IfcOpenShell - hard (intersection) clashes, clearance (soft) clashes and duplicate elements, within one model or across federated discipline models. Outputs a table, raw JSON or bim-skills issues JSON for triage and BCF. Use when the user asks to find clashes, collisions, interferences, overlaps or duplicates in .ifc files, to check MEP against structure, to federate models, or to run a clash matrix without Navisworks. Not for Navisworks Clash Detective or NWD/NWC files (navisworks-clash), planning which tests and tolerances to use (clash-matrix), or grouping and assigning results (clash-triage)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Clash detection (IFC)
@@ -93,7 +95,7 @@ goes to stderr.
 
 `a`/`b` are either a selector string or `{"query", "models"}`. Per-test keys: `mode`,
 `tolerance`, `clearance`, `dup_tolerance`, `collision`, `severity`, `labels`, `enabled`. A ready-made
-matrix lives in the `clash-matrix` skill (`templates/clash-matrix.json`).
+matrix lives in the `clash-matrix` skill (`assets/clash-matrix.json`).
 
 ## Output
 

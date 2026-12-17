@@ -9,8 +9,8 @@ import pytest
 from conftest import PLUGINS, load_script
 
 SKILLS = "plugins/coordination/skills"
-MATRIX = PLUGINS / "coordination/skills/clash-matrix/templates/clash-matrix.json"
-NW_SAMPLE = PLUGINS / "coordination/skills/navisworks-clash/templates/sample-clash-report.xml"
+MATRIX = PLUGINS / "coordination/skills/clash-matrix/assets/clash-matrix.json"
+NW_SAMPLE = PLUGINS / "coordination/skills/navisworks-clash/assets/sample-clash-report.xml"
 
 
 @pytest.fixture(scope="module")

@@ -1,6 +1,8 @@
 ---
 name: transmittal
-description: Issues project information with a transmittal - transmittal content (number, from and to, date, purpose of issue, ISO 19650 status and suitability codes, revisions), document register with revision and suitability, issue checks before sending (file names, revisions, sheet versus register match, PDF, DWG and IFC sets, file integrity, superseded files removed), distribution matrix, CDE-based issue versus email or file share, acknowledgement and record keeping, and revision cloud and revision schedule consistency. Use when the user prepares a drawing or model issue, writes a transmittal or document register, checks an issue set before sending, or sets up a distribution matrix. Not for defining status codes or naming rules (iso-19650, naming-convention) or CDE setup (cde-administration).
+description: "Issues project information with a transmittal - transmittal content (number, from and to, date, purpose of issue, ISO 19650 status and suitability codes, revisions), document register with revision and suitability, issue checks before sending (file names, revisions, sheet versus register match, PDF, DWG and IFC sets, file integrity, superseded files removed), distribution matrix, CDE-based issue versus email or file share, acknowledgement and record keeping, and revision cloud and revision schedule consistency. Use when the user prepares a drawing or model issue, writes a transmittal or document register, checks an issue set before sending, or sets up a distribution matrix. Not for defining status codes or naming rules (iso-19650, naming-convention) or CDE setup (cde-administration)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Transmittal
@@ -23,7 +25,7 @@ revision. It is the evidence when someone later says "we never received that".
 | Acknowledgement | Requested by date |
 
 Document numbers follow the project naming standard (`naming-convention`); do not
-invent fields on the transmittal. Start from [templates/transmittal.md](templates/transmittal.md).
+invent fields on the transmittal. Start from [assets/transmittal.md](assets/transmittal.md).
 
 ## 2. Document register
 
@@ -34,7 +36,7 @@ One register per project (or per package), updated with every issue:
 
 Columns per issue (date across, revision in the cell) show the history at a glance.
 Build it with `spreadsheet-builder` or export from the CDE. The minimal CSV form the
-check script reads is [templates/document-register.csv](templates/document-register.csv)
+check script reads is [assets/document-register.csv](assets/document-register.csv)
 (`document_number`, `revision`, optional `format` such as `pdf;dwg`).
 
 ## 3. Issue checks before sending

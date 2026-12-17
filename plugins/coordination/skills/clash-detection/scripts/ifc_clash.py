@@ -23,7 +23,7 @@ Selections
 model files whose name matches a glob (``"*MEP*"``). Without ``--b`` the A set is
 checked against itself.
 
-``--config tests.json`` runs several named tests (see templates/clash-matrix.json in the
+``--config tests.json`` runs several named tests (see assets/clash-matrix.json in the
 clash-matrix skill and SKILL.md for the format).
 
 Examples::

@@ -1,6 +1,7 @@
 ---
 name: content-marketing
-description: Writes marketing content that is clear, credible and reusable - case studies (challenge, approach, result with numbers and client approval), blog posts and articles, social posts (hook, one idea, call to action), newsletters with the 2024+ bulk-sender rules (SPF, DKIM, DMARC, one-click unsubscribe, spam rate), website copy, SEO basics (search intent, titles, headings, meta descriptions, internal links) and AI search answers, repurposing one piece across channels, and approvals for claims, client names and image rights. Use when the user drafts or edits a case study, article, post, newsletter or web page, optimises content for search, or plans how to reuse content. Not for the overall plan (marketing-plan), videos (video-production), general emails (email-writer), reports (document-writer) or slides (presentation-deck).
+description: "Writes marketing content that is clear, credible and reusable - case studies (challenge, approach, result with numbers and client approval), blog posts and articles, social posts (hook, one idea, call to action), newsletters with the 2024+ bulk-sender rules (SPF, DKIM, DMARC, one-click unsubscribe, spam rate), website copy, SEO basics (search intent, titles, headings, meta descriptions, internal links) and AI search answers, repurposing one piece across channels, and approvals for claims, client names and image rights. Use when the user drafts or edits a case study, article, post, newsletter or web page, optimises content for search, or plans how to reuse content. Not for the overall plan (marketing-plan), videos (video-production), general emails (email-writer), reports (document-writer) or slides (presentation-deck)."
+license: MIT
 ---
 
 # Content marketing

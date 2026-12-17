@@ -33,7 +33,7 @@ Run the summary ([query.md](query.md)) on the exported file and look for:
      ([What's New in Revit 2027](https://help.autodesk.com/cloudhelp/2027/ENU/Revit-WhatsNew/files/GUID-C057D715-1571-4D11-8F02-417F3B385577.htm), last verified: 2026-12)
    * **Revit 2024-2026** (and 2027 if the team keeps text files; whether 2027 still reads
      them is unverified): enable *Export user defined property sets* and point it to a
-     mapping file (template: [templates/revit-user-defined-psets.txt](../templates/revit-user-defined-psets.txt)).
+     mapping file (template: [assets/revit-user-defined-psets.txt](../assets/revit-user-defined-psets.txt)).
 3. **Category mapping**: *File > Export > Options > IFC Options* (Export category
    mapping in recent versions). Map every category used in the model; save the mapping
    with the template.

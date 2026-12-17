@@ -1,6 +1,7 @@
 ---
 name: devops-ci-cd
-description: Sets up source control and CI/CD for an AEC firm's in-house code - Git branching and pull request reviews, GitHub Actions and Azure DevOps pipelines for add-ins, scripts and skill repos (build, test, code signing, release), semantic versioning and changelogs, secrets management, environments with approvals, and artefact retention. Use when the user creates or fixes a pipeline, chooses a branching model, automates releases of a Revit/AutoCAD add-in or script library, or stores signing certificates and API keys. Not for writing the add-in or its installer (revit-api and the other API skills) or rolling it out to workstations (software-deployment).
+description: "Sets up source control and CI/CD for an AEC firm's in-house code - Git branching and pull request reviews, GitHub Actions and Azure DevOps pipelines for add-ins, scripts and skill repos (build, test, code signing, release), semantic versioning and changelogs, secrets management, environments with approvals, and artefact retention. Use when the user creates or fixes a pipeline, chooses a branching model, automates releases of a Revit/AutoCAD add-in or script library, or stores signing certificates and API keys. Not for writing the add-in or its installer (revit-api and the other API skills) or rolling it out to workstations (software-deployment)."
+license: MIT
 ---
 
 # DevOps and CI/CD for AEC code
@@ -34,7 +35,7 @@ description: Sets up source control and CI/CD for an AEC firm's in-house code - 
 | Release | Tag `vX.Y.Z` | Create release with notes and artefacts; publish to the internal share or feed |
 | Deploy | Manual approval | Hand over to `software-deployment` (pilot ring first) |
 
-A copyable GitHub Actions workflow (matrix Revit 2024-2027, unit tests, artefacts, release on `v*` tags signed with Microsoft Artifact Signing behind an approval gate) is in [templates/build-addin.yml](templates/build-addin.yml). The tag `v1.2.3` is stamped as `1.2.3`: MSBuild rejects a leading `v`. Revit 2025 and 2026 are moving to .NET 10 in a mid-life update (Autodesk preview, 2026); .NET 8 add-ins are expected to keep working, but run the tests on the updated build (Last verified: 2026-12, https://aps.autodesk.com/blog/call-preview-testing-revit-20262025-migration-net-10).
+A copyable GitHub Actions workflow (matrix Revit 2024-2027, unit tests, artefacts, release on `v*` tags signed with Microsoft Artifact Signing behind an approval gate) is in [assets/build-addin.yml](assets/build-addin.yml). The tag `v1.2.3` is stamped as `1.2.3`: MSBuild rejects a leading `v`. Revit 2025 and 2026 are moving to .NET 10 in a mid-life update (Autodesk preview, 2026); .NET 8 add-ins are expected to keep working, but run the tests on the updated build (Last verified: 2026-12, https://aps.autodesk.com/blog/call-preview-testing-revit-20262025-migration-net-10).
 
 Host APIs (Revit, AutoCAD) are not installed on hosted runners. Autodesk does not publish the Revit API on NuGet; the common route is community reference-only packages (for example `Nice3point.Revit.Api.*`, compile-time references, not redistributable Autodesk binaries: check their licence). Otherwise use a **self-hosted runner** on a build machine with the host product licensed for that use (check the vendor's terms). Integration tests that open the host app run on that machine only.
 

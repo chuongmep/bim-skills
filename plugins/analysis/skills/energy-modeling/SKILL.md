@@ -1,6 +1,8 @@
 ---
 name: energy-modeling
-description: Prepares and runs building energy models from BIM - what the analysis is for (early massing, code compliance, certification, HVAC options), exporting analytical geometry (gbXML, IFC spaces, Revit energy settings) and fixing it, inputs (weather files, constructions, internal loads, schedules, HVAC systems), tools (EnergyPlus and OpenStudio, IES VE, DesignBuilder, Forma, Ladybug and Honeybee), a gbXML checker (units, missing or dangling adjacencies, zero-area surfaces, window-to-wall ratio), baseline methods (ASHRAE 90.1 Appendix G, national energy codes), calibration criteria (ASHRAE Guideline 14) and result checks, and reporting. Use when the user sets up an energy simulation from a model, checks energy model inputs or results, or compares design options by energy use. Not for daylight (daylight-solar) or embodied carbon (embodied-carbon).
+description: "Prepares and runs building energy models from BIM - what the analysis is for (early massing, code compliance, certification, HVAC options), exporting analytical geometry (gbXML, IFC spaces, Revit energy settings) and fixing it, inputs (weather files, constructions, internal loads, schedules, HVAC systems), tools (EnergyPlus and OpenStudio, IES VE, DesignBuilder, Forma, Ladybug and Honeybee), a gbXML checker (units, missing or dangling adjacencies, zero-area surfaces, window-to-wall ratio), baseline methods (ASHRAE 90.1 Appendix G, national energy codes), calibration criteria (ASHRAE Guideline 14) and result checks, and reporting. Use when the user sets up an energy simulation from a model, checks energy model inputs or results, or compares design options by energy use. Not for daylight (daylight-solar) or embodied carbon (embodied-carbon)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Energy modelling

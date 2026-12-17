@@ -1,6 +1,8 @@
 ---
 name: ms-project
-description: Builds and maintains construction schedules in Microsoft Project desktop - auto-scheduled tasks, project, task and resource calendars, summary tasks and outline as WBS, links and lags, constraints and deadlines, durations, task types and effort-driven scheduling, resources and costs, baselines, tracking against a status date, views and filters for critical path and slack, reports, MSPDI XML export for exchange and checking, differences from Project for the web and Planner, and common errors. Use when the user creates, reviews, updates or exports a schedule in MS Project (.mpp or XML). Not for CPM theory (scheduling-fundamentals), DCMA-style checks (schedule-quality-check) or Primavera (primavera-p6).
+description: "Builds and maintains construction schedules in Microsoft Project desktop - auto-scheduled tasks, project, task and resource calendars, summary tasks and outline as WBS, links and lags, constraints and deadlines, durations, task types and effort-driven scheduling, resources and costs, baselines, tracking against a status date, views and filters for critical path and slack, reports, MSPDI XML export for exchange and checking, differences from Project for the web and Planner, and common errors. Use when the user creates, reviews, updates or exports a schedule in MS Project (.mpp or XML). Not for CPM theory (scheduling-fundamentals), DCMA-style checks (schedule-quality-check) or Primavera (primavera-p6)."
+license: MIT
+compatibility: "Needs Microsoft Project desktop (Windows)."
 ---
 
 # Microsoft Project for construction schedules

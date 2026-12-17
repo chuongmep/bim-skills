@@ -1,6 +1,7 @@
 ---
 name: eir-air-oir
-description: Writes and reviews ISO 19650 information requirements for an appointing party - organizational (OIR), asset (AIR), project (PIR) and exchange information requirements (EIR) - and explains how they cascade into the AIM and PIM. Provides fill-in templates and turns requirements into measurable checks (LOIN tables, IDS specifications). Use when the user is a client, owner or information manager asking to define BIM requirements, write an EIR or employer's information requirements, an AIR for facility management, OIR, PIR, client BIM brief, or to review whether requirements are complete and testable. Not for the BEP response (see bep-builder), LOD/LOIN matrices (see lod-loin-guide) or collecting asset register data (see fm-asset-data, cobie-handover).
+description: "Writes and reviews ISO 19650 information requirements for an appointing party - organizational (OIR), asset (AIR), project (PIR) and exchange information requirements (EIR) - and explains how they cascade into the AIM and PIM. Provides fill-in templates and turns requirements into measurable checks (LOIN tables, IDS specifications). Use when the user is a client, owner or information manager asking to define BIM requirements, write an EIR or employer's information requirements, an AIR for facility management, OIR, PIR, client BIM brief, or to review whether requirements are complete and testable. Not for the BEP response (see bep-builder), LOD/LOIN matrices (see lod-loin-guide) or collecting asset register data (see fm-asset-data, cobie-handover)."
+license: MIT
 ---
 
 # Information requirements: OIR, AIR, PIR, EIR
@@ -24,10 +25,10 @@ OIR  organizational information requirements   (why the organization needs infor
   lead appointed party to each of its appointed parties). It combines the relevant AIR
   and PIR with the commercial, management and technical rules for that appointment.
 
-Templates: [templates/oir-template.md](templates/oir-template.md),
-[templates/air-template.md](templates/air-template.md),
-[templates/pir-template.md](templates/pir-template.md),
-[templates/eir-template.md](templates/eir-template.md).
+Templates: [assets/oir-template.md](assets/oir-template.md),
+[assets/air-template.md](assets/air-template.md),
+[assets/pir-template.md](assets/pir-template.md),
+[assets/eir-template.md](assets/eir-template.md).
 
 ## Workflow: writing requirements
 

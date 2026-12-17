@@ -1,6 +1,8 @@
 ---
 name: translation-glossary
-description: Translates documents, slides and spreadsheets between any pair of languages with a terminology glossary - building the glossary before translating, keeping the original layout and styles, locale rules for numbers, dates and addresses, what never to translate, and a check that approved terms were used and rejected ones were not. Use when the user asks to translate a document, deck or workbook, produce a bilingual version, or keep terminology consistent across translations. Not for writing new content (document-writer, presentation-deck).
+description: "Translates documents, slides and spreadsheets between any pair of languages with a terminology glossary - building the glossary before translating, keeping the original layout and styles, locale rules for numbers, dates and addresses, what never to translate, and a check that approved terms were used and rejected ones were not. Use when the user asks to translate a document, deck or workbook, produce a bilingual version, or keep terminology consistent across translations. Not for writing new content (document-writer, presentation-deck)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Translation with a glossary

@@ -176,7 +176,7 @@ def test_citations_in_brackets_are_not_placeholders(tmp_path: Path, capsys) -> N
 # --- test-documentation: traceability ------------------------------------------------
 
 trace = load_script("plugins/documents/skills/test-documentation/scripts/traceability_check.py")
-TEMPLATES = Path(__file__).resolve().parents[1] / "plugins/documents/skills/test-documentation/templates"
+TEMPLATES = Path(__file__).resolve().parents[1] / "plugins/documents/skills/test-documentation/assets"
 
 
 def test_traceability_templates_are_consistent() -> None:

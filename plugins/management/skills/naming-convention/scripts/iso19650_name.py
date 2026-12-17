@@ -4,7 +4,7 @@
 # ///
 """Validate ISO 19650 information-container names, or generate the next free name.
 
-The field rules come from a JSON config (default: ``../templates/naming-config.json``,
+The field rules come from a JSON config (default: ``../assets/naming-config.json``,
 shaped like the UK National Annex to BS EN ISO 19650-2). Edit a copy of that file to
 match your project information standard and pass it with ``--config``.
 
@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "templates" / "naming-config.json"
+DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "assets" / "naming-config.json"
 
 # Used only when the skill folder was copied without its templates.
 DEFAULT_EXTENSIONS = [
@@ -281,9 +281,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument(
-        "--config", type=Path, help="naming config JSON (default: templates/naming-config.json)"
-    )
+    parser.add_argument("--config", type=Path, help="naming config JSON (default: assets/naming-config.json)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     v = sub.add_parser("validate", help="validate one or more names")

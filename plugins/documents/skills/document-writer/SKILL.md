@@ -1,6 +1,8 @@
 ---
 name: document-writer
-description: Plans, writes and checks Word documents (.docx) on an organisation's own template - reports, proposals, procedures and SOPs, policies and manuals, memos and specifications - with document control, consistent styles and headings, plain clear writing, and a final check for styles outside the template, fake headings and leftover placeholders. Use when the user asks to write, draft, restructure or review a document, report, manual, procedure, memo or proposal, especially for a company or client. Not for slides (presentation-deck), meeting minutes (meeting-notes), software and system documentation (technical-writing) or test plans and reports (test-documentation).
+description: "Plans, writes and checks Word documents (.docx) on an organisation's own template - reports, proposals, procedures and SOPs, policies and manuals, memos and specifications - with document control, consistent styles and headings, plain clear writing, and a final check for styles outside the template, fake headings and leftover placeholders. Use when the user asks to write, draft, restructure or review a document, report, manual, procedure, memo or proposal, especially for a company or client. Not for slides (presentation-deck), meeting minutes (meeting-notes), software and system documentation (technical-writing) or test plans and reports (test-documentation)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Document writer
@@ -9,7 +11,7 @@ description: Plans, writes and checks Word documents (.docx) on an organisation'
 
 If the document goes to a client, a team or a management system, it must use that
 organisation's template. **Ask in one message** (full list in
-[templates/document-intake.md](templates/document-intake.md)):
+[assets/document-intake.md](assets/document-intake.md)):
 
 1. The Word template (`.dotx`/`.docx`), or a recent approved document of the same kind.
 2. Document control: number or file name, revision, status, author, reviewer, approver,

@@ -1,6 +1,8 @@
 ---
 name: space-management
-description: Manages space data from BIM for operations - area measurement standards (IPMS, BOMA, RICS, national rules) and consistent space boundaries, space classification and coding, department and cost-centre allocation, a space inventory script that totals IFC space areas and finds duplicate numbers and missing or zero areas, space data from Revit rooms or IFC spaces into CAFM/IWMS, occupancy and utilisation analysis, stacking and blocking plans, move management, and keeping space data current. Use when the user measures or reports areas for operation or leasing, builds a space inventory from a model, analyses space utilisation, or plans moves and consolidation. Not for design-stage area schedules (design plugin), asset data (see fm-asset-data) or COBie worksheets (see cobie-handover).
+description: "Manages space data from BIM for operations - area measurement standards (IPMS, BOMA, RICS, national rules) and consistent space boundaries, space classification and coding, department and cost-centre allocation, a space inventory script that totals IFC space areas and finds duplicate numbers and missing or zero areas, space data from Revit rooms or IFC spaces into CAFM/IWMS, occupancy and utilisation analysis, stacking and blocking plans, move management, and keeping space data current. Use when the user measures or reports areas for operation or leasing, builds a space inventory from a model, analyses space utilisation, or plans moves and consolidation. Not for design-stage area schedules (design plugin), asset data (see fm-asset-data) or COBie worksheets (see cobie-handover)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Space management

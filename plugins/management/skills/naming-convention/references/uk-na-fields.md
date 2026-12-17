@@ -62,7 +62,7 @@ project information standard.
 
 The UK NA status codes (Table NA.1), CDE states and revision convention live in the
 `iso-19650` skill (`references/process-and-cde.md`). The machine-readable copy used by
-the script is `status_rules` in `templates/naming-config.json`: keep it in step with the
+the script is `status_rules` in `assets/naming-config.json`: keep it in step with the
 project's information standard.
 
 ## Examples

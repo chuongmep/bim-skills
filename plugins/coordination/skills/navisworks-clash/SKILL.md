@@ -1,6 +1,8 @@
 ---
 name: navisworks-clash
-description: Set up and run Autodesk Navisworks Manage Clash Detective - search sets and selection sets, test types and tolerances, rules, grouping, status workflow, viewpoints and HTML/XML reports - and convert Clash Detective XML reports to bim-skills issues JSON for triage, BCF or dashboards. Use when the user mentions Navisworks, NWD/NWF/NWC files, Clash Detective, search sets, clash groups, clash reports or exporting clash results. Not for the Navisworks .NET API or plug-ins (navisworks-api) or IFC clash runs without Navisworks (clash-detection).
+description: "Set up and run Autodesk Navisworks Manage Clash Detective - search sets and selection sets, test types and tolerances, rules, grouping, status workflow, viewpoints and HTML/XML reports - and convert Clash Detective XML reports to bim-skills issues JSON for triage, BCF or dashboards. Use when the user mentions Navisworks, NWD/NWF/NWC files, Clash Detective, search sets, clash groups, clash reports or exporting clash results. Not for the Navisworks .NET API or plug-ins (navisworks-api) or IFC clash runs without Navisworks (clash-detection)."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run. Clash Detective steps need Autodesk Navisworks Manage; the script reads its XML reports without it."
 ---
 
 # Navisworks Clash Detective
@@ -74,7 +76,7 @@ elements in other tools.
 by name (`exchange > batchtest > clashtests > clashtest > clashresults > clashresult`,
 `clashgroup`, `clashpoint/pos3f`, `clashobjects/clashobject` with `objectattribute`,
 `pathlink/node` and `smarttags/smarttag`) and tolerates missing elements.
-`templates/sample-clash-report.xml` is a **synthetic** example of that structure, not a
+`assets/sample-clash-report.xml` is a **synthetic** example of that structure, not a
 real export. If a real report converts with empty fields, compare its tags with the
 sample and adjust `parse_object()`.
 

@@ -14,7 +14,7 @@ File names are matched by document number: ``<document_number>`` optionally foll
 a separator and the revision (``PRJ01-ABC-ZZ-01-DR-A-0001.pdf``,
 ``PRJ01-ABC-ZZ-01-DR-A-0001-P02.pdf``, ``..._P02.pdf``, ``... [P02].pdf``). The register is a
 CSV with at least ``document_number`` and ``revision``; an optional ``format`` column
-lists the expected extensions (``pdf``, ``pdf;dwg``). See templates/document-register.csv.
+lists the expected extensions (``pdf``, ``pdf;dwg``). See assets/document-register.csv.
 
 Examples::
 

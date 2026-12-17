@@ -1,6 +1,7 @@
 ---
 name: iso-19650
-description: Explains and applies the ISO 19650 series (parts 1-6) for information management using BIM - the delivery and operational processes, roles (appointing party, lead appointed party, appointed party, task team), information requirements, common data environment (CDE) states WIP/Shared/Published/Archived and UK National Annex status codes. Use when the user asks about ISO 19650, BS EN ISO 19650, CDE workflow, information containers, suitability or status codes, project or asset information models (PIM/AIM), or how to set up a project to be ISO 19650 compliant. Not for setting up a CDE platform (see cde-administration), container names (see naming-convention) or issuing a transmittal (see transmittal).
+description: "Explains and applies the ISO 19650 series (parts 1-6) for information management using BIM - the delivery and operational processes, roles (appointing party, lead appointed party, appointed party, task team), information requirements, common data environment (CDE) states WIP/Shared/Published/Archived and UK National Annex status codes. Use when the user asks about ISO 19650, BS EN ISO 19650, CDE workflow, information containers, suitability or status codes, project or asset information models (PIM/AIM), or how to set up a project to be ISO 19650 compliant. Not for setting up a CDE platform (see cde-administration), container names (see naming-convention) or issuing a transmittal (see transmittal)."
+license: MIT
 ---
 
 # ISO 19650 information management
@@ -32,7 +33,8 @@ concrete project actions (who does what, which document, which CDE state).
 | 19650-5:2020 | Security-minded approach | Sensitivity assessment, security management plan |
 | 19650-6:2025 | Health and safety information | Capturing and sharing H&S risk information (replaces PAS 1192-6) |
 
-Details: [references/parts-overview.md](references/parts-overview.md).
+Read [references/parts-overview.md](references/parts-overview.md) when the user needs more than
+this table: what each part covers in detail, or the revision under way.
 
 **Status (Dec 2026):** parts 1-3 are under revision (ISO/DIS 19650-1 and prEN ISO 19650-2
 in progress). The draft merges the delivery process (part 2) and the operational process

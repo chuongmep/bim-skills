@@ -3,7 +3,7 @@
 Generic map from the credit areas most rating systems share to the BIM data that supports
 them. Credit names, codes and thresholds differ by system and version: take them from the
 reference guide of the version the project registers under, and record them in the
-tracker ([../templates/credit-tracker.csv](../templates/credit-tracker.csv)).
+tracker ([../assets/credit-tracker.csv](../assets/credit-tracker.csv)).
 
 | Credit area | Typical measures | BIM data |
 |---|---|---|

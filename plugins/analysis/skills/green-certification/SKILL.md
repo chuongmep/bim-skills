@@ -1,6 +1,7 @@
 ---
 name: green-certification
-description: Manages green building certification with BIM data - choosing a rating system (LEED, EDGE, BREEAM, Green Mark, WELL), checking the current version and rules, a credit tracker with owners and evidence, which credits BIM can support (energy, daylight, water, materials and embodied carbon, quantities, views), collecting evidence from models and schedules, and preparing submissions. Use when the user plans or tracks a certification, asks which credits a model can support, builds a credit tracker, or prepares evidence for LEED, EDGE, BREEAM or similar systems. Not for running the simulations themselves (energy-modeling, daylight-solar, embodied-carbon).
+description: "Manages green building certification with BIM data - choosing a rating system (LEED, EDGE, BREEAM, Green Mark, WELL), checking the current version and rules, a credit tracker with owners and evidence, which credits BIM can support (energy, daylight, water, materials and embodied carbon, quantities, views), collecting evidence from models and schedules, and preparing submissions. Use when the user plans or tracks a certification, asks which credits a model can support, builds a credit tracker, or prepares evidence for LEED, EDGE, BREEAM or similar systems. Not for running the simulations themselves (energy-modeling, daylight-solar, embodied-carbon)."
+license: MIT
 ---
 
 # Green building certification
@@ -23,7 +24,7 @@ anything taken from memory or an older version as *Unverified*.
 ## 2. Credit tracker
 
 One table for the project, kept in the CDE (starter CSV:
-[templates/credit-tracker.csv](templates/credit-tracker.csv)):
+[assets/credit-tracker.csv](assets/credit-tracker.csv)):
 
 | Credit | Points targeted | Status | Owner | Evidence | Source of data | Due |
 |---|---|---|---|---|---|---|

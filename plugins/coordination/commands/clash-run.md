@@ -12,7 +12,7 @@ set in the shell, otherwise locate it from the path of the loaded `clash-detecti
 Steps:
 
 1. Check that every model path exists. If no `--config` was given, use the starter matrix
-   `<plugin>/skills/clash-matrix/templates/clash-matrix.json`. When the models
+   `<plugin>/skills/clash-matrix/assets/clash-matrix.json`. When the models
    are split by discipline, say which file names you assume belong to which discipline.
 2. Run the clash detection script, writing issues JSON next to the first model, for example:
 

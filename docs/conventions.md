@@ -14,13 +14,17 @@ plugins/<group>/                    # one plugin per work area: modeling, design
 │   ├── SKILL.md                    # required
 │   ├── references/*.md             # optional, loaded on demand
 │   ├── scripts/*.py                # optional, runnable helpers
-│   └── templates/*                 # optional, files the agent copies and fills in
+│   └── assets/*                    # optional, templates and data files the agent copies or reads
 ├── commands/<command>.md           # optional slash commands
 └── agents/<agent>.md               # optional subagents
 ```
 
 Keep the tree flat: `plugins/<group>/skills/<skill>/`, with no further nesting. Skill
 names are unique across the whole repository.
+
+The three optional folders are the ones the [Agent Skills specification](https://agentskills.io/specification)
+names: `scripts/` (code the agent runs), `references/` (documents it reads on demand) and
+`assets/` (templates, examples and data files it copies or reads).
 
 A skill folder must be **self-contained**: users copy single skill folders into
 `~/.claude/skills/`, upload them as zips to Claude.ai, or use them in other agents.
@@ -32,21 +36,30 @@ reader to another skill by name ("for BCF export, see the `bcf-workflow` skill")
 ```markdown
 ---
 name: ifc
-description: Query IFC models with IfcOpenShell ... Use when the user asks to ...
+description: "Query IFC models with IfcOpenShell ... Use when the user asks to ..."
+license: MIT
+compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 ```
 
 | Field | Rule |
 |---|---|
 | `name` | kebab-case, equal to the folder name, at most 64 characters |
-| `description` | at most 1024 characters, third person, says **what** the skill does **and when** to use it, names the trigger words people actually type (file extensions, product names, acronyms) |
+| `description` | at most 1024 characters, third person, says **what** the skill does **and when** to use it, names the trigger words people actually type (file extensions, product names, acronyms). One double-quoted line (escape `\"` and `\\`): plain values are misread by some parsers |
+| `license` | required, `MIT` |
+| `compatibility` | only when the skill needs more than a plain agent: `scripts/` (uv and Python 3.10+) or a host application or service (Revit, Navisworks, Rhino, Databricks, APS account). One double-quoted line, under 200 characters (the spec allows 500), no angle brackets |
+| `metadata`, `allowed-tools` | allowed by the spec; not used in this repository |
 
 Body rules:
 
 * Lead with the task, not with background. The agent already knows what BIM is.
 * Keep `SKILL.md` under about 200 lines (the validator warns above that). Move long tables,
-  schema dumps and standards excerpts to `references/` and link them with a relative path
-  (one level deep).
+  schema dumps and standards excerpts to `references/` and link them with a relative path.
+* References are one level deep: `SKILL.md` links every file in `references/`, `assets/`
+  and `scripts/` itself, with a phrase that says when to read or use it ("Read
+  `references/porting.md` when moving to a newer Revit"). A
+  reference may link a sibling file, but never as the only way to reach it. The validator
+  fails on a file `SKILL.md` does not name.
 * Give exact commands. Scripts are run as `uv run scripts/<name>.py ...` from the skill
   folder (paths in SKILL.md are relative to the skill folder).
 * State the decision rules (when to use which approach), the pitfalls, and how to verify
