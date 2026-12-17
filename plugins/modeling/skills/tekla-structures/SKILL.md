@@ -12,9 +12,9 @@ description: Models steel and concrete structures in Tekla Structures for detail
   version control.
 * Set grids and work planes first, and agree the origin and coordinates with the design
   team (`shared-coordinates`).
-* Vietnam: check the profile and material catalogues hold the sections the project
-  specifies (TCVN, JIS or Chinese GB sections are common); add missing ones to the
-  firm folder catalogue, not per model. Local standards: `vietnam-bim`.
+* Check that the profile and material catalogues hold the national sections the project
+  specifies (for example EN, AISC, JIS or GB); add missing ones to the firm folder
+  catalogue, not per model.
 * **Phases:** use them for erection or delivery sequence. Each part gets a phase, and
   drawings and reports can be filtered by phase.
 
@@ -52,6 +52,9 @@ description: Models steel and concrete structures in Tekla Structures for detail
 ## Collaboration and IFC
 
 * Use multi-user mode or **Tekla Model Sharing** for teams. Write out and read in often.
+* **Trimble Connect** is the usual project space around Tekla: Model Sharing stores its
+  data there, reference models can be attached from it, and ToDos (BCF-compatible)
+  carry the coordination issues (`bcf-workflow`). Platform set-up: `cde-administration`.
 * Use **IFC** to and from design models: reference the architectural and structural
   design IFC as reference models.
 * IFC export (*File > Export > IFC*):

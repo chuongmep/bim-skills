@@ -9,10 +9,10 @@ description: Explains and specifies Level of Development (LOD 100-500, BIMForum 
 
 | Term | Means | Source |
 |---|---|---|
-| LOD (Level of Development) | How far an element's geometry and information can be relied on | BIMForum LOD Specification (check current edition) |
+| LOD (Level of Development) | How far an element's geometry and information can be relied on | BIMForum LOD Specification (2025 edition, updated yearly; last verified: 2026-12) |
 | LOD (Level of Detail) | Older or loose use: how much geometric detail is shown | Informal, regional |
 | LOG / LOI | Level of Geometry / Level of Information, split out (UK PAS 1192 era) | Superseded by LOIN in ISO practice |
-| LOIN | Level of Information Need: what information is needed, for what purpose, when, by whom | ISO 7817-1 (formerly EN 17412-1; check current version) |
+| LOIN | Level of Information Need: what information is needed, for what purpose, when, by whom | ISO 7817-1:2024 (formerly EN 17412-1) |
 
 ## 2. LOD 100-500 (BIMForum)
 
@@ -65,8 +65,7 @@ and the IDS file that checks it (same columns as `ids-authoring` needs).
 
 * **"The model is LOD 300."** LOD applies per element and stage, never to a whole model.
 * **LOD 400 is not "more accurate 300";** it is fabrication content, usually by the trade contractor.
-* **LOD 500 is about verification,** not geometry detail; the BIMForum spec itself does not define it in depth (check current edition).
+* **LOD 500 is about verification,** not geometry detail; the BIMForum spec itself does not define it in depth (2025 edition).
 * **Higher LOD everywhere is not better:** it costs time and file size with no purpose.
 * **Geometry and information progress separately:** a LOD 200 object may need full FM data, and vice versa.
-* **Regional terms differ;** state which definition the contract uses. Vietnam: see
-  `vietnam-bim` for the LOD terms in the Ministry of Construction guidance.
+* **Regional terms differ;** state which definition the contract uses.

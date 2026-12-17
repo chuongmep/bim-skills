@@ -25,6 +25,9 @@ description: Produces drawing sets from Revit consistently - view templates and 
   naming standard, and the title block reads the project information and sheet
   parameters. Never type in the title block by hand.
 * Use guide grids, so views sit in the same place on every sheet.
+* **Sheet Collections (Revit 2025+):** group sheets per package or discipline. Sheet
+  numbers need to be unique only within a collection, and the export and print dialogs
+  filter by collection. Set up the collections in the template (`template-setup`).
 * Legends (and schedules) can be placed on many sheets; any other view, a key plan
   included, can be on one sheet only. For a key plan on every sheet, use a key plan
   annotation family (or a legend) with a zone parameter, or duplicate the key plan view
@@ -67,6 +70,8 @@ description: Produces drawing sets from Revit consistently - view templates and 
 * **DWG:** export setup, layer mapping and coordinates: `cad-interop` (the one home for
   DWG export).
 * Use print or view sets to save sheet selections.
+* **Cloud publish:** for a cloud workshared model, publish the sheet set to Autodesk Docs
+  so the CDE holds the issued sheets; folder states and permissions: `cde-administration`.
 * Check the exported files, not only the Revit views: missing fonts, line weights, and
   images that did not export.
 
@@ -75,8 +80,7 @@ description: Produces drawing sets from Revit consistently - view templates and 
 * [ ] The number of exported files equals the number of sheets in the set.
 * [ ] Every file name matches the drawing register (number, revision, name).
 * [ ] The revision on each title block equals the revision in the issue register.
-* Vietnam: title block content and the drawing record rules of the Ministry of
-  Construction: `vietnam-bim`.
+* [ ] The title block content and the drawing record meet the national and client rules.
 
 ## Units
 
