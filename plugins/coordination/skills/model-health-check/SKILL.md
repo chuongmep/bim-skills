@@ -1,6 +1,6 @@
 ---
 name: model-health-check
-description: "Runs a structural health check on IFC models (BIM model audit) - schema validity, units, georeferencing, duplicate GlobalIds, elements outside the spatial structure, duplicated/overlapping elements, missing geometry, untyped elements, IfcBuildingElementProxy usage, unnamed elements, empty storeys, geometry far from the origin and shapes that fail to triangulate - and outputs a table, JSON or bim-skills issues JSON. Use when the user asks to audit, health-check, sanity-check or \"QA\" an .ifc file, before model submission or federation, or when a model behaves oddly in a viewer or coordination tool. Not for native Revit .rvt model health (revit-model-health), clash runs (clash-detection) or property requirements (ids-validation, parameter-completeness)."
+description: "Runs a technical integrity check on IFC models (BIM model audit) - exporter and MVD from the header, schema validity, units, georeferencing, duplicate GlobalIds, elements outside the spatial structure, duplicated/overlapping elements, missing geometry, untyped elements, IfcBuildingElementProxy usage, unnamed elements, empty or duplicated storeys, missing site or building, geometry far from the origin and shapes that fail to triangulate - and outputs a table, JSON or bim-skills issues JSON. Use when the user asks to audit, health-check, sanity-check or \"QA\" an .ifc file, before model submission or federation, or when a model behaves oddly in a viewer or coordination tool. Not for native Revit .rvt model health (revit-model-health), clash runs (clash-detection) or property requirements (ids-validation, parameter-completeness)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -22,7 +22,12 @@ uv run scripts/model_health.py model.ifc --format json -o health.json
 uv run scripts/model_health.py model.ifc --no-geometry           # large models: skip H05, H12, H13
 uv run scripts/model_health.py model.ifc --no-validate           # skip schema validation (H11)
 uv run scripts/model_health.py model.ifc --tolerance 0.005       # duplicate tolerance in m
+uv run scripts/model_health.py model.ifc --group-by-class --format issues -o health-issues.json
 ```
+
+`--group-by-class` turns the per-element checks (H04, H06-H09, H13) into one finding per
+IFC class with `data.count`: "214 x IfcFurniture have no type" instead of 214 rows. Use
+it for reports to people and for `qaqc-report`.
 
 Exit code `0` = only info findings, `1` = findings, `2` = cannot read the input. Every
 issue has a stable `data.key` (check id + element GlobalIds), so BCF topics and tracker
@@ -47,17 +52,22 @@ final report and the `bcf-workflow` skill can turn into BCF topics.
 | H11 | File valid against the schema (`ifcopenshell.validate`, first 50 errors) | major | exporter bug, hand or script edits |
 | H12 | No geometry further than `--max-distance` (10 km) from 0,0,0 | minor | map coordinates in placements instead of georeferencing |
 | H13 | A representation produces a shape | minor | broken BRep, unsupported geometry, silently dropped by viewers |
+| H14 | Storeys: no duplicate names, no two at the same elevation, every storey has an elevation | minor | unused or copied levels exported as storeys |
+| H15 | IfcSite and IfcBuilding exist; model context has TrueNorth (missing north is `info`) | minor | hand-built or partial exports |
 
 Rationale, false positives and fixes per check: [references/check-catalogue.md](references/check-catalogue.md).
 
 ## Workflow
 
-1. Run with the default table output and read the summary line (schema, element
-   counts). Wrong schema or a tiny element count usually means the wrong file or a
-   broken export: stop and tell the user.
+1. Run with the default table output and read the header lines first: schema, MVD,
+   originating application and exporter version. Most findings are exporter settings,
+   and the fix depends on which exporter wrote the file. Wrong schema or a tiny element
+   count usually means the wrong file or a broken export: stop and tell the user.
 2. Look at critical and major findings first. Explain each in authoring-tool terms
    (Revit, Archicad, Tekla) using the catalogue, not just IFC terms.
-3. For a deliverable, write `--format issues` and pass it to `qaqc-report`.
+3. For a deliverable, write `--format issues --group-by-class` and pass it to
+   `qaqc-report`; also run the buildingSMART Validation Service on the file (H11 is
+   schema-level only; see the catalogue).
 4. Re-run after fixes and compare counts.
 
 ## Pitfalls
@@ -75,16 +85,19 @@ Rationale, false positives and fixes per check: [references/check-catalogue.md](
 - Geometry (H05, H12, H13) and H11 are the slow parts. On models over ~200 MB start
   with `--no-geometry` and `--no-validate`, and say which checks were skipped.
 
-## Going further
+## Limits
 
-For per-element queries use `ifcopenshell` directly:
-
-```python
-import ifcopenshell, ifcopenshell.util.element as uel
-
-m = ifcopenshell.open("model.ifc")
-orphans = [e for e in m.by_type("IfcElement") if uel.get_container(e) is None]
-```
+* Technical integrity only: no check of content (property values, names, classification;
+  use `ids-validation`, `naming-convention-check`, `parameter-completeness`) and no check
+  that geometry is right (a 150 mm wall modelled as 200 mm passes).
+* H11 uses `ifcopenshell.validate`: schema types and cardinalities, not the EXPRESS WHERE
+  rules or the buildingSMART normative rules.
+* H05 compares bounding boxes, so it misses copies that are slightly moved and flags
+  different elements that share a box (Pitfalls).
+* H13 depends on the IfcOpenShell geometry kernel: a shape another viewer draws can fail
+  here, and the reverse.
+* H14 and H15 read one model; alignment across models is `federation_check.py`
+  (`clash-detection`).
 
 ## Resources
 

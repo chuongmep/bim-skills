@@ -1,6 +1,6 @@
 ---
 name: parameter-completeness
-description: "Measures information completeness of IFC models against a JSON requirements list (per IFC class - required attributes and Pset properties, optional allowed values and regex patterns), reporting percent filled per class and per field plus a gap list or bim-skills issues JSON. Use when the user asks how complete the data in a model is, to check LOD/LOIN or EIR/AIR property requirements, COBie readiness, or which elements are missing parameters. Not for .ids files (ids-validation, ids-authoring) or naming rules (naming-convention-check)."
+description: "Measures information completeness of IFC models against a JSON requirements list (per IFC class - required attributes, Pset properties on the occurrence or type, classification codes, optional allowed values and regex patterns), reporting percent filled per class and per field plus a gap list or bim-skills issues JSON. Use when the user asks how complete the data in a model is, to check LOD/LOIN or EIR/AIR property requirements, classification coverage (Uniclass, OmniClass), or which elements are missing parameters. Not for .ids files (ids-validation, ids-authoring), COBie deliverables (cobie-handover) or naming rules (naming-convention-check)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -40,8 +40,10 @@ Start from [assets/requirements.json](assets/requirements.json):
     {
       "ifc_class": "IfcWall",
       "attributes": ["Name"],
+      "classification": {"system": "Uniclass", "pattern": "^Pr_"},
       "properties": [
         {"pset": "Pset_WallCommon", "name": "FireRating", "allowed": ["REI 60", "REI 120"]},
+        {"pset": "Pset_WallCommon", "name": "IsExternal", "level": "occurrence"},
         {"pset": "Qto_WallBaseQuantities", "name": "NetVolume", "min": 0.01},
         {"pset": "CPset_Project", "name": "AssetCode", "pattern": "^[A-Z]{2}\\d{4}$"}
       ]
@@ -54,7 +56,12 @@ Start from [assets/requirements.json](assets/requirements.json):
 - `attributes` are direct IFC attributes (`Name`, `Description`, `ObjectType`, `Tag`,
   `LongName` on spaces).
 - `properties` read property sets **and** quantity sets, with type inheritance: a value
-  on the type counts for every occurrence.
+  on the type counts for every occurrence. `"level": "occurrence"` counts only values on
+  the element itself, `"level": "type"` only values on its type (default `any`).
+- `classification` checks for a classification reference (on the element or its type)
+  from a system whose name contains `system`, with a code matching `pattern` (both
+  optional). Every EIR asks for one; this is where Uniclass or OmniClass coverage is
+  measured.
 - Empty strings and `None` count as missing. `allowed` and `pattern` also validate
   the value; `min`/`max` check numbers. Quantities are converted to SI (m, m2, m3, kg)
   with the file's own unit for their kind before the range check.
@@ -76,12 +83,24 @@ Start from [assets/requirements.json](assets/requirements.json):
   mostly on Level 03" is actionable; 37 rows are not.
 - Track the overall % per submission to show progress.
 
+## Limits
+
+* Presence and simple value rules only: no data-type check (`IfcLabel` vs `IfcText`), no
+  check that a value is true, no relations or geometry. For contractual checks use IDS
+  (`ids-validation`).
+* Property values other than `Qto_*` quantities are not unit-converted.
+* Not a COBie check: COBie sheets (Contact, Facility, Zone, System, ...) are built and
+  checked in `cobie-handover`.
+* The percentage depends on the requirements file; it is not comparable between
+  projects or between two versions of the file.
+
 ## Pitfalls
 
 - Placeholders such as `-`, `TBC` or `n/a` are not empty, so they count as filled. Add
   an `allowed` list or a `pattern` to fields where people type placeholders.
 - A value on the type counts for every occurrence: one filled type parameter can lift a
-  field to 100 %. Say so when the BEP wants the value per occurrence.
+  field to 100 %. When the BEP wants the value per occurrence, set
+  `"level": "occurrence"`.
 - Property values (U-value, thickness in a custom Pset) are compared as stored, not
   converted like quantities. State their unit in the requirement, or use an IDS range
   (`ids-authoring`), where values are SI.

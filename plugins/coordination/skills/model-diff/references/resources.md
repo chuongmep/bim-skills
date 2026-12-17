@@ -7,5 +7,5 @@ maintained and matches your software version and license needs before depending 
 
 | Repository | Use |
 |---|---|
-| [mattmas/Metamorphosis](https://github.com/mattmas/Metamorphosis) | Tracks changes between Revit model versions |
+| [mattmas/Metamorphosis](https://github.com/mattmas/Metamorphosis) | Tracks changes between Revit model versions; a Revit add-in, needs Revit (not for IFC files) |
 | [aecdeltas/aec-deltas-spec](https://github.com/aecdeltas/aec-deltas-spec) | Specification for exchanging AEC model deltas |

@@ -1,0 +1,32 @@
+{
+  "skill_name": "clash-detection",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Run the starter clash matrix on examples/sample-model.ifc and tell me what clashes.",
+      "expected_output": "Runs ifc_clash.py with the clash-matrix starter config; reports the beam BEA-300x500-01 crossing duct DUC-400x300-01 (pierce, 0.300 m) and the duplicated column COL-300x300-01, and notes tests skipped because a set was empty.",
+      "files": [
+        "examples/sample-model.ifc",
+        "plugins/coordination/skills/clash-matrix/assets/clash-matrix.json"
+      ],
+      "assertions": [
+        "Runs scripts/ifc_clash.py with uv run, not ad-hoc Python",
+        "Reports the BEA-300x500-01 x DUC-400x300-01 clash",
+        "Reports the duplicate COL-300x300-01",
+        "Says which tests were skipped because a selection was empty",
+        "Treats exit code 1 as 'clashes found', not as a failure"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I have ARC.ifc and STR.ifc from two consultants. Before clashing, how do I know they line up?",
+      "expected_output": "Recommends federation_check.py on both models first (schema, map conversion, placement extents, storey elevations) and stopping on its findings before any clash run.",
+      "files": [],
+      "assertions": [
+        "Recommends scripts/federation_check.py before ifc_clash.py",
+        "Explains that clashes between misaligned models are meaningless",
+        "Does not invent a manual coordinate check as the only method"
+      ]
+    }
+  ]
+}

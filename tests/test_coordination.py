@@ -443,3 +443,230 @@ def test_tracker_warns_when_fewer_models_and_ignores_example_rows(tracker_tool, 
 def test_tracker_asset_has_no_example_rows():
     asset = PLUGINS / "coordination/skills/coordination-meeting/assets/clash-tracker.csv"
     assert len(asset.read_text(encoding="utf-8").strip().splitlines()) == 1
+
+
+# --------------------------------------------------------------------------- model-diff
+@pytest.fixture(scope="module")
+def ifc_diff():
+    return load_script(f"{SKILLS}/model-diff/scripts/ifc_diff.py")
+
+
+def _regenerate_guids(src: Path, dst: Path) -> Path:
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    model = ifcopenshell.open(str(src))
+    for e in model.by_type("IfcProduct"):
+        e.GlobalId = ifcopenshell.guid.new()
+    model.write(str(dst))
+    return dst
+
+
+def test_diff_warns_on_guid_churn_and_matches_by_name_and_placement(ifc_diff, sample_ifc, tmp_path, capsys):
+    new = _regenerate_guids(sample_ifc, tmp_path / "new.ifc")
+    assert ifc_diff.main([str(sample_ifc), str(new), "--format", "json"]) == 1
+    captured = capsys.readouterr()
+    result = json.loads(captured.out)
+    assert result["summary"]["guid_match_percent"] == 0.0
+    assert "regenerated GlobalIds" in captured.err
+    # Fallback matching: class + name + placement. The duplicated column (same name and
+    # place) is ambiguous and stays unmatched; everything else matches, GUID change reported.
+    assert ifc_diff.main([str(sample_ifc), str(new), "--format", "json", "--match-by", "name-placement"]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["match_by"] == "name-placement"
+    assert result["summary"]["changed"] >= 1
+    assert all(c["field"] == "GlobalId" for e in result["changed"] for c in e["changes"])
+    assert result["summary"]["added"] == result["summary"]["removed"] <= 2
+
+
+def test_diff_detects_rotation_and_summarises_by_class(ifc_diff, sample_ifc, sample_ifc_copy, capsys):
+    import ifcopenshell
+    import ifcopenshell.api
+    import ifcopenshell.util.placement as upl
+    import numpy as np
+
+    m = ifcopenshell.open(str(sample_ifc_copy))
+    beam = m.by_type("IfcBeam")[0]
+    matrix = upl.get_local_placement(beam.ObjectPlacement)
+    rot = np.array([[0.0, -1.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]])
+    new = matrix.copy()
+    new[:3, :3] = rot[:3, :3] @ matrix[:3, :3]
+    ifcopenshell.api.run("geometry.edit_object_placement", m, product=beam, matrix=new, is_si=False)
+    m.write(str(sample_ifc_copy))
+    assert ifc_diff.main([str(sample_ifc), str(sample_ifc_copy), "--no-psets"]) == 1
+    out = capsys.readouterr().out
+    assert "rotation" in out and "1.5708" in out
+    assert "By class" in out and "IfcBeam" in out
+
+
+# --------------------------------------------------------------------------- model-health-check
+@pytest.fixture(scope="module")
+def health():
+    return load_script(f"{SKILLS}/model-health-check/scripts/model_health.py")
+
+
+def test_health_header_and_storey_checks(health, sample_ifc_copy, capsys):
+    import ifcopenshell
+
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    first, second = model.by_type("IfcBuildingStorey")[:2]
+    second.Name = first.Name  # same name twice
+    loc = second.ObjectPlacement.RelativePlacement
+    loc.Location = model.createIfcCartesianPoint((0.0, 0.0, 0.0))  # same elevation as the first
+    model.write(str(sample_ifc_copy))
+    result = health.run_checks(sample_ifc_copy, validate=False, use_geometry=False)
+    assert result["header"]["originating_system"].startswith("IfcOpenShell")
+    assert result["header"]["mvd"]
+    h14 = next(c for c in result["checks"] if c["id"] == "H14")
+    titles = " ".join(f["title"] for f in h14["findings"])
+    assert "same elevation" in titles and "name" in titles
+    h15 = next(c for c in result["checks"] if c["id"] == "H15")
+    assert h15["status"] in {"pass", "info"}
+    assert health.main([str(sample_ifc_copy), "--no-validate", "--no-geometry"]) == 1
+    out = capsys.readouterr().out
+    assert "Written by" in out and "H14" in out
+
+
+def test_health_group_by_class(health, sample_ifc, tmp_path):
+    out = tmp_path / "g.json"
+    health.main([str(sample_ifc), "--no-validate", "--group-by-class", "--format", "issues", "-o", str(out)])
+    issues = json.loads(out.read_text(encoding="utf-8"))["issues"]
+    h07 = [i for i in issues if i["data"]["check"] == "H07"]
+    per_class = {i["elements"][0]["ifc_class"] for i in h07}
+    assert len(h07) == len(per_class)  # one issue per class
+    assert all(i["data"]["count"] == len(i["elements"]) for i in h07)
+    assert all(i["data"]["key"] for i in h07)
+
+
+# --------------------------------------------------------------------------- parameter-completeness
+@pytest.fixture(scope="module")
+def completeness():
+    return load_script(f"{SKILLS}/parameter-completeness/scripts/check_completeness.py")
+
+
+def test_completeness_classification_and_occurrence_level(completeness, sample_ifc_copy, tmp_path):
+    import ifcopenshell
+    import ifcopenshell.api
+
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    run = ifcopenshell.api.run
+    system = run("classification.add_classification", model, classification="Uniclass 2015")
+    walls = sorted(model.by_type("IfcWall"), key=lambda w: w.Name or "")
+    run(
+        "classification.add_reference",
+        model,
+        products=[walls[0]],
+        identification="Pr_20_93",
+        name="x",
+        classification=system,
+    )
+    run(
+        "classification.add_reference",
+        model,
+        products=[walls[1]],
+        identification="EF_25_10",
+        name="y",
+        classification=system,
+    )
+    model.write(str(sample_ifc_copy))
+    req = tmp_path / "req.json"
+    req.write_text(
+        json.dumps(
+            {
+                "name": "t",
+                "requirements": [
+                    {
+                        "ifc_class": "IfcWall",
+                        "classification": {"system": "Uniclass", "pattern": "^Pr_"},
+                        "properties": [
+                            {"pset": "Pset_WallCommon", "name": "IsExternal", "level": "occurrence"}
+                        ],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = completeness.evaluate(sample_ifc_copy, json.loads(req.read_text(encoding="utf-8")))
+    fields = result["classes"][0]["fields"]
+    assert fields["classification[Uniclass]"] == 25.0  # 1 of 4 walls has a Pr_ code
+    problems = " ".join(p for g in result["gaps"] for p in g["problems"])
+    assert "EF_25_10" in problems and "no Uniclass reference" in problems
+    assert "Pset_WallCommon.IsExternal" in fields
+    bad = tmp_path / "bad.json"
+    bad.write_text(
+        json.dumps(
+            {
+                "requirements": [
+                    {"ifc_class": "IfcWall", "properties": [{"pset": "P", "name": "n", "level": "x"}]}
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert completeness.main([str(sample_ifc_copy), "--requirements", str(bad)]) == 2
+
+
+# --------------------------------------------------------------------------- naming-convention-check
+@pytest.fixture(scope="module")
+def names():
+    return load_script(f"{SKILLS}/naming-convention-check/scripts/check_names.py")
+
+
+def test_naming_rule_on_another_attribute(names, sample_ifc, tmp_path, capsys):
+    rules = tmp_path / "rules.json"
+    rules.write_text(
+        json.dumps(
+            {
+                "rules": [
+                    {
+                        "ifc_class": "IfcSpace",
+                        "attribute": "LongName",
+                        "pattern": "^[A-Z ]+$",
+                        "description": "upper case",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-16",
+    )
+    out = tmp_path / "n.json"
+    assert names.main([str(sample_ifc), "--rules", str(rules), "--format", "issues", "-o", str(out)]) == 1
+    issue = json.loads(out.read_text(encoding="utf-8"))["issues"][0]
+    assert "LongName 'Office'" in issue["title"]
+    rules.write_text(
+        json.dumps({"rules": [{"ifc_class": "IfcSpace", "attribute": "Bogus", "pattern": "x"}]}),
+        encoding="utf-8",
+    )
+    assert names.main([str(sample_ifc), "--rules", str(rules)]) == 2
+    assert "attribute" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- transmittal
+@pytest.fixture(scope="module")
+def issue_set():
+    return load_script(f"{SKILLS}/transmittal/scripts/check_issue_set.py")
+
+
+def test_issue_set_manifest_and_csv(issue_set, tmp_path, capsys):
+    import csv
+    import hashlib
+
+    folder = tmp_path / "issue"
+    folder.mkdir()
+    (folder / "PRJ-A-0001-P02.pdf").write_bytes(b"%PDF-1.7 drawing")
+    register = tmp_path / "register.csv"
+    register.write_text(
+        "document_number,revision,status_code,format\nPRJ-A-0001,P02,S2,pdf\n", encoding="cp1252"
+    )
+    manifest = tmp_path / "manifest.csv"
+    assert issue_set.main([str(folder), str(register), "--manifest", str(manifest)]) == 0
+    with open(manifest, encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert rows[0]["file"] == "PRJ-A-0001-P02.pdf" and rows[0]["bytes"] == "16"
+    assert rows[0]["sha256"] == hashlib.sha256(b"%PDF-1.7 drawing").hexdigest()
+    assert rows[0]["document_number"] == "PRJ-A-0001"
+    capsys.readouterr()
+    (folder / "extra.dwg").write_bytes(b"x")
+    assert issue_set.main([str(folder), str(register), "--format", "csv"]) == 1
+    assert capsys.readouterr().out.splitlines()[0] == "problem,document,file"

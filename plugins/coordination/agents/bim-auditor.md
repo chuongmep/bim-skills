@@ -26,7 +26,7 @@ Locate the `coordination` skills folder (the directory containing
 `skills/model-health-check/scripts/model_health.py`) and run from there with
 `uv run`. Each check exits `1` when it finds issues; that is expected - continue.
 
-1. `model_health.py <model> --format issues -o <out>/health.json`
+1. `model_health.py <model> --group-by-class --format issues -o <out>/health.json`
    (add `--no-geometry` for files over ~200 MB). Also run once with the default table
    output to read the summary. If H01 or H03 fail, or the element count is near zero,
    stop and report that the model is not fit for checking.

@@ -14,13 +14,21 @@ File names are matched by document number: ``<document_number>`` optionally foll
 a separator and the revision (``PRJ01-ABC-ZZ-01-DR-A-0001.pdf``,
 ``PRJ01-ABC-ZZ-01-DR-A-0001-P02.pdf``, ``..._P02.pdf``, ``... [P02].pdf``). The register is a
 CSV with at least ``document_number`` and ``revision``; an optional ``format`` column
-lists the expected extensions (``pdf``, ``pdf;dwg``). See assets/document-register.csv.
+lists the expected extensions (``pdf``, ``pdf;dwg``) and an optional ``status_code`` column
+the suitability code (checked against ``--allowed-status``). See
+assets/document-register.csv. The register may be UTF-8 (BOM optional), UTF-16 with BOM or
+cp1252.
+
+``--manifest out.csv`` writes every file in the folder with its size and SHA-256 checksum
+(and the document number it matched): attach it to the transmittal as proof of exactly
+which bytes were issued.
 
 Examples::
 
     uv run scripts/check_issue_set.py issue-folder/ document-register.csv
     uv run scripts/check_issue_set.py issue-folder/ register.csv --format json
     uv run scripts/check_issue_set.py issue-folder/ register.csv --allowed-status S1 S2 S3 S4 A1 A2
+    uv run scripts/check_issue_set.py issue-folder/ register.csv --manifest transmittal-manifest.csv
 
 Exit codes: 0 folder and register match, 1 problems found, 2 usage or input error.
 """
@@ -29,9 +37,12 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import io
 import json
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
@@ -45,21 +56,60 @@ class InputError(Exception):
     """Reported on stderr with exit code 2."""
 
 
-def read_register(path: Path) -> list[dict[str, str]]:
+def read_text(path: Path) -> str:
+    """UTF-8 (BOM optional), UTF-16 with BOM, else cp1252; NFC-normalised."""
     try:
-        with open(path, newline="", encoding="utf-8-sig") as fh:
-            reader = csv.DictReader(fh)
-            fields = [f.strip().lower() for f in reader.fieldnames or []]
-            if "document_number" not in fields or "revision" not in fields:
-                raise InputError(f"{path}: needs the columns document_number and revision")
-            rows = []
-            for raw in reader:
-                row = {k.strip().lower(): (v or "").strip() for k, v in raw.items() if k}
-                if row.get("document_number"):
-                    rows.append(row)
-            return rows
+        raw = path.read_bytes()
     except OSError as exc:
         raise InputError(f"cannot read {path}: {exc}") from exc
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = raw.decode("utf-16")
+    else:
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            try:
+                text = raw.decode("cp1252")
+            except UnicodeDecodeError as exc:
+                raise InputError(f"{path}: cannot decode as UTF-8, UTF-16 or cp1252") from exc
+    return unicodedata.normalize("NFC", text)
+
+
+def read_register(path: Path) -> list[dict[str, str]]:
+    reader = csv.DictReader(io.StringIO(read_text(path)))
+    fields = [f.strip().lower() for f in reader.fieldnames or []]
+    if "document_number" not in fields or "revision" not in fields:
+        raise InputError(f"{path}: needs the columns document_number and revision")
+    rows = []
+    for raw in reader:
+        row = {k.strip().lower(): (v or "").strip() for k, v in raw.items() if k}
+        if row.get("document_number"):
+            rows.append(row)
+    return rows
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def write_manifest(folder: Path, register: list[dict[str, str]], out: Path) -> int:
+    """File, size and SHA-256 of every file in the folder; returns the number of files."""
+    numbers = sorted({r["document_number"] for r in register}, key=len, reverse=True)
+    files = sorted(p for p in folder.rglob("*") if p.is_file() and p.name.lower() not in IGNORED)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(["file", "bytes", "sha256", "document_number"])
+        for path in files:
+            number, _ = match(path.stem, numbers)
+            writer.writerow(
+                [path.relative_to(folder).as_posix(), path.stat().st_size, sha256(path), number or ""]
+            )
+    return len(files)
 
 
 def match(stem: str, numbers: list[str]) -> tuple[str | None, str]:
@@ -172,7 +222,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path, help="the folder of files to issue")
     parser.add_argument("register", type=Path, help="document register CSV")
-    parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        help="write file, bytes, SHA-256 and document number of every file to this CSV",
+    )
     parser.add_argument(
         "--allowed-status",
         nargs="+",
@@ -195,8 +250,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {args.register} has no document rows", file=sys.stderr)
         return 2
     problems = check(args.folder, register, args.allowed_status)
+    if args.manifest:
+        count = write_manifest(args.folder, register, args.manifest)
+        print(f"wrote {args.manifest} ({count} file(s) with SHA-256)", file=sys.stderr)
     if args.format == "json":
         print(json.dumps(problems, indent=2))
+    elif args.format == "csv":
+        out = io.StringIO()
+        writer = csv.DictWriter(out, fieldnames=["problem", "document", "file"], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(problems)
+        print(out.getvalue(), end="")
     elif problems:
         for p in problems:
             print(f"{p['problem']:<45} {p['document']:<32} {p['file']}")

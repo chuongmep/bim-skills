@@ -1,0 +1,30 @@
+{
+  "skill_name": "model-health-check",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Audit examples/sample-model.ifc for technical problems.",
+      "expected_output": "Runs model_health.py; reads the header (IfcOpenShell, DesignTransferView); reports no georeferencing, the Chair outside the spatial structure, the duplicated column and untyped elements.",
+      "files": [
+        "examples/sample-model.ifc"
+      ],
+      "assertions": [
+        "Reads the originating application and MVD from the header first",
+        "Reports H04 Chair not in a storey",
+        "Reports H05 duplicate COL-300x300-01",
+        "Reports H02 missing georeferencing",
+        "Uses --group-by-class or groups untyped elements by class instead of listing every element"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Is model_health.py enough to accept a model for submission?",
+      "expected_output": "No: it is a technical integrity check; content needs IDS/completeness/naming and the file should also go through the buildingSMART Validation Service.",
+      "files": [],
+      "assertions": [
+        "Mentions the buildingSMART Validation Service",
+        "Says the script does not check content or geometric correctness"
+      ]
+    }
+  ]
+}
