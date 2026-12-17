@@ -88,6 +88,19 @@ This is the one home for the Rhino → BIM handover checklist; `rhino-modeling` 
 Sources: developer.rhino3d.com (scripting guides), rhino3dm on PyPI (9.2.0, MIT; checked
 on pypi.org), read December 2026. Check the RhinoCommon API reference for your Rhino version.
 
+## Pitfalls
+
+* rhino3dm reads and writes geometry and attributes only: meshing, booleans and Rhino
+  commands need Rhino or Rhino.Compute.
+* RhinoCommon returns `None` or an empty array on failure (`Brep.CreateBooleanUnion`,
+  `Curve.Offset`) instead of throwing: check every result and report the input id.
+* Layer names are not unique: find layers by full path (`FindByFullPath`), or objects land
+  on a same-named layer under another parent.
+* Block definition geometry is in block coordinates: apply `InstanceXform` before
+  measuring or exporting it.
+* `Transform` changes the geometry in place: transform a duplicate when the original must
+  stay.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

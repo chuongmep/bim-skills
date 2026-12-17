@@ -61,7 +61,7 @@ each stage.
   plug-ins load as missing components.
 * List script dependencies there too: the `# r: package==version` lines of Rhino 8
   Python 3 script components (pip packages) and the packages and URL of every Hops
-  server. They are not saved with the plug-in list, so a colleague's copy fails silently.
+  server (see Pitfalls).
 * Save `.gh` (binary) for use, and keep a `.ghx` (XML) copy if you want readable diffs
   in Git.
 * Internalise reference geometry only when it is small. Otherwise reference a `.3dm`
@@ -127,6 +127,20 @@ core-hour billing), ghhops-server README (PyPI 1.5.5), read December 2026.
   definition's input group name (for example `Inputs [m]`), and check them with a panel
   showing `ModelUnitSystem` at the top of shared definitions.
 * General unit rules (SI output, unit scales): `ifc`.
+
+## Pitfalls
+
+* A colleague's copy fails silently when `# r:` pip packages of Python 3 script components
+  or Hops server URLs are missing: they are not saved with the plug-in list, so list them
+  in the note (Sharing and versioning).
+* Hard-coded numbers in script components break when the document is in mm instead of m:
+  scale with `RhinoMath.UnitScale` and read the tolerance from the document (Units).
+* Sorting keys and values separately pairs them wrongly after Sort or Cull: use Sort List
+  with the values input (Data trees).
+* Grafting one input and not the other combines results across branches: check each
+  stage with the Param Viewer before wiring on.
+* A Rhino.Compute server on Windows Server is billed per core-hour of uptime: stop servers
+  that are not in use.
 
 ## Resources
 

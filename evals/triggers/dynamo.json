@@ -1,0 +1,53 @@
+{
+  "skill": "dynamo",
+  "should_trigger": [
+    "My Dynamo graph gives the wrong number of results, I think it's lacing",
+    "Write a Python node in Dynamo that sets wall comments",
+    "Which Python engine does Dynamo use in Revit 2027?",
+    "Migrate my CPython3 Dynamo nodes to PythonNet3",
+    "Set up the graph so it runs in Dynamo Player with clear inputs",
+    "Dynamo creates new walls every time I run the graph",
+    "Yellow node: Dereferencing a non-pointer, how do I fix it?",
+    "Values are off by 304.8 in my Dynamo Python node",
+    "list levels @L2 vs cross product lacing explained with an example",
+    "When should this Dynamo graph become a pyRevit tool instead?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Make a pyRevit pushbutton with a bundle.yaml and icon",
+      "better": "pyrevit"
+    },
+    {
+      "query": "Write a compiled C# Revit add-in with tests",
+      "better": "revit-api"
+    },
+    {
+      "query": "Dynamo for Civil 3D: read pipe networks",
+      "better": "civil3d-api"
+    },
+    {
+      "query": "My Grasshopper data tree doesn't match",
+      "better": "grasshopper"
+    },
+    {
+      "query": "Drive Revit elements from Grasshopper with Rhino.Inside",
+      "better": "rhino-inside-revit"
+    },
+    {
+      "query": "Automate our office workflows with Power Automate",
+      "better": "low-code-automation"
+    },
+    {
+      "query": "Check which elements are missing the Mark parameter",
+      "better": "parameter-completeness"
+    },
+    {
+      "query": "What is visual programming?",
+      "better": null
+    },
+    {
+      "query": "Set up the Revit template with view templates and filters",
+      "better": "template-setup"
+    }
+  ]
+}

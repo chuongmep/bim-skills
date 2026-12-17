@@ -95,3 +95,14 @@ slows or confuses most users; **minor** polish. Fix critical and major before re
 * Usability test with 5 users per round on the key tasks; note where they hesitate.
 * Hand off: components and tokens named as in code, specs for states and breakpoints,
   motion specs (duration, easing), content rules. Build with `web-ui-components`.
+
+## Pitfalls
+
+* Screens designed with short placeholder data break with real names, long numbers and
+  hundreds of rows: test every screen with real-length data and the empty state (§4).
+* Status shown only by colour (red/green chips) fails WCAG 1.4.1 and colour-blind users:
+  add an icon or text.
+* Sticky headers, toolbars and floating panels can cover the focused control (WCAG 2.4.11).
+* Canvas tools that work only by dragging fail WCAG 2.5.7: offer a click or keyboard way.
+* A clean axe report is not an accessibility pass: axe finds only part of WCAG issues, so
+  keep the keyboard-only pass (§6).

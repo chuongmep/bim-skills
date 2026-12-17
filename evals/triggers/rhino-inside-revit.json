@@ -1,0 +1,52 @@
+{
+  "skill": "rhino-inside-revit",
+  "should_trigger": [
+    "Push my Grasshopper facade panels into Revit as a loadable family",
+    "Every time I move a slider Rhino.Inside.Revit creates duplicate walls",
+    "Read Revit room data into Grasshopper and colour them by area",
+    "Which Rhino.Inside.Revit version do I need for Revit 2027?",
+    "DirectShape, family or native walls: how should the Rhino massing go into Revit?",
+    "Set a Revit parameter on many elements from a Grasshopper script component",
+    "Units look wrong when I bring Rhino geometry into Revit with RiR",
+    "Create native floors from Rhino curves with Rhino.Inside",
+    "what does Release do on the Add Wall component tracking menu"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write a C# Revit add-in that creates walls from a CSV",
+      "better": "revit-api"
+    },
+    {
+      "query": "My Grasshopper data trees don't match after Graft",
+      "better": "grasshopper"
+    },
+    {
+      "query": "Build a Dynamo graph that places families on a grid",
+      "better": "dynamo"
+    },
+    {
+      "query": "Export the Rhino model to IFC for the contractor",
+      "better": "rhino-modeling"
+    },
+    {
+      "query": "Inspect a .3dm file for user text before handover",
+      "better": "rhino-api"
+    },
+    {
+      "query": "Make a pyRevit button that renumbers sheets",
+      "better": "pyrevit"
+    },
+    {
+      "query": "Link a DWG into Revit with shared coordinates",
+      "better": "shared-coordinates"
+    },
+    {
+      "query": "How do I install Rhino on a Mac?",
+      "better": null
+    },
+    {
+      "query": "Set up a parametric massing optimisation study",
+      "better": "computational-design"
+    }
+  ]
+}

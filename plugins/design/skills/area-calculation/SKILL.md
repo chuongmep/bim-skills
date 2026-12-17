@@ -100,7 +100,17 @@ schedule from the same model version.
 
 * Model in m² or ft²; set project area units and decimals before scheduling, and never
   convert by hand in the report.
-* Round only at the reported total, not per room, unless the standard says otherwise;
-  state the rounding rule.
-* Revit stores internal values in ft²; exports and API reads need conversion.
 * General unit rules (SI output, unit scales): `ifc`.
+
+## Pitfalls
+
+* The Area and Volume Computations boundary applies to rooms only; area plans follow
+  their boundary lines, so a room and an area of the same space differ (§3).
+* Room area is cut at the computation height: battered or sloped walls give a different
+  area there than at floor level. Set the height the standard asks for.
+* Room spaces and GFA spaces in one IFC counted together double the total;
+  `area_check.py` reports `mixed-space-types` and sums one basis (`--predefined-type`).
+* Rounding each room before summing makes the total drift from the schedule: round only
+  the reported total, unless the standard says otherwise, and state the rule.
+* Revit stores areas in ft² internally: API reads and some exports need conversion even
+  when the project displays m².

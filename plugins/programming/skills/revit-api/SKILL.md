@@ -143,6 +143,21 @@ Sources: Revit API documentation and Developer's Guide (Autodesk), revitapidocs.
 Nice3point SDK README. API members change between releases: confirm against the API docs
 for the target Revit version.
 
+## Pitfalls
+
+* `Parameter.Set` and `SetValueString` return `false` instead of throwing: check the
+  result, or failed writes pass unnoticed.
+* `SetValueString("3000")` reads the string in display units, so the same code writes
+  different values in a metre and a millimetre project: use `Set(double)` in internal
+  units ([references/units.md](references/units.md)).
+* Geometry often contains empty solids (`Volume == 0`), and `GetSymbolGeometry()` is in
+  family coordinates: skip the empty ones and apply the instance transform
+  ([references/coordinates.md](references/coordinates.md)).
+* Add-ins share one assembly load context by default: two add-ins with different versions
+  of Newtonsoft.Json or System.Text.Json clash ([references/porting.md](references/porting.md)).
+* Modal dialogs (missing links, upgrade prompts) block test and batch runs: use clean seed
+  files saved in the target Revit version ([references/testing.md](references/testing.md)).
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

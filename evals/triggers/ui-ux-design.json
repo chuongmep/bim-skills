@@ -1,0 +1,53 @@
+{
+  "skill": "ui-ux-design",
+  "should_trigger": [
+    "Design the screens for our BIM issue-tracking web app",
+    "Review this dashboard design for usability and accessibility",
+    "Our Revit add-in dialog is confusing, how should it be laid out?",
+    "Set up design tokens and a small design system in Figma",
+    "What should the empty, loading and error states look like for this table?",
+    "Check our app against WCAG 2.2 AA: contrast, keyboard, target size",
+    "Design a chat interface for our AI assistant that shows sources and actions",
+    "Plan a usability test with five users on the key tasks",
+    "make this interface look less generic, it looks like every other SaaS app",
+    "information architecture and user flows for a project dashboard"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Install shadcn/ui and add Motion animations to the React app",
+      "better": "web-ui-components"
+    },
+    {
+      "query": "Make the slide deck for the product launch",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "Draw a sequence diagram of the API calls",
+      "better": "diagrams"
+    },
+    {
+      "query": "Lay out a print brochure in InDesign",
+      "better": "indesign"
+    },
+    {
+      "query": "Write the marketing plan for the product launch",
+      "better": "marketing-plan"
+    },
+    {
+      "query": "Build a Power BI report on model data",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Which chart library should I use in React?",
+      "better": "web-ui-components"
+    },
+    {
+      "query": "What does UX stand for?",
+      "better": null
+    },
+    {
+      "query": "Write help-desk articles for the new tool",
+      "better": "technical-writing"
+    }
+  ]
+}

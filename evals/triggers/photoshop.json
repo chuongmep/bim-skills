@@ -1,0 +1,52 @@
+{
+  "skill": "photoshop",
+  "should_trigger": [
+    "Post-produce this V-Ray render: passes, AO, reflections, sky",
+    "Add people and trees to the exterior render with the right perspective and scale",
+    "Make a collage-style image set with flat colours and paper texture",
+    "What resolution do I need for an A1 print of this render at 150 ppi?",
+    "sRGB, Adobe RGB or CMYK for renders that go to the print shop?",
+    "Replace the sky in the render using the alpha pass",
+    "Match the colour grade across six renders for the board",
+    "Can I use Generative Fill to add planting to the render?",
+    "load my render elements as layers and set up a non-destructive file"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set up render passes and Z-depth output in V-Ray",
+      "better": "render-engines"
+    },
+    {
+      "query": "Generate style variations of the design from a screenshot with Stable Diffusion",
+      "better": "ai-render"
+    },
+    {
+      "query": "Lay out the renders on the competition board",
+      "better": "indesign"
+    },
+    {
+      "query": "Draw the plan diagram with vector linework",
+      "better": "illustrator"
+    },
+    {
+      "query": "Edit the project film and add titles",
+      "better": "video-production"
+    },
+    {
+      "query": "Choose between Enscape and Lumion for the design review",
+      "better": "render-engines"
+    },
+    {
+      "query": "Design an app icon and the onboarding screens",
+      "better": "ui-ux-design"
+    },
+    {
+      "query": "How do I crop a photo on my phone?",
+      "better": null
+    },
+    {
+      "query": "Write the social media posts announcing the project",
+      "better": "content-marketing"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "skill": "navisworks-api",
+  "should_trigger": [
+    "Write a Navisworks plug-in in C# that exports clash results to JSON",
+    "Create clash tests from saved search sets with the Navisworks API",
+    "Batch-build NWD files from NWC with the Automation API overnight",
+    "Search model items by Revit category in Navisworks code, it must work in German",
+    "Attach TimeLiner tasks to selection sets from code",
+    "Write user-defined properties to Navisworks items through the COM API",
+    "My clash plug-in crashes in Navisworks Simulate",
+    "How do I deploy a Navisworks 2026 add-in and which .NET framework?",
+    "read ClashResult distance and center in metres from the API"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set up clash tests and tolerances in Clash Detective in the UI",
+      "better": "navisworks-clash"
+    },
+    {
+      "query": "Group and prioritise 3000 clashes before the meeting",
+      "better": "clash-triage"
+    },
+    {
+      "query": "Define which disciplines clash against which, with tolerances",
+      "better": "clash-matrix"
+    },
+    {
+      "query": "Run a clash check between two IFC models with IfcOpenShell",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Build a 4D simulation linking the P6 schedule to the model",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Write a Revit add-in that exports NWC files",
+      "better": "revit-api"
+    },
+    {
+      "query": "Convert the clash XML report to BCF",
+      "better": "navisworks-clash"
+    },
+    {
+      "query": "What is the difference between Navisworks Manage and Simulate licences?",
+      "better": null
+    },
+    {
+      "query": "Run the coordination meeting and track clash actions",
+      "better": "coordination-meeting"
+    }
+  ]
+}

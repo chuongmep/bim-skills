@@ -156,6 +156,17 @@ _.QSAVE
 Sources: AutoCAD .NET Developer's Guide and ObjectARX SDK (Autodesk). Check the target
 framework and API changes for each AutoCAD release.
 
+## Pitfalls
+
+* A transaction disposed without `Commit()` rolls back every change silently.
+* Changing the drawing from a modeless palette, an event handler or a session command
+  without `doc.LockDocument()` throws `eLockViolation`.
+* `ObjectId`s are valid for one session only: store the Handle to find objects later.
+* In accoreconsole a DLL that references `AcMgd` does not load, the exit code says nothing
+  about success, and the log is UTF-16: read the log and check the output files.
+* AutoCAD LT runs AutoLISP but has no ActiveX: `vla-`, `vlax-` and `vlr-` calls fail there.
+* Localised AutoCAD rejects English command names without the `_` prefix: write `"_.LINE"`.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

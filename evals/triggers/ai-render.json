@@ -1,0 +1,53 @@
+{
+  "skill": "ai-render",
+  "should_trigger": [
+    "Turn this Enscape screenshot into a few mood images with different facade materials",
+    "How do I keep the window positions from changing when I run img2img on my massing view?",
+    "Set up a ComfyUI workflow with ControlNet depth and lineart for architecture renders",
+    "Which denoise strength should I use so Stable Diffusion doesn't redesign my building?",
+    "Can we put Midjourney images of the competition scheme in the client presentation?",
+    "I need eight AI images that look like one consistent set, same style and light",
+    "Is FLUX.1 dev OK to use commercially for client renders?",
+    "Generate style variations from my hand sketch of the courtyard",
+    "Veras keeps adding extra floors to the tower, how do I stop it?",
+    "write a good prompt for an AI render of a timber housing block at dusk"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set up V-Ray sun and sky for an exterior still in 3ds Max",
+      "better": "render-engines"
+    },
+    {
+      "query": "Add people and a new sky to this render in Photoshop",
+      "better": "photoshop"
+    },
+    {
+      "query": "Enscape renders look noisy and flat, what settings should I change?",
+      "better": "render-engines"
+    },
+    {
+      "query": "Make an animated walkthrough video of the building with Remotion",
+      "better": "programmatic-video"
+    },
+    {
+      "query": "Lay out the competition board with the renders and plans in InDesign",
+      "better": "indesign"
+    },
+    {
+      "query": "Generate an AI voice-over for our project film",
+      "better": "ai-voice-audio"
+    },
+    {
+      "query": "Which AI tools are worth piloting in our architecture practice this year?",
+      "better": "ai-in-aec"
+    },
+    {
+      "query": "Explain how diffusion models work in general terms",
+      "better": null
+    },
+    {
+      "query": "Retouch the glass reflections and colour grade this image set",
+      "better": "photoshop"
+    }
+  ]
+}

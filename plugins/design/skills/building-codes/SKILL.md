@@ -69,9 +69,7 @@ Egress is calculated in this order; every factor comes from the code, never from
    and values (`ids-authoring`, run with `ids-validation`), an IfcOpenShell script for
    simple geometric rules such as door clear width from `OverallWidth` (`ifc`), or a
    rule-based model checker (for example Solibri, or UpCodes for US codes).
-4. Geometric rules (travel distance, clear width) need dedicated tools or manual checks;
-   do not treat a property check as proof of geometry.
-5. Keep the rule set versioned with the code edition it was built from.
+4. Keep the rule set versioned with the code edition it was built from.
 
 ## 5. Authority submission
 
@@ -88,6 +86,20 @@ Egress is calculated in this order; every factor comes from the code, never from
 
 Log every interpretation, unclear clause and authority consultation; close each one
 before submission or state it in the report.
+
+## Pitfalls
+
+* The edition that applies follows the permit application date and the transition rules,
+  not the newest edition; local amendments and authority or insurer requirements can
+  override the model code text. Record all of it in the code register (§1).
+* Height, storeys and floor area are measured by the code's own definitions, not by Revit
+  levels or a leasing area scheme; compute them on the code's basis (`area-calculation`).
+* Occupant loads that share an exit route add up: an exit sized for one room alone is
+  too narrow (egress step 2).
+* Travel distance runs along the walking path around furniture and walls, not as a
+  straight line from the far corner.
+* A property check (IDS, schedule) proves that a value was entered, not that the geometry
+  complies: travel distances and clear widths need dedicated tools or manual checks.
 
 ## Rules for the assistant
 

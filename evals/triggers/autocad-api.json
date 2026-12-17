@@ -1,0 +1,52 @@
+{
+  "skill": "autocad-api",
+  "should_trigger": [
+    "Write an AutoCAD .NET command in C# that draws a line on layer A-WALL",
+    "Batch-process 200 DWG files with accoreconsole and a script",
+    "My AutoCAD plug-in throws eLockViolation from a palette button",
+    "Which target framework for an AutoCAD 2027 plug-in?",
+    "Write an AutoLISP routine that renames layers, it must work in AutoCAD LT",
+    "Read and write DXF files in Python without AutoCAD",
+    "Store custom data on entities with XData or Xrecords?",
+    "Deploy our AutoCAD add-in with an autoloader bundle to the whole office",
+    "open drawings in a side database and change text without opening them in the editor"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Extract alignment stations and offsets with the Civil 3D API",
+      "better": "civil3d-api"
+    },
+    {
+      "query": "Set up AutoCAD layer standards and plot styles for the drawing set",
+      "better": "autocad"
+    },
+    {
+      "query": "Run AutoCAD Design Automation in the cloud through APS",
+      "better": "aps-api"
+    },
+    {
+      "query": "Write a Revit add-in that exports DWG views",
+      "better": "revit-api"
+    },
+    {
+      "query": "Convert DWG to IFC and DGN for the contractor",
+      "better": "cad-interop"
+    },
+    {
+      "query": "Model in BricsCAD BIM and export IFC",
+      "better": "bricscad-bim"
+    },
+    {
+      "query": "Check a DXF for layer naming against the office standard",
+      "better": "autocad"
+    },
+    {
+      "query": "What is the difference between C# and Python?",
+      "better": null
+    },
+    {
+      "query": "Write a pyRevit button that renames views",
+      "better": "pyrevit"
+    }
+  ]
+}

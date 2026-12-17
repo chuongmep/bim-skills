@@ -84,6 +84,19 @@ engine built for that format, not a general canvas library.
   click, screenshot) instead of guessing how it looks.
 * Copied component code reviewed, typed and owned like your own code.
 
+## Pitfalls
+
+* "MIT + Commons Clause" (Animate UI, React Bits) forbids selling the components
+  themselves: a UI kit or template product cannot include them (§2).
+* shadcn/ui with its default tokens looks like every other shadcn app: set colours,
+  radius and fonts before adding components (§1).
+* anime.js v4 has no default export: v3 code with `anime({...})` breaks after an upgrade;
+  use `import { animate } from 'animejs'` (§4).
+* Animating layout properties (width, height, top) causes jank: animate transform and
+  opacity, and respect `prefers-reduced-motion` (§4).
+* Screenshot baselines rendered on another OS than CI fail on font rendering: generate
+  them on the CI OS (§6).
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

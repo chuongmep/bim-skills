@@ -26,8 +26,6 @@ values. Agree the weighting with the user. Do not invent it.
 
 * Use one Grasshopper definition laid out as inputs → geometry → analysis → metrics →
   output, following the `grasshopper` skill.
-* Check the constraints first, and mark failing options rather than dropping them in
-  silence.
 * Keep the analysis simple enough for hundreds of runs: a coarse mesh and grid for
   daylight, area takeoffs instead of full detail.
 * Daylight and energy: Ladybug Tools in Grasshopper (Honeybee-Radiance for daylight,
@@ -58,7 +56,6 @@ Check each plug-in's Rhino version and licence on its download page before a pro
   reference, in CSV or Excel, or in Speckle (one commit per option).
 * Present the trade-offs with a scatter or parallel-coordinates plot. The "best" option
   is the user's decision.
-* Use a fixed random seed so the results can be reproduced.
 
 ## 4. Rationalise for delivery
 
@@ -86,6 +83,19 @@ For facades and free-form surfaces:
 * Write a short study report with the `document-writer` skill, or a deck with
   `presentation-deck`. Include the question, the method, the options and metrics, and
   the recommendation.
+
+## Pitfalls
+
+* Options that fail a hard constraint, dropped in silence, hide where the feasible region
+  ends: check the constraints first and mark failing options instead.
+* A Galapagos penalty that is too small lets an infeasible option win: check the winner
+  against every hard constraint before presenting it.
+* A coarse-fidelity sweep can rank options wrongly: re-run the top 3 at full fidelity and
+  compare the ranking (§2).
+* Reducing a multi-objective run to one "best" option hides the trade-off: show the Pareto
+  front and let the user choose (§3).
+* A run without a fixed random seed cannot be reproduced: set it, and record it with the
+  parameters.
 
 ## Resources
 

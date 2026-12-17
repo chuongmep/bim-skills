@@ -1,0 +1,53 @@
+{
+  "skill": "revit-api",
+  "should_trigger": [
+    "Start a Revit add-in that supports Revit 2023 to 2027 with the Nice3point templates",
+    "Why does my parameter Set return false without an error?",
+    "Review this Revit API code for unit and transaction mistakes",
+    "Port our add-in from Revit 2024 to 2027 and .NET 10",
+    "Use RevitLookup to find which parameter holds the fire rating",
+    "Write unit tests for my Revit add-in with Nice3point.TUnit.Revit",
+    "Package the add-in as an MSI for the office",
+    "Lengths from the API are about 3.28 times too small",
+    "ExternalEvent for a modeless WPF window that edits the model",
+    "two add-ins load different Newtonsoft.Json versions and Revit crashes"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Make a pyRevit pushbutton for renumbering sheets",
+      "better": "pyrevit"
+    },
+    {
+      "query": "Write a Dynamo graph that places families on grid intersections",
+      "better": "dynamo"
+    },
+    {
+      "query": "Push Grasshopper geometry into Revit with element tracking",
+      "better": "rhino-inside-revit"
+    },
+    {
+      "query": "Model the walls and floors of the project in Revit",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Create a parametric door family with nested panels",
+      "better": "revit-families"
+    },
+    {
+      "query": "Translate an RVT file to SVF2 in the cloud",
+      "better": "aps-api"
+    },
+    {
+      "query": "Check the Revit model for warnings and file size",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "What is an API?",
+      "better": null
+    },
+    {
+      "query": "Write a Navisworks plug-in that reads properties",
+      "better": "navisworks-api"
+    }
+  ]
+}

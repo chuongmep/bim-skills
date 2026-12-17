@@ -131,6 +131,20 @@ OUT = wall.ToDSType(False)   # False: Dynamo owns it, so element binding updates
   `references/units.md` in the `revit-api` skill.
 * General unit rules (SI output, unit scales): `ifc`.
 
+## Pitfalls
+
+* New Python nodes in Dynamo 4.0 (Revit 2027) run PythonNet3, where .NET collections are
+  not converted to Python lists and enums are not ints: wrap with `list(...)` and use enum
+  members ([references/python-engines.md](references/python-engines.md)).
+* Opening your own `Transaction` in a Python node fails or splits the undo: use
+  `TransactionManager.Instance.EnsureInTransaction`.
+* An API element returned without `ToDSType()` is not a Dynamo element: downstream Revit
+  nodes and element binding do not work on it.
+* Lacing *Shortest* (the default) drops the extra items of the longer list without a
+  warning: compare `List.Count` before and after.
+* Element binding saved in the `.dyn` can modify or replace elements when the graph runs in
+  another model: clear it or rebuild the creation step (Running and performance).
+
 ## Resources
 
 Official docs, Python nodes, Zero-Touch (C#) guides and repos, DesignScript, packages,

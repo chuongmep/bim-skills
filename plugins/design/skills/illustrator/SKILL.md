@@ -86,3 +86,14 @@ Use one office template (`.ait`) with fixed layers, swatches and graphic styles:
 * [ ] Colours are global swatches, styles are graphic styles
 * [ ] Lineweights read correctly at the final print size (test print)
 * [ ] Artboards named and sized to their InDesign frames; placed as links
+
+## Pitfalls
+
+* A DWG imported with the wrong unit mapping (1 unit = 1 m instead of 1 mm) is off by a
+  factor of 1000 without warning: measure a known dimension straight after import (§1).
+* CAD exports hide stray and invisible paths inside clipping masks and compound paths:
+  release them before selecting by stroke weight (§2).
+* With *Scale Strokes & Effects* on, resizing a drawing to fit a frame changes its
+  lineweights: keep it off and set strokes for the print scale (§3).
+* Colours that are not global swatches do not follow a palette change: convert them.
+* A pasted or embedded drawing in InDesign no longer updates: place the `.ai` linked (§5).
