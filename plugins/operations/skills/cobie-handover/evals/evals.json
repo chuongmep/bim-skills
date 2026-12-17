@@ -1,0 +1,41 @@
+{
+  "skill_name": "cobie-handover",
+  "evals": [
+    {
+      "id": "type-attributes",
+      "prompt": "Extract COBie from model.ifc. A fan type FAN-TYPE-A has Pset_Warranty.WarrantyIdentifier W-123 and its occurrence FAN-01 has only Pset_ManufacturerTypeInformation.Manufacturer. What Attribute rows do I get for FAN-01?",
+      "expected_output": "Runs cobie_extract.py; the Attribute sheet has the warranty identifier on the Type row FAN-TYPE-A only, and FAN-01 carries only its own Manufacturer attribute.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/cobie_extract.py with -o",
+        "States that WarrantyIdentifier appears once, on SheetName Type / RowName FAN-TYPE-A",
+        "Does not list WarrantyIdentifier under Component FAN-01",
+        "Explains Attribute keys are Name + SheetName + RowName"
+      ]
+    },
+    {
+      "id": "check-foreign-workbook",
+      "prompt": "The contractor sent handover.xlsx made with the Revit COBie extension. Is it ready to send to the client?",
+      "expected_output": "Runs cobie_check.py on the workbook, reports broken references, duplicates, dates and placeholders, and says the client's own checker is the final gate.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/cobie_check.py handover.xlsx",
+        "Reports findings grouped by rule (e.g. broken-reference, duplicate-name)",
+        "Says placeholders are allowed only where the responsibility matrix allows",
+        "Does not claim the file is certified or compliant without the client's checker"
+      ]
+    },
+    {
+      "id": "cobie-version",
+      "prompt": "Our AIR says BS 1192-4. Which COBie should we deliver and can the script write COBie V3?",
+      "expected_output": "Explains BS 1192-4:2014 is withdrawn (superseded by BS EN ISO 19650-4:2022) but the AIR governs; COBie 2.4 is what the script writes; V3 (NBIMS-US V4) is not produced.",
+      "files": [],
+      "assertions": [
+        "Says BS 1192-4:2014 is withdrawn and superseded by BS EN ISO 19650-4:2022",
+        "Says to follow the AIR / ask the appointing party",
+        "States cobie_extract.py writes COBie 2.4 only, not V3 or JSON",
+        "Mentions V3 renames Floor to Level"
+      ]
+    }
+  ]
+}

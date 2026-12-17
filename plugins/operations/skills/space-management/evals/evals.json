@@ -1,0 +1,29 @@
+{
+  "skill_name": "space-management",
+  "evals": [
+    {
+      "id": "mixed-basis",
+      "prompt": "Total the space areas of model.ifc per department.",
+      "expected_output": "Runs space_inventory.py with --department; reports the AreaBasis and warns if net and gross are mixed; suggests --basis.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/space_inventory.py with --department",
+        "States the area basis (net/gross) of the totals",
+        "Flags mixed bases instead of presenting one total",
+        "Points to area-calculation for measurement standards"
+      ]
+    },
+    {
+      "id": "utilisation",
+      "prompt": "From sensors.csv (15 min bins) and spaces.csv, how well are our meeting rooms used?",
+      "expected_output": "Runs utilisation.py and reports frequency, occupancy, utilisation and P90 peak per type, with privacy aggregation.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/utilisation.py sensors.csv spaces.csv",
+        "Reports frequency, occupancy and utilisation per space type",
+        "Reports a P90 peak, not only the mean",
+        "Keeps results aggregated (no individuals)"
+      ]
+    }
+  ]
+}

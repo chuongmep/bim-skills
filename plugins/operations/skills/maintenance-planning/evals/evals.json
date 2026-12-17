@@ -1,0 +1,28 @@
+{
+  "skill_name": "maintenance-planning",
+  "evals": [
+    {
+      "id": "decimal-comma",
+      "prompt": "Forecast replacements 2027-2056 from assets.csv; costs are written like 1.234,50.",
+      "expected_output": "Runs replacement_forecast.py with --decimal-comma; never reads 1.234,50 as 1.23.",
+      "files": [],
+      "assertions": [
+        "Passes --decimal-comma",
+        "Mentions that without it such values are refused (listed as skipped), not guessed",
+        "Reports the total and NPV only if --discount is given, with the discounting convention"
+      ]
+    },
+    {
+      "id": "ppm-plan",
+      "prompt": "Make a 52-week PPM plan for register.csv with tasks.csv and tell me the peak hours per trade.",
+      "expected_output": "Runs ppm_schedule.py, reports hours per trade (total, mean, peak week) and the findings (no-task, statutory-no-reference...).",
+      "files": [],
+      "assertions": [
+        "Runs scripts/ppm_schedule.py register.csv tasks.csv",
+        "Reports peak week hours per trade",
+        "Lists statutory tasks without a reference as findings to fix",
+        "Does not invent statutory frequencies"
+      ]
+    }
+  ]
+}

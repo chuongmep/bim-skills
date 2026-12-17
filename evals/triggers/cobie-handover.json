@@ -9,7 +9,8 @@
     "We need COBie 2.4 for FM handover, what sheets do we deliver?",
     "cobie_extract.py --format csv for the O&M data",
     "populate the AIM as COBie for the client",
-    "COBie Gaps sheet lists missing AssetType for most types"
+    "COBie Gaps sheet lists missing AssetType for most types",
+    "Check the COBie spreadsheet the contractor sent for broken references"
   ],
   "should_not_trigger": [
     {

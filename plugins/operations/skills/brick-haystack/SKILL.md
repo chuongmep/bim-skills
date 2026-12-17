@@ -1,25 +1,32 @@
 ---
 name: brick-haystack
-description: "Builds semantic models of buildings for analytics, fault detection and digital twins with Brick Schema and Project Haystack - when to use which (and ASHRAE 223P), the core concepts (locations, equipment, points, systems, relationships, tags), a script that writes a Brick model from IFC spaces, equipment and systems, adding BMS points and timeseries references, validating with SHACL, querying with SPARQL, and keeping the semantic model in step with BIM and the BMS. Use when the user creates or checks a Brick or Haystack model, maps BMS points to equipment and spaces, links IFC to Brick, or prepares building data for analytics platforms. Not for the overall twin architecture (digital-twin-architecture) or sensor connectivity (iot-integration)."
+description: "Builds semantic models of buildings for analytics, fault detection and digital twins with Brick Schema (1.3 to 1.5, RealEstateCore locations) and Project Haystack (Haystack 4 defs, Haystack 5 Xeto) - when to use which (and ASHRAE 223P), the core concepts (locations, equipment, points, systems, relationships, tags), a script that writes a Brick model from IFC spaces, equipment and systems, a SHACL validation script that reports only your own entities, adding BMS points and timeseries references, querying with SPARQL, and keeping the semantic model in step with BIM and the BMS. Use when the user creates or checks a Brick or Haystack model, maps BMS points to equipment and spaces, links IFC to Brick, validates TTL, or prepares building data for analytics platforms. Not for the overall twin architecture (see digital-twin-architecture) or sensor connectivity (see iot-integration)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
 # Brick and Haystack
 
-## 1. Which one
+## 1. Which one (last verified: 2026-12-17)
 
 | | Brick Schema | Project Haystack |
 |---|---|---|
-| Form | RDF ontology (classes, relationships), Turtle/JSON-LD | Tags on entities (`ahu`, `equip`, `point`, `sensor`, `temp`), JSON/Zinc; Haystack 4 adds defs |
+| Form | RDF ontology (classes, relationships), Turtle/JSON-LD | Tags on entities (`ahu`, `equip`, `point`, `sensor`, `temp`), JSON/Zinc |
+| Typing | OWL classes, SHACL shapes | Haystack 4: defs and protos; Haystack 5 (announced May 2025): Xeto specs, with RDF export |
 | Strength | Precise classes and relationships, SPARQL, SHACL validation | Simple, widely supported by BMS and analytics vendors |
 | Use when | Analytics across portfolios, linking with IFC and other graphs | The BMS or platform already speaks Haystack |
 
-The two are aligned (Brick can carry Haystack tags and convert), and **ASHRAE 223P**
-(semantic data model for analytics and automation in buildings) builds on them for
-detailed topology. 223P was still a proposed standard after its first public review in
-mid-2025 (check ASHRAE's standards list for the published 223 before you cite it). Pick
-what the platform and the operator use; check the version of each.
+* Ask whether the platform reads Haystack 4 defs or Haystack 5 Xeto specs; the Haystack 5
+  sources here are a press release and the
+  [Project-Haystack/xeto](https://github.com/Project-Haystack/xeto) repository, not checked
+  against the project-haystack.org specification.
+* **ASHRAE 223P** (semantic data model for analytics and automation, building on Brick
+  and Haystack for detailed topology) had a second public review from April to June 2026
+  and was not published as of December 2026 (ASHRAE Standards Actions). Do not cite it as
+  a standard yet.
+* Brick can carry Haystack tags and convert a Haystack JSON export:
+  `Graph(load_brick=True).from_haystack("urn:bldg#", json.load(open("export.json")))`
+  (`brickschema` 0.9.0, checked 2026-12-17).
 
 ### Haystack tags in practice
 
@@ -30,26 +37,25 @@ what the platform and the operator use; check the version of each.
 | Equipment | `id:@ahu1 equip ahu siteRef:@siteA` |
 | Point | `id:@ahu1-sat discharge air temp sensor point kind:"Number" unit:"°C" equipRef:@ahu1 siteRef:@siteA` |
 
-`equipRef`, `siteRef` and `spaceRef` are the relationships; the marker tags make the
-type. To convert a Haystack JSON export to Brick:
-`Graph(load_brick=True).from_haystack("urn:bldg#", json.load(open("export.json")))`
-(`brickschema` package).
+`equipRef`, `siteRef` and `spaceRef` are the relationships; marker tags make the type.
 
 ## 2. Core concepts (Brick)
 
-* **Location:** Site › Building › Level › Room, linked with `brick:hasPart`. Since Brick
-  1.4 the location classes come from RealEstateCore (`rec:Site`, `rec:Building`,
-  `rec:Level`, `rec:Room`); `brick:Floor`, `brick:Space` and the like are deprecated.
+* **Location:** Site › Building › Level › Room with `brick:hasPart`. Since 1.4 the
+  location classes are RealEstateCore (`rec:Site`, `rec:Building`, `rec:Level`,
+  `rec:Room`); `brick:Floor`, `brick:Space` and the like are deprecated. HVAC zones are
+  `brick:HVAC_Zone`, which is not an IfcSpace.
 * **Equipment:** AHU, Fan, Pump, Chiller, VAV (Terminal_Unit), Meter..., with
-  `brick:hasLocation` to where it is and `brick:feeds` for flow (AHU feeds VAV feeds
-  HVAC_Zone).
-* **Point:** sensors, setpoints, commands, status, with `brick:hasPoint` from equipment
-  and a timeseries reference (`ref:hasExternalReference` to the BMS or database id).
-* **System / Collection:** groups like the chilled water system, with `rec:includes`
-  (Brick 1.4; `brick:hasPart` in 1.3).
-* **Versions:** Brick 1.4 is the current release; v1.5.0 RC1 appeared in June 2026, so
-  check brickschema.org for 1.5 and its deprecations before starting a new model
-  (Last verified: 2026-12).
+  `brick:hasLocation` and `brick:feeds` for flow (AHU feeds VAV feeds HVAC_Zone).
+* **Point:** sensors, setpoints, commands, status, with `brick:hasPoint` from equipment and
+  a timeseries reference (`ref:hasExternalReference`).
+* **System / Collection:** `rec:includes` for members (1.4 and 1.5; `brick:hasPart` in 1.3).
+* **Brick 1.5.0** (released 29 October 2026, GitHub release notes): `brick:Collection`
+  becomes a subclass of `rec:Collection` (new models may use `rec:Collection`); REC spaces
+  are accepted wherever Brick locations are; meters are no longer inferred as points;
+  `brick:connectedTo` is removed; `brick:Riser` is replaced by `rec:ServiceShaft`; several
+  Brick quantities are deprecated in favour of QUDT quantity kinds. Check the
+  deprecations before upgrading an existing model.
 
 ## 3. From IFC
 
@@ -57,62 +63,70 @@ type. To convert a Haystack JSON export to Brick:
 uv run scripts/ifc_to_brick.py model.ifc building.ttl --namespace https://example.org/bldg-a#
 ```
 
-The script writes site, building, level and room entities (Brick 1.4 / REC classes;
-`--brick-version 1.3` for platforms still on 1.3), equipment mapped from IFC
-classes (Fan, Pump, Chiller, Boiler, Damper, Valve, Meter...), systems with their members,
-and an IFC reference (GlobalId and name) on every entity.
+Writes site, building, level and room entities, equipment mapped from IFC classes (Fan,
+Pump, Chiller, Boiler, Damper, Valve, Meter...), systems with their members, and an IFC
+reference (GlobalId, name) on every entity. `--brick-version 1.5` is the default (same
+output as 1.4); `1.3` writes `brick:` location classes and `hasPart` for older platforms.
+Always give `--namespace`: the default `urn:example:building:` is a placeholder (warned).
 
-* IFC2X3 has no `IfcFan` or `IfcPump` occurrences (only `IfcFlowMovingDevice`): the
-  script then maps by the type class (`IfcFanType` → Fan).
-* Only mapped classes are written. Outlets, switches, sanitary terminals and other
-  unmapped distribution elements are left out (count on stderr); add
-  `--all-distribution` to write them as `brick:Equipment`.
-* `IfcSensor` becomes `brick:Sensor`, which is a **Point**, not Equipment. Brick forbids
-  a location on a point, so the sensor is written as a point of its room or level
-  (`brick:hasPoint`) and is not part of a system. Link it to its equipment with
-  `brick:isPointOf` from the BMS data.
+* IFC2X3 has no `IfcFan` or `IfcPump` occurrences: the script maps by the type class
+  (`IfcFanType` → Fan).
+* Only mapped classes are written (unmapped count on stderr); `--all-distribution` writes
+  the rest as `brick:Equipment`.
+* `IfcSensor` becomes `brick:Sensor`, a **Point**: Brick forbids a location on a point, so
+  it is written as a point of its room or level and is not part of a system. Link it to its
+  equipment with `brick:isPointOf` from the BMS data.
+* **IfcSpace is not always a room.** Spaces with PredefinedType GFA (gross-area
+  boundaries) are left out; other kinds map with `--map` keys such as
+  `IfcSpace.EXTERNAL` or `IfcSpace.PARKING` (ObjectType for USERDEFINED). Check the target
+  class exists in your REC/Brick version first (risers and shafts: `rec:ServiceShaft` in
+  1.5).
 
-Extend or override the class map with `--map map.csv` (`ifc_class,brick_class`, type
-classes allowed); for example map `IfcSpace` to `Room`. Equipment is located in its
-containing room, else the room it is referenced to (IfcRelReferencedInSpatialStructure),
-else its level: the same rule as the asset register and COBie. Exit code 1 means some
-element has no location: fix the containment in the model.
-
-IFC has no BMS points, little flow topology (`feeds`) and often generic classes; the
-script gives the skeleton, not the full model.
+`--map map.csv` (`ifc_class,brick_class`, type classes allowed) extends or overrides the
+map. Equipment is located in its containing room, else a referenced room, else its level
+(the rule of the asset register and COBie). Exit code 1: an element without location.
 
 ## 4. Complete the model
 
-1. **Points from the BMS:** export the point list (names, units, BACnet object ids).
-   Parse the naming convention into equipment and point type (`AHU1_SAT` → AHU-1,
-   Supply_Air_Temperature_Sensor) with `bms_points.py` from the `iot-integration` skill;
-   unparsed names and unknown codes come out as a review list.
+1. **Points from the BMS:** parse the point list (`bms_points.py` in `iot-integration`)
+   into equipment and point type; unparsed names come out as a review list.
 2. **Topology:** add `feeds` relations from the schematics (AHU → VAV → zone).
-3. **Timeseries references:** link each point to its id in the historian or IoT
-   platform (`iot-integration`).
+3. **Timeseries references:** link each point to its historian id.
+
+Keep the IFC-generated TTL and the hand-made points and `feeds` in **separate files** and
+merge them: regenerating the IFC part into one file loses the manual work.
 
 ## 5. Validate and use
 
-* Validate with the Brick SHACL shapes (`brickschema` package) or the platform's
-  validator, and fix class and relationship errors:
+```bash
+uv run scripts/brick_validate.py building.ttl --format issues > brick.issues.json
+uv run scripts/brick_validate.py building.ttl --brick Brick-v1.5.0.ttl
+```
 
-  ```bash
-  uv run --with brickschema python -c "import brickschema; g = brickschema.Graph(load_brick=True); g.load_file('building.ttl'); ok, _, report = g.validate(); print(ok); print(report)"
-  ```
+Runs the Brick SHACL shapes and keeps only results whose focus node is one of your
+entities (the raw report also lists violations inside the ontology, such as QUDT
+quantity kinds), counts entities per class, and prints the Brick version used: the one
+bundled with `brickschema` unless `--brick` gives the release's Brick.ttl. Exit code 1 on
+a violation.
 
-* Query with SPARQL, for example all temperature sensors in rooms on floor 3, or all
-  VAVs fed by AHU-1. Analytics apps and fault-detection rules run on these queries, so
-  they work across buildings.
-* Keep the TTL in version control. When the model or BMS changes, regenerate the IFC part
-  and re-merge the points; report the differences.
+* SPARQL over a Brick model needs the ontology loaded (or the inferred `rdf:type`
+  closure): without it `?s a brick:Temperature_Sensor` misses every subclass.
+* Analytics and fault-detection rules run on such queries, so they work across buildings.
+* Keep the TTL in version control; when the model or BMS changes, regenerate the IFC part,
+  re-merge the points and report the differences.
+
+## Limits
+
+* `ifc_to_brick.py` writes a skeleton: no points except `IfcSensor`, no `feeds`, no HVAC or
+  lighting zones, no Haystack output. Its class names are checked against the 1.5.0
+  release notes, not against a loaded ontology: run `brick_validate.py` on the result.
+* `brick_validate.py` validates against one Brick version; a platform may run its own
+  shapes or an older version, so also run the platform's validator.
+* Neither handles Haystack 5 Xeto or 223P models.
 
 ## Pitfalls
 
-* The SHACL report also lists violations inside the Brick ontology itself (QUDT quantity
-  kinds): read only the results whose focus node is in your namespace.
-* Brick 1.3 and 1.4 differ (REC location classes, `rec:includes` for systems): write the
-  version the platform reads (`--brick-version 1.3`) and do not mix the two in one graph.
-* `IfcSensor` becomes a Brick point with no location of its own; link it to its equipment
-  with `brick:isPointOf` from the BMS data, not by containment.
-* Points and `feeds` added by hand are lost when the IFC part is regenerated into the same
-  file: keep them in a separate TTL and merge.
+* Mixing 1.3 and 1.4+ classes in one graph: write the version the platform reads.
+* Locating sensors by containment instead of linking them to their equipment.
+* One IFC GlobalId as the only key: re-created elements get new ids; keep the asset tag
+  as well (`fm-asset-data`).

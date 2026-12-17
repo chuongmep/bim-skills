@@ -3,17 +3,25 @@
   "should_trigger": [
     "Build a space inventory from the IFC with areas per department",
     "space_inventory.py reports zero-area spaces",
-    "Measure office areas to IPMS for leasing",
+    "Space inventory totals mix net and gross areas, which basis?",
     "Analyse meeting room utilisation from booking and sensor data",
     "Stacking and blocking plan for the move",
     "Export Revit rooms to our CAFM/IWMS",
-    "BOMA vs RICS areas, which should we use?",
+    "P90 peak occupancy per meeting room type from sensor counts",
     "Department and cost-centre allocation per space",
     "keep space data current after refurbishments"
   ],
   "should_not_trigger": [
     {
       "query": "Gross floor area schedule for the design stage",
+      "better": "area-calculation"
+    },
+    {
+      "query": "Measure office areas to IPMS for leasing",
+      "better": "area-calculation"
+    },
+    {
+      "query": "BOMA vs RICS areas, which should we use?",
       "better": "area-calculation"
     },
     {
