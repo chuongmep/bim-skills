@@ -1,6 +1,6 @@
 ---
 name: uniclass-omniclass
-description: Explains and applies construction classification systems - Uniclass 2015 (tables such as Co, En, SL, EF, Ss, Pr, TE, PM, Ac, FI, Zz, RO, PC) and OmniClass (tables 11-49) - and writes them into IFC models as IfcClassificationReference. Lists which elements are classified and bulk-classifies an IFC model from a mapping CSV. Use when the user asks about Uniclass, OmniClass, classification codes, which code to use for an element, classifying a model, Revit assembly codes or keynotes mapping, COBie category, or missing classification in IFC. Not for general IFC property edits (ifc) or COBie handover sheets (cobie-handover).
+description: Explains and applies construction classification systems - Uniclass 2015 (tables Co, En, SL, EF, Ss, Pr, TE, PM, Ac, FI, Zz, Ro, PC, Ma, RK) and OmniClass (tables 11-49) - and writes them into IFC models as IfcClassificationReference. Lists which elements are classified and bulk-classifies an IFC model from a mapping CSV. Use when the user asks about Uniclass, OmniClass, classification codes, which code to use for an element, classifying a model, Revit assembly codes or keynotes mapping, COBie category, or missing classification in IFC. Not for general IFC property edits (ifc) or COBie handover sheets (cobie-handover).
 ---
 
 # Uniclass 2015 and OmniClass
@@ -10,7 +10,8 @@ organizations interpret the same way: cost plans, specifications, COBie categori
 asset registers all key on it.
 
 * **Uniclass 2015**: UK system maintained by NBS, free to use, aligned with ISO 12006-2,
-  updated several times a year. Browse at https://uniclass.thenbs.com.
+  updated quarterly (latest release: 1 Oct 2026). Record each table's version (shown on
+  the NBS download page) in the BEP. Browse at https://uniclass.thenbs.com.
 * **OmniClass**: North American system (CSI / CSC), also ISO 12006-2 based. Table 21
   (Elements) shares roots with UniFormat; Table 22 (Work Results) with MasterFormat.
 
@@ -27,8 +28,9 @@ IFC storage details: [references/classification-in-ifc.md](references/classifica
 | What system is it (specification of a set of products)? | Ss Systems | 22 Work results (closest) |
 | What product is it (manufacturer item, COBie Type)? | Pr Products | 23 Products |
 | What activity / project-management item? | Ac Activities, PM Project management | 31 Phases, 32 Services |
-| Who / what role? | RO Roles | 33 Disciplines, 34 Organizational roles |
+| Who / what role? | Ro Roles | 33 Disciplines, 34 Organizational roles |
 | Tools and equipment, information forms | TE, FI | 35 Tools, 36 Information |
+| Materials, risks | Ma Materials, RK Risk | 41 Materials |
 
 Typical practice in Uniclass projects: **EF** at concept, **Ss** on types during
 design/specification, **Pr** for products at construction and handover, **SL** on spaces.
@@ -41,6 +43,13 @@ design/specification, **Pr** for products at construction and handover, **SL** o
 * Choose the most specific code that is certainly correct; a parent code beats a wrong child.
 * Classify **types** where possible (all instances inherit), and only override on
   occurrences when they really differ.
+
+## COBie Category
+
+COBie `Category` on Type rows is the code and title of the type's Uniclass Pr (or Ss)
+reference in the form `Pr_xx_xx_xx : Title`; Space rows use an SL code the same way.
+Take code and title from the same `IfcClassificationReference`, never retype them. COBie
+sheets themselves: see `cobie-handover`.
 
 ## Check classification in an IFC model
 

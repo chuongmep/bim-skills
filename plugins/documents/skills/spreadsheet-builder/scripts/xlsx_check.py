@@ -12,7 +12,11 @@ Findings:
   inconsistent-formula   a formula that differs from the pattern of its column
   hardcoded-constant     a number other than 0 or 1 used in arithmetic or a comparison inside
                          a formula (=A2*1.1): put assumptions in a labelled input cell.
-                         Function arguments such as ROUND(x,2) and text in quotes are ignored
+                         Function arguments such as ROUND(x,2) and text in quotes are ignored.
+                         A formula copied down a column is reported once, with its cell range
+
+Array and dynamic-array formulas are checked like ordinary formulas. An unknown --sheet
+name is an input error (exit 2).
 
 Cached values exist only after the workbook was saved by Excel or recalculated.
 
@@ -91,12 +95,27 @@ def hardcoded_constants(formula: str) -> list[str]:
     return found
 
 
+class SheetError(ValueError):
+    """An unknown --sheet name."""
+
+
+def formula_text(value) -> str | None:
+    """The formula of a cell, also for openpyxl ArrayFormula objects; None for values."""
+    text = getattr(value, "text", value)  # ArrayFormula keeps the formula in .text
+    if isinstance(text, str) and text.startswith("="):
+        return text
+    return None
+
+
 def check(path: Path, sheets: list[str] | None) -> list[dict]:
     from openpyxl import load_workbook
 
     wb_f = load_workbook(path, data_only=False)
     wb_v = load_workbook(path, data_only=True)
     findings: list[dict] = []
+    unknown = [s for s in sheets or [] if s not in wb_f.sheetnames]
+    if unknown:
+        raise SheetError(f"no sheet named {', '.join(unknown)} (sheets: {', '.join(wb_f.sheetnames)})")
 
     def add(rule: str, ws, cell, detail: str) -> None:
         findings.append({"rule": rule, "sheet": ws.title, "cell": cell.coordinate, "detail": detail})
@@ -106,23 +125,38 @@ def check(path: Path, sheets: list[str] | None) -> list[dict]:
             continue
         values = wb_v[ws.title]
         columns: dict[int, list] = defaultdict(list)
+        constant_groups: dict[tuple[int, str], list] = defaultdict(list)
         for row in ws.iter_rows():
             for cell in row:
-                v = cell.value
+                v = formula_text(cell.value)
                 cached = values[cell.coordinate].value
                 if isinstance(cached, str) and cached in ERRORS:
                     add("error-value", ws, cell, cached)
-                if isinstance(v, str) and v.startswith("="):
+                if v is not None:
                     if "#REF!" in v:
                         add("broken-reference", ws, cell, v)
                     if EXTERNAL.search(v):
                         add("external-link", ws, cell, v)
+                    pattern = relative(v[1:], cell.row, cell.column)
                     constants = hardcoded_constants(v[1:])
                     if constants:
-                        add("hardcoded-constant", ws, cell, f"{v} (constants: {', '.join(constants)})")
-                    columns[cell.column].append((cell, relative(v[1:], cell.row, cell.column)))
-                elif isinstance(v, (int, float)) and not isinstance(v, bool):
+                        constant_groups[(cell.column, pattern)].append((cell, v, constants))
+                    columns[cell.column].append((cell, pattern))
+                elif isinstance(cell.value, (int, float)) and not isinstance(cell.value, bool):
                     columns[cell.column].append((cell, None))
+        # one finding per copied formula: =A2*2 ... =A7*2 is one assumption, not six
+        for group in constant_groups.values():
+            first, formula, constants = group[0]
+            where = first.coordinate if len(group) == 1 else f"{first.coordinate}:{group[-1][0].coordinate}"
+            copies = f", {len(group)} cells" if len(group) > 1 else ""
+            findings.append(
+                {
+                    "rule": "hardcoded-constant",
+                    "sheet": ws.title,
+                    "cell": where,
+                    "detail": f"{formula} (constants: {', '.join(constants)}{copies})",
+                }
+            )
         for entries in columns.values():
             formulas = [pattern for _, pattern in entries if pattern is not None]
             if len(formulas) < MIN_PATTERN:
@@ -138,7 +172,12 @@ def check(path: Path, sheets: list[str] | None) -> list[dict]:
                 if pattern is None:
                     add("constant-in-formulas", ws, cell, f"typed value {cell.value} among formulas")
                 elif pattern != common:
-                    add("inconsistent-formula", ws, cell, f"{cell.value} (column pattern differs)")
+                    add(
+                        "inconsistent-formula",
+                        ws,
+                        cell,
+                        f"{formula_text(cell.value)} (column pattern differs)",
+                    )
     return findings
 
 
@@ -155,6 +194,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         findings = check(args.workbook, args.sheet)
+    except SheetError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     except Exception as exc:  # zip, XML or openpyxl errors
         print(f"error: cannot read {args.workbook}: {exc}", file=sys.stderr)
         return 2

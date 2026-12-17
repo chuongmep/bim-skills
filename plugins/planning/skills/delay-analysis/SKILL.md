@@ -1,6 +1,6 @@
 ---
 name: delay-analysis
-description: Supports preparing time-related claims and extension of time submissions - contract notice and EOT requirements, delay events and contemporaneous records, delay analysis methods (as-planned vs as-built, impacted as-planned, time impact analysis, windows or contemporaneous period analysis, collapsed as-built) and when each fits, concurrency, float ownership, the SCL Delay and Disruption Protocol and AACE RP 29R-03 as references, the documentation and evidence an analysis needs, a delay event register template and notes for Vietnam projects (FIDIC on ODA projects, the construction contract decree). Use when the user records delay events, prepares a notice or EOT submission, chooses or runs a delay analysis method on schedule updates, or reviews a delay claim. Not legal advice and not a substitute for a delay expert; not for routine updates (schedule-updating).
+description: Supports preparing time-related claims and extension of time submissions - contract notice and EOT requirements, delay events and contemporaneous records, delay analysis methods (as-planned vs as-built, impacted as-planned, time impact analysis, windows or contemporaneous period analysis, collapsed as-built) and when each fits, concurrency, float ownership, the SCL Delay and Disruption Protocol and AACE RP 29R-03 as references, the documentation and evidence an analysis needs and a delay event register template. Use when the user records delay events, prepares a notice or EOT submission, chooses or runs a delay analysis method on schedule updates, or reviews a delay claim. Not legal advice and not a substitute for a delay expert; not for routine updates (schedule-updating).
 ---
 
 # Delay analysis
@@ -69,20 +69,12 @@ Choose by contract requirements, the records available, the time of analysis
 * Check for a newer edition before citing. Use them as guidance on method and terminology;
   the contract prevails.
 
-## Vietnam projects
+## Governing law and contract form
 
-* **Contract form:** ODA and other foreign-funded projects often use FIDIC (commonly the
-  1999 or 2017 Red and Yellow Books, amended by particular conditions); domestic public
-  projects use the Ministry of Construction contract forms. Read the particular conditions
-  for notice periods and the programme clause.
-* **Law:** contract adjustment, including time, follows the construction contract decree.
-  Decree 37/2015/NĐ-CP (amended by Decree 50/2021/NĐ-CP) is reported to be replaced from
-  1 Jul 2026 by Decree 210/2026/NĐ-CP under the Construction Law 2025 (unverified: confirm
-  the number and the clauses on time adjustment on vbpl.vn or thuvienphapluat.vn). Contracts
-  signed before that date usually stay under the decree in force when signed; check the
-  transition clause.
-* Vietnamese law governs contracts on public projects, and FIDIC time bars may be read
-  differently by Vietnamese courts or arbitration (VIAC): ask local counsel.
+Public and donor-funded projects may impose their own contract forms (often FIDIC with
+particular conditions) and governing law, and courts or arbitral tribunals may read time
+bars differently from the contract text. Read the particular conditions for notice periods
+and the programme clause, and ask local counsel.
 
 ## Output
 

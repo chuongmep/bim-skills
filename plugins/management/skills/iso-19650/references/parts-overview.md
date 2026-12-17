@@ -3,6 +3,14 @@
 Summaries in our own words. Buy the standards from ISO, BSI or your national body for
 the authoritative text.
 
+Last verified: 2026-12.
+
+**Revision in progress:** ISO/DIS 19650-1 (stage 40.93, Aug 2026: decision for a new DIS
+ballot) and prEN ISO 19650-2:2026 are under way. The revision merges the delivery (part 2)
+and operational (part 3) processes into one whole-life process in part 2; part 3 becomes an
+implementation guideline. The editions below stay current until the new ones are published
+(expected 2027, unverified).
+
 Full title prefix for all parts: *Organization and digitization of information about
 buildings and civil engineering works, including building information modelling (BIM)
 -- Information management using building information modelling*.
@@ -78,4 +86,3 @@ also apply where BIM is not used.
 | ISO 29481 | Information delivery manual (IDM) |
 | ISO 23387 / ISO 12006 | Data templates / classification framework |
 | BS 1192:2007+A2:2016, PAS 1192-2/3 | UK predecessors, withdrawn and replaced by ISO 19650 |
-| TCVN 14177-1:2024, TCVN 14177-2:2024 | Vietnamese adoptions of ISO 19650-1 and -2 |

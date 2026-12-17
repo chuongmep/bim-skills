@@ -17,7 +17,8 @@ OIR  organizational information requirements   (why the organization needs infor
                 -> the PIM feeds the AIM at handover
 ```
 
-* OIR and AIR live at organization / portfolio level and outlast any project.
+* OIR lives at organization level and outlasts any project. AIR is set per asset or
+  portfolio and is often refined per project (ISO 19650-3).
 * PIR is project specific: the questions the client must answer at each decision point.
 * An EIR is written **per appointment** (client to lead appointed party, and again from a
   lead appointed party to each of its appointed parties). It combines the relevant AIR
@@ -45,6 +46,11 @@ Templates: [templates/oir-template.md](templates/oir-template.md),
    is machine-checkable (see the `ids-authoring` skill in the `data` plugin).
 6. **Acceptance criteria**: state how each delivery is checked (IDS pass rate, clash
    count, naming compliance, CDE status) and who accepts it.
+7. **Export the checks.** Write sections 1.2 and 1.3 of the EIR also as a CSV with one row
+   per requirement: `requirement_id,stage,element_group,spec,threshold,check_method,accepted_by`
+   (`spec` is the IDS file or rule name, `threshold` the pass level, e.g. `100 %` or
+   `<= 25 mm`). `bep-builder` imports it as Appendix A (compliance matrix) and
+   `ids-authoring` writes one IDS specification per row that names an IDS file.
 
 ## Reviewing requirements: quality checklist
 

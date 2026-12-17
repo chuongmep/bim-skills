@@ -78,10 +78,16 @@ skill is how to do them well in MS Project desktop.
 
 ## Desktop vs online
 
-Project for the web and Planner have fewer scheduling features (calendars, constraint
-types, baselines, XML export differ). Check current Microsoft offerings and plans
-before choosing them for a contract schedule; most contract submissions require
-the desktop file or XML.
+Last verified: 2026-12.
+
+* Project Online (PWA) was retired on 30 Sep 2026. Schedules still held there must be
+  exported (to .mpp or MSPDI) before access ends.
+* Project for the web is now Planner (Premium plan). It has fewer scheduling features
+  (calendars, constraint types, baselines, no MSPDI export).
+* Project desktop and Project Server Subscription Edition continue.
+
+Use the desktop .mpp or MSPDI XML for contract schedules; most contract submissions
+require them.
 
 ## Common errors
 

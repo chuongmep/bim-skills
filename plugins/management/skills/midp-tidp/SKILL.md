@@ -61,6 +61,24 @@ that column, **late** (planned date passed with no actual date) and **delivered 
 (actual after planned). A CSV that already has a `source_tidp` column (an MIDP written
 by the script) is skipped, so writing `--output` into the TIDP folder is safe.
 
+### Milestones
+
+Give the agreed milestones as a CSV and the script checks the plan against them:
+
+```csv
+stage,date,information_types
+3,2027-03-31,M3;DR
+4,2027-09-30,M3;DR;SP
+```
+
+```bash
+uv run scripts/build_midp.py tidps/ --milestones milestones.csv --format md
+```
+
+It reports milestones with no deliverables, deliverables planned after their milestone
+date, required `information_type` codes with no deliverable at a milestone, and `stage`
+values that are not in the file. Take the required types from the EIR delivery milestones.
+
 ## Workflow
 
 1. Agree the milestones and the naming convention first (BEP section on delivery
@@ -71,8 +89,8 @@ by the script) is skipped, so writing `--output` into the TIDP folder is safe.
 
 ## Reviewing plans by hand
 
-Also check what a script cannot: each milestone has the deliverables the EIR asks for;
-durations are realistic; dependencies between teams (for example structure before MEP
+Also check what a script cannot: the deliverables at each milestone are the ones the EIR
+asks for (the script checks only types and dates); durations are realistic; dependencies between teams (for example structure before MEP
 coordination) appear as predecessors; every container has one accountable person.
 
 ## Related skills

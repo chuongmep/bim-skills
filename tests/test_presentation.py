@@ -104,3 +104,22 @@ def test_check_clean_deck_and_layout_mismatch(template_pptx: Path, tmp_path: Pat
     rules = [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]]
     assert rules == ["layout-not-in-template"]
     assert inspect.main(["check", str(tmp_path / "missing.pptx")]) == 2
+
+
+def test_check_swapped_theme_fonts_fail_against_template(template_pptx: Path, tmp_path: Path, capsys) -> None:
+    deck = tmp_path / "swapped.pptx"
+    with zipfile.ZipFile(template_pptx) as zin, zipfile.ZipFile(deck, "w") as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename.startswith("ppt/theme/"):
+                data = data.replace(b'typeface="Calibri"', b'typeface="Comic Sans MS"')
+            zout.writestr(item, data)
+    prs = Presentation(str(deck))
+    box = prs.slides[0].shapes.add_textbox(Cm(1), Cm(5), Cm(20), Cm(3))
+    box.text_frame.text = "Short"
+    box.text_frame.paragraphs[0].runs[0].font.name = "Comic Sans MS"
+    prs.save(deck)
+    assert inspect.main(["check", str(deck), "--template", str(template_pptx), "--format", "json"]) == 1
+    found = {(f["rule"], f["detail"]) for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert ("theme-font-not-in-template", "body: Comic Sans MS") in found
+    assert any(rule == "font-not-in-theme" for rule, _ in found)

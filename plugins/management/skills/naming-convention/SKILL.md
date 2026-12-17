@@ -38,8 +38,11 @@ any name is invalid.
 To check every file in a folder, list it first:
 
 ```bash
-ls exports/ > register.txt      # PowerShell: Get-ChildItem exports -Name > register.txt
+ls exports/ > register.txt
+# PowerShell: Get-ChildItem exports -Name | Out-File -Encoding utf8 register.txt
 ```
+
+Name lists and registers may be UTF-8 (with or without BOM), UTF-16 with a BOM or cp1252.
 
 ## Check a document register (status and revision)
 
@@ -73,7 +76,7 @@ Copy [templates/naming-config.json](templates/naming-config.json), then:
 * change `delimiter` or add/remove fields for non-UK schemes (the last field is always
   treated as the sequential number by `next`).
 
-Many national and company standards (Vietnam projects included) adopt the UK NA
+Many national and company standards adopt the UK NA
 structure with local code lists. Always confirm the project's information standard.
 
 ## Checking names in other places

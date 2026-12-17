@@ -11,6 +11,7 @@ description: Checks the quality of a CPM schedule before submission or after eac
 uv run scripts/schedule_check.py project.xer
 uv run scripts/schedule_check.py multi.xer --project DEMO      # XER with several projects
 uv run scripts/schedule_check.py project.xml --format json > schedule-check.json
+uv run scripts/schedule_check.py project.xer --contract-finish 2027-12-31   # adds CPLI
 ```
 
 Reads P6 XER and Microsoft Project XML (MSPDI; save as XML from Project). Excludes WBS
@@ -30,7 +31,7 @@ pass, 1 means some fail, 2 means a read error (or several XER projects and no `-
 | Hard constraints | ✅ | ≤ 5 % | Dates forced instead of driven by logic (includes finish-on-or-before / FNLT) |
 | High float (> 44 days) | ✅ | ≤ 5 % | Missing successors |
 | Negative float | ✅ | 0 | The plan misses a constrained date; needs a recovery plan |
-| High duration (> 44 days) | ✅ | ≤ 5 % | Original (baseline) duration, not remaining: XER `target_drtn_hr_cnt`, MSPDI `Duration` |
+| High duration (> 44 days) | ✅ | ≤ 5 % | Original (baseline) duration, not remaining: XER `target_drtn_hr_cnt`, MSPDI `Baseline/Duration` (else `Duration`, the current planned duration) |
 | Invalid dates | ✅ | 0 | Actuals after the data date or forecasts before it |
 | Missed tasks | ✅ | ≤ 5 % | Planned finish on or before the data date, not finished by then |
 | BEI | ✅ | ≥ 0.95 | Activities completed ÷ activities planned to complete by the data date |
@@ -38,11 +39,12 @@ pass, 1 means some fail, 2 means a read error (or several XER projects and no `-
 | Out of sequence (not DCMA) | ✅ | 0 | Started while an FS predecessor is unfinished or an SS predecessor unstarted |
 | Resources | Manual | If required | Activities without resources or cost when loading is required |
 | Critical path test | Manual | Pass | Delay a critical activity; the finish must move by the same amount |
-| CPLI | Manual | ≥ 0.95 | (Critical path length + total float) ÷ critical path length |
+| CPLI | ✅ with `--contract-finish` | ≥ 0.95 | (Critical path length + total float) ÷ critical path length, in calendar days from the data date to the forecast finish |
 
 These thresholds follow the common DCMA 14-point practice; the contract or scheduling
 specification may set others. Total float is read from XER `total_float_hr_cnt` and MSPDI
-`TotalSlack` (tenths of a minute). Missed tasks and BEI compare with the XER Planned
+`TotalSlack` (tenths of a minute). MSPDI lags follow `LagFormat`: elapsed lags are
+converted to working hours, percent lags to that share of the predecessor's duration. Missed tasks and BEI compare with the XER Planned
 Finish (`target_end_date`) or MSPDI Baseline 0 finish: an XER export does not carry the
 baseline project, so make sure the planned dates reflect the baseline (or export the
 baseline as its own project) before trusting them. The script warns and skips them when

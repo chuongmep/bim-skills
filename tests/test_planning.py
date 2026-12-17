@@ -439,6 +439,44 @@ def test_msp_reads_total_slack_dates_and_baseline(tmp_path: Path, capsys: pytest
     assert r["missed-tasks"]["count"] == 1 and r["bei"]["value"] == 0.5
 
 
+def test_msp_lag_formats_and_baseline_duration(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # Build lags: -24000 tenths of a minute at LagFormat 8 (elapsed days) = 40 elapsed h
+    # = 13.3 working h; Finish lag: 500 at LagFormat 19 = 50 % of Build's duration.
+    text = (
+        MSP.replace("<LinkLag>4800</LinkLag>", "<LinkLag>-24000</LinkLag><LagFormat>8</LagFormat>")
+        .replace(
+            "<PredecessorUID>3</PredecessorUID><Type>1</Type><LinkLag>0</LinkLag>",
+            "<PredecessorUID>3</PredecessorUID><Type>1</Type><LinkLag>500</LinkLag><LagFormat>51</LagFormat>",
+        )
+        .replace(
+            "<Name>Design</Name><Duration>PT480H0M0S</Duration>",
+            "<Name>Design</Name><Duration>PT480H0M0S</Duration>"
+            "<Baseline><Number>0</Number><Duration>PT80H0M0S</Duration></Baseline>",
+        )
+    )
+    f = tmp_path / "lags.xml"
+    f.write_text(text, encoding="utf-8")
+    s = check.read_msp(f)
+    lags = {(r["pred"], r["succ"]): r for r in s["relationships"]}
+    assert lags[("2", "3")]["lag_h"] == pytest.approx(-40 * 8 / 24)
+    assert lags[("3", "4")]["lag_h"] == pytest.approx(40.0)  # 50 % (estimated format) of 80 h
+    r = run_json([str(f)], capsys)
+    assert r["leads"]["count"] == 1 and r["lags"]["count"] == 1
+    assert r["high-duration"]["count"] == 0  # baseline 80 h, not the current 480 h
+
+
+def test_cpli_with_contract_finish(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = tmp_path / "progress.xml"
+    f.write_text(MSP_PROGRESS, encoding="utf-8")
+    # data date 1 Feb, forecast finish 12 Feb (11 days); contract 10 Feb -> (11 - 2) / 11
+    r = run_json([str(f), "--contract-finish", "2027-02-10"], capsys)
+    assert r["cpli"]["value"] == 0.82 and not r["cpli"]["pass"]
+    r = run_json([str(f), "--contract-finish", "2027-03-01"], capsys)
+    assert r["cpli"]["pass"]
+    assert "cpli" not in run_json([str(f)], capsys)
+    assert check.main([str(f), "--contract-finish", "1/3/2027"]) == 2
+
+
 def test_help_and_bad_hours(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as exc:
         check.main(["--help"])
@@ -498,3 +536,31 @@ def test_compare_bad_input(tmp_path: Path) -> None:
     bad = tmp_path / "bad.xml"
     bad.write_text("<Root/>", encoding="utf-8")
     assert compare.main([str(good), str(bad)]) == 2
+
+
+def test_compare_constraint_vocabulary_and_secondary(tmp_path: Path) -> None:
+    tasks = [list(t) for t in GOOD_TASKS[:3]]
+    tasks[1][8] = "CS_MANDSTART"  # P6 Mandatory Start = MS Project Must Start On
+    tasks[2][8] = "CS_MSO"
+    rows = [(*t, "CS_MEOA" if i == 2 else "") for i, t in enumerate(tasks)]
+    text = xer(rows, [(1, 2, 1, "PR_FS", 0)]).replace("early_end_date", "early_end_date\tcstr_type2")
+    f = tmp_path / "c.xer"
+    f.write_text(text, encoding="cp1252")
+    s = compare.summary(compare.read(f, None))
+    assert s["constraints"] == {"finish-no-earlier-than": 1, "must-start-on": 2}
+    msp = tmp_path / "c.xml"
+    msp.write_text(
+        MSP.replace("<ConstraintType>2</ConstraintType>", "<ConstraintType>6</ConstraintType>"), "utf-8"
+    )
+    assert compare.summary(compare.read(msp, None))["constraints"] == {"finish-no-earlier-than": 1}
+
+
+def test_compare_duplicate_names_are_not_paired(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    f = tmp_path / "dup.xml"
+    f.write_text(MSP_PROGRESS.replace("<Name>Build</Name>", "<Name>Design</Name>"), encoding="utf-8")
+    assert compare.main([str(f), str(f), "--match", "name", "--format", "json"]) == 1
+    captured = capsys.readouterr()
+    r = json.loads(captured.out)
+    assert r["unmatched_duplicates"] == ["Design"]
+    assert r["only_in_source"] == [] and r["only_in_target"] == []
+    assert "1 name(s) used more than once in the source" in captured.err
