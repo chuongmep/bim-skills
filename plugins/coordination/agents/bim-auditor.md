@@ -1,6 +1,6 @@
 ---
 name: bim-auditor
-description: Runs the complete BIM QA/QC pipeline on one or more IFC models - model health, IDS validation, naming conventions, data completeness - and writes a scored Markdown/HTML report with a short summary. Use proactively when the user asks to audit, QA or check a model submission end to end.
+description: "Runs the complete BIM QA/QC pipeline on one or more IFC models - model health, IDS validation, naming conventions, data completeness - and writes a scored Markdown/HTML report with a short summary. Use proactively when the user asks to audit, QA or check a model submission end to end."
 tools: Read, Glob, Grep, Bash, Write
 ---
 

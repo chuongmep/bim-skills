@@ -1,6 +1,6 @@
 ---
-description: Run a clash matrix on IFC models, triage the results and summarise them by discipline
-argument-hint: <model.ifc> [more models...] [--config clash-matrix.json]
+description: "Run a clash matrix on IFC models, triage the results and summarise them by discipline"
+argument-hint: "<model.ifc> [more models...] [--config clash-matrix.json]"
 ---
 
 Run a clash detection pass on these models: $ARGUMENTS

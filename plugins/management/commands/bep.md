@@ -1,5 +1,5 @@
 ---
-description: Interview the user and draft a BIM Execution Plan (pre- or post-appointment) to ISO 19650-2
+description: "Interview the user and draft a BIM Execution Plan (pre- or post-appointment) to ISO 19650-2"
 argument-hint: "[pre|post] [path to EIR or project notes]"
 ---
 
