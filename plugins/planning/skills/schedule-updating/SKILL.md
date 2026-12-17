@@ -36,7 +36,7 @@ Tool steps: `primavera-p6`, `ms-project`. Concepts (data date, float, baselines)
 
 Get the numbers from the tool, not by eye:
 
-* From the `scheduling-tools` skill folder: `uv run scripts/schedule_compare.py UPD06.xer
+* With the `scheduling-tools` script: `uv run ../scheduling-tools/scripts/schedule_compare.py UPD06.xer
   UPD07.xer`. It reports activities, relationships and constraints by type, project finish, and every activity
   whose start, finish or total float moved by more than a day. Use it for update to update.
 * Against the baseline: P6 layout with *BL Project Start/Finish*, *Variance - BL Project

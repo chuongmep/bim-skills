@@ -240,3 +240,14 @@ optional; every skill works without them.
 | [IFClite](https://github.com/LTplus-AG/ifc-lite): `ifc-lite mcp model.ifc` | ifc, clash-detection, ids-validation | Query, clash, IDS, diff and a web viewer |
 | A Revit MCP server | programming (planned `revit-mcp` skill) | Read and modify the open Revit model |
 | [rhinomcp](https://github.com/jingcheng-chen/rhinomcp): `claude mcp add rhino -- uvx rhinomcp@latest` (Rhino 8.20+, then `mcpstart` in Rhino) | programming (rhino-api) | Model and edit in Rhino and Grasshopper |
+
+## 6. Claude plugin directory
+
+The directory (claude.ai/directory/manage) takes scripts only from Verified organizations.
+On every release tag, `.github/workflows/directory.yml` runs `scripts/build_directory.py`
+and pushes the branch `directory`: one folder per plugin, without code files, where each
+`uv run scripts/...` command points at the script on GitHub pinned to the tag. Submit a
+plugin with **Repository** `chuongmep/bim-skills`, **Branch or tag** `directory` and
+**Plugin path** the plugin name (for example `modeling`). Each plugin has a square
+`.claude-plugin/icon.png` (redraw with `uv run scripts/make_icons.py`), and
+`validate_repo.py` checks the directory's icon, README, file size and file count rules.
