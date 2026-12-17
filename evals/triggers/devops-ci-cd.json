@@ -1,0 +1,48 @@
+{
+  "skill": "devops-ci-cd",
+  "should_trigger": [
+    "Set up GitHub Actions to build our Revit add-in for 2024 to 2027",
+    "Branching model for an add-in that supports several Revit versions",
+    "Where do we store the code-signing certificate for release builds?",
+    "Azure DevOps pipeline that builds, signs and releases our AutoCAD plugin",
+    "How do we build against the Revit API on hosted runners when Revit is not installed?",
+    "Semantic versioning and changelog for our script library",
+    "pin third-party actions and protect workflow files",
+    "MSBuild fails with version 'v1.2.3' from the git tag",
+    "Release approval gate before production deploy of the add-in"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write the IExternalCommand for my Revit add-in",
+      "better": "revit-api"
+    },
+    {
+      "query": "Deploy the signed add-in to 300 workstations with Intune",
+      "better": "software-deployment"
+    },
+    {
+      "query": "Write Python tests for my IFC script",
+      "better": null
+    },
+    {
+      "query": "Automate approvals with Power Automate when a file is uploaded",
+      "better": "low-code-automation"
+    },
+    {
+      "query": "Renew our Autodesk subscriptions and plan the renewal calendar",
+      "better": "license-management"
+    },
+    {
+      "query": "Scan this cloned repo's hooks and install scripts before I build it",
+      "better": "prompt-injection-scan"
+    },
+    {
+      "query": "Set up a Databricks job to process IFC exports nightly",
+      "better": "databricks-bim"
+    },
+    {
+      "query": "Explain git rebase versus merge",
+      "better": null
+    }
+  ]
+}

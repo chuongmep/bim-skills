@@ -79,6 +79,19 @@ whisper talk.mp4 --model turbo --language vi --condition_on_previous_text False 
 * [ ] Synthetic voice disclosed where required
 * [ ] Source recordings and generated files stored with the project, not on personal accounts
 
+## Pitfalls
+
+* **Permissive code, non-commercial weights.** F5-TTS checkpoints are CC-BY-NC-4.0 and
+  XTTS-v2 is under the Coqui Public Model License; check both licences (section 2).
+* **Whisper over silence and music.** It can invent or repeat text there; use a VAD
+  filter or WhisperX and check those sections.
+* **Auto-detected language.** Short or mixed clips get the wrong language; set
+  `--language`.
+* **Cloning without consent.** Clone or convert only with written consent for the
+  stated use, and disclose synthetic voices where required.
+* **Online TTS for confidential text.** `edge-tts` sends text to an online service; use
+  local models for client scripts.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

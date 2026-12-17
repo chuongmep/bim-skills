@@ -66,6 +66,19 @@ notes and decisions on the wiki.
 * Retire or redirect outdated pages; staff stop trusting a wiki that holds old answers.
 * Write pages in plain language; long guides can be drafted with `document-writer`.
 
+## Pitfalls
+
+* **Copies instead of links.** A pasted copy of a standard or template is a fork that
+  goes stale unseen; link to the one home (section 1).
+* **Project files in the wiki.** Project information belongs in the CDE
+  (`cde-administration`); the wiki holds firm knowledge only.
+* **No review dates.** Without `owner` and `review_by` metadata nothing flags stale
+  pages, and staff stop trusting the whole wiki.
+* **Work in progress in the library.** Unapproved content mixed with approved content
+  gets used on projects; keep a separate WIP area.
+* **Deleting old versions.** Projects may still be pinned to them; archive and mark
+  them instead.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

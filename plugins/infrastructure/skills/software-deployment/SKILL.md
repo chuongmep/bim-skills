@@ -67,6 +67,18 @@ Report weekly from Intune/SCCM: product, version, update level, machine, last us
 - [ ] Pilot sign-off from each discipline
 - [ ] Rollback package ready; users told about timing and reboots
 
+## Pitfalls
+
+* **Detection on a folder.** A folder can exist after a failed install; detect on file
+  version or product code.
+* **Revit 2027 path change.** A package copied forward from 2026 installs into
+  ProgramData and never loads; use Program Files for 2027 and later (section 4).
+* **Vendor self-updaters.** Autodesk Access and similar tools bypass the rings; control
+  them with the vendor's admin options and ship updates as packages.
+* **Upgrading frozen projects.** Versions are set per project in the BEP; install side
+  by side and do not change the update level mid-milestone.
+* **Two add-in versions per host.** Remove the old version in the same package.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

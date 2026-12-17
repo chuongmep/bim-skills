@@ -1,0 +1,48 @@
+{
+  "skill": "knowledge-management",
+  "should_trigger": [
+    "Set up a BIM wiki for our firm - how should we structure it?",
+    "Staff keep using outdated Revit templates from old folders. How do we fix that?",
+    "Create a lessons learned register and process for our projects",
+    "Our standards library is a mess of copies. Clean-up plan please",
+    "How do we stop the intranet filling with stale how-to guides?",
+    "Rules for the content library: families, title blocks, templates and versions",
+    "Start a community of practice for computational design in the office",
+    "What metadata should every wiki page have so owners review it?",
+    "Confluence or SharePoint for BIM how-to pages - how to report pages past review?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write a training curriculum for new BIM coordinators",
+      "better": "training-program"
+    },
+    {
+      "query": "Set up the folder structure and permissions on ACC for the new project",
+      "better": "cde-administration"
+    },
+    {
+      "query": "Write a knowledge base article for the help desk about a Revit licence error",
+      "better": "help-desk"
+    },
+    {
+      "query": "Define the file naming convention for project deliverables",
+      "better": "naming-convention"
+    },
+    {
+      "query": "Take the minutes of today's lessons learned workshop from my notes",
+      "better": "meeting-notes"
+    },
+    {
+      "query": "Build a glossary of English to German BIM terms for translators",
+      "better": "translation-glossary"
+    },
+    {
+      "query": "Write a technical guide on how to export IFC from Revit for our wiki",
+      "better": "technical-writing"
+    },
+    {
+      "query": "What is tacit knowledge in organisational theory?",
+      "better": null
+    }
+  ]
+}

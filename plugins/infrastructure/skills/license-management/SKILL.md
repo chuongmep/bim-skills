@@ -64,21 +64,7 @@ For network licences, set sensible borrow and timeout options so idle sessions r
 * If a vendor or auditor asks for an audit: involve management and legal, agree scope and timing in writing, provide data through agreed channels, and keep copies.
 * Watch common gaps: old versions still installed, shared accounts, use outside the licensed territory, virtualisation or home use outside the terms, students' or trial licences used for commercial work.
 
-## 7. Vendor pitfalls
-
-Each row is a pattern to check against the vendor's current terms (unverified as
-written; programmes change).
-
-| Vendor | Pitfall | Check |
-|---|---|---|
-| Bentley | Usage-based licensing: every launch is logged, and use above the entitled quantity can be billed afterwards (reported as quarterly term licences at a premium) | Monthly usage report in the Bentley admin portal; usage alerts and access control so only assigned users can launch; review before each quarter end |
-| Autodesk | Named-user only for new sales; multi-user subscriptions were retired on 2023-02-07 (see `it-support` §3); detail of usage reports and SSO depend on the plan (Standard or Premium) | Which plan each contract is on; whether you need per-user usage history before an audit |
-| Autodesk | Flex tokens are consumed per product per day of use | Token burn report; move daily users to a subscription |
-| Graphisoft | Licence keys (hardware or cloud) move between machines through the vendor's licence manager tool | Release before replacing a machine; keep key serials in the register |
-| McNeel (Rhino) | Perpetual licence; one computer at a time through Cloud Zoo or a Zoo server | Licence ownership by the firm's account, not personal accounts; remove leavers from the team |
-| Adobe | Named users; licences on personal Adobe IDs leave with the person | Use business accounts under the firm's admin console |
-
-## 8. Cost optimisation
+## 7. Cost optimisation
 
 | Lever | Check |
 |---|---|
@@ -89,3 +75,24 @@ written; programmes change).
 | Alternatives | Viewers and free readers for review-only users |
 
 Never share accounts, modify licence files or use unofficial tools to extend usage; buy or reassign instead.
+
+## Pitfalls
+
+* **Headcount as quantity.** Buy for peak concurrent or named use plus a small buffer;
+  reclaim idle seats before buying more (section 4).
+* **Installed but unlicensed.** Old versions and trial installs left on machines are
+  what audits find; remove them in the twice-yearly check.
+* **Missed notice periods.** Auto-renewal clauses lock in the old quantity; start the
+  usage review at 90 days, before the notice date (section 5).
+
+Vendor patterns to check against the current terms (unverified as written; programmes
+change):
+
+| Vendor | Pitfall | Check |
+|---|---|---|
+| Bentley | Usage-based licensing: every launch is logged, and use above the entitled quantity can be billed afterwards (reported as quarterly term licences at a premium) | Monthly usage report in the Bentley admin portal; usage alerts and access control so only assigned users can launch; review before each quarter end |
+| Autodesk | Named-user only for new sales; multi-user subscriptions were retired on 2023-02-07 (see `it-support` §3); detail of usage reports and SSO depend on the plan (Standard or Premium) | Which plan each contract is on; whether you need per-user usage history before an audit |
+| Autodesk | Flex tokens are consumed per product per day of use | Token burn report; move daily users to a subscription |
+| Graphisoft | Licence keys (hardware or cloud) move between machines through the vendor's licence manager tool | Release before replacing a machine; keep key serials in the register |
+| McNeel (Rhino) | Perpetual licence; one computer at a time through Cloud Zoo or a Zoo server | Licence ownership by the firm's account, not personal accounts; remove leavers from the team |
+| Adobe | Named users; licences on personal Adobe IDs leave with the person | Use business accounts under the firm's admin console |

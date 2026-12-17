@@ -1,0 +1,48 @@
+{
+  "skill": "cde-administration",
+  "should_trigger": [
+    "Set up a new project on Autodesk Construction Cloud with WIP, Shared, Published and Archive",
+    "Design permissions by role and company for our ProjectWise project",
+    "Add a new subcontractor to the CDE with an end date",
+    "Audit who has access to the project in Trimble Connect",
+    "Close and archive the project on ACC - what do we export?",
+    "SharePoint as a CDE: libraries, status metadata and approval flows",
+    "BIM 360 Glue is gone - how do we move remaining projects to ACC?",
+    "enforce naming standards on upload in ACC Docs",
+    "A partner's employee left their company; how do we offboard them from our CDE?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Explain ISO 19650 suitability codes and approval states",
+      "better": "iso-19650"
+    },
+    {
+      "query": "Define the file naming convention fields for the project",
+      "better": "naming-convention"
+    },
+    {
+      "query": "Check these 2,000 file names against our naming standard",
+      "better": "naming-convention-check"
+    },
+    {
+      "query": "Write the BIM execution plan including the CDE workflow",
+      "better": "bep-builder"
+    },
+    {
+      "query": "Back up our CDE projects and plan ransomware recovery",
+      "better": "backup-security"
+    },
+    {
+      "query": "Remove all access for an employee leaving the firm on Friday",
+      "better": "help-desk"
+    },
+    {
+      "query": "Call the ACC Data Management API to list folder contents",
+      "better": "aps-api"
+    },
+    {
+      "query": "What is a common data environment in plain words?",
+      "better": null
+    }
+  ]
+}

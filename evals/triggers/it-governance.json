@@ -1,0 +1,49 @@
+{
+  "skill": "it-governance",
+  "should_trigger": [
+    "Write an IT policy set for a 100-person engineering firm",
+    "Build an IT risk register with likelihood and impact scoring",
+    "Map our controls to ISO/IEC 27001 Annex A for certification",
+    "A client wants an IT security audit next month. How do we prepare?",
+    "Set up an IT steering group and decision rights",
+    "Change management process for production systems",
+    "Vendor register: what should we record for each IT supplier?",
+    "IT KPIs to report to management each quarter",
+    "Map our AI controls to ISO/IEC 42001 and NIST AI RMF",
+    "cyber essentials vs CIS controls, which framework should we pick"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write the firm's digital and BIM strategy",
+      "better": "digital-strategy"
+    },
+    {
+      "query": "Give a new starter accounts and licences",
+      "better": "help-desk"
+    },
+    {
+      "query": "Restore test plan and ransomware incident response",
+      "better": "backup-security"
+    },
+    {
+      "query": "Which data classes may go into which AI tools?",
+      "better": "ai-security"
+    },
+    {
+      "query": "Write the employee code of conduct and leave policy",
+      "better": "hr-policy"
+    },
+    {
+      "query": "Explain ISO 19650 Part 5 security-minded information management",
+      "better": "iso-19650"
+    },
+    {
+      "query": "Spec standard laptops and workstations for next year's refresh",
+      "better": "workstation-standards"
+    },
+    {
+      "query": "What is corporate governance in general?",
+      "better": null
+    }
+  ]
+}

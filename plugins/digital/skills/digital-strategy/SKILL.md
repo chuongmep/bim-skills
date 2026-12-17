@@ -79,3 +79,17 @@ competency levels and assessment are built with `training-program`.
 
 Produce the strategy document with `document-writer` and the board summary with
 `presentation-deck`.
+
+## Pitfalls
+
+* **Scores without evidence.** A maturity score from opinion differs per assessor;
+  score against [references/maturity-levels.md](references/maturity-levels.md) with
+  evidence for each area.
+* **Goals that are activities.** "Roll out a CDE" is a roadmap item, not a goal; tie
+  each goal to an outcome the board tracks (section 2).
+* **Roadmap from a vendor list.** Fill it from the gap heat map; new tools enter through
+  `tech-radar-aec`.
+* **Targets before baselines, lagging KPIs only.** Measure the baseline first and pair
+  each lagging KPI with a leading one, or problems show up a year late.
+* **Mandate dates from memory.** Government and client BIM requirements change; check
+  the current official text before fixing roadmap dates to them.

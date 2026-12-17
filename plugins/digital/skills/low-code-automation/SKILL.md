@@ -79,6 +79,20 @@ or a data platform (`databricks-bim`) when the flow:
 * has grown past what one page of documentation can explain;
 * hits licensing or rate limits that cost more than development.
 
+## Pitfalls
+
+* **Personal logins.** A flow on a person's account stops when they leave; use a
+  service account or managed identity and transfer ownership in the leaver checklist.
+* **Retries that duplicate.** A retried step that creates records twice corrupts
+  registers; make steps idempotent (Building a flow, step 3).
+* **Headless Revit.** Desktop Revit has no supported headless mode; pick one of the
+  three export routes and check the licence allows unattended use.
+* **Licence surprises.** Power Automate premium connectors, Zapier and Make per-task
+  pricing, and n8n's Sustainable Use License for services sold to clients: check the
+  terms before building.
+* **Dynamo package versions.** Packages are bound to a Revit version; test each graph
+  on every version in use.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

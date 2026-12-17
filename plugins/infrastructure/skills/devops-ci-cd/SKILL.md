@@ -71,6 +71,21 @@ Rotate on staff leaving and at a fixed interval; enable secret scanning and push
 
 Store released artefacts outside the CI system as well (release share or package feed), so a pipeline platform change does not lose them.
 
+## Pitfalls
+
+* **Leading `v` in the version.** MSBuild rejects `v1.2.3`; strip it when stamping from
+  the tag.
+* **Host APIs on hosted runners.** Revit and AutoCAD are not installed there; compile
+  against reference-only packages and run integration tests on a self-hosted runner.
+* **Unsigned or untimestamped releases.** Timestamp every signature, and renew the
+  certificate yearly: public code-signing certificates last at most 460 days.
+* **Unpinned actions.** Pin third-party actions and tasks to a full commit SHA or a
+  reviewed version.
+* **Fixes only on the release branch.** Fix on `main` first, then cherry-pick, or the
+  next release regresses.
+* **Models, client data or secrets in Git.** Once pushed they stay in history; use a
+  test-data share, LFS and the secret store.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

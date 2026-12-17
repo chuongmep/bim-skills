@@ -62,3 +62,16 @@ One per team or office, trained first, with time allowed in their week (for exam
 * Outcome: the metric that justified the tool (`innovation-proposal`).
 * Slow waves need support, not reminders; ask why (missing training, a real workflow
   gap, too much at once, no visible benefit) and fix the cause.
+
+## Pitfalls
+
+* **The old way never retired.** Without a read-only date (D+90) and licence removal at
+  renewal, both tools run for years and the new one stays optional.
+* **Switching live projects.** Projects mid-stage finish on the old tool unless the
+  benefit is clear and agreed.
+* **Gates set after go-live.** Agree the weekly-active and ticket thresholds with the
+  sponsor before the first wave.
+* **Activations as adoption.** An activated licence is not use; track weekly active
+  users and the outcome metric from the pilot.
+* **Reminders for slow waves.** Ask why (training, workflow gap, too much at once) and
+  fix the cause instead.

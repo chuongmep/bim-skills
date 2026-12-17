@@ -1,0 +1,48 @@
+{
+  "skill": "workstation-standards",
+  "should_trigger": [
+    "Spec new workstations for our Revit modellers",
+    "Do I need more cores or higher clock speed for Revit and Archicad?",
+    "How much RAM and VRAM for GPU rendering with large scenes?",
+    "User tiers for BIM, CAD and visualisation hardware",
+    "Standard Windows 11 image for design workstations",
+    "Should we move to VDI or cloud workstations for remote teams?",
+    "we still have Windows 10 machines, what are our options",
+    "Hardware refresh cycle for workstations by tier",
+    "Monitors and peripherals list for modellers and visualisation staff"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "My workstation's graphics driver crashes in Navisworks",
+      "better": "it-support"
+    },
+    {
+      "query": "Deploy Revit to the new workstations with Intune",
+      "better": "software-deployment"
+    },
+    {
+      "query": "Which renderer should we use, Enscape or V-Ray?",
+      "better": "render-engines"
+    },
+    {
+      "query": "Set up EDR and disk encryption baseline for the office",
+      "better": "backup-security"
+    },
+    {
+      "query": "Review Revit model performance and file size",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "Recommend a gaming PC for under 1500 dollars",
+      "better": null
+    },
+    {
+      "query": "Build an IT asset register and vendor register",
+      "better": "it-governance"
+    },
+    {
+      "query": "Point cloud registration workflow for scan data",
+      "better": "point-cloud-processing"
+    }
+  ]
+}

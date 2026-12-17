@@ -1,0 +1,49 @@
+{
+  "skill": "help-desk",
+  "should_trigger": [
+    "Set up an IT help desk process for our 80-person firm",
+    "Priority matrix and SLAs for IT tickets",
+    "Write response templates for acknowledge, need info and resolved",
+    "New starter on Monday: create accounts, licences, CDE and VPN access",
+    "Leaver checklist for IT access - she's being dismissed today",
+    "Ticket categories for an AEC service desk, including CDE access and design software",
+    "Which help desk metrics should we review every week?",
+    "when does a repeated incident become a problem record",
+    "Write a knowledge base article template for the service desk",
+    "Mover: an engineer changes from the design team to site, what access changes?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Revit crashes when I open this one view on my machine",
+      "better": "it-support"
+    },
+    {
+      "query": "Plan the new starter's first week and buddy",
+      "better": "onboarding-offboarding"
+    },
+    {
+      "query": "Our central model is slow to sync for everyone",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "Reclaim idle Autodesk seats and prepare for renewal",
+      "better": "license-management"
+    },
+    {
+      "query": "Write the IT change management policy",
+      "better": "it-governance"
+    },
+    {
+      "query": "Set up an issue tracker for clash issues with BCF",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Write a customer support email apologising for a delay",
+      "better": "email-writer"
+    },
+    {
+      "query": "What is ITIL 4 in general?",
+      "better": null
+    }
+  ]
+}

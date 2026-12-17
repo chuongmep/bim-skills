@@ -70,6 +70,21 @@ Export activity logs (uploads, downloads, permission changes, deletions) on a sc
 
 Copy [assets/project-close-checklist.md](assets/project-close-checklist.md) to record each step and the export check.
 
+## Pitfalls
+
+* **Permissions per person.** Grant by role and company; individual grants are never
+  reviewed and outlive the contract.
+* **Folders only.** Where the platform has native states, approval workflows and
+  attributes, use them; folder names alone do not stop a file skipping a state.
+* **Partners leaving silently.** Partner companies rarely report leavers; set end dates
+  and review access per project each quarter.
+* **Fixing names silently.** Report non-compliant files to the task team; renaming them
+  yourself hides the problem and breaks references.
+* **Short audit log retention.** Export activity logs on a schedule when the platform
+  keeps them for less than the project needs.
+* **Unverified close-out export.** Check file counts and open samples before removing
+  users and closing the project.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

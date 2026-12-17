@@ -70,3 +70,16 @@ against the standard. Record the level reached in the training record.
   rework, time to produce deliverables, support tickets per user.
 * Review the matrix and paths yearly with the tech radar (`tech-radar-aec`) and the
   standards.
+
+## Pitfalls
+
+* **Vague competencies.** "Knows Navisworks" cannot be assessed; write each one as an
+  observable task to the firm standard.
+* **Quizzes on menu names.** Prove the level with a checked practical task on real
+  (cleaned) project data.
+* **Training long before use.** Course content is forgotten within weeks if not used;
+  schedule it just before the person needs it on a project.
+* **Attendance as impact.** Measure model checks passing first time, rework and tickets
+  per user, not hours trained.
+* **Duplicated onboarding.** The general first week lives in `onboarding-offboarding`;
+  the BIM module adds only standards, CDE, templates and a supervised task.

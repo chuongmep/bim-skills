@@ -91,6 +91,21 @@ no practical check (structural sizing, code compliance sign-off).
 Record promising tools in the firm radar (`tech-radar-aec`) and take a shortlisted use
 case to a pilot with `innovation-proposal`.
 
+## Pitfalls
+
+* **Time saved without review time.** A tool that is fast but whose output must be
+  re-checked in full saves nothing; measure on the same sample with review included
+  (section 4).
+* **Vendor sample data.** A demo on the vendor's data says nothing about your drawings
+  and models; insist on your own data and ask what the tool does when it is unsure.
+* **"Enterprise tool" is not "allowed".** The client contract, NDA or appointment can
+  forbid third-party processing or fix a hosting region, and security-sensitive assets
+  stay Restricted in any tool (section 3).
+* **Liability without a check.** Structural sizing or code compliance sign-off with no
+  practical review is a poor candidate whatever the accuracy claim.
+* **AI Act dates from memory.** The Digital Omnibus moved only the Art. 50(2) marking
+  date; the other Art. 50 duties still apply from 2026-08-02. Quote the current text.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

@@ -1,0 +1,48 @@
+{
+  "skill": "tech-radar-aec",
+  "should_trigger": [
+    "Set up a technology radar for our engineering firm",
+    "Which ring should Gaussian splatting go in: adopt, trial, assess or hold?",
+    "Turn these vendor pitches and news items into radar entries with evidence",
+    "Quarterly radar review - what moved and why, write the change log",
+    "Export our radar to build-your-own-radar CSV",
+    "What quadrants should an AEC tech radar have?",
+    "Criteria to evaluate a new platform: maturity, lock-in, openness, security",
+    "Publish the firm radar on the intranet with zalando tech-radar",
+    "Move IFC 4.3 from assess to trial? what evidence do we need"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Score AI use cases for our practice by value and data readiness",
+      "better": "ai-in-aec"
+    },
+    {
+      "query": "Write the pilot business case for the tool we put in Trial",
+      "better": "innovation-proposal"
+    },
+    {
+      "query": "Give me today's tech news on AI and construction",
+      "better": null
+    },
+    {
+      "query": "Roll out the tool that just moved to Adopt across all offices",
+      "better": "technology-adoption"
+    },
+    {
+      "query": "Write our 3-year digital strategy and roadmap",
+      "better": "digital-strategy"
+    },
+    {
+      "query": "Draw a radar chart of our survey results in matplotlib",
+      "better": null
+    },
+    {
+      "query": "Compare Enscape, Twinmotion and D5 render for our visualisation team",
+      "better": "render-engines"
+    },
+    {
+      "query": "Build the slides for the quarterly digital briefing",
+      "better": "presentation-deck"
+    }
+  ]
+}

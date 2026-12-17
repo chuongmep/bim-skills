@@ -81,3 +81,18 @@ or connector), assess what data and who is affected, ask the vendor for deletion
 possible, notify per policy, contract and law, fix the control, record the lesson. The
 general incident process and the legal notification deadlines (for example GDPR and NIS2)
 are in `backup-security`.
+
+## Pitfalls
+
+* **A second classification scheme.** Other policies point to section 2; two tables
+  diverge and staff follow the looser one.
+* **Approving an MCP server once.** Servers can change their tools after approval; pin
+  the version, record a hash of the tool list and re-review on update.
+* **Unread tool descriptions.** Hidden instructions sit in tool descriptions (tool
+  poisoning); read every one before approval.
+* **Trusted agent memory.** Memory and knowledge files the agent wrote itself can carry
+  injected goals; review and scan them (`prompt-injection-scan`) before reuse.
+* **Blocking shadow AI without an alternative.** Use moves to personal devices; offer an
+  approved tool first.
+* **Table over contract.** The client contract overrides the class table; some projects
+  forbid external AI services entirely.

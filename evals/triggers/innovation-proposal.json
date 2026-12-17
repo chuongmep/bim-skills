@@ -1,0 +1,48 @@
+{
+  "skill": "innovation-proposal",
+  "should_trigger": [
+    "Write a business case to pilot an AI takeoff tool for our estimators",
+    "I need a proposal to management for trying drone surveys on two sites - options, costs, risks",
+    "Help me justify buying a new rendering tool: compare doing nothing with two options",
+    "Write success criteria for a 3-month pilot of automated model checking",
+    "Pilot report template: we tested the tool, now management needs a go, adjust or stop decision",
+    "Costs and benefits with low, expected and high cases for a scheduling software pilot",
+    "Our pilot of the new CDE failed - how do I report it to the board?",
+    "proposal for a robotic layout pilot on site, what sections should it have",
+    "What payback period does this tool have if it saves 4 hours a week and costs 6000 a year?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write our firm-wide digital strategy for the next three years",
+      "better": "digital-strategy"
+    },
+    {
+      "query": "Which AI use cases should our design team look at first?",
+      "better": "ai-in-aec"
+    },
+    {
+      "query": "Should I invest my savings in construction tech stocks?",
+      "better": null
+    },
+    {
+      "query": "Update the technology radar entry for Gaussian splatting after this quarter's review",
+      "better": "tech-radar-aec"
+    },
+    {
+      "query": "Plan the rollout waves and champions for the tool we approved last month",
+      "better": "technology-adoption"
+    },
+    {
+      "query": "Make a slide deck for tomorrow's board meeting from this report",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "Write a cost estimate for the concrete frame of this building",
+      "better": "cost-estimation"
+    },
+    {
+      "query": "Draft the proposal letter for a new architecture client tender",
+      "better": "document-writer"
+    }
+  ]
+}

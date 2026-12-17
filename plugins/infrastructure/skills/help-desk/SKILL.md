@@ -116,6 +116,19 @@ role needed; review licence and CDE access with the new manager within one week.
 **Check:** a monthly report of enabled accounts with no HR record, and of licences or CDE
 members belonging to disabled accounts.
 
+## Pitfalls
+
+* **Pausing the SLA clock** for anything other than waiting on the requester hides
+  backlog.
+* **Ignoring submission deadlines.** A tender or submission within 48 h raises urgency
+  one level; record the deadline in the ticket.
+* **Model problems routed to IT.** Slow open or sync on many machines is usually the
+  model (`revit-model-health`); one machine only goes to `it-support`.
+* **Repeat incidents closed one by one.** Three or more with the same symptom in a month
+  open a problem record.
+* **Leaver access half removed.** Disabling sign-in without revoking sessions and
+  tokens, rotating shared secrets and transferring owned flows leaves access open.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).

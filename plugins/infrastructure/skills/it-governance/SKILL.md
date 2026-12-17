@@ -95,3 +95,16 @@ Common risks: ransomware, data leak, key person dependency, unsupported software
 Patch compliance, MFA coverage, backup success and restore tests, ticket resolution
 (`help-desk`), licence use, open high risks, overdue audit actions. Report quarterly;
 build the dashboard with `powerbi-bim` or `spreadsheet-builder`.
+
+## Pitfalls
+
+* **A second classification scheme.** Use the four classes in `ai-security` section 2;
+  do not define another in the IT policy set.
+* **Risks without owners.** A rating with no named owner, treatment plan and date is
+  never acted on; use the scales in section 4 so scores are comparable.
+* **Old framework versions.** Map to the current edition (ISO/IEC 27001:2022, CIS
+  Controls version) and check before mapping.
+* **Emergency changes never written up.** Document them afterwards, or the next audit
+  finds undocumented production changes.
+* **No evidence kept.** Controls that exist but leave no acknowledgements, access
+  reviews or restore test records fail an audit.

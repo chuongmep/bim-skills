@@ -98,3 +98,18 @@ questions on family, religion, health or other protected matters (check local la
 Track in a sheet (`spreadsheet-builder`): time to fill, time to hire, applicants and
 interviews per hire, source of hire, offer acceptance rate, candidate feedback, and
 new-hire retention at the end of probation. Review per role to fix the slowest stage.
+
+## Pitfalls
+
+* **Pay history.** Asking about salary history is banned in many places; state the pay
+  range where the law requires it (section 2).
+* **Nice-to-haves as filters.** Rejecting on a learnable skill shrinks the pool for
+  nothing; screen only against the written must-haves.
+* **Panel scores after discussion.** The loudest voice sets the score; each interviewer
+  scores alone, then the panel calibrates.
+* **AI screening without controls.** Tools that rank or filter candidates are high-risk
+  under the EU AI Act; a person decides, candidates are told, bias is checked.
+* **Long unpaid tasks.** Keep practical tasks about 2 hours or pay for them, and never
+  use real client work.
+* **CVs kept without consent.** Keeping a CV for future roles needs the candidate's
+  consent; ask at rejection.

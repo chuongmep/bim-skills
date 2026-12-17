@@ -1,0 +1,49 @@
+{
+  "skill": "ai-security",
+  "should_trigger": [
+    "Staff want to use ChatGPT and Copilot - which tools can we approve and with what data?",
+    "Set up a data classification table for AI tools: public, internal, confidential, restricted",
+    "Review this AI vendor's terms: training on our data, retention, hosting region",
+    "We are deploying MCP servers with access to email and the CDE. What controls do we need?",
+    "Someone pasted a client contract into a free AI chatbot. What now?",
+    "How do we find shadow AI tools people are using without approval?",
+    "Map our AI controls to the OWASP Top 10 for agentic applications",
+    "agent api keys and secrets - where should they live",
+    "Risks of persistent agent memory and how to control them",
+    "Approve a third-party Claude plugin for the whole firm - what do we check?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Scan these 40 incoming files for hidden instructions to AI",
+      "better": "prompt-injection-scan"
+    },
+    {
+      "query": "Which AI use cases should our design studio pursue?",
+      "better": "ai-in-aec"
+    },
+    {
+      "query": "Design the tools for our Revit MCP server with dry-run and rollback",
+      "better": "llm-bim-agents"
+    },
+    {
+      "query": "Plan backups and ransomware readiness for the file server",
+      "better": "backup-security"
+    },
+    {
+      "query": "Map our IT policies to ISO 27001 for the client audit",
+      "better": "it-governance"
+    },
+    {
+      "query": "Write the AI use section of the employee handbook",
+      "better": "hr-policy"
+    },
+    {
+      "query": "Set up CDE permissions for the new partner company",
+      "better": "cde-administration"
+    },
+    {
+      "query": "Explain how adversarial examples fool image classifiers",
+      "better": null
+    }
+  ]
+}

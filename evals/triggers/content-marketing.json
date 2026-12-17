@@ -1,0 +1,48 @@
+{
+  "skill": "content-marketing",
+  "should_trigger": [
+    "Write a case study about our hospital BIM project with results",
+    "Draft a LinkedIn post about the award we just won",
+    "Write a blog post on how we cut coordination rework with clash detection",
+    "Our newsletter is going to spam at Outlook - what do we need, SPF, DKIM, DMARC?",
+    "Rewrite our services web page so it is clearer",
+    "SEO basics for our project pages: titles, headings, meta descriptions",
+    "repurpose our webinar into posts, a newsletter item and an article",
+    "Can we name the client and use their logo in the case study?",
+    "Optimise our articles to be quoted in AI search answers"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Build next year's marketing plan with channels and budget",
+      "better": "marketing-plan"
+    },
+    {
+      "query": "Script and edit a 90-second project video",
+      "better": "video-production"
+    },
+    {
+      "query": "Write an email to the client about the delayed drawings",
+      "better": "email-writer"
+    },
+    {
+      "query": "Write the technical report for the structural survey",
+      "better": "document-writer"
+    },
+    {
+      "query": "Make a pitch deck for the client presentation",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "Design the landing page layout and components",
+      "better": "ui-ux-design"
+    },
+    {
+      "query": "Write a job ad for a marketing coordinator",
+      "better": "recruitment"
+    },
+    {
+      "query": "What is the history of content marketing?",
+      "better": null
+    }
+  ]
+}

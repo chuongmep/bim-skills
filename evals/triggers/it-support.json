@@ -1,0 +1,49 @@
+{
+  "skill": "it-support",
+  "should_trigger": [
+    "Revit crashes on startup on one workstation after the Windows update",
+    "AutoCAD says no licence available - network licence error",
+    "Navisworks graphics are corrupted, which GPU driver should we use?",
+    "An add-in disappeared after upgrading to Revit 2027",
+    "Civil 3D install fails halfway, how do I repair it?",
+    "Large models are very slow over VPN for remote staff",
+    "where are Revit journal files so I can send them to Autodesk support",
+    "Reset a user's Revit profile and cache safely",
+    "When should we escalate a crash to vendor support?",
+    "Tekla keeps freezing on one user's laptop but not others"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Our model has 3,000 warnings and is 900 MB - clean it up",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "Set up SLAs and priorities for our help desk",
+      "better": "help-desk"
+    },
+    {
+      "query": "Package Revit 2027 for Intune with detection rules",
+      "better": "software-deployment"
+    },
+    {
+      "query": "We have more users than Autodesk seats - plan the renewal",
+      "better": "license-management"
+    },
+    {
+      "query": "Spec the GPU and RAM for new BIM workstations",
+      "better": "workstation-standards"
+    },
+    {
+      "query": "My Revit add-in throws an exception in the IExternalCommand",
+      "better": "revit-api"
+    },
+    {
+      "query": "Remove IT access for a leaver",
+      "better": "help-desk"
+    },
+    {
+      "query": "My home printer won't connect to Wi-Fi",
+      "better": null
+    }
+  ]
+}

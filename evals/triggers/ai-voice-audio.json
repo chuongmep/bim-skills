@@ -1,0 +1,48 @@
+{
+  "skill": "ai-voice-audio",
+  "should_trigger": [
+    "Transcribe this site meeting recording and make SRT subtitles",
+    "Generate a voice-over for our product tutorial with an open-source TTS",
+    "Can we clone our director's voice for the explainer video?",
+    "Which TTS model can we use commercially - F5-TTS, Kokoro or XTTS?",
+    "Whisper keeps inventing text during the music sections, how do I fix it?",
+    "Translate a German webinar recording to English subtitles with Whisper",
+    "voice conversion with RVC of my own recording",
+    "Do we need to disclose an AI-generated voice under the EU AI Act?",
+    "Audio clean-up and loudness for a narrated tutorial"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Plan and edit a 60-second promo video for LinkedIn",
+      "better": "video-production"
+    },
+    {
+      "query": "Turn this meeting transcript into minutes with actions",
+      "better": "meeting-notes"
+    },
+    {
+      "query": "Generate an animated chart video with Remotion from CSV",
+      "better": "programmatic-video"
+    },
+    {
+      "query": "Build a glossary of technical terms for the subtitle translators",
+      "better": "translation-glossary"
+    },
+    {
+      "query": "Write the script for our case study video",
+      "better": "video-production"
+    },
+    {
+      "query": "Fix my laptop microphone not working in Teams",
+      "better": null
+    },
+    {
+      "query": "Write the newsletter announcing our new podcast",
+      "better": "content-marketing"
+    },
+    {
+      "query": "Explain how audio sampling rate and bit depth work",
+      "better": null
+    }
+  ]
+}

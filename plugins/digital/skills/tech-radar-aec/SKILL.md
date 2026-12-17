@@ -81,6 +81,18 @@ case with `ai-in-aec` section 2. Move to Trial only with an owner and a pilot pl
 Use `presentation-deck` for the quarterly briefing and `document-writer` for the note.
 Strategic fit comes from `digital-strategy`.
 
+## Pitfalls
+
+* **Vendor material as evidence.** A pitch or press release is a lead; a ring needs a
+  pilot, project use or test results with dates.
+* **Rings without owners.** Trial needs an owner and a pilot plan; Adopt needs the pilot
+  report. Without them the radar is a wish list.
+* **Entries never reviewed.** Every entry is reviewed at least yearly or moved to Hold
+  or removed; stale Adopt entries mislead projects.
+* **Renderer formats differ.** build-your-own-radar wants text rings and quadrants and
+  `isNew` as `TRUE`/`FALSE`; zalando/tech-radar wants indexes. Export to the one you use.
+* **Too many quadrants.** More than six makes the chart unreadable.
+
 ## Resources
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
