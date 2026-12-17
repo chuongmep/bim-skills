@@ -1117,3 +1117,34 @@ def test_setting_out_duplicates_columns_storey_prefix_and_georef(
     assert setting_out.main([str(sample_ifc), "--class", "IfcColumn", "--require-georef"]) == 1
     assert "no map conversion" in capsys.readouterr().err
     assert setting_out.main([str(sample_ifc), "--columns", "id,E,E,Z"]) == 2
+
+
+def test_crane_and_progress_summary_in_a_mm_model(
+    sample_ifc_mm: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """mm lengths, m3 volumes: mass and weight must use VOLUMEUNIT, not the mm scale cubed."""
+    chart = write(tmp_path / "chart.csv", "radius_m,capacity_t\n100,100\n")
+    args = [str(sample_ifc_mm), "--crane", "0,0", "--chart", str(chart), "--class", "IfcWall"]
+    crane.main([*args, "--density", "2500", "--format", "json"])
+    (row,) = json.loads(capsys.readouterr().out)["rows"]
+    assert row["mass_source"] == "qto-volume" and row["mass_t"] == pytest.approx(6.0 * 2.5)
+    assert row["radius_m"] < 100  # placement in mm converted to metres
+    credit = "Installed=1"
+    assert (
+        progress_summary.main(
+            [
+                str(sample_ifc_mm),
+                "--class",
+                "IfcWall",
+                "--credit",
+                credit,
+                "--weight",
+                "NetVolume",
+                "--format",
+                "json",
+            ]
+        )
+        == 1
+    )  # no status yet
+    r = json.loads(capsys.readouterr().out)
+    assert r["weight_unit"] == "m3" and r["rows"][0]["weight_total"] == pytest.approx(6.0)
