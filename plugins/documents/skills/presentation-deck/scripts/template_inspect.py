@@ -345,9 +345,7 @@ def main_check(argv: list[str]) -> int:
     parser.add_argument("deck", type=Path, help=".pptx deck to check")
     parser.add_argument("--template", type=Path, help=".pptx or .potx template the deck must follow")
     parser.add_argument("--format", choices=["table", "json"], default="table")
-    parser.add_argument(
-        "--external", action="store_true", help="also report hidden slides and speaker notes"
-    )
+    parser.add_argument("--external", action="store_true", help="also report hidden slides and speaker notes")
     args = parser.parse_args(argv)
     for path in [args.deck] + ([args.template] if args.template else []):
         if not path.is_file() or path.suffix.lower() not in (".pptx", ".potx"):

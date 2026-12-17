@@ -244,9 +244,7 @@ def test_glossary_plural_suffix_only_on_target_terms(tmp_path: Path) -> None:
 # --- review v0.9.1: red-level regressions -------------------------------------------
 
 
-def test_xlsx_uncalculated_workbook_is_not_a_pass(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_xlsx_uncalculated_workbook_is_not_a_pass(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """openpyxl writes formulas without cached values: error checks cannot run, so no exit 0."""
     wb = Workbook()
     ws = wb.active

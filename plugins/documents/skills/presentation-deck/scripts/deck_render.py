@@ -45,9 +45,7 @@ def contact_sheet(images: list[Path], target: Path, columns: int = 4, width: int
     height = max(t.height for t in tiles)
     gap, label = 8, 18
     rows = -(-len(tiles) // columns)
-    sheet = Image.new(
-        "RGB", (columns * (width + gap) + gap, rows * (height + label + gap) + gap), "white"
-    )
+    sheet = Image.new("RGB", (columns * (width + gap) + gap, rows * (height + label + gap) + gap), "white")
     draw = ImageDraw.Draw(sheet)
     for i, tile in enumerate(tiles):
         x = gap + (i % columns) * (width + gap)

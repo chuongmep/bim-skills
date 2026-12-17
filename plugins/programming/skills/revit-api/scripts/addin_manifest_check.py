@@ -62,6 +62,15 @@ def _child(node: ET.Element, *names: str) -> str | None:
     return None
 
 
+def _resolve_assembly(folder: Path, assembly: str) -> Path | None:
+    """Resolve `<Assembly>` against the manifest folder; None if it is a Windows path on another OS."""
+    normalized = assembly.replace("\\", "/")
+    target = Path(normalized)
+    if re.match(r"^[A-Za-z]:/", normalized) and not target.is_absolute():
+        return None
+    return target if target.is_absolute() else folder / target
+
+
 def _year_of(path: Path, override: int | None) -> int | None:
     if override:
         return override
@@ -116,10 +125,9 @@ def check_manifest(
         if not assembly:
             add("assembly", "critical", "missing <Assembly>", name)
         elif check_assembly:
-            target = Path(assembly)
-            if not target.is_absolute():
-                target = path.parent / assembly
-            if not target.is_file():
+            target = _resolve_assembly(path.parent, assembly)
+            # A Windows absolute path cannot be checked on another platform.
+            if target is not None and not target.is_file():
                 add("assembly", "major", f"assembly not found: {target}", name)
     if year is not None:
         text = str(path.resolve()).lower().replace("/", "\\")
