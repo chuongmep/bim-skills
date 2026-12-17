@@ -14,4 +14,4 @@ Building performance and engineering analysis from BIM: embodied carbon from IFC
 Results from these skills support engineers and assessors; they do not replace
 code-compliance sign-off.
 
-Install: `/plugin install analysis@chuongmep-aec-skills`.
+Install: `/plugin install analysis@bim-skills`.

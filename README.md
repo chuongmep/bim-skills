@@ -47,7 +47,7 @@ skills folder. Pick agents or plugins with `--agent` and `--plugin`
 
 | Agent | How |
 |---|---|
-| **Claude Code** | `/plugin marketplace add chuongmep/bim-skills` then `/plugin install coordination@chuongmep-aec-skills` (adds commands and agents) |
+| **Claude Code** | `/plugin marketplace add chuongmep/bim-skills` then `/plugin install coordination@bim-skills` (adds commands and agents) |
 | **Claude.ai / Desktop** | Turn on code execution, then upload a `<skill>.zip` from [Releases](https://github.com/chuongmep/bim-skills/releases/latest) in *Customize > Skills* (or *Plugins > Add > Upload plugin*) — [details](docs/installation.md#claudeai-and-claude-desktop) |
 | **Codex · Gemini CLI · Copilot · Cursor · OpenCode** | `npx skills add chuongmep/bim-skills -a codex`, or the installer, e.g. `… \| bash -s -- --agent codex --agent gemini` |
 
@@ -61,7 +61,7 @@ Update the same way you installed. See what changed in [CHANGELOG.md](CHANGELOG.
 |---|---|
 | **`npx skills`** | `npx skills update -g` (user) or `npx skills update -p` (project) |
 | **Installer** | Run the install command again with the same options; bim-skills folders are replaced, other skills are left alone. Add `--version v0.5.0` (`-Version v0.5.0`) to pin a release |
-| **Claude Code plugin** | `/plugin marketplace update chuongmep-aec-skills`, then `/plugin update coordination@chuongmep-aec-skills` for each installed plugin, then restart Claude Code. Check versions with `/plugin` or `claude plugin list` |
+| **Claude Code plugin** | `/plugin marketplace update bim-skills`, then `/plugin update coordination@bim-skills` for each installed plugin, then restart Claude Code. Check versions with `/plugin` or `claude plugin list` |
 | **Claude.ai / Desktop** | Remove the old skill in *Customize > Skills*, then upload the new `<skill>.zip` from [Releases](https://github.com/chuongmep/bim-skills/releases/latest) |
 
 Restart your agent after updating so it loads the new skills.

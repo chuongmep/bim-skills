@@ -9,16 +9,13 @@ Fixes from the Claude plugin directory validation of 0.9.0.
 
 ### Changed
 
-* **Breaking:** the marketplace is now named `chuongmep-aec-skills` (was `bim-skills`, which
-  the directory found too close to other names). Plugin names and commands are unchanged.
-  Remove the old marketplace, then `/plugin marketplace add chuongmep/bim-skills` and
-  `/plugin install <group>@chuongmep-aec-skills`.
 * "pass `--option`" in skills reads "add `--option`"; the directory scanner took "pass" for a
   password.
 * Directory build: the directory takes at most 500 KiB of text per submission, so the plugins
   are built into four group folders (`modeling-design`, `software-data`, `project-delivery`,
-  `office`), each a marketplace (`chuongmep-aec-<group>`) with its own README and LICENSE,
-  submitted one by one. It bundles only Markdown, text, JSON and PNG files; CSV, XML, IDS and
+  `office`), each a marketplace (`aec-<group>`) with its own README and LICENSE, submitted
+  one by one. The GitHub marketplace keeps its name `bim-skills`. It bundles only Markdown,
+  text, JSON and PNG files; CSV, XML, IDS and
   the CI workflow template are linked on GitHub like the scripts.
 * aps-api and speckle examples use `YOUR_...` placeholders instead of reading tokens from the
   environment; pyrevit, prompt-injection-scan and agent `tools:` frontmatter reworded so the

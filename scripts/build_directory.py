@@ -46,7 +46,7 @@ GROUPS = {
     "project-delivery": ["coordination", "management", "planning", "construction", "operations"],
     "office": ["digital", "documents", "marketing", "hr"],
 }
-MARKETPLACE_PREFIX = "chuongmep-aec-"
+MARKETPLACE_PREFIX = "aec-"
 NOTE = (
     "> **Directory build.** The scripts, code templates and data files of this skill are not"
     " bundled here; the links below point at them in {repo} at `{ref}`. Installing from GitHub"
