@@ -3,6 +3,19 @@
 Methods only. Design values (limits, unit counts, factors) come from the code the project
 uses: cite it, never this file.
 
+## Heating and cooling load check
+
+The load tool does the calculation; check what went in and what came out:
+
+1. Inputs: every conditioned room has a space with the right height, use and occupancy;
+   constructions carry the specified U-values and glazing SHGC; design conditions, internal
+   gains and ventilation rates match the criteria sheet.
+2. Results per space: W/m² and, for cooling, m²/kW, compared with the benchmark source the
+   project names (CIBSE Guide A, ASHRAE Fundamentals, the firm's own past projects). Outliers
+   by a factor of two usually mean a missing space boundary, a wrong use type or glazing.
+3. Totals: block load below the sum of space peaks (diversity), and the plant selection
+   matches the block load plus the stated margin.
+
 ## Critical path (index circuit) pressure loss
 
 1. Draw the system as a tree of sections (flow, length, size) from the model: Revit
@@ -41,23 +54,9 @@ uses: cite it, never this file.
 | EN 12056-2 drainage | discharge unit DU (l/s) per appliance | `Q_ww = K * sqrt(sum DU)`; K about 0.5 (dwellings, offices), 0.7 (hospitals, schools, hotels, restaurants), 1.0 (public toilets, showers), 1.2 (special, e.g. laboratories) |
 | EN 806-3 water supply | loading unit LU (1 LU = 0.1 l/s) | design flow read from the standard's LU-to-flow table, then pipe size per material |
 | US plumbing codes (IPC, UPC) | DFU (drainage), WSFU (supply) | pipe size from the code's DFU tables; supply demand from the WSFU (Hunter) curve |
-| Vietnam | see below | the TCVN in force for the building type |
+| Other national codes | as the code defines | the code's own tables for the building type |
 
 Steps: count fixtures per stack and branch from the model (plumbing fixture schedule, or
 IfcSanitaryTerminal / IfcFlowTerminal by type), sum units per section, convert to flow,
 size (`mep_sizing.py pipe` for pressure pipes; code tables and fill ratio for gravity
 drainage), then check stack capacity and venting against the code.
-
-## Vietnamese standards (check which edition is in force before citing)
-
-| Topic | Document |
-|---|---|
-| Ventilation and air conditioning design | TCVN 5687:2024 (replaces the 2010 edition) |
-| Fire safety, smoke control | QCVN 06:2022/BXD (with its amendments) |
-| Energy efficiency of building services | QCVN 04-3:2026/BXD from 1 Feb 2027 (replaces QCVN 09:2017/BXD); see `energy-modeling` |
-| Water supply inside buildings | TCVN 4513:1988 |
-| Drainage inside buildings | TCVN 4474:1987 |
-| Electrical installation in dwellings and public buildings | TCVN 9206:2012 (equipment), TCVN 9207:2012 (wiring) |
-
-TCVN 5687:2024 and QCVN 04-3:2026/BXD are cited in Circular 61/2026/TT-BXD. The other titles
-are listed for lookup only (unverified that each is the current edition).
