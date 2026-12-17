@@ -1,6 +1,6 @@
 ---
 name: it-governance
-description: Sets up IT governance for a small or mid-size organisation - decision rights and roles, an IT policy set (acceptable use, access, passwords and MFA, devices, data classification, AI use, software approval), change management, risk register, vendor and contract management, IT budget and asset lifecycle, compliance mapping to frameworks such as ISO/IEC 27001, CIS Controls or national schemes, KPIs, and audits and reviews. Includes a scored risk register template and Vietnamese IT and data law pointers. Use when the user writes IT policies, sets up an IT steering group, approves software or vendors, builds an IT risk register, maps controls to a framework, prepares for a security certification or client IT audit, or reports IT performance to management. Not for the digital strategy (digital-strategy), day-to-day support and joiner or leaver access (help-desk), backups and incident response (backup-security) or AI-specific controls and the data classification table (ai-security).
+description: Sets up IT governance for a small or mid-size organisation - decision rights and roles, an IT policy set (acceptable use, access, passwords and MFA, devices, data classification, AI use, software approval), change management, risk register, vendor and contract management, IT budget and asset lifecycle, compliance mapping to frameworks such as ISO/IEC 27001, CIS Controls or national schemes, KPIs, and audits and reviews. Includes a scored risk register template. Use when the user writes IT policies, sets up an IT steering group, approves software or vendors, builds an IT risk register, maps controls to a framework, prepares for a security certification or client IT audit, or reports IT performance to management. Not for the digital strategy (digital-strategy), day-to-day support and joiner or leaver access (help-desk), backups and incident response (backup-security) or AI-specific controls and the data classification table (ai-security).
 ---
 
 # IT governance
@@ -75,12 +75,16 @@ Common risks: ransomware, data leak, key person dependency, unsupported software
 * This skill is the home for framework mapping. Pick the framework the business needs
   (client requirements, certification, insurance): ISO/IEC 27001 (2022 edition with
   Annex A controls), CIS Controls (v8.1 at the time of writing), or a national scheme
-  such as UK Cyber Essentials. Check the current version before mapping.
+  such as UK Cyber Essentials. Check the current version before mapping. For AI use, the
+  frameworks clients now ask about are ISO/IEC 42001:2023 (AI management system,
+  certifiable) and the NIST AI Risk Management Framework (AI RMF 1.0, voluntary); map the
+  `ai-security` controls to them the same way.
 * Map each policy and each technical control (the `backup-security` baseline, the
   `ai-security` controls) to the framework's controls in one table: control, policy,
   evidence, owner, status.
-* Vietnam: Cybersecurity Law 2025, information system security levels and the Personal
-  Data Protection Law 2025 are summarised in [references/vietnam.md](references/vietnam.md).
+* National cybersecurity and personal-data laws (system classification, data transfer
+  abroad, impact assessments): check per jurisdiction with counsel and add their duties
+  to the same table.
 * Keep evidence: policy acknowledgements, access reviews, patch reports, restore tests,
   training records.
 * Internal review yearly; fix findings with owners and dates.

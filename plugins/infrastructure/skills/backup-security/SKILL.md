@@ -1,6 +1,6 @@
 ---
 name: backup-security
-description: Protects project data in an AEC office - backups (3-2-1, versioning vs backup, Microsoft 365 and CDE backup, restore tests, retention), ransomware readiness (immutable and offline copies, MFA, least privilege, patching, EDR), incident response with legal breach-notification deadlines (GDPR, Vietnam, NIS2), protecting central models and CDE data, and an office security baseline. Use when the user designs or reviews backups, plans restore tests, prepares for ransomware, responds to a security incident or data breach, or checks the office's technical security baseline. Not for policies, framework mapping and audits (it-governance), AI-specific controls (ai-security), building systems and OT networks (iot-integration) or CDE permissions in detail (cde-administration).
+description: Protects project data in an AEC office - backups (3-2-1, versioning vs backup, Microsoft 365 and CDE backup, restore tests, retention), ransomware readiness (immutable and offline copies, MFA, least privilege, patching, EDR), incident response with legal breach-notification deadlines (GDPR, NIS2), protecting central models and CDE data, and an office security baseline. Use when the user designs or reviews backups, plans restore tests, prepares for ransomware, responds to a security incident or data breach, or checks the office's technical security baseline. Not for policies, framework mapping and audits (it-governance), AI-specific controls (ai-security), building systems and OT networks (iot-integration) or CDE permissions in detail (cde-administration).
 ---
 
 # Backup and security
@@ -57,7 +57,7 @@ Set by contract, law and insurance (design liability can last years after comple
 1. **Detect and report**: one number/channel; staff report, do not investigate.
 2. **Contain**: isolate affected machines from the network (do not power off if forensics may be needed); disable compromised accounts; stop sync clients spreading encrypted files.
 3. **Assess**: scope, data affected, whether personal or client data is involved.
-4. **Notify**: management, insurer, legal; regulators, affected people and clients within legal and contractual deadlines. The clock often starts when you become aware: see [references/breach-notification.md](references/breach-notification.md) (GDPR 72 h, Vietnam 72 h, NIS2 24 h early warning).
+4. **Notify**: management, insurer, legal; regulators, affected people and clients within legal and contractual deadlines. The clock often starts when you become aware: see [references/breach-notification.md](references/breach-notification.md) (GDPR 72 h, NIS2 24 h early warning).
 5. **Eradicate and recover**: rebuild from known-good images; restore from clean backups (verify before restoring); reset credentials.
 6. **Review**: root cause, lessons, control changes. Keep a written log from step 1.
 

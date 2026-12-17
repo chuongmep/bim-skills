@@ -26,7 +26,7 @@ Plus `00_ADMIN` (BEP, registers) and incoming/outgoing transmittal folders if ne
 
 | Platform | Native features to use (verify names in your version) |
 |---|---|
-| Autodesk Construction Cloud (Docs) | Folder permission levels from view-only up to Manage, granted by role and company; Naming standards on folders; Reviews with approval workflows to move files to Shared or Published; Transmittals; file attributes for status and revision. BIM 360 is the legacy platform: new projects go on ACC |
+| Autodesk Construction Cloud (Docs) | Folder permission levels from view-only up to Manage, granted by role and company; Naming standards on folders; Reviews with approval workflows to move files to Shared or Published; Transmittals; file attributes for status and revision. BIM 360 Plan and BIM 360 Glue reached end of life on 2026-07-31; migrate remaining BIM 360 projects to ACC and check Autodesk's retired-products page for BIM 360 Docs and Design (Last verified: 2026-12, https://www.autodesk.com/support/account/manage/billing/retired-products) |
 | Bentley ProjectWise | Work areas per project; states and workflows on folders or documents to model WIP → Shared → Published; deliverables management for transmittals; attributes for suitability and revision |
 | SharePoint / Microsoft 365 | One library per state or a status metadata column with views; content approval or a Power Automate approval flow; retention labels for archive; sensitivity labels for confidential projects |
 | Trimble Connect | Folder permissions by group; ToDos and release workflows (check current features) |
@@ -66,6 +66,8 @@ Export activity logs (uploads, downloads, permission changes, deletions) on a sc
 3. Export: files with folder structure and metadata, issues/RFIs/reviews reports, models in native and IFC, audit logs. Verify the export (file counts, open samples).
 4. Store in the firm's archive with retention per contract (`backup-security`).
 5. Remove external users; downgrade or close the project to release licences/storage per the platform's terms.
+
+Copy [templates/project-close-checklist.md](templates/project-close-checklist.md) to record each step and the export check.
 
 ## Resources
 
