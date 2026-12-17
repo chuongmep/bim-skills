@@ -1,6 +1,6 @@
 ---
 name: building-codes
-description: Supports checking designs against building codes and regulations - identifying applicable codes (national building codes such as the Vietnamese QCVN series, IBC and NFPA, UK Approved Documents, Eurocodes), building classification, a code-analysis sheet (occupancy, height, area, fire compartments, egress, fire resistance, accessibility, parking, setbacks), turning rules into model checks with parameters, IDS, schedules and rule-based checkers, documentation for authority submission and an assumptions log. Use when the user starts a code analysis, asks which codes apply, builds a compliance checklist or model check from regulations, or prepares a code report for permit submission. Not for area figures (area-calculation), IDS file details (ids-authoring) or Vietnamese BIM requirements (vietnam-bim).
+description: Supports checking designs against building codes and regulations - identifying applicable codes (national building codes and technical regulations, IBC and NFPA, UK Approved Documents, Eurocodes), building classification, a code-analysis sheet (occupancy, height, area, fire compartments, egress, fire resistance, accessibility, parking, setbacks), turning rules into model checks with parameters, IDS, schedules and rule-based checkers, documentation for authority submission and an assumptions log. Use when the user starts a code analysis, asks which codes apply, builds a compliance checklist or model check from regulations, or prepares a code report for permit submission. Not for area figures (area-calculation) or IDS file details (ids-authoring).
 ---
 
 # Building codes
@@ -14,21 +14,10 @@ every value from the current code text and cite clause and edition.
 
 | Region | Typical sources (names only) |
 |---|---|
-| Vietnam | National technical regulations (QCVN) and standards (TCVN), local planning rules; starting register below |
 | US | IBC with local amendments, NFPA standards, ADA, energy code |
 | UK | Building Regulations and Approved Documents |
 | EU | National building rules; Eurocodes for structure with national annexes |
-
-Vietnam starting register (names and editions only; read December 2026, confirm on the
-Ministry of Construction site or thuvienphapluat.vn before use):
-
-| Topic | Regulation |
-|---|---|
-| Fire safety | QCVN 06:2022/BXD with Amendment 1:2023 |
-| Construction planning (density, land-use coefficient) | QCVN 01:2021/BXD |
-| Apartment buildings | QCVN 04:2021/BXD |
-| Accessibility | QCVN 10:2024/BXD (Circular 06/2024/TT-BXD, in force 1 February 2025; replaces QCVN 10:2014/BXD) |
-| Energy efficiency | QCVN 09:2017/BXD (unverified whether a newer edition replaced it) |
+| Other countries | National building code or technical regulations, national standards, local planning rules |
 
 Check the current edition and amendments, transition rules (which edition applies to
 this permit date), local amendments, and project-specific requirements from the
@@ -60,13 +49,25 @@ Each row: requirement (value + clause), design value, compliant Y/N/TBC, source 
 design value (drawing, schedule), notes. Leave the requirement blank with `[from code
 clause ...]` until it is read from the text.
 
+Egress is calculated in this order; every factor comes from the code, never from memory:
+
+| Step | Calculation | Requirement |
+|---|---|---|
+| 1 | Occupant load per zone = area (code's measurement) / occupant load factor, or fixed seats | `[from code clause …]` factor per use |
+| 2 | Occupant load per storey and per exit route (add loads that converge) | `[from code clause …]` how loads combine |
+| 3 | Number of exits from the load and the use | `[from code clause …]` minimum exits |
+| 4 | Egress capacity: required width = load × width per person, not below the minimum width | `[from code clause …]` width per person, minimum |
+| 5 | Travel distance measured along the walking path around furniture and walls, to the exit or protected route | `[from code clause …]` limit, sprinkler allowance |
+| 6 | Dead ends, common path and exit separation | `[from code clause …]` limits |
+
 ## 4. Turn rules into model checks
 
 1. Express each checkable rule as data: element or space, parameter, condition.
 2. Add parameters to the model (fire rating, occupancy, occupant load, compartment ID).
 3. Check with schedules (filters, conditional formatting), IDS for required properties
-   and values (`ids-authoring`, run with `ids-validation`), or a rule-based model checker
-   (for example Solibri, an IfcOpenShell script, or UpCodes for US codes).
+   and values (`ids-authoring`, run with `ids-validation`), an IfcOpenShell script for
+   simple geometric rules such as door clear width from `OverallWidth` (`ifc`), or a
+   rule-based model checker (for example Solibri, or UpCodes for US codes).
 4. Geometric rules (travel distance, clear width) need dedicated tools or manual checks;
    do not treat a property check as proof of geometry.
 5. Keep the rule set versioned with the code edition it was built from.
@@ -77,8 +78,7 @@ clause ...]` until it is read from the text.
   alternative solutions with justification, assumptions log.
 * Drawings: code plans (compartments, ratings, egress paths, exits, travel distances),
   area plans, life-safety legend.
-* Follow the authority's submission format and any required BIM deliverables
-  (Vietnam: `vietnam-bim`).
+* Follow the authority's submission format and any required BIM deliverables.
 
 ## 6. Assumptions log
 
