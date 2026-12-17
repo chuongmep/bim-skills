@@ -46,8 +46,11 @@ uv run scripts/check_issue_set.py issue-folder/ document-register.csv
 ```
 
 It reports register lines without a file, files not on the register, two revisions of
-one document, a file-name revision that differs from the register, and missing formats
-(exit 0 match, 1 problems, 2 bad input). The rest of the list is manual.
+one document, a file-name revision that differs from the register, missing formats,
+empty (0-byte) files, Windows copies (`name (1).pdf`), and register lines with
+suitability `S0` or, with `--allowed-status S1 S2 ...`, codes outside the project list
+(exit 0 match, 1 problems, 2 bad input). The rest of the list is manual (whether a
+non-empty PDF is blank or cropped still needs a look).
 
 - [ ] File names match the naming convention (`naming-convention-check`)
 - [ ] Revision and suitability in the file name / metadata = title block = register

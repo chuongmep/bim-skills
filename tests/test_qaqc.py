@@ -669,3 +669,25 @@ def test_every_qaqc_producer_writes_stable_keys(
         capsys.readouterr()
         assert bcf_tool.main(["from-issues", str(out), "-o", str(tmp_path / f"{name}.bcf")]) == 0
         assert "no data.key" not in capsys.readouterr().err, name
+
+
+def test_issue_set_empty_files_copies_and_status(tmp_path, capsys):
+    tool = load_script(f"{SKILLS}/transmittal/scripts/check_issue_set.py")
+    register = tmp_path / "register.csv"
+    register.write_text(
+        "document_number,revision,status_code\nPRJ-A-0001,P01,S2\nPRJ-A-0002,P01,S0\nPRJ-A-0003,P01,S5\n",
+        encoding="utf-8",
+    )
+    folder = tmp_path / "issue"
+    folder.mkdir()
+    (folder / "PRJ-A-0001.pdf").write_text("x", encoding="utf-8")
+    (folder / "PRJ-A-0001 (1).pdf").write_text("x", encoding="utf-8")
+    (folder / "PRJ-A-0002.pdf").write_bytes(b"")
+    (folder / "PRJ-A-0003.pdf").write_text("x", encoding="utf-8")
+    assert tool.main([str(folder), str(register), "--format", "json", "--allowed-status", "S1", "S2"]) == 1
+    problems = {(p["problem"], p["document"] or p["file"]) for p in json.loads(capsys.readouterr().out)}
+    assert ("empty file (0 bytes)", "PRJ-A-0002.pdf") in problems
+    assert ("duplicate copy (' (1)' suffix)", "PRJ-A-0001 (1).pdf") in problems
+    assert ("status S0 is work in progress, not for issue", "PRJ-A-0002") in problems
+    assert ("status S5 not in the allowed list", "PRJ-A-0003") in problems
+    assert not any("revision 1" in p for p, _ in problems)
