@@ -48,7 +48,10 @@ uv run scripts/ifc_alignment_info.py road.ifc --tolerance 0.001 --format json
 Lists facilities and parts, and per alignment the segment types, lengths (m), minimum
 radius and grade range. Flags: not IFC4X3, missing horizontal or vertical layout,
 missing zero-length end segment, tangency breaks, gaps between segment start points
-(after LINE and CIRCULARARC), vertical discontinuities and length mismatch (exit code 1).
+(after LINE and CIRCULARARC), vertical discontinuities, length mismatch, and an IFC4X3
+file with no alignment at all (exit code 1). As information it lists alignments that are
+not aggregated to IfcProject or referenced by a facility, and alignments without
+IfcReferent stations.
 `--tolerance` is in metres and `--angle-tolerance` in radians, whatever the file units;
 joints after transition curves other than CLOTHOID are counted as `unchecked_joints`.
 Then:
