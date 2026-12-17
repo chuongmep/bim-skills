@@ -19,6 +19,12 @@ the one home for the rules of correct Revit API code.
 | Units, parameters, transactions, coordinates in depth | [references/units.md](references/units.md), [parameters.md](references/parameters.md), [transactions.md](references/transactions.md), [coordinates.md](references/coordinates.md) |
 | Run code in an open model through a Revit MCP server | Test with a rolled-back transaction first (see Review procedure) |
 
+Files to copy: [assets/RevitAddin.iss](assets/RevitAddin.iss) (Inno Setup installer, when
+packaging an EXE), [assets/WallTests.cs](assets/WallTests.cs) and
+[assets/TestsConfiguration.cs](assets/TestsConfiguration.cs) (a test project's first test and
+its configuration). Read [references/testing-alternatives.md](references/testing-alternatives.md)
+only when the project already uses another test framework (ricaun.RevitTest and others).
+
 ## The checklist
 
 Confirm a value you are unsure of in a live model with [references/lookup.md](references/lookup.md),

@@ -27,6 +27,10 @@ KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SEMVER = re.compile(r"^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 MAX_SKILL_LINES = 200
+MAX_COMPATIBILITY = 500
+SPEC_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+BUNDLED_FOLDERS = ("references", "assets", "scripts")
+SKIP_PARTS = {"__pycache__", ".pytest_cache", ".ruff_cache"}
 # National law and codes go stale fast and are noise for most users: skills stay country-neutral.
 COUNTRY_SPECIFIC = re.compile(
     r"\bViet ?nam\b|Việt Nam|\bQCVN\b|\bTCVN\b|Nghị định|Thông tư|Bộ Xây dựng|thuvienphapluat",
@@ -90,6 +94,40 @@ def check_links(path: Path, text: str, report: Report, inside: Path | None = Non
             )
 
 
+def check_spec_fields(skill_md: Path, meta: dict, report: Report) -> None:
+    """Optional Agent Skills fields (agentskills.io/specification); this repo requires license."""
+    license_ = meta.get("license")
+    if not isinstance(license_, str) or not license_.strip():
+        report.error(skill_md, "license is required (license: MIT)")
+    if "compatibility" in meta:
+        compatibility = meta["compatibility"]
+        if not isinstance(compatibility, str) or not 1 <= len(compatibility) <= MAX_COMPATIBILITY:
+            report.error(skill_md, f"compatibility must be a string of 1-{MAX_COMPATIBILITY} characters")
+        elif "<" in compatibility or ">" in compatibility:
+            report.error(skill_md, "compatibility must not contain angle brackets")
+    if "metadata" in meta:
+        metadata = meta["metadata"]
+        if not isinstance(metadata, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in metadata.items()
+        ):
+            report.error(skill_md, "metadata must map strings to strings")
+
+
+def check_files_named(skill_dir: Path, body: str, report: Report) -> None:
+    """Every file in references/, assets/ and scripts/ is named in SKILL.md.
+
+    The agent only reads SKILL.md up front, so a file it never names is a file it never
+    loads (references stay one level deep from SKILL.md).
+    """
+    for folder in BUNDLED_FOLDERS:
+        root = skill_dir / folder
+        if not root.is_dir():
+            continue
+        for path in sorted(root.rglob("*")):
+            if path.is_file() and not (SKIP_PARTS & set(path.parts)) and path.name not in body:
+                report.error(path, "not named in SKILL.md (link it and say when to read or use it)")
+
+
 def check_skill(skill_dir: Path, report: Report) -> str | None:
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.is_file():
@@ -117,9 +155,11 @@ def check_skill(skill_dir: Path, report: Report) -> str | None:
             report.warn(skill_md, "description should say when to use the skill ('Use when ...')")
         if "not for" not in description.lower():
             report.warn(skill_md, "description should end with 'Not for X (see Y)'")
-    extra = set(meta) - {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
+    extra = set(meta) - SPEC_KEYS
     if extra:
         report.warn(skill_md, f"unknown frontmatter keys: {sorted(extra)}")
+    check_spec_fields(skill_md, meta, report)
+    check_files_named(skill_dir, body, report)
     lines = body.count("\n")
     if lines > MAX_SKILL_LINES:
         report.warn(skill_md, f"{lines} lines; move detail to references/ (target < {MAX_SKILL_LINES})")

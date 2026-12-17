@@ -114,6 +114,12 @@ stripping it.
   for common building elements, with predefined types.
 * [references/common-psets.md](references/common-psets.md): the standard properties most
   often required in EIRs.
+* [references/ifc-engines.md](references/ifc-engines.md): read when IfcOpenShell is too slow
+  or the user mentions ifcnext, IFClite or an IFC MCP server.
+* [assets/building-spec.json](assets/building-spec.json): a complete spec for
+  `ifc_from_spec.py`; copy and edit it when creating a model.
+* [assets/revit-user-defined-psets.txt](assets/revit-user-defined-psets.txt): copy it when a
+  Revit export needs custom property sets (user-defined mapping file).
 * Official documentation: <https://ifc43-docs.standards.buildingsmart.org/> and
   <https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/>.
 

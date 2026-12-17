@@ -281,9 +281,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument(
-        "--config", type=Path, help="naming config JSON (default: assets/naming-config.json)"
-    )
+    parser.add_argument("--config", type=Path, help="naming config JSON (default: assets/naming-config.json)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     v = sub.add_parser("validate", help="validate one or more names")
