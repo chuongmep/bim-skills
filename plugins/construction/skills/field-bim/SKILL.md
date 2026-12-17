@@ -51,8 +51,15 @@ user licences for subcontractors, and data export at the end of the project.
      It writes `id,E,N,Z,desc` in metres: every IfcGrid axis intersection (`A/1`) and,
      with `--class`, each element's placement origin (id = Tag, else Name). Coordinates
      go through the model's IfcMapConversion and map unit, so they are in the survey
-     grid; without one the script warns and writes local coordinates. Most total-station
-     software imports such a CSV after you map the columns.
+     grid; without one the script warns and writes local coordinates. It stops when the
+     map conversion Scale does not match the units (a mm model needs Scale 0.001 on a
+     metre grid; rules in `gis-bim`), and prints the first point in local and map
+     coordinates for a check. Most total-station software imports such a CSV after you
+     map the columns.
+     The placement origin is the family's insertion point, which is not always the
+     setting-out point: a column may be inserted at a corner or at the top, a sleeve at
+     its face. Check one element of each family against its drawing, and export
+     dedicated setting-out points (or use the vendor add-ins below) where they differ.
    * **From Revit, with the vendor add-ins:** Trimble Field Points (place point families,
      export to the Trimble field software) or Leica Building Link (free Revit add-in that
      creates and exports layout points for Leica iCON build). Menu names and formats
