@@ -91,6 +91,7 @@ def test_check_finds_deck_problems(template_pptx: Path, tmp_path: Path, capsys) 
 
 def test_check_clean_deck_and_layout_mismatch(template_pptx: Path, tmp_path: Path, capsys) -> None:
     prs = Presentation()
+    prs.slide_width, prs.slide_height = Cm(33.867), Cm(19.05)  # same 16:9 size as the template
     slide = prs.slides.add_slide(prs.slide_layouts[5])  # Title Only
     slide.shapes.title.text = "Revenue grew in every region"
     clean = tmp_path / "clean.pptx"
@@ -123,3 +124,51 @@ def test_check_swapped_theme_fonts_fail_against_template(template_pptx: Path, tm
     found = {(f["rule"], f["detail"]) for f in json.loads(capsys.readouterr().out)["findings"]}
     assert ("theme-font-not-in-template", "body: Comic Sans MS") in found
     assert any(rule == "font-not-in-theme" for rule, _ in found)
+
+
+# --- review v0.9.1: inherited sizes, CJK width, colours, size, alt text ------------
+
+
+def test_check_overflow_uses_inherited_size_and_cjk_width(tmp_path: Path, capsys) -> None:
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[5])  # Title Only: 44 pt from the master
+    slide.shapes.title.text = (
+        "这是一个非常长的中文标题用于测试文本是否会超出标题框的宽度和高度限制因为每个汉字都很宽很宽很宽"
+    )  # fmt: skip
+    deck = tmp_path / "cjk.pptx"
+    prs.save(deck)
+    assert inspect.main(["check", str(deck), "--format", "json"]) == 1
+    rules = [f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]]
+    assert rules == ["text-overflow"]
+
+
+def test_check_colour_size_alt_text_and_titles(template_pptx: Path, tmp_path: Path, capsys) -> None:
+    from pptx.dml.color import RGBColor
+
+    prs = Presentation()  # 4:3, the template is 16:9
+    for _ in range(2):
+        slide = prs.slides.add_slide(prs.slide_layouts[5])
+        slide.shapes.title.text = "Results"
+    box = slide.shapes.add_textbox(Cm(1), Cm(5), Cm(20), Cm(3))
+    box.text_frame.text = "Magenta"
+    box.text_frame.paragraphs[0].runs[0].font.color.rgb = RGBColor(0xFF, 0x00, 0xFF)
+    image = tmp_path / "dot.png"
+    image.write_bytes(
+        bytes.fromhex(
+            "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+            "1f15c4890000000d49444154789c6300010000050001a5f645400000000049454e44ae426082"
+        )
+    )
+    slide.shapes.add_picture(str(image), Cm(1), Cm(9))
+    slide._element.set("show", "0")
+    slide.notes_slide.notes_text_frame.text = "internal: margin is thin"
+    deck = tmp_path / "deck.pptx"
+    prs.save(deck)
+    args = ["check", str(deck), "--template", str(template_pptx), "--format", "json"]
+    assert inspect.main(args) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert {"slide-size-mismatch", "colour-not-in-theme", "missing-alt-text", "duplicate-title"} <= rules
+    assert not {"hidden-slide", "notes-present"} & rules
+    assert inspect.main([*args, "--external"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert {"hidden-slide", "notes-present"} <= rules

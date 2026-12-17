@@ -274,3 +274,73 @@ def test_glossary_cjk_terms_match_without_spaces(tmp_path: Path, capsys: pytest.
     assert glossary.check("この契約書は有効です。", ja, "The contract is valid.") == []
     th = [{"term": "contract", "translation": "สัญญา", "avoid": []}]
     assert glossary.check("สัญญานี้มีผลบังคับใช้", th, "This contract applies.") == []
+
+
+def test_glossary_reads_excel_csv_and_legacy_text(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    terms = tmp_path / "glossary.csv"
+    terms.write_bytes("term;translation;avoid\nGröße;size;magnitude\n".encode("cp1252"))
+    target = tmp_path / "target.txt"
+    target.write_bytes("The magnitude of the order.".encode("utf-16"))
+    assert glossary.main([str(target), "--glossary", str(terms), "--format", "json"]) == 1
+    assert json.loads(capsys.readouterr().out)["findings"][0]["term"] == "magnitude"
+
+
+def test_glossary_counts_and_compounds(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    entries = [{"term": "Vertrag", "translation": "contract", "avoid": []}]
+    source = "Der Mietvertrag und der Vertrag. Der Vertrag gilt."
+    target = "The lease and the contract. It applies."
+    # default: whole words, one target hit is enough
+    assert glossary.check(target, entries, source) == []
+    # --compare-counts: source 2, target 1
+    found = glossary.check(target, entries, source, compare_counts=True)
+    assert [(f["rule"], f["detail"]) for f in found] == [
+        ("count-mismatch", "'Vertrag' 2x in the source, 'contract' 1x in the target")
+    ]
+    # --compounds: Mietvertrag also counts in the source (3x)
+    found = glossary.check(target, entries, source, compare_counts=True, compounds=True)
+    assert "3x in the source" in found[0]["detail"]
+
+
+def test_xlsx_row_patterns_and_allowed_constants(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A monthly model copies formulas across a row: check the row pattern too."""
+    wb = Workbook()
+    ws = wb.active
+    for c in "BCDEFGH":
+        ws[f"{c}1"] = 10
+        ws[f"{c}2"] = f"={c}1*12"
+    ws["E2"] = 5  # typed over a formula
+    ws["G2"] = "=F1*12"  # wrong column
+    path = tmp_path / "horiz.xlsx"
+    wb.save(path)
+    assert xlsx.main([str(path), "--format", "json", "--structure-only"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    found = {(f["rule"], f["cell"]) for f in findings}
+    assert ("constant-in-formulas", "E2") in found
+    assert ("inconsistent-formula", "G2") in found
+    constants = [f for f in findings if f["rule"] == "hardcoded-constant"]
+    # the copied formula is one finding (not one per column); the wrong G2 is its own
+    assert [f["cell"] for f in constants] == ["B2:H2", "G2"]
+    assert "5 cells" in constants[0]["detail"]
+    assert xlsx.main([str(path), "--format", "json", "--structure-only", "--allow-constants", "12"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert "hardcoded-constant" not in rules
+
+
+def test_xlsx_modern_errors_names_and_hidden_sheets(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from openpyxl.workbook.defined_name import DefinedName
+
+    wb = Workbook()
+    ws = wb.active
+    ws["A1"] = "#SPILL!"
+    ws["A2"] = "#CALC!"
+    wb.defined_names["Rate"] = DefinedName("Rate", attr_text="#REF!")
+    wb.create_sheet("Secret").sheet_state = "veryHidden"
+    path = tmp_path / "modern.xlsx"
+    wb.save(path)
+    assert xlsx.main([str(path), "--format", "json"]) == 1
+    found = {(f["rule"], f["cell"]) for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert ("error-value", "A1") in found and ("error-value", "A2") in found
+    assert ("broken-name", "Rate") in found
+    assert ("very-hidden-sheet", "*") in found
