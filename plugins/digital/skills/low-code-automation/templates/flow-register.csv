@@ -1,1 +1,2 @@
 flow,purpose,owner,deputy,platform,trigger,systems,run_as_account,data_class,failure_behaviour,alert_to,off_switch,last_tested,review_date,status
+Issue transmittal notice,Posts a Teams message when a file reaches the Published folder,BIM coordinator A,BIM coordinator B,Power Automate,New file in ACC Published folder,ACC; Microsoft Teams,svc-automation@firm (service account),Internal,Retries 3 times then posts to the owner channel,#bim-automation,Turn off the flow in Power Automate,2026-12-01,2027-12-01,live
