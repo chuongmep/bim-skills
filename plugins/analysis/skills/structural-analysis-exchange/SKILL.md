@@ -1,6 +1,6 @@
 ---
 name: structural-analysis-exchange
-description: "Exchanges structural models between BIM and analysis software without losing or corrupting data - the physical vs analytical model, preparing the Revit analytical model (nodes, alignment, releases, supports, loads), exchange routes (Revit to Robot, ETABS, SAP2000 and SAFE through CSiXRevit, midas Gen through midas Link for Revit, Dlubal RFEM, Tekla Structural Designer, SCIA, SAF format, IFC2x3 structural analysis view and IFC4 structural analysis entities), mapping sections and materials, round-tripping results and design changes, and checks after every exchange (a script that counts and compares IFC structural analysis entities). Use when the user sends a structural model to analysis software, brings analysis changes back to Revit or Tekla, fixes a broken analytical model, or sets up a structural BIM-analysis workflow. Not for structural design checks themselves or detailing (tekla-structures)."
+description: "Exchanges structural models between BIM and analysis software without losing or corrupting data - physical vs analytical model, preparing the Revit analytical model (nodes, alignment, releases, supports, loads), routes (Robot, ETABS, SAP2000 and SAFE via CSiXRevit, midas, Dlubal RFEM, Tekla Structural Designer, SCIA, SAF, IFC structural analysis entities, Speckle), what each route loses, section and material mapping, round-tripping changes, and a script that counts and compares IFC analysis models (members, supports, loads, sections, materials, node positions). Use when the user sends a structural model to analysis software, brings analysis changes back to Revit or Tekla, fixes a broken analytical model, or checks an exchange. Not for structural design checks, detailing (tekla-structures) or Speckle setup (speckle)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -12,20 +12,22 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 * The **physical model** (Revit, Tekla) is what is built; the **analytical model** is
   nodes, members, panels, supports and loads for analysis. They are related, not equal.
 * In Revit 2023 and later the analytical model is a separate set of elements that can be
-  associated with the physical ones; in older versions it was generated from them. Check
-  the version and the team's workflow.
-* Revit 2023.1 and later can generate the analytical model from the physical one with
-  **Analytical Automation** (Analyze tab, Dynamo-based routines; check the routines
-  available in your version). Review its output like a hand-made model.
-* Decide who owns what: the analysis model is usually the engineer's; the BIM model
-  follows its sections and positions after each design cycle.
+  associated with the physical ones; in older versions it was generated from them.
+* Revit 2023.1 and later can generate it with **Analytical Automation** (Analyze tab,
+  Dynamo-based routines; check the routines of your version). Review its output like a
+  hand-made model.
+* Decide who owns what: the analysis model is the engineer's; the BIM model follows its
+  sections and positions after each design cycle. The exchange only moves data; it does
+  not validate the design.
 
 ## 2. Prepare the analytical model
 
 | Check | Why |
 |---|---|
 | Members connect at nodes (no small gaps or offsets) | Disconnected members make mechanisms or wrong load paths |
+| A node merge tolerance chosen and recorded | Too large merges distinct nodes, too small leaves gaps and mechanisms |
 | Analytical alignment (centroid, top of slab) set on purpose | Eccentricities change moments |
+| Members split at levels for story-based tools (ETABS), diaphragms assigned | A column running two storeys arrives as one member |
 | Supports and releases set | Boundary conditions decide the results |
 | Panels (slabs, walls) with openings and correct thickness | Stiffness and load distribution |
 | Sections and materials mapped to the analysis library | Unmapped sections are dropped or replaced by defaults |
@@ -36,68 +38,86 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 | Target | Route |
 |---|---|
 | Autodesk Robot | Direct link from Revit (send, update, results back as needed) |
-| ETABS / SAP2000 / SAFE | CSiXRevit (CSI plug-in): Revit to CSI and CSI back to Revit (new model or update) |
+| ETABS / SAP2000 / SAFE | CSiXRevit (CSI plug-in): Revit to CSI and back (new model or update) |
 | midas Gen / midas Civil | midas Link for Revit (midas plug-in) |
-| Dlubal RFEM / RSTAB | Dlubal's Revit interface (add-on), or SAF |
-| Tekla Structures analysis model to other tools | A direct link installed per analysis application, file export, or the Tekla Open API; the supported applications are listed in the Tekla user assistance page "About analysis applications" for your version (Last verified: 2026-12, Tekla Structures 2025) |
+| Dlubal RFEM / RSTAB | Dlubal's Revit add-on, or SAF |
+| Tekla Structures analysis model | Direct links per analysis application, file export, or the Open API; supported applications: Tekla user assistance "About analysis applications" for your version (checked 2026-12 for Tekla Structures 2025) |
 | Tekla Structural Designer | Integration with Revit and Tekla Structures |
-| SCIA, others | **SAF** (Structural Analysis Format, an open Excel-based format), or vendor links |
-| Any (IFC) | IFC2x3 with the **Structural Analysis View** MVD, or IFC4 with `IfcStructuralAnalysisModel` and its members, supports and loads. IFC4 has no certified analysis MVD, and few tools read IFC4 analysis entities: test first |
+| SCIA and others | **SAF** (Structural Analysis Format, an open Excel-based exchange format; the current specification version is unverified: check saf.guide), or vendor links |
+| Several tools | **Speckle** connectors (Revit, CSI, Tekla, others) as a neutral hub (`speckle`; which analysis properties each connector carries is unverified: test) |
+| Any (IFC) | IFC2x3 with the **Structural Analysis View** MVD, or IFC4 `IfcStructuralAnalysisModel` with members, connections and loads. IFC4 has no certified analysis MVD and few tools read IFC4 analysis entities |
 
-Agree the version of the plug-in with the engineer, as plug-ins follow specific Revit and
-solver versions.
+Agree the route and the plug-in versions with the engineer at the start (plug-ins follow
+specific Revit and solver versions), and run a test exchange on a small part of the model.
 
-Agree the route at the start, with a test exchange of a small part of the model.
+**What usually does not survive an exchange** (list them per route in the test):
+rigid links and member offsets, partial-fixity releases, tapered and built-up sections,
+curved members (split into segments), panel openings and edge conditions, load
+combinations, and design parameters (buckling and effective lengths, design groups).
 
 ## 4. Mapping
 
 * Keep a **mapping table** for sections (`UC 254x254x73` ↔ `UC254x254x73`) and materials
   (`C30/37`, `S355`) per tool pair. Unmapped items are reported, never silently replaced.
-* Units and coordinates: the same project origin and units in both tools
-  (`shared-coordinates`).
+* The same project origin and units in both tools (`shared-coordinates`). Agree force,
+  moment and length units (kN, kN·m, m vs N, mm, kip, ft) per exchange: a wrong unit
+  system scales loads silently.
 
 ## 5. Check every exchange
 
-1. Counts of members, panels, supports and load cases before and after. For IFC
-   exchanges the script counts them and compares two files:
+1. Counts of members, panels, supports and load cases before and after; for IFC:
 
    ```bash
    uv run scripts/structural_counts.py sent.ifc returned.ifc
+   uv run scripts/structural_counts.py sent.ifc returned.ifc --deep --tol 0.01
+   uv run scripts/structural_counts.py sent.ifc returned.ifc --deep --format issues > issues.json
    ```
 
-   It lists every count that changed and the member names found in only one file (exit 1).
-   For native links, compare the counts in each tool's model summary.
-2. A few key members: section, material, length, end releases.
-3. Total self-weight and total applied loads per load case (sum of reactions = loads).
-4. Model geometry overlaid on the physical model: nothing moved or lost.
+   It lists every count that changed and member names found in only one file. `--deep`
+   also compares each curve member found in both files: profile and material names,
+   length and end-node positions (within `--tol` m), boundary-condition names on its
+   connections, and the point-force totals per load group (exit 1 on any difference).
+   `--format issues` gives issues JSON for `bcf-workflow`. For native links, compare the
+   counts in each tool's model summary.
+2. A few key members by hand: section, material, length, end releases.
+3. Total self-weight and applied load per load case (sum of reactions = loads); check one
+   reaction and one member length after import for the unit system.
+4. Geometry overlaid on the physical model: nothing moved or lost.
 5. When results or changes come back, a list of changed elements, reviewed before
    accepting.
 
 ## 6. Round-trip discipline
 
-Change sizes in one place per cycle, record the cycle (date, version, changes), and
-re-run clash and model checks after the structural model updates the BIM. The engineer
-of record is responsible for the analysis; the exchange only moves data.
+Round-trip only section sizes and member positions back to BIM, one direction per cycle;
+never let the analysis tool overwrite geometry that architecture or MEP depend on without
+a change list. Record each cycle (date, versions, changes) and re-run clash and model
+checks after the structural model updates the BIM.
 
-## Units
+## Limits
 
-* Agree force, moment and length units (kN, kN·m, m vs N, mm, kip, ft) per exchange; a
-  wrong unit system scales loads silently. Check one support reaction and one member length
-  after import.
-* General unit checks: `cad-interop`.
+* `structural_counts.py` reads IFC only, not native links (Robot, CSiXRevit, midas). It
+  matches members by name (unnamed members are only counted), compares curve members
+  only (not surface members' thickness or openings), reads node positions from vertex
+  representations, and sums point forces only: curve and surface action totals must be
+  checked in the analysis tool.
+* A clean IFC count does not mean the receiving tool imported the entities: open the
+  model there and check its own summary.
+* `IfcStructuralLoadCase` appears twice in the counts (as an entity and as
+  `IfcStructuralLoadGroup.LOAD_CASE`); that is the schema, not a duplicate.
+* Units: general unit rules for IFC files are in `ifc`.
 
 ## Pitfalls
 
 * Links can replace an unmapped section or material by a default without an error:
-  compare the section and material lists after every exchange against the mapping table.
-* Self-weight is usually generated by the analysis tool from sections and density;
-  sending it again as loads from BIM doubles it. Check the sum of reactions per load case.
+  compare the section and material lists after every exchange (`--deep`).
+* Self-weight is usually generated by the analysis tool; sending it again as loads from
+  BIM doubles it. Check the sum of reactions per load case.
 * Updating the BIM from the analysis model overwrites geometry changed by others since the
-  last send: freeze such edits during a cycle and review the change list before accepting.
-* Analytical Automation and other generated analytical models still have gaps at nodes,
-  wrong alignments and default releases: check them against section 2 like a hand-made
-  model.
+  last send: freeze such edits during a cycle.
+* Generated analytical models (Analytical Automation and others) still have gaps at
+  nodes, wrong alignments and default releases: check them against section 2.
 
-## Resources
+## Resources and evals
 
 Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
+Output-quality test cases: [evals/evals.json](evals/evals.json).

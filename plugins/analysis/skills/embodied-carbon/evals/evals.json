@@ -1,0 +1,40 @@
+{
+  "skill_name": "embodied-carbon",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Estimate the upfront embodied carbon of our office model office.ifc using the factors in factors.csv. GFA is 5400 m2. The concrete EPD gives GWP-total and GWP-biogenic.",
+      "expected_output": "Runs factors_check.py then carbon_from_ifc.py, reports A1-A3 (and A4/A5 if given) by module and material with sources, kgCO2e/m2, separates biogenic and module D, and flags that GWP-total must not be combined with a biogenic column.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/factors_check.py on the factor table before the calculation",
+        "States the modules included and whether the figure is upfront (A1-A5) or whole life",
+        "Says to put GWP-fossil (or GWP-GHG) in the factor column, not GWP-total, when biogenic is reported separately",
+        "Reports kgCO2e per m2 using the 5400 m2 floor area and names the area definition as an assumption",
+        "Lists unmodelled items (rebar, fixings, MEP) as excluded or added by ratio"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our glulam option shows -150 kgCO2e/m2 for A1-A3. The client wants to say the building is carbon negative. Is that right?",
+      "expected_output": "Explains biogenic accounting under EN 15804+A2 (-1 in A1-A3, +1 at C3/C4), says A1-A3 alone cannot support a carbon-negative claim, recommends comparing over A-C with biogenic on its own line.",
+      "files": [],
+      "assertions": [
+        "Explains the -1/+1 biogenic convention of EN 15804+A2",
+        "Says the comparison must cover modules A-C, not A1-A3 alone",
+        "Recommends reporting biogenic carbon on a separate line",
+        "Does not endorse the carbon-negative claim"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "carbon_from_ifc.py says module-gap: Mineral wool: no A4. Can I ignore it?",
+      "expected_output": "Explains that the A4 total is short because mineral wool has no A4 row, and to add an A4 factor or state the exclusion.",
+      "files": [],
+      "assertions": [
+        "Explains that the A4 module total is incomplete",
+        "Recommends adding an A4 row for the material or stating the exclusion in the report"
+      ]
+    }
+  ]
+}

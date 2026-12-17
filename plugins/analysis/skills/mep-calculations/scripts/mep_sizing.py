@@ -16,6 +16,10 @@ Defaults (override them for your project):
   pipe  water 20 C: density 998 kg/m3, kinematic viscosity 1.0e-6 m2/s, roughness 0.045 mm
         (commercial steel), sizes = internal diameters of steel pipe schedule 40 DN15-DN300
 
+Water at other temperatures: ``--fluid water-7c|water-20c|water-50c|water-80c`` (density
+and kinematic viscosity from standard water property tables; hot water has about a third
+of the viscosity of cold water, so the pressure drop falls). Glycol mixtures depend on
+the product and concentration: pass ``--density`` and ``--viscosity`` from its data sheet.
 Override with ``--density``, ``--viscosity`` (kinematic, m2/s), ``--roughness-mm`` or a
 ``--material`` preset (typical absolute roughness; check the manufacturer's value), and
 ``--sizes`` (comma-separated internal diameters in mm, for copper, PPR, PVC or other series).
@@ -91,6 +95,13 @@ MATERIAL_ROUGHNESS_MM = {
     "pvc": 0.0015,
     "ductile-iron": 0.25,  # cement-lined
 }
+# Water at 1 atm: density kg/m3, kinematic viscosity m2/s (standard property tables).
+WATER = {
+    "water-7c": (999.9, 1.429e-6),
+    "water-20c": (998.2, 1.003e-6),
+    "water-50c": (988.0, 0.553e-6),
+    "water-80c": (971.8, 0.365e-6),
+}
 FLOW_TO_M3S = {"m3/s": 1.0, "l/s": 1e-3, "m3/h": 1 / 3600, "cfm": 0.000471947, "gpm": 6.30902e-5}
 
 
@@ -120,8 +131,12 @@ def evaluate(q_m3s: float, d_m: float, fluid: dict) -> dict:
     }
 
 
-def rect_for(d_eq_mm: float, aspect: float, step: int = 50) -> tuple[int, int]:
-    """Smallest a x b (b = a / aspect, both multiples of step) with Huebscher De >= d_eq."""
+def rect_for(d_eq_mm: float, aspect: float, step: int | None = None) -> tuple[int, int]:
+    """Smallest a x b (b = a / aspect, both multiples of step) with Huebscher De >= d_eq.
+
+    The step is 25 mm below 300 mm equivalent diameter and 50 mm above, unless given.
+    """
+    step = step or (25 if d_eq_mm < 300 else 50)
     b = step
     while True:
         a = max(step, math.ceil(b * aspect / step) * step)
@@ -192,6 +207,12 @@ def parse_sizes(text: str | None) -> list[float] | None:
 
 def fluid_overrides(args: argparse.Namespace) -> dict:
     rough = args.roughness_mm
+    if args.fluid:
+        if args.cmd == "duct":
+            raise ValueError("--fluid is for water pipes")
+        rho, nu = WATER[args.fluid]
+        args.density = args.density or rho
+        args.viscosity = args.viscosity or nu
     if rough is None and args.material:
         rough = MATERIAL_ROUGHNESS_MM[args.material]
     for name, value in (("--density", args.density), ("--viscosity", args.viscosity)):
@@ -217,6 +238,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--aspect", type=float, default=2.0, help="duct rectangular width/height ratio")
         p.add_argument("--density", type=float, help="fluid density, kg/m3")
         p.add_argument("--viscosity", type=float, help="kinematic viscosity, m2/s")
+        p.add_argument("--fluid", choices=sorted(WATER), help="water temperature preset (pipes)")
         p.add_argument("--roughness-mm", type=float, help="absolute roughness, mm")
         p.add_argument("--material", choices=sorted(MATERIAL_ROUGHNESS_MM), help="roughness preset")
         p.add_argument("--sizes", help="internal diameters in mm, comma-separated (replaces the size list)")
@@ -241,6 +263,8 @@ def main(argv: list[str] | None = None) -> int:
                     flow = float(row.get("flow") or "")
                     if flow <= 0:
                         raise ValueError("flow must be positive")
+                    if args.fluid and (row.get("system") or "").strip().lower() == "duct":
+                        raise ValueError("--fluid is for water pipes; size ducts in a separate batch")
                     r = size(
                         row.get("system") or "",
                         flow,

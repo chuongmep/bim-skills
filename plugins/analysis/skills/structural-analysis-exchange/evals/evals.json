@@ -1,0 +1,27 @@
+{
+  "skill_name": "structural-analysis-exchange",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I sent sent.ifc to the engineer and got back returned.ifc. What changed in the structural model?",
+      "expected_output": "Runs structural_counts.py with --deep, reports changed counts, members only in one file, section, material, length, node and load differences, and says what is not compared (surface members, curve and surface loads).",
+      "files": [],
+      "assertions": [
+        "Runs scripts/structural_counts.py on both files with --deep",
+        "Reports section or material changes per member",
+        "States the limits of the comparison (point loads only, curve members only)"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We are sending a Revit model to ETABS through CSiXRevit for the first time. What should we check?",
+      "expected_output": "Recommends a test exchange, members split at levels, diaphragms, node tolerance, mapping table, the list of data that usually does not survive, and checks of reactions per load case.",
+      "files": [],
+      "assertions": [
+        "Recommends a test exchange on a small part of the model",
+        "Mentions splitting members at levels for ETABS",
+        "Lists items that usually do not survive an exchange (offsets, releases, tapered sections)"
+      ]
+    }
+  ]
+}

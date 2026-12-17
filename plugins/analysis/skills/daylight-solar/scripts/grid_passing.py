@@ -6,7 +6,10 @@
 The grid CSV has one row per sensor point: ``x,y,value`` and optionally ``space`` (the
 column names can be changed with ``--x``, ``--y``, ``--value``, ``--space``). Points
 without a space are assigned with ``--spaces``, a CSV of polygon vertices in order:
-``space,x,y`` (one row per vertex, same plan coordinates and units as the grid).
+``space,x,y`` (one row per vertex, same plan coordinates and units as the grid). A space in
+several parts, or with a hole (atrium, core), adds a ``part`` column: one ring per
+``space,part``; a point is in the space when it is inside an odd number of its rings, so
+a hole ring drawn inside the outer ring removes its area.
 
 A point meets the threshold when ``value >= threshold`` (``--compare ge``, sDA, DF,
 illuminance) or ``value > threshold`` (``--compare gt``, ASE hours above 250). The result
@@ -14,13 +17,21 @@ per space is the share of points that meet it. Pass/fail needs ``--min-percent``
 least 55 % of points) or ``--max-percent`` (ASE: at most 10 % of points). With a regular
 grid the share of points equals the share of area; ``--cell-area`` (m²) adds the area.
 
+The ``total`` line is area-weighted over all spaces (points meeting / all points, on a
+regular grid): the figure LEED v4.1 and v5 score, which is not the mean of the space
+percentages (also given, as ``mean_of_spaces``). ``--scale leed-v4.1`` or ``leed-v5``
+turns the total into points (v4.1: 40/55/75 % for 1/2/3; v5: 40/55/65/75 % for 1-4, IES
+LM-83-23; last verified 2026-12-17 on LEEDuser). The scale only reads sDA; ASE is a separate
+run. The grid must be regular: with an irregular grid the share of points is not the
+share of area.
+
 Examples::
 
     uv run scripts/grid_passing.py sda.csv --spaces rooms.csv --threshold 50 --min-percent 55
     uv run scripts/grid_passing.py ase.csv --threshold 250 --compare gt --max-percent 10 --format json
 
 Exit codes: 0 every space passes (or no target given), 1 a space fails or points fall in
-no space, 2 usage or input error.
+no space (unless ``--allow-outside``), 2 usage or input error.
 """
 
 from __future__ import annotations
@@ -47,17 +58,31 @@ def number(row: dict[str, str], key: str, line: int, name: str) -> float:
         raise ValueError(f"{name} line {line}: column {key!r} must be a number") from None
 
 
-def read_polygons(path: Path) -> dict[str, list[tuple[float, float]]]:
-    polygons: dict[str, list[tuple[float, float]]] = {}
+Ring = list[tuple[float, float]]
+LEED_SCALES = {"leed-v4.1": (40.0, 55.0, 75.0), "leed-v5": (40.0, 55.0, 65.0, 75.0)}
+
+
+def read_polygons(path: Path) -> dict[str, list[Ring]]:
+    """Rings per space; the optional ``part`` column splits a space into several rings."""
+    rings: dict[str, dict[str, Ring]] = {}
     for n, row in enumerate(read_csv(path), start=2):
         name = (row.get("space") or "").strip()
         if not name:
             raise ValueError(f"{path.name} line {n}: space is empty")
-        polygons.setdefault(name, []).append((number(row, "x", n, path.name), number(row, "y", n, path.name)))
-    for name, pts in polygons.items():
-        if len(pts) < 3:
-            raise ValueError(f"{path.name}: space {name!r} has fewer than 3 vertices")
-    return polygons
+        part = (row.get("part") or "").strip()
+        point = (number(row, "x", n, path.name), number(row, "y", n, path.name))
+        rings.setdefault(name, {}).setdefault(part, []).append(point)
+    for name, parts in rings.items():
+        for part, pts in parts.items():
+            if len(pts) < 3:
+                label = f"space {name!r}" + (f" part {part!r}" if part else "")
+                raise ValueError(f"{path.name}: {label} has fewer than 3 vertices")
+    return {name: list(parts.values()) for name, parts in rings.items()}
+
+
+def in_space(x: float, y: float, rings: list[Ring]) -> bool:
+    """Inside an odd number of the space's rings (separate parts add, a hole subtracts)."""
+    return sum(inside(x, y, ring) for ring in rings) % 2 == 1
 
 
 def inside(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
@@ -109,6 +134,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-percent", type=float, help="pass when at least this %% of points meet it")
     parser.add_argument("--max-percent", type=float, help="pass when at most this %% of points meet it")
     parser.add_argument("--cell-area", type=float, help="area per grid point, m2 (regular grid)")
+    parser.add_argument(
+        "--scale", choices=sorted(LEED_SCALES), help="turn the area-weighted sDA total into LEED points"
+    )
+    parser.add_argument(
+        "--allow-outside", action="store_true", help="points in no space are reported, not a failure"
+    )
     parser.add_argument("--x", default="x")
     parser.add_argument("--y", default="y")
     parser.add_argument("--value", default="value")
@@ -132,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
             space = (row.get(args.space) or "").strip() or None
             if space is None and polygons:
                 x, y = number(row, args.x, n, args.grid.name), number(row, args.y, n, args.grid.name)
-                space = next((name for name, poly in polygons.items() if inside(x, y, poly)), None)
+                space = next((name for name, rings in polygons.items() if in_space(x, y, rings)), None)
             if space is None:
                 outside += 1
             points.append((space, value))
@@ -148,9 +179,17 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if outside:
         print(f"warning: {outside} grid point(s) fall in no space and are not counted", file=sys.stderr)
+    total = summary(results, args.cell_area, args.scale)
 
     if args.format == "json":
-        print(json.dumps({"threshold": args.threshold, "compare": args.compare, "spaces": results}, indent=2))
+        out = {
+            "threshold": args.threshold,
+            "compare": args.compare,
+            "spaces": results,
+            "total": total,
+            "outside": outside,
+        }
+        print(json.dumps(out, indent=2))
     elif args.format == "csv":
         writer = csv.DictWriter(sys.stdout, fieldnames=list(results[0]), lineterminator="\n")
         writer.writeheader()
@@ -160,8 +199,34 @@ def main(argv: list[str] | None = None) -> int:
             verdict = "" if r["pass"] is None else ("  pass" if r["pass"] else "  FAIL")
             area = f", {r['area_meeting_m2']} of {r['area_m2']} m2" if "area_m2" in r else ""
             print(f"{r['space']}: {r['percent']} % of {r['points']} points{area}{verdict}")
+        area = f", {total['area_meeting_m2']} of {total['area_m2']} m2" if "area_m2" in total else ""
+        print(
+            f"TOTAL (area-weighted): {total['percent']} % of {total['points']} points{area}"
+            f" (mean of spaces {total['mean_of_spaces']} %)"
+        )
+        if "points_scored" in total:
+            print(f"  {args.scale}: {total['points_scored']} point(s)")
     failed = any(r["pass"] is False for r in results)
-    return 1 if failed or outside else 0
+    return 1 if failed or (outside and not args.allow_outside) else 0
+
+
+def summary(results: list[dict], cell_area: float | None, scale: str | None) -> dict:
+    """Area-weighted share over all spaces (a regular grid: points stand for area)."""
+    points = sum(r["points"] for r in results)
+    meeting = sum(r["meeting"] for r in results)
+    pct = 100.0 * meeting / points if points else 0.0
+    total = {
+        "points": points,
+        "meeting": meeting,
+        "percent": round(pct, 1),
+        "mean_of_spaces": round(sum(r["percent"] for r in results) / len(results), 1),
+    }
+    if cell_area:
+        total["area_m2"] = round(points * cell_area, 2)
+        total["area_meeting_m2"] = round(meeting * cell_area, 2)
+    if scale:
+        total["points_scored"] = sum(1 for step in LEED_SCALES[scale] if pct >= step)
+    return total
 
 
 if __name__ == "__main__":

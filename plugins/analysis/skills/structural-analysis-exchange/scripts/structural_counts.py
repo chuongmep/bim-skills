@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["ifcopenshell>=0.8.4,<0.9"]
+# dependencies = ["ifcopenshell>=0.8.4,<0.9", "numpy"]
 # ///
 """Count the structural analysis entities of an IFC file, or compare two files of an exchange.
 
@@ -8,12 +8,23 @@ Counts analysis models, curve and surface members, point, curve and surface conn
 (supports and joints), load groups by type (load cases, combinations), load cases and
 actions. With two files (before and after an exchange) it reports every count that
 changed, and the member names found in only one file (members without a name are only
-counted).
+counted). ``IfcStructuralLoadCase`` appears twice on purpose: once as its own entity and
+once as ``IfcStructuralLoadGroup.LOAD_CASE`` (a load case is a load group subtype).
+
+``--deep`` (two files) also compares each curve member found by name in both files:
+profile names and material names (from the material profile set), length and end-node
+coordinates in metres (``--tol``, default 0.01 m, ends in either order), and the names of
+the boundary conditions on its member connections (releases). It sums the point forces
+(IfcStructuralLoadSingleForce ForceX/Y/Z, kN when the file uses N) of the point actions
+in each load group and compares the totals (``--load-tol``, relative, default 0.001).
+Curve and surface actions are only counted, not summed: check their totals in the
+analysis tool. ``--format issues`` writes bim-skills/issues@1 (stable ``data.key``).
 
 Examples::
 
     uv run scripts/structural_counts.py analysis.ifc
     uv run scripts/structural_counts.py sent.ifc returned.ifc --format json
+    uv run scripts/structural_counts.py sent.ifc returned.ifc --deep --format issues
 
 Exit codes: 0 counts match (or one file with analysis entities), 1 counts differ or the
 file has no structural analysis entities, 2 usage or read error.
@@ -22,8 +33,11 @@ file has no structural analysis entities, 2 usage or read error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ENTITIES = (
@@ -41,15 +55,156 @@ ENTITIES = (
 MEMBERS = ("IfcStructuralCurveMember", "IfcStructuralSurfaceMember")
 
 
-def count(path: Path) -> dict:
+def open_model(path: Path):
     import ifcopenshell
 
     if not path.is_file():
         raise ValueError(f"{path} not found")
     try:
-        model = ifcopenshell.open(str(path))
+        return ifcopenshell.open(str(path))
     except Exception as exc:  # ifcopenshell raises several types for unreadable files
         raise ValueError(f"cannot read {path}: {exc}") from None
+
+
+def node_xyz(connection, scale: float) -> tuple[float, float, float] | None:
+    """World coordinates (m) of a point connection's vertex, or None without one."""
+    import ifcopenshell.util.placement as up
+    import numpy as np
+
+    rep = connection.Representation
+    for r in rep.Representations if rep else []:
+        for item in r.Items or []:
+            if item.is_a("IfcVertexPoint") and item.VertexGeometry.is_a("IfcCartesianPoint"):
+                local = list(item.VertexGeometry.Coordinates) + [0.0] * (
+                    3 - len(item.VertexGeometry.Coordinates)
+                )
+                matrix = (
+                    up.get_local_placement(connection.ObjectPlacement) if connection.ObjectPlacement else None
+                )
+                xyz = np.array([*local, 1.0]) if matrix is None else matrix @ np.array([*local, 1.0])
+                return tuple(round(float(c) * scale, 6) for c in xyz[:3])
+    return None
+
+
+def member_details(model) -> dict[str, dict]:
+    """Profile, material, end nodes and release names of each named curve member."""
+    import ifcopenshell.util.element as ue
+    import ifcopenshell.util.unit as uu
+
+    scale = uu.calculate_unit_scale(model)
+    out: dict[str, dict] = {}
+    for member in model.by_type("IfcStructuralCurveMember"):
+        if not member.Name:
+            continue
+        mat = ue.get_material(member, should_inherit=True)
+        if mat is not None and mat.is_a("IfcMaterialProfileSetUsage"):
+            mat = mat.ForProfileSet
+        profiles, materials = [], []
+        if mat is not None and mat.is_a("IfcMaterialProfileSet"):
+            for mp in mat.MaterialProfiles or []:
+                if mp.Profile is not None and mp.Profile.ProfileName:
+                    profiles.append(mp.Profile.ProfileName)
+                if mp.Material is not None:
+                    materials.append(mp.Material.Name)
+        elif mat is not None and mat.is_a("IfcMaterial"):
+            materials.append(mat.Name)
+        nodes, releases = [], []
+        for rel in member.ConnectedBy or []:
+            xyz = node_xyz(rel.RelatedStructuralConnection, scale)
+            if xyz is not None:
+                nodes.append(xyz)
+            cond = rel.AppliedCondition
+            releases.append(cond.Name if cond is not None and cond.Name else "-")
+        length = math.dist(nodes[0], nodes[1]) if len(nodes) == 2 else None
+        out[member.Name] = {
+            "guid": member.GlobalId,
+            "profile": sorted(profiles),
+            "material": sorted(m or "" for m in materials),
+            "nodes": sorted(nodes),
+            "length_m": round(length, 6) if length is not None else None,
+            "releases": sorted(releases),
+        }
+    return out
+
+
+def load_totals(model) -> dict[str, list[float]]:
+    """Sum of point forces per load group name, in kN (force unit of the file converted)."""
+    import ifcopenshell.util.unit as uu
+
+    try:
+        force = uu.calculate_unit_scale(model, "FORCEUNIT")  # to N
+    except Exception:  # no force unit declared: SI newton
+        force = 1.0
+    totals: dict[str, list[float]] = {}
+    for group in model.by_type("IfcStructuralLoadGroup"):
+        sums = [0.0, 0.0, 0.0]
+        for rel in group.IsGroupedBy or []:
+            for action in rel.RelatedObjects or []:
+                load = getattr(action, "AppliedLoad", None)
+                if (
+                    action.is_a("IfcStructuralPointAction")
+                    and load is not None
+                    and load.is_a("IfcStructuralLoadSingleForce")
+                ):
+                    for i, attr in enumerate(("ForceX", "ForceY", "ForceZ")):
+                        sums[i] += (getattr(load, attr) or 0.0) * force / 1000.0
+        totals[group.Name or f"#{group.id()}"] = [round(v, 6) for v in sums]
+    return totals
+
+
+def deep_compare(a: dict, b: dict, tol: float, load_tol: float) -> list[dict]:
+    """Field-by-field differences of members found in both files, and of load totals."""
+    diffs = []
+    for name in sorted(set(a["members"]) & set(b["members"])):
+        ma, mb = a["members"][name], b["members"][name]
+        for field in ("profile", "material", "releases"):
+            if ma[field] != mb[field]:
+                diffs.append(
+                    {
+                        "member": name,
+                        "guid": mb["guid"],
+                        "field": field,
+                        "before": ma[field],
+                        "after": mb[field],
+                    }
+                )
+        la, lb = ma["length_m"], mb["length_m"]
+        if (la is None) != (lb is None) or (la is not None and abs(la - lb) > tol):
+            diffs.append({"member": name, "guid": mb["guid"], "field": "length_m", "before": la, "after": lb})
+        elif len(ma["nodes"]) == len(mb["nodes"]) == 2:
+            moved = any(math.dist(p, q) > tol for p, q in zip(ma["nodes"], mb["nodes"], strict=True))
+            if moved:
+                diffs.append(
+                    {
+                        "member": name,
+                        "guid": mb["guid"],
+                        "field": "nodes",
+                        "before": ma["nodes"],
+                        "after": mb["nodes"],
+                    }
+                )
+    for group in sorted(set(a["loads"]) | set(b["loads"])):
+        ta, tb = a["loads"].get(group), b["loads"].get(group)
+        if ta is None or tb is None:
+            changed = True
+        else:
+            scale = max(1e-9, max(abs(v) for v in ta + tb))
+            changed = any(abs(x - y) > load_tol * scale for x, y in zip(ta, tb, strict=True))
+        if changed:
+            diffs.append(
+                {
+                    "member": None,
+                    "guid": None,
+                    "field": f"point loads {group} (kN)",
+                    "before": ta,
+                    "after": tb,
+                }
+            )
+    return diffs
+
+
+def count(path: Path, deep: bool = False) -> dict:
+    model = open_model(path)
     counts: dict[str, int] = {}
     for entity in ENTITIES:
         try:
@@ -60,7 +215,54 @@ def count(path: Path) -> dict:
         kind = str(group.PredefinedType or "NOTDEFINED")
         counts[f"IfcStructuralLoadGroup.{kind}"] = counts.get(f"IfcStructuralLoadGroup.{kind}", 0) + 1
     names = sorted({e.Name for cls in MEMBERS for e in model.by_type(cls) if e.Name})
-    return {"file": str(path), "schema": model.schema, "counts": counts, "member_names": names}
+    result = {"file": str(path), "schema": model.schema, "counts": counts, "member_names": names}
+    if deep:
+        result["members"] = member_details(model)
+        result["loads"] = load_totals(model)
+    return result
+
+
+def as_issues(diff: dict, deep: list[dict]) -> dict:
+    """bim-skills/issues@1 from a comparison: one issue per changed count, member or field."""
+    items = []
+    for k, v in diff["changed"].items():
+        items.append((f"count|{k}", f"{k}: {v['before']} -> {v['after']}", None, "data"))
+    for label in ("members_only_before", "members_only_after"):
+        for name in diff[label]:
+            items.append((f"{label}|{name}", f"{name}: {label.replace('_', ' ')}", None, "data"))
+    for d in deep:
+        items.append(
+            (
+                f"deep|{d['member']}|{d['field']}",
+                f"{d['member'] or 'loads'}: {d['field']} {d['before']} -> {d['after']}",
+                d["guid"],
+                "geometry" if d["field"] in ("length_m", "nodes") else "data",
+            )
+        )
+    names = f"{Path(diff['before']).name} -> {Path(diff['after']).name}"
+    issues = []
+    for key, title, guid, category in items:
+        issues.append(
+            {
+                "id": f"STR-{len(issues) + 1:04d}",
+                "title": title,
+                "description": f"Structural exchange {names}",
+                "category": category,
+                "severity": "major",
+                "status": "open",
+                "elements": [{"guid": guid, "model": Path(diff["after"]).name}] if guid else [],
+                "labels": ["STR", "exchange"],
+                "assigned_to": None,
+                "data": {"key": hashlib.sha1(f"structural_counts|{key}".encode()).hexdigest()[:12]},
+            }
+        )
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": "analysis/structural-analysis-exchange",
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "models": [Path(diff["before"]).name, Path(diff["after"]).name],
+        "issues": issues,
+    }
 
 
 def compare(a: dict, b: dict) -> dict:
@@ -84,13 +286,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("ifc", type=Path, help="IFC file (before the exchange)")
     parser.add_argument("other", type=Path, nargs="?", help="IFC file after the exchange")
-    parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument("--deep", action="store_true", help="also compare sections, materials, nodes, loads")
+    parser.add_argument("--tol", type=float, default=0.01, help="length and node tolerance, m")
+    parser.add_argument("--load-tol", type=float, default=0.001, help="relative tolerance on load totals")
+    parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if (args.deep or args.format == "issues") and not args.other:
+        print("error: --deep and --format issues compare two files", file=sys.stderr)
+        return 2
+    if args.tol < 0 or args.load_tol < 0:
+        print("error: tolerances must not be negative", file=sys.stderr)
+        return 2
     try:
-        first = count(args.ifc)
-        second = count(args.other) if args.other else None
+        first = count(args.ifc, args.deep)
+        second = count(args.other, args.deep) if args.other else None
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -112,10 +323,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if empty else 0
 
     diff = compare(first, second)
-    if args.format == "json":
-        print(
-            json.dumps({**diff, "counts_before": first["counts"], "counts_after": second["counts"]}, indent=2)
-        )
+    deep = deep_compare(first, second, args.tol, args.load_tol) if args.deep else []
+    if args.format == "issues":
+        print(json.dumps(as_issues(diff, deep), indent=2))
+    elif args.format == "json":
+        out = {**diff, "counts_before": first["counts"], "counts_after": second["counts"]}
+        if args.deep:
+            out["deep"] = deep
+        print(json.dumps(out, indent=2))
     else:
         print(f"{diff['before']} -> {diff['after']}")
         if not diff["changed"]:
@@ -125,7 +340,9 @@ def main(argv: list[str] | None = None) -> int:
         for label in ("members_only_before", "members_only_after"):
             if diff[label]:
                 print(f"  {label.replace('_', ' ')}: {', '.join(diff[label][:20])}")
-    differs = diff["changed"] or diff["members_only_before"] or diff["members_only_after"]
+        for d in deep:
+            print(f"  {d['member'] or 'loads'}: {d['field']} {d['before']} -> {d['after']}")
+    differs = diff["changed"] or diff["members_only_before"] or diff["members_only_after"] or deep
     return 1 if differs or empty else 0
 
 
