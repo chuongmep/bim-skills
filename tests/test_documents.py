@@ -323,3 +323,54 @@ def test_release_check_clean(tmp_path: Path) -> None:
     path = tmp_path / "clean.docx"
     doc.save(path)
     assert tool.main(["release-check", str(path), "--allow-metadata"]) == 0
+
+
+# --- diagrams: mermaid_check -------------------------------------------------------
+
+mermaid = load_script("plugins/documents/skills/diagrams/scripts/mermaid_check.py")
+
+GOOD = """flowchart TD
+    accTitle: Approval
+    accDescr: Requests are reviewed.
+    start([Request]) --> check{Complete?}
+    check -- Yes --> review["Review (draft)"]
+    subgraph Team
+    review --> done([End])
+    end
+"""
+BAD = """flowchart LR
+    a[Review (draft)] --> end
+""" + "\n".join(f"    n{i} --> n{i + 1}" for i in range(16))
+
+
+def test_mermaid_check_static_rules(tmp_path: Path, capsys) -> None:
+    doc = tmp_path / "report.md"
+    doc.write_text(
+        f"# Report\n\n```mermaid\n{GOOD}```\n\nText.\n\n```mermaid\n{BAD}\n```\n\n"
+        "```mermaid\narchitecture\n    accTitle: Systems\n    service api(server)[API]\n```\n",
+        encoding="utf-8",
+    )
+    assert mermaid.main([str(doc), "--format", "json"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["diagrams"] == 3
+    found = {(f["rule"], f["line"]) for f in out["findings"]}
+    assert found == {
+        ("end-node-id", 17),
+        ("unquoted-label", 17),
+        ("too-many-nodes", 17),
+        ("no-acc-title", 17),
+        ("needs-mermaid-13", 38),
+    }
+
+
+def test_mermaid_check_render_without_mmdc_and_bad_input(tmp_path: Path, capsys, monkeypatch) -> None:
+    monkeypatch.setattr(mermaid.shutil, "which", lambda name: None)
+    good = tmp_path / "flow.mmd"
+    good.write_text(GOOD, encoding="utf-8")
+    assert mermaid.main([str(good), "--render"]) == 0
+    assert "mmdc not found" in capsys.readouterr().err
+    empty = tmp_path / "plain.md"
+    empty.write_text("# No diagrams\n", encoding="utf-8")
+    assert mermaid.main([str(empty)]) == 0
+    assert "no Mermaid diagrams" in capsys.readouterr().err
+    assert mermaid.main([str(tmp_path / "missing.md")]) == 2

@@ -344,3 +344,41 @@ def test_xlsx_modern_errors_names_and_hidden_sheets(
     assert ("error-value", "A1") in found and ("error-value", "A2") in found
     assert ("broken-name", "Rate") in found
     assert ("very-hidden-sheet", "*") in found
+
+
+xlsx_map = load_script("plugins/documents/skills/spreadsheet-builder/scripts/xlsx_map.py")
+
+
+def test_xlsx_map_lists_sheets_tables_names(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from openpyxl.workbook.defined_name import DefinedName
+    from openpyxl.worksheet.datavalidation import DataValidation
+    from openpyxl.worksheet.table import Table
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Inputs"
+    ws.append(["Item", "Qty"])
+    ws.append(["A", 2])
+    ws.add_table(Table(displayName="Items", ref="A1:B2"))
+    dv = DataValidation(type="whole")
+    dv.add("B2")
+    ws.add_data_validation(dv)
+    ws.freeze_panes = "A2"
+    calc = wb.create_sheet("Calc")
+    calc["A1"] = "=Inputs!B2*2"
+    calc.protection.sheet = True
+    wb.create_sheet("Lists").sheet_state = "hidden"
+    wb.defined_names["Qty"] = DefinedName("Qty", attr_text="Inputs!$B$2")
+    path = tmp_path / "map.xlsx"
+    wb.save(path)
+    assert xlsx_map.main([str(path), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    sheets = {s["sheet"]: s for s in info["sheets"]}
+    assert sheets["Inputs"]["tables"] == ["Items (A1:B2)"] and sheets["Inputs"]["freeze_panes"] == "A2"
+    assert len(sheets["Inputs"]["validations"]) == 1
+    assert sheets["Calc"]["formulas"] == 1 and sheets["Calc"]["protected"]
+    assert sheets["Lists"]["state"] == "hidden"
+    assert info["names"] == [{"name": "Qty", "refers_to": "Inputs!$B$2"}]
+    assert xlsx_map.main([str(path)]) == 0
+    assert "| Inputs | visible |" in capsys.readouterr().out
+    assert xlsx_map.main([str(tmp_path / "missing.xlsx")]) == 2
