@@ -5,7 +5,8 @@
 """Autodesk Platform Services (APS) from the command line, standard library only.
 
 Gets tokens, browses hubs and projects, uploads to OSS, translates to SVF2, reads
-properties, lists Forma/ACC issues and runs AEC Data Model GraphQL queries.
+properties, lists Forma/ACC issues, runs AEC Data Model GraphQL queries, reads Design
+Automation (Automation API) work items, and lists, creates, deletes and verifies webhooks.
 
     uv run aps.py hubs
     uv run aps.py upload model.rvt --bucket my-app-models
@@ -22,6 +23,8 @@ from __future__ import annotations
 import argparse
 import base64
 import csv
+import hashlib
+import hmac
 import json
 import math
 import os
@@ -42,6 +45,8 @@ DONE = {"success", "failed", "timeout"}
 FRESH_POLLS = 3  # after --force, accept a finished manifest only after the job ran or after this many polls
 # Values of the Model Derivative `region` header (job POST reference, read December 2026)
 MD_REGIONS = {"US", "EMEA", "AUS", "CAN", "DEU", "IND", "JPN", "GBR"}
+DA_BASE = "/da/us-east/v3"  # Design Automation (Automation API); other hosts: DA regionalization guide
+DA_RUNNING = {"pending", "inprogress"}
 
 
 class ApsError(Exception):
@@ -465,6 +470,91 @@ def cmd_graphql(client: Client, args: argparse.Namespace) -> Any:
     return result
 
 
+def _get_report_tail(client: Client, url: str, lines: int = 40) -> str:
+    """Signed report URL (S3): fetched without the APS bearer token."""
+    _, _, body = client.raw("GET", url)
+    return "\n".join(body.decode("utf-8", errors="replace").splitlines()[-lines:])
+
+
+def cmd_workitem(client: Client, args: argparse.Namespace) -> Any:
+    url = f"{args.da_base}/workitems/{quote(args.id)}"
+    deadline, delay = time.monotonic() + args.timeout, 5.0
+    while True:
+        item = client.call("GET", url, scopes="code:all")
+        status = item.get("status")
+        print(f"workitem {args.id}: {status} {item.get('progress', '')}".rstrip(), file=sys.stderr)
+        if not args.wait or status not in DA_RUNNING or time.monotonic() > deadline:
+            break
+        client.sleep(delay)
+        delay = min(delay * 1.5, 30)
+    result = {
+        "id": item.get("id", args.id),
+        "status": status,
+        "progress": item.get("progress"),
+        "reportUrl": item.get("reportUrl"),
+        "stats": item.get("stats"),
+    }
+    if args.report and item.get("reportUrl"):
+        result["report_tail"] = _get_report_tail(client, item["reportUrl"])
+    return result
+
+
+def _webhook_headers(client: Client) -> dict[str, str]:
+    return {"x-ads-region": client.region} if client.region != "US" else {}
+
+
+def cmd_webhooks(client: Client, args: argparse.Namespace) -> Any:
+    hooks = (
+        f"/webhooks/v1/systems/{quote(args.system)}/events/{quote(args.event)}/hooks"
+        if getattr(args, "event", None)
+        else None
+    )
+    if args.action == "list":
+        rows, url = [], "/webhooks/v1/hooks"
+        while url:
+            page = client.call("GET", url, scopes="data:read", headers=_webhook_headers(client))
+            for hook in page.get("data", []):
+                rows.append(
+                    {
+                        "hookId": hook.get("hookId"),
+                        "system": hook.get("system"),
+                        "event": hook.get("event"),
+                        "status": hook.get("status"),
+                        "callbackUrl": hook.get("callbackUrl"),
+                        "scope": json.dumps(hook.get("scope"), ensure_ascii=False),
+                    }
+                )
+            nxt = (page.get("links") or {}).get("next")
+            url = nxt.get("href") if isinstance(nxt, dict) else nxt
+        return rows
+    if args.action == "create":
+        if not args.callback.lower().startswith("https://"):
+            raise ApsError("--callback must be an https:// URL reachable from the internet")
+        body: dict[str, Any] = {"callbackUrl": args.callback, "scope": {"folder": args.folder}}
+        if args.attribute:
+            body["hookAttribute"] = json.loads(Path(args.attribute).read_text(encoding="utf-8"))
+        status, headers, _ = client.raw(
+            "POST", hooks, scopes="data:read", json_body=body, headers=_webhook_headers(client)
+        )
+        location = {k.lower(): v for k, v in headers.items()}.get("location", "")
+        return {
+            "status": status,
+            "hookId": location.rstrip("/").rsplit("/", 1)[-1] or None,
+            "location": location,
+        }
+    # delete
+    status, _, _ = client.raw(
+        "DELETE", f"{hooks}/{quote(args.hook_id)}", scopes="data:read", headers=_webhook_headers(client)
+    )
+    return {"status": status, "deleted": args.hook_id}
+
+
+def verify_signature(body: bytes, secret: str, signature: str) -> bool:
+    """APS webhooks: x-adsk-signature is 'sha1hash=' + hex HMAC-SHA1 of the raw body."""
+    expected = "sha1hash=" + hmac.new(secret.encode(), body, hashlib.sha1).hexdigest()
+    return hmac.compare_digest(expected, signature.strip())
+
+
 # ---------------------------------------------------------------- output
 
 
@@ -608,6 +698,40 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--vars-json", metavar="FILE", help="JSON file with an object of query variables")
     p.set_defaults(func=cmd_graphql)
+
+    p = sub.add_parser("workitem", help="Design Automation (Automation API) work item status and report")
+    p.add_argument("id")
+    p.add_argument("--wait", action="store_true", help="poll while pending or inprogress")
+    p.add_argument("--timeout", type=float, default=3600, help="seconds to wait (default 3600)")
+    p.add_argument("--report", action="store_true", help="also fetch the last 40 lines of reportUrl")
+    p.add_argument("--da-base", default=DA_BASE, help=f"Design Automation base path (default {DA_BASE})")
+    p.set_defaults(func=cmd_workitem)
+
+    p = sub.add_parser("webhooks", help="list, create or delete webhooks; verify a callback signature")
+    hook_sub = p.add_subparsers(dest="action", required=True)
+    h = hook_sub.add_parser("list", help="webhooks of this app (2-legged) or user (3-legged)")
+    _common(h, top=False)
+    h.set_defaults(func=cmd_webhooks)
+    for action, text in [("create", "create a webhook on a folder"), ("delete", "delete a webhook")]:
+        h = hook_sub.add_parser(action, help=text)
+        _common(h, top=False)
+        if action == "delete":
+            h.add_argument("hook_id")
+        h.add_argument("--system", default="data", help="system, default data (Data Management)")
+        h.add_argument("--event", required=True, help="e.g. dm.version.added, dm.folder.added")
+        if action == "create":
+            h.add_argument("--callback", required=True, help="https URL APS posts the event to")
+            h.add_argument("--folder", required=True, help="folder URN to watch (scope.folder)")
+            h.add_argument("--attribute", help="JSON file with hookAttribute data echoed in each event")
+        h.set_defaults(func=cmd_webhooks)
+    h = hook_sub.add_parser("verify", help="check x-adsk-signature of a saved callback body (offline)")
+    _common(h, top=False)
+    h.add_argument("body", help="file with the raw request body, byte for byte")
+    h.add_argument(
+        "--secret", default=os.environ.get("APS_WEBHOOK_SECRET"), help="secret token (APS_WEBHOOK_SECRET)"
+    )
+    h.add_argument("--signature", required=True, help="x-adsk-signature header value, sha1hash=...")
+    h.set_defaults(func=None)
     return parser
 
 
@@ -615,6 +739,29 @@ def main(argv: list[str] | None = None, client: Client | None = None) -> int:
     args = build_parser().parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if args.command == "webhooks" and args.action == "verify":
+        if not args.secret:
+            print("error: --secret or APS_WEBHOOK_SECRET is required", file=sys.stderr)
+            return 2
+        try:
+            body = Path(args.body).read_bytes()
+        except OSError as err:
+            print(f"error: {err}", file=sys.stderr)
+            return 2
+        if verify_signature(body, args.secret, args.signature):
+            print("signature ok")
+            return 0
+        print(
+            "signature does not match: wrong secret, or the body was changed (use the raw bytes)",
+            file=sys.stderr,
+        )
+        return 1
+    if client is None and args.region.upper() not in MD_REGIONS:
+        print(
+            f"error: region {args.region} is not one of {', '.join(sorted(MD_REGIONS))}",
+            file=sys.stderr,
+        )
+        return 2
     client = client or Client(
         token=args.token or os.environ.get("APS_TOKEN"),
         client_id=os.environ.get("APS_CLIENT_ID"),
@@ -637,6 +784,11 @@ def main(argv: list[str] | None = None, client: Client | None = None) -> int:
         failed = args.wait and result.get("status") != "success"
         if args.format == "table":
             result = {"status": result.get("status"), "progress": result.get("progress"), "urn": args.urn}
+    if args.command == "workitem" and isinstance(result, dict):
+        status = str(result.get("status"))
+        failed = status.startswith("failed") or status == "cancelled" or (args.wait and status in DA_RUNNING)
+        for line in (result.get("report_tail") or "").splitlines() if failed else []:
+            print(f"report: {line}", file=sys.stderr)
     if args.command == "graphql" and isinstance(result, dict) and result.get("errors"):
         for err in result["errors"]:
             print(f"graphql error: {err.get('message')}", file=sys.stderr)

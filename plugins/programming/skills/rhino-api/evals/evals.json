@@ -1,0 +1,28 @@
+{
+  "skill_name": "rhino-api",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check facade.3dm before we send it to the Revit team; every object needs IfcClass and walls must be closed solids.",
+      "expected_output": "Runs rhino_inspect.py with --require-key IfcClass --check-geometry --solid-layer Walls (issues format optional) and reports findings with object ids and SI extents.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/rhino_inspect.py with --require-key IfcClass",
+        "Uses --check-geometry with --solid-layer for the walls layer",
+        "Reports the object ids of each finding",
+        "Reports extents or distances in metres"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Which target framework should my Rhino C# plug-in use to load in Rhino 8 and Rhino 9?",
+      "expected_output": "net8.0 loads on Rhino 8.20+ and Rhino 9; McNeel's guide says net10.0 for Rhino 9 while the NuGet package targets net8.0; add net48 only for /netfx users.",
+      "files": [],
+      "assertions": [
+        "Recommends net8.0 as the common target",
+        "Mentions the conflicting net10.0 recommendation for Rhino 9",
+        "Mentions net48 only for Rhino 8 started with /netfx"
+      ]
+    }
+  ]
+}

@@ -1,7 +1,22 @@
 # Design Automation
 
 Runs your add-in on Autodesk's servers with a headless engine: Revit, AutoCAD, Inventor,
-3ds Max. Billed per processing time. Token: 2-legged with `code:all`.
+3ds Max. APS now names it the **Automation API** in pricing and new docs (Revit
+Automation, AutoCAD Automation); the endpoints keep the `/da/...` paths. Token: 2-legged
+with `code:all`.
+
+**Cost:** a rated API since 8 December 2025. On the Free tier it has a monthly cap and is
+suspended until the next month once the cap is used; on Paid it is metered by processing
+time (Flex tokens or pay-as-you-go). Failed and timed-out work items still consume time.
+See "Cost and access" in [SKILL.md](../SKILL.md); last verified: 2026-12-17.
+
+**Engines change under you.** On 21 September 2026 APS moved the Revit 2026 engine to
+Revit 2026.5 on .NET 10 and does not keep the older build. Most AppBundles kept working;
+those that hit a .NET 10 breaking change (or a third-party library that does) must be
+rebuilt and re-uploaded. Test AppBundles against the matching desktop update (here Revit
+2026.5) with the local debugging tool before each announced engine upgrade (APS blog
+"Revit Automation engine upgrading to Revit 2026.5 and .NET 10", last verified:
+2026-12-17).
 
 Base URL in the tutorials: `https://developer.api.autodesk.com/da/us-east/v3`. Regional
 hosts are listed in the Design Automation regionalization guide; with the same nickname
@@ -35,6 +50,9 @@ Ids are `nickname.Name+alias`, for example `myco.ExportSchedules+prod`. List eng
 2. Submit the work item; poll status: `pending`, `inprogress`, `success`, or a failure such
    as `failedInstructions`, `failedDownload`, `failedUpload`, `failedLimitProcessingTime`.
 3. Read `reportUrl` for every run, including successful ones: it holds the engine log.
+   `aps.py workitem <id> --wait --report` polls the status and prints the log tail (exit 1
+   on a failed or cancelled run). The report URL is pre-signed: fetch it without the APS
+   token.
 4. Use `onComplete` callbacks instead of tight polling for batch runs.
 
 ## Pitfalls

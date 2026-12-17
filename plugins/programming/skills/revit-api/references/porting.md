@@ -37,6 +37,13 @@ primer "Updating your packages for Dynamo 4.x".
 | 2023 | `ParameterType` | `ForgeTypeId`: `SpecTypeId` |
 | 2025 | `BuiltInParameterGroup` | `GroupTypeId` |
 | 2026 | `ElementId(int)`, `ElementId.IntegerValue` | `ElementId(long)`, `ElementId.Value` |
+| 2027 | `Mechanical.Zone` members, `Document.NewZone`, `MassSurfaceData*`, `RebarHookOrientation` and hook-orientation methods, many `Rebar.CreateFromCurves` overloads, `ViewportPositioning`, `STAIRS_CURVE_TYPE` | `GenericZone`, `RebarTerminationOrientation`; others in What's New |
+| 2027 (deprecated) | `ModelPathUtils.CloudRegionUS` / `CloudRegionEMEA`, AXM import | `ModelPathUtils.GetAllCloudRegions()` |
+
+Scan a code base for these before building: `uv run scripts/revit_compat_scan.py src/ --from 2024
+--to 2027` (from the skill folder; regex rules for the rows above, skips `#if REVIT...`
+blocks; exit 1 on hits, `--format issues` for issues@1). It does not replace compiling
+every configuration.
 
 Each year also removes smaller members deprecated the year before. Read the "What's New"
 API page and compile with warnings on: every `[Obsolete]` warning is next year's error.
@@ -55,9 +62,17 @@ API page and compile with warnings on: every `[Obsolete]` warning is next year's
   (`IsRepackable` in the SDK).
 * Revit 2026 manifest settings `UseRevitContext` (false) and `ContextName` put an add-in
   into its own assembly load context (optional in 2026; forum reports say it did not
-  always isolate in 2026.1, unverified). Revit 2027 adds explicit add-in dependencies
-  (`ClientIdDependency`, `ContextNameDependency`). Third-party alternative: an
-  `AssemblyLoadContext` per add-in (Nice3point Toolkit, Scotec.Revit.Isolation).
+  always isolate in 2026.1, unverified). Add-ins sharing a `ContextName` share one context.
+* Revit 2027 adds dependencies between contexts in the manifest: `PublicAssemblies` (the
+  assemblies a context offers to others; used only when the requester ships no copy of
+  its own), `Dependencies` with `DependsOnClientId` (a context named by the GUID of any
+  add-in in it) or `DependsOnContext` (by `ContextName`), optionally limited to some
+  `AssemblyName`s, and `UseAllContextsForDependencyResolution` (default false). An
+  isolated add-in that shares types with another (a core library used by several
+  add-ins) must declare the dependency, or the two load separate copies and casts
+  between them fail with `InvalidCastException` (rvtdocs.com "What's New 2027"; last
+  verified: 2026-12-17). Third-party alternative: an `AssemblyLoadContext` per add-in
+  (Nice3point Toolkit, Scotec.Revit.Isolation).
 
 ## Procedure
 
@@ -69,4 +84,5 @@ API page and compile with warnings on: every `[Obsolete]` warning is next year's
 5. Launch each Revit, run the main commands on a test model, and check the journal for
    load errors (`FileNotFoundException`, `TypeLoadException` point to dependency clashes).
 6. Update the installer so it copies the new build to the new year's add-in folder
-   ([deployment.md](deployment.md)).
+   ([deployment.md](deployment.md); from 2027 the all-users folder is under Program Files),
+   and run `scripts/addin_manifest_check.py` on the installed folder.
