@@ -766,3 +766,85 @@ def test_qto_space_storey_from_aggregate(tmp_path: Path, capsys: pytest.CaptureF
     assert qto.main([str(path), "--class", "IfcSpace", "--format", "json"]) == 0
     out = capsys.readouterr().out
     assert "Level 1" in out and "(no storey)" not in out
+
+
+# --- review v0.9.1 fixes ----------------------------------------------------------------
+
+
+def write(path: Path, text: str) -> Path:
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+RATES_HEADER = "key,quantity,code,description,unit,rate,source,date\n"
+
+
+def test_cost_single_comma_group_is_ambiguous(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """'1,234' is 1.234 in a decimal-comma file and 1234 in a thousands-comma file: refuse to guess."""
+    takeoff = write(tmp_path / "qto.csv", 'type,NetVolume_m3\nW1,"1,234"\n')
+    rates = write(tmp_path / "rates.csv", RATES_HEADER + "W1,NetVolume_m3,C1,Concrete,m3,100,Q,2026-12\n")
+    assert cost.main([str(takeoff), str(rates)]) == 2
+    assert "ambiguous number" in capsys.readouterr().err
+    assert cost.main([str(takeoff), str(rates), "--thousands-comma", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["total"] == pytest.approx(123400.0)
+    assert cost.main([str(takeoff), str(rates), "--decimal-comma", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["total"] == pytest.approx(123.4)
+    write(takeoff, 'type,NetVolume_m3\nW1,"1,234,567"\n')  # two groups: only thousands makes sense
+    assert cost.main([str(takeoff), str(rates), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["total"] == pytest.approx(123456700.0)
+    assert cost.main([str(takeoff), str(rates), "--decimal-comma", "--thousands-comma"]) == 2
+
+
+def test_cost_zero_rate_currency_and_stale_rates(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    takeoff = write(tmp_path / "qto.csv", "type,NetVolume_m3,NetSideArea_m2\nW1,2,10\n")
+    rates = write(
+        tmp_path / "rates.csv",
+        "key,quantity,code,description,unit,rate,source,date,currency\n"
+        "W1,NetVolume_m3,C1,Concrete,m3,100,Quote 1,2025-01-15,EUR\n"
+        "W1,NetSideArea_m2,F1,Formwork,m2,0,Placeholder,2026-11-01,USD\n",
+    )
+    args = [str(takeoff), str(rates), "--base-date", "2026-12", "--max-age", "12", "--format", "json"]
+    assert cost.main(args) == 1
+    r = json.loads(capsys.readouterr().out)
+    rules = {f["rule"] for f in r["findings"]}
+    assert rules == {"zero-rate", "stale-rate", "mixed-currency"}
+    assert [line["code"] for line in r["lines"]] == ["C1"]  # a zero rate is unpriced, not priced at 0
+    assert r["lines"][0]["currency"] == "EUR"
+    assert r["subtotals"] == {"W1": 200.0}
+    assert cost.main([*args[:2], "--base-date", "2026-13"]) == 2
+
+
+def test_schedule_summary_milestones_weekdays_and_predecessors(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tasks = write(
+        tmp_path / "msp.csv",
+        "id,name,start,finish,selector,type,predecessors\n"
+        "A1000,Structure,Mon 1/4/27,Fri 1/29/27,,summary,\n"
+        "T1,Walls,Mon 1/4/27,Fri 1/15/27,class=IfcWall,task,\n"
+        "T2,Columns,Mon 1/18/27,Fri 1/22/27,class=IfcColumn,,T1\n"
+        "M100,Frame complete,Fri 1/29/27,Fri 1/29/27,,milestone,T2;T9\n",
+    )
+    unlinked = tmp_path / "unlinked.csv"
+    out = tmp_path / "4d.ifc"
+    args = [str(sample_ifc), str(tasks), "--date-format", "%m/%d/%y", "--unlinked-out", str(unlinked)]
+    assert sched.main([*args, "--write-ifc", str(out), "--format", "json"]) == 1
+    info = json.loads(capsys.readouterr().out)
+    rules = [f["rule"] for f in info["findings"]]
+    assert "bad-dates" not in rules  # the weekday prefix is stripped
+    assert "task-no-elements" not in rules  # summary and milestone rows build nothing
+    assert "unknown-predecessor" in rules  # T9 is not a task
+    with unlinked.open(encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert rows and set(rows[0]) == {"GlobalId", "class", "name", "storey"}
+    assert len(rows) == info["elements"] - info["linked"]
+    model = ifcopenshell.open(str(out))
+    seqs = {
+        (r.RelatingProcess.Identification, r.RelatedProcess.Identification)
+        for r in model.by_type("IfcRelSequence")
+    }
+    assert seqs == {("T1", "T2"), ("T2", "M100")}
+    bad = write(
+        tmp_path / "bad.csv", "id,name,start,finish,selector,type\nX,x,2027-01-01,2027-01-02,,phase\n"
+    )
+    assert sched.main([str(sample_ifc), str(bad)]) == 2

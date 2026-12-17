@@ -16,8 +16,16 @@ Inputs:
   column's suffix (kg columns may be priced per t). A key can have several rate rows (for
   example concrete by m3 and formwork by m2).
 
+An optional ``currency`` column in the rates CSV is carried to the priced lines; rates in
+more than one currency are reported (amounts in different currencies are never added
+silently, but the total is still their plain sum: convert first).
+
 Findings: unmapped (a takeoff row with no rate), unit-mismatch, no-quantity (the rate names
-a column that is empty or missing), no-source (a rate without source or date), unused-rate.
+a column that is empty or missing), no-source (a rate without source or date), unused-rate,
+zero-rate (a rate of 0 is a placeholder, not a price: the line is left unpriced),
+mixed-currency, stale-rate (with ``--base-date YYYY-MM``: a rate dated more than
+``--max-age`` months, default 12, before the estimate's base date; escalate it with a named
+index), bad-rate-date (a date that is not ISO YYYY-MM or YYYY-MM-DD, with ``--base-date``).
 
 ``--compare previous.csv`` reads an earlier ``--out`` file of this script and reports, per
 key and code, the quantity and amount change, largest first.
@@ -28,9 +36,11 @@ measured total, the default; for preliminaries) or ``running`` (percent of the m
 total plus the adjustments above it; for contingency and escalation). They are written with
 key ``(adjustment)``, the base amount as quantity, unit ``%`` and the percent as rate.
 
-Numbers: a comma is read as a thousands separator only in the pattern ``1,234,567.8``. A
-value such as ``1,5`` is refused (it would otherwise be read as 15); give
-``--decimal-comma`` for files that use a decimal comma (``1.234,5``).
+Numbers: a comma is read as a thousands separator only when nothing else makes sense
+(``1,234,567`` or ``1,234.5``). A value such as ``1,5`` or ``1,234`` is refused: ``1,234``
+is 1.234 in a decimal-comma file and 1234 in a thousands-comma file, a factor of 1000.
+Give ``--decimal-comma`` (``1.234,5``) or ``--thousands-comma`` (``1,234``) to say which.
+Text files may be UTF-8 (with or without BOM), UTF-16 with BOM, or cp1252.
 
 Examples::
 
@@ -45,10 +55,13 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import re
 import sys
+import unicodedata
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 
 RATE_COLUMNS = {"key", "quantity", "code", "description", "unit", "rate", "source", "date"}
@@ -63,15 +76,32 @@ OUT_FIELDS = [
     "amount",
     "source",
     "date",
+    "currency",
 ]
 SUFFIX_UNITS = {"_m": {"m"}, "_m2": {"m2"}, "_m3": {"m3"}, "_kg": {"kg", "t"}}
 THOUSANDS = re.compile(r"^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$")
-DECIMAL_COMMA = False  # set by --decimal-comma
+ONE_GROUP = re.compile(r"^[-+]?\d{1,3},\d{3}$")  # 1,234: thousands or decimal? cannot tell
+COMMA_MODE = ""  # "", "decimal" or "thousands"; set by --decimal-comma / --thousands-comma
+
+
+def read_text(path: Path) -> str:
+    """UTF-8 (BOM or not), UTF-16 with BOM, else cp1252; NFC. ValueError when undecodable."""
+    raw = path.read_bytes()
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        text = raw.decode("utf-16")
+    else:
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            try:
+                text = raw.decode("cp1252")
+            except UnicodeDecodeError as exc:
+                raise ValueError(f"{path}: cannot decode as UTF-8, UTF-16 or cp1252") from exc
+    return unicodedata.normalize("NFC", text)
 
 
 def read_csv(path: Path) -> list[dict]:
-    with path.open(encoding="utf-8-sig", newline="") as fh:
-        return list(csv.DictReader(fh))
+    return list(csv.DictReader(io.StringIO(read_text(path), newline="")))
 
 
 def number(text) -> float | None:
@@ -79,9 +109,16 @@ def number(text) -> float | None:
     s = str(text if text is not None else "").strip().replace(" ", "")
     if not s:
         return None
-    if DECIMAL_COMMA:
+    if COMMA_MODE == "decimal":
         s = s.replace(".", "").replace(",", ".")
+    elif COMMA_MODE == "thousands":
+        s = s.replace(",", "")
     elif "," in s:
+        if ONE_GROUP.match(s):
+            raise ValueError(
+                f"ambiguous number {text!r}: 1000x apart in decimal-comma and thousands-comma files; "
+                "give --decimal-comma or --thousands-comma"
+            )
         if THOUSANDS.match(s):
             s = s.replace(",", "")
         elif re.fullmatch(r"[-+]?[\d.,]+", s):
@@ -141,6 +178,14 @@ def price(qto: list[dict], rates: list[dict], key: str) -> tuple[list[dict], lis
                 continue
             if rate_value is None:
                 raise ValueError(f"rate for {k} {rate['code']} is not a number: {rate['rate']!r}")
+            if rate_value == 0:
+                findings.append(
+                    {
+                        "rule": "zero-rate",
+                        "detail": f"{k} {rate['code']}: rate 0 is a placeholder, left unpriced",
+                    }
+                )
+                continue
             if unit.lower() == "t" and column.endswith("_kg"):
                 qty /= 1000.0
             lines.append(
@@ -155,6 +200,7 @@ def price(qto: list[dict], rates: list[dict], key: str) -> tuple[list[dict], lis
                     "amount": round(qty * rate_value, 2),
                     "source": (rate.get("source") or "").strip(),
                     "date": (rate.get("date") or "").strip(),
+                    "currency": (rate.get("currency") or "").strip().upper(),
                 }
             )
     for k in sorted(set(by_key) - set(quantities)):
@@ -189,9 +235,51 @@ def adjustments(lines: list[dict], rows: list[dict]) -> list[dict]:
                 "amount": amount,
                 "source": (row.get("source") or "").strip(),
                 "date": (row.get("date") or "").strip(),
+                "currency": "",
             }
         )
     return out
+
+
+def month(text: str) -> tuple[int, int]:
+    """(year, month) of an ISO YYYY-MM or YYYY-MM-DD date; ValueError otherwise."""
+    text = text.strip()
+    if re.fullmatch(r"\d{4}-\d{2}", text):
+        text += "-01"
+    d = date.fromisoformat(text)
+    return d.year, d.month
+
+
+def rate_findings(lines: list[dict], rates: list[dict], base_date: str | None, max_age: int) -> list[dict]:
+    """mixed-currency (over the whole rates file), and with a base date stale-rate and bad-rate-date."""
+    findings = []
+    currencies = sorted({(r.get("currency") or "").strip().upper() for r in rates} - {""})
+    if len(currencies) > 1:
+        findings.append(
+            {"rule": "mixed-currency", "detail": f"{', '.join(currencies)}: convert to one currency first"}
+        )
+    if base_date:
+        by, bm = month(base_date)
+        for line in lines:
+            if not line["date"]:
+                continue  # already reported as no-source
+            try:
+                y, m = month(line["date"])
+            except ValueError:
+                findings.append(
+                    {"rule": "bad-rate-date", "detail": f"{line['key']} {line['code']}: {line['date']!r}"}
+                )
+                continue
+            age = (by - y) * 12 + (bm - m)
+            if age > max_age:
+                findings.append(
+                    {
+                        "rule": "stale-rate",
+                        "detail": f"{line['key']} {line['code']}: dated {line['date']}, {age} months "
+                        f"before the base date {base_date}; escalate with a named index",
+                    }
+                )
+    return findings
 
 
 def compare(lines: list[dict], previous: list[dict]) -> list[dict]:
@@ -235,13 +323,33 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--adjustments", type=Path, help="CSV of percentage lines: code,description,percent[,base]"
     )
-    parser.add_argument("--decimal-comma", action="store_true", help="numbers use a decimal comma (1.234,5)")
+    commas = parser.add_mutually_exclusive_group()
+    commas.add_argument("--decimal-comma", action="store_true", help="numbers use a decimal comma (1.234,5)")
+    commas.add_argument(
+        "--thousands-comma", action="store_true", help="a comma is a thousands separator (1,234 = 1234)"
+    )
+    parser.add_argument("--base-date", help="price base date of the estimate, YYYY-MM (enables stale-rate)")
+    parser.add_argument(
+        "--max-age", type=int, default=12, help="months a rate may predate --base-date (default 12)"
+    )
     parser.add_argument("--format", choices=["table", "json"], default="table")
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        return int(exc.code or 0)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    global DECIMAL_COMMA
-    DECIMAL_COMMA = args.decimal_comma
+    global COMMA_MODE
+    COMMA_MODE = "decimal" if args.decimal_comma else "thousands" if args.thousands_comma else ""
+    if args.base_date:
+        try:
+            month(args.base_date)
+        except ValueError:
+            print(f"error: --base-date must be YYYY-MM, not {args.base_date!r}", file=sys.stderr)
+            return 2
+    if args.max_age < 0:
+        print("error: --max-age must be >= 0", file=sys.stderr)
+        return 2
     for p in (args.qto, args.rates, args.compare, args.adjustments):
         if p is not None and not p.is_file():
             print(f"error: {p} not found", file=sys.stderr)
@@ -251,6 +359,10 @@ def main(argv: list[str] | None = None) -> int:
         if not rates or not RATE_COLUMNS <= set(rates[0]):
             raise ValueError(f"rates CSV needs the columns {', '.join(sorted(RATE_COLUMNS))}")
         lines, findings = price(read_csv(args.qto), rates, args.key)
+        findings += rate_findings(lines, rates, args.base_date, args.max_age)
+        subtotals: dict[str, float] = defaultdict(float)
+        for line in lines:
+            subtotals[line["key"]] += line["amount"]
         measured_total = round(sum(line["amount"] for line in lines), 2)
         if args.adjustments:
             lines += adjustments(lines, read_csv(args.adjustments))
@@ -264,18 +376,30 @@ def main(argv: list[str] | None = None) -> int:
             writer = csv.DictWriter(fh, fieldnames=OUT_FIELDS)
             writer.writeheader()
             writer.writerows(lines)
-    result = {"lines": lines, "measured_total": measured_total, "total": total, "findings": findings}
+    currencies = sorted({line["currency"] for line in lines if line["currency"]})
+    result = {
+        "lines": lines,
+        "subtotals": {k: round(v, 2) for k, v in sorted(subtotals.items())},
+        "measured_total": measured_total,
+        "total": total,
+        "currency": currencies[0] if len(currencies) == 1 else None,
+        "base_date": args.base_date,
+        "findings": findings,
+    }
     if deltas is not None:
         result["changes"] = deltas
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:
-        print(" | ".join(OUT_FIELDS[:-2]))
+        print(" | ".join(OUT_FIELDS))
         for line in lines:
-            print(" | ".join(str(line[c]) for c in OUT_FIELDS[:-2]))
+            print(" | ".join(str(line[c]) for c in OUT_FIELDS))
+        for k, v in result["subtotals"].items():
+            print(f"subtotal {k}: {v}")
+        unit = f" {result['currency']}" if result["currency"] else ""
         if total != measured_total:
-            print(f"measured total: {measured_total}")
-        print(f"total: {total}")
+            print(f"measured total: {measured_total}{unit}")
+        print(f"total: {total}{unit}" + (f" (price base {args.base_date})" if args.base_date else ""))
         for d in deltas or []:
             print(f"  [{d['status']}] {d['key']} {d['code']}: {d['amount_before']} -> {d['amount_now']}")
         for f in findings:
