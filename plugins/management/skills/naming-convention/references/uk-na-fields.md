@@ -1,25 +1,53 @@
 # UK National Annex naming fields
 
-Summary of the container naming scheme in the UK National Annex to BS EN ISO 19650-2.
-Code lists below are the commonly published defaults; the project information standard
-may extend or restrict them. Verify against the edition referenced in your appointment.
+Summary of the container naming scheme in the UK National Annex (NA) to BS EN ISO 19650-2,
+in our own words. The NA text is copyrighted: buy it from BSI for the authoritative tables.
+The project information standard may extend or restrict everything below.
 
-## Fields
+Last verified: 2026-12-17. Sources: UK BIM Framework, *Guidance Part 2* Edition 6
+(February 2021), section 3 "About the 2021 National Annex" (field names and the removal of
+recommended field lengths, checked against its table of contents); code-list changes from
+secondary sources only, marked unverified below.
 
-| # | Field | Typical length | Rule |
+## Two editions in use
+
+The NA was revised in 2021. Appointments signed earlier, and many company standards, still
+use the earlier field set, so **ask which edition the project information standard names**.
+
+| # | Pre-2021 field (`naming-config.json`) | 2021 field (`naming-config-2021.json`) | Notes |
 |---|---|---|---|
-| 1 | Project | 2-6 characters | One code for the whole project (sub-projects may add a code) |
-| 2 | Originator | 3-6 characters | Unique code per organization, agreed at mobilization |
-| 3 | Volume / system (functional breakdown) | 2 characters (project may extend) | `ZZ` all volumes, `XX` no volume applies |
-| 4 | Level / location (spatial breakdown) | 2 characters (project may extend) | e.g. `00` ground, `01` first, `B1` basement, `RF` roof, `ZZ` multiple levels, `XX` not applicable |
-| 5 | Type | 2 characters | See type codes |
-| 6 | Role | 1 character (2 allowed for project-specific roles) | See role codes |
-| 7 | Number | 4-6 digits | Sequential, unique within fields 1-6 |
-| (8) | Classification | optional | Some projects append a classification code as metadata |
+| 1 | Project | Project | One code for the whole project |
+| 2 | Originator | Originator | Unique code per organization, agreed at mobilization |
+| 3 | Volume / system | Functional breakdown | Agreed in the federation strategy; `ZZ` all, `XX` not applicable |
+| 4 | Level / location | Spatial breakdown | 2021: may combine zone and level (for example `Z1L02`); `ZZ` multiple, `XX` not applicable |
+| 5 | Type | Form | Form of the container (model, drawing, specification ...) |
+| 6 | Role | Discipline | 2021: a technical activity, not a job title |
+| 7 | Number | Number | Sequential, unique within fields 1-6, zero-padded |
 
-Delimiter: hyphen `-`. Only upper-case letters A-Z, digits and the hyphen. No spaces.
+Field lengths:
 
-## Type codes
+* **Pre-2021** recommended lengths, as widely published: project 2-6, originator 3-6,
+  volume 2, level 2, type 2, role 1 (2 for project-specific roles), number 4-6 digits. The
+  default config enforces these.
+* **2021**: the annex removed the recommended field lengths (keep codes short; the project
+  sets the length of each field and of the number). The 2021 config accepts any length of
+  A-Z and 0-9; put the project's patterns and code lists in a copy.
+
+Both editions: hyphen `-` delimiter, upper-case letters A-Z, digits and the hyphen only, no
+spaces. The container ID applies to files; status and revision are metadata (below).
+
+**Unverified (2021 code lists):** secondary sources report that the 2021 annex revised the
+Form and Discipline code lists (for example single-character form codes, `X` meaning "not
+discipline-specific" instead of "subcontractor", `H` deprecated). We could not check these
+against the annex text, so no 2021 code list is bundled. Load the lists from your licensed
+copy of the NA or from the project information standard into `codes`.
+
+## Pre-2021 code lists
+
+The Type and Role lists below are the pre-2021 lists as widely published. **Do not use
+them for a project on the 2021 annex** without checking: several codes changed meaning.
+
+### Type codes
 
 | Code | Type | Code | Type |
 |---|---|---|---|
@@ -39,10 +67,10 @@ Delimiter: hyphen `-`. Only upper-case letters A-Z, digits and the hyphen. No sp
 | MI | Minutes / action notes | | |
 
 Some project standards add further codes (for example CO, correspondence); whether a
-given code is in Table NA.2 of the edition you use is unverified here, so check the
+given code is in the annex table of the edition you use is unverified here, so check the
 project information standard.
 
-## Role codes
+### Role codes
 
 | Code | Role | Code | Role |
 |---|---|---|---|
@@ -62,7 +90,7 @@ project information standard.
 
 The UK NA status codes (Table NA.1), CDE states and revision convention live in the
 `iso-19650` skill (`references/process-and-cde.md`). The machine-readable copy used by
-the script is `status_rules` in `assets/naming-config.json`: keep it in step with the
+the script is `status_rules` in both config files: keep it in step with the
 project's information standard.
 
 ## Examples
@@ -72,3 +100,4 @@ project's information standard.
 | `PRJ1-ABC-ZZ-01-DR-A-0001` | Project PRJ1, originator ABC, all volumes, level 01, drawing, architect, number 0001 |
 | `PRJ1-XYZ-B1-ZZ-M3-S-0001` | Structural 3D model of volume B1 covering all levels |
 | `PRJ1-ABC-ZZ-XX-SP-M-0003` | Mechanical specification, no specific level |
+| `PRJ1-ABC-ZZ-Z1L02-M3-A-0001` | 2021 edition only: spatial breakdown zone 1, level 02 (fails the pre-2021 config) |

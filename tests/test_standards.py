@@ -549,6 +549,7 @@ def test_legal_references_carry_a_recent_last_verified_date() -> None:
         "iso-19650/references/process-and-cde.md",
         "iso-19650/references/parts-overview.md",
         "uniclass-omniclass/references/tables.md",
+        "naming-convention/references/uk-na-fields.md",
     ]
     today = date.today()
     for relative in required:
@@ -558,3 +559,122 @@ def test_legal_references_carry_a_recent_last_verified_date() -> None:
         year, month = int(found.group(1)), int(found.group(2))
         if (today.year - year) * 12 + today.month - month > 6:
             warnings.warn(f"{relative}: last verified {year}-{month:02d}, re-check it", stacklevel=1)
+
+
+# --- naming-convention: UK NA editions (review v0.9.1) -------------------------------
+
+
+def test_default_config_is_pre_2021_and_rejects_long_spatial_code() -> None:
+    config = naming.load_config(None)
+    assert config.get("edition") == "pre-2021"
+    assert not naming.validate_name("PRJ1-ABC-ZZ-Z1L02-M3-A-0001", config)["valid"]
+
+
+def test_2021_edition_accepts_project_defined_lengths(capsys: pytest.CaptureFixture[str]) -> None:
+    config = naming.load_config(None, edition="2021")
+    assert config["edition"] == "2021"
+    assert [f["name"] for f in config["fields"]] == [
+        "project", "originator", "functional", "spatial", "form", "discipline", "number",
+    ]  # fmt: skip
+    for name in ("PRJ1-ABC-ZZ-Z1L02-M3-A-0001", "P-AB-SYS01-Z1L02-M-A-01"):
+        result = naming.validate_name(name, config)
+        assert result["valid"], result["errors"]
+    assert naming.main(["--edition", "2021", "validate", "PRJ1-ABC-ZZ-Z1L02-M3-A-0001"]) == 0
+    capsys.readouterr()
+
+
+def test_2021_edition_still_rejects_lower_case_and_wrong_field_count() -> None:
+    config = naming.load_config(None, edition="2021")
+    assert not naming.validate_name("prj1-ABC-ZZ-01-M3-A-0001", config)["valid"]
+    assert not naming.validate_name("PRJ1-ABC-ZZ-01-M3-0001", config)["valid"]
+
+
+def test_next_accepts_2021_and_pre_2021_field_names(capsys: pytest.CaptureFixture[str]) -> None:
+    base = ["--project", "PRJ1", "--originator", "ABC"]
+    new = ["--functional", "ZZ", "--spatial", "Z1L02", "--form", "M3", "--discipline", "A"]
+    assert naming.main(["--edition", "2021", "next", *base, *new]) == 0
+    assert capsys.readouterr().out.strip() == "PRJ1-ABC-ZZ-Z1L02-M3-A-0001"
+    old = ["--volume", "ZZ", "--level", "01", "--type", "DR", "--role", "A"]
+    assert naming.main(["--edition", "2021", "next", *base, *old]) == 0
+    assert capsys.readouterr().out.strip() == "PRJ1-ABC-ZZ-01-DR-A-0001"
+    assert (
+        naming.main(
+            ["next", *base, "--functional", "ZZ", "--spatial", "01", "--form", "DR", "--discipline", "A"]
+        )
+        == 0
+    )
+    assert capsys.readouterr().out.strip() == "PRJ1-ABC-ZZ-01-DR-A-0001"
+
+
+def test_edition_and_config_are_exclusive(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    cfg = tmp_path / "c.json"
+    cfg.write_text(json.dumps({"fields": [{"name": "a", "pattern": "^A$"}]}), encoding="utf-8")
+    assert naming.main(["--edition", "2021", "--config", str(cfg), "validate", "A"]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+def test_register_flags_duplicate_container_names(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    register = tmp_path / "register.csv"
+    register.write_text(
+        "container_name,status,revision\n"
+        "PRJ1-ABC-ZZ-01-DR-A-0006,A1,C02\n"
+        "PRJ1-ABC-ZZ-01-DR-A-0006,S2,P02\n"
+        "PRJ1-ABC-ZZ-01-DR-A-0007,S2,P01\n",
+        encoding="utf-8",
+    )
+    args = ["validate", "--register", str(register), "--status-col", "status", "--revision-col", "revision"]
+    assert naming.main([*args, "--format", "json"]) == 1
+    results = json.loads(capsys.readouterr().out)
+    assert any("duplicate" in e for e in results[1]["errors"]), results[1]
+    assert results[2]["valid"]
+    # a revision history lists one container on several rows, one per revision
+    assert naming.main([*args, "--allow-history"]) == 0
+    capsys.readouterr()
+
+
+def test_file_list_duplicates_ignore_renditions(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    names = tmp_path / "names.txt"
+    names.write_text(
+        "PRJ1-ABC-ZZ-01-DR-A-0001.pdf\nPRJ1-ABC-ZZ-01-DR-A-0001.dwg\nPRJ1-ABC-ZZ-01-DR-A-0002.pdf\n"
+        "PRJ1-ABC-ZZ-01-DR-A-0002.pdf\n",
+        encoding="utf-8",
+    )
+    assert naming.main(["validate", "--file", str(names), "--format", "json"]) == 1
+    results = json.loads(capsys.readouterr().out)
+    assert [r["valid"] for r in results] == [True, True, True, False]
+
+
+def test_unknown_extension_has_a_clear_message() -> None:
+    config = naming.load_config(None)
+    errors = naming.validate_name("PRJ1-ABC-ZZ-01-DR-A-0001.dwfx", config)["errors"]
+    assert errors == ["unknown extension '.dwfx' (add it to 'extensions' in the config)"]
+    errors = naming.validate_name("PRJ1-ABC-ZZ-01-DR-A-0001.P01", config)["errors"]
+    assert len(errors) == 1 and "revision" in errors[0]
+
+
+def test_lower_case_name_gets_one_hint() -> None:
+    errors = naming.validate_name("prj1-abc-zz-01-dr-a-0001", naming.load_config(None))["errors"]
+    assert len(errors) == 1 and "upper case" in errors[0] and "project" in errors[0]
+
+
+def test_issues_format_has_stable_keys(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    names = tmp_path / "names.txt"
+    names.write_text("PRJ1-ABC-ZZ-01-DR-A-0001\nPRJ1-ABC-ZZ-01-XX-A-0002\n", encoding="utf-8")
+    assert naming.main(["validate", "--file", str(names), "--format", "issues"]) == 1
+    first = json.loads(capsys.readouterr().out)
+    assert first["schema"] == "bim-skills/issues@1"
+    assert first["source"] == "management/naming-convention"
+    (issue,) = first["issues"]
+    assert issue["category"] == "naming" and issue["data"]["name"] == "PRJ1-ABC-ZZ-01-XX-A-0002"
+    assert naming.main(["validate", "--file", str(names), "--format", "issues"]) == 1
+    assert json.loads(capsys.readouterr().out)["issues"][0]["data"]["key"] == issue["data"]["key"]
+
+
+def test_next_warns_when_number_outgrows_width(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    existing = tmp_path / "existing.txt"
+    existing.write_text("PRJ1-ABC-ZZ-01-DR-A-9999\n", encoding="utf-8")
+    args = ["next", "--project", "PRJ1", "--originator", "ABC", "--volume", "ZZ", "--level", "01"]
+    assert naming.main([*args, "--type", "DR", "--role", "A", "--existing", str(existing)]) == 0
+    out = capsys.readouterr()
+    assert out.out.strip() == "PRJ1-ABC-ZZ-01-DR-A-10000"
+    assert "warning" in out.err and "width" in out.err
