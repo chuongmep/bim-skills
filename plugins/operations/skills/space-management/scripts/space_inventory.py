@@ -20,7 +20,14 @@ Findings:
   no-storey          a space not aggregated under a building storey
   no-classification  a space without a classification reference
 
-Totals are given per storey, classification, zone and department.
+Every row says where its area came from (``AreaBasis``: ``net``, ``gross`` or the property
+name). By default a space without NetFloorArea falls back to GrossFloorArea; when the
+bases are mixed the script warns, because a total of net and gross areas means nothing.
+``--basis net`` or ``--basis gross`` takes only that quantity (the others are missing-area).
+
+Totals are given per storey, classification, zone and department. A space in several zones
+(fire, HVAC, security) counts in each, so zone totals never add up to the total area.
+``--format issues`` writes bim-skills/issues@1 (category ``data``, stable ``data.key``).
 
 Examples::
 
@@ -35,10 +42,23 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import sys
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
+
+SOURCE = "operations/space-management"
+SEVERITY = {
+    "duplicate-number": "major",
+    "no-number": "major",
+    "missing-area": "major",
+    "zero-area": "major",
+    "no-storey": "minor",
+    "no-classification": "minor",
+}
+BASES = {"any": ("NetFloorArea", "GrossFloorArea"), "net": ("NetFloorArea",), "gross": ("GrossFloorArea",)}
 
 RULES = ["duplicate-number", "no-number", "missing-area", "zero-area", "no-storey", "no-classification"]
 AREA_QTOS = ("NetFloorArea", "GrossFloorArea")
@@ -79,17 +99,19 @@ def area_scale(model) -> float:
     return unit_to_si(unit)
 
 
-def space_area(space, model, default_scale: float, area_prop: str | None) -> float | None:
-    """Area in m2 from ``area_prop`` (Pset.Prop) or a quantity set, None if absent."""
+def space_area(
+    space, model, default_scale: float, area_prop: str | None, basis: str = "any"
+) -> tuple[float | None, str]:
+    """(area in m2, basis) from ``area_prop`` (Pset.Prop) or a quantity set; (None, "") if absent."""
     import ifcopenshell.util.element as ue
 
     if area_prop:
         pset, prop = area_prop.split(".", 1)
         value = ue.get_psets(space).get(pset, {}).get(prop)
         try:
-            return None if value in (None, "") else float(value) * default_scale
+            return (None, "") if value in (None, "") else (float(value) * default_scale, area_prop)
         except (TypeError, ValueError):
-            return None
+            return None, ""
     qtos = [
         rel.RelatingPropertyDefinition
         for rel in getattr(space, "IsDefinedBy", []) or []
@@ -104,13 +126,13 @@ def space_area(space, model, default_scale: float, area_prop: str | None) -> flo
             q.Name or "",
         )
     )
-    for name in AREA_QTOS:
+    for name in BASES[basis]:
         for qto in qtos:
             for q in qto.Quantities or []:
                 if q.is_a("IfcQuantityArea") and q.Name == name:
                     scale = unit_to_si(q.Unit) if q.Unit else default_scale
-                    return float(q.AreaValue) * scale
-    return None
+                    return float(q.AreaValue) * scale, "net" if name == "NetFloorArea" else "gross"
+    return None, ""
 
 
 def storey_of(space):
@@ -132,7 +154,7 @@ def classification(space) -> str:
     return ""
 
 
-def inventory(path: Path, department: str | None, area_prop: str | None) -> dict:
+def inventory(path: Path, department: str | None, area_prop: str | None, basis: str = "any") -> dict:
     import ifcopenshell
     import ifcopenshell.util.element as ue
 
@@ -147,7 +169,7 @@ def inventory(path: Path, department: str | None, area_prop: str | None) -> dict
     rows, findings = [], []
     for space in model.by_type("IfcSpace"):
         storey = storey_of(space)
-        area = space_area(space, model, scale, area_prop)
+        area, area_basis = space_area(space, model, scale, area_prop, basis)
         dept = ""
         if department:
             pset, prop = department.split(".", 1)
@@ -161,29 +183,42 @@ def inventory(path: Path, department: str | None, area_prop: str | None) -> dict
             "Classification": classification(space),
             "Department": dept,
             "Area_m2": None if area is None else round(area, 3),
+            "AreaBasis": area_basis,
         }
         label = row["Number"] or row["GlobalId"]
+        ids = [space.GlobalId]
         if not row["Number"]:
-            findings.append({"rule": "no-number", "space": label, "detail": row["Name"]})
+            findings.append({"rule": "no-number", "space": label, "detail": row["Name"], "guids": ids})
         if area is None:
-            findings.append({"rule": "missing-area", "space": label, "detail": ""})
+            findings.append({"rule": "missing-area", "space": label, "detail": "", "guids": ids})
         elif area <= 0:
-            findings.append({"rule": "zero-area", "space": label, "detail": ""})
+            findings.append({"rule": "zero-area", "space": label, "detail": "", "guids": ids})
         if storey is None:
-            findings.append({"rule": "no-storey", "space": label, "detail": ""})
+            findings.append({"rule": "no-storey", "space": label, "detail": "", "guids": ids})
         if not row["Classification"]:
-            findings.append({"rule": "no-classification", "space": label, "detail": ""})
+            findings.append({"rule": "no-classification", "space": label, "detail": "", "guids": ids})
         rows.append(row)
-    for number, n in Counter(r["Number"] for r in rows if r["Number"]).items():
-        if n > 1:
-            findings.append({"rule": "duplicate-number", "space": number, "detail": f"{n} spaces"})
+    by_number = defaultdict(list)
+    for r in rows:
+        if r["Number"]:
+            by_number[r["Number"]].append(r["GlobalId"])
+    for number, guids in by_number.items():
+        if len(guids) > 1:
+            findings.append(
+                {
+                    "rule": "duplicate-number",
+                    "space": number,
+                    "detail": f"{len(guids)} spaces",
+                    "guids": guids,
+                }
+            )
 
     def totals(key: str) -> dict[str, float]:
         out: dict[str, float] = defaultdict(float)
         for r in rows:
             for k in r[key].split("; ") if key == "Zones" else [r[key]]:
                 out[k or "(none)"] += r["Area_m2"] or 0.0
-        return {k: round(v, 3) for k, v in sorted(out.items())}
+        return {k: round(v, 3) for k, v in sorted(out.items()) if v or k != "(none)"}
 
     return {
         "file": str(path),
@@ -193,7 +228,46 @@ def inventory(path: Path, department: str | None, area_prop: str | None) -> dict
         "by_classification": totals("Classification"),
         "by_zone": totals("Zones"),
         "by_department": totals("Department") if department else {},
+        "area_bases": dict(Counter(r["AreaBasis"] for r in rows if r["AreaBasis"])),
         "findings": findings,
+    }
+
+
+def to_issues(result: dict) -> dict:
+    """bim-skills/issues@1 with a stable data.key (rule and space GUIDs)."""
+    names = {r["GlobalId"]: r["Number"] for r in result["spaces"]}
+    issues = []
+    for i, f in enumerate(result["findings"], start=1):
+        guids = sorted(f["guids"])
+        key = hashlib.sha1("|".join([f["rule"], *guids]).encode()).hexdigest()[:12]
+        issues.append(
+            {
+                "id": f"SP-{i:04d}",
+                "title": f"{f['rule']}: {f['space']}",
+                "description": f"{f['rule']} {f['detail']}".strip(),
+                "category": "data",
+                "severity": SEVERITY[f["rule"]],
+                "status": "open",
+                "elements": [
+                    {
+                        "guid": g,
+                        "ifc_class": "IfcSpace",
+                        "name": names.get(g, ""),
+                        "model": Path(result["file"]).name,
+                    }
+                    for g in guids
+                ],
+                "labels": ["FM", "space"],
+                "assigned_to": None,
+                "data": {"key": key, "rule": f["rule"]},
+            }
+        )
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": SOURCE,
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "models": [Path(result["file"]).name],
+        "issues": issues,
     }
 
 
@@ -202,9 +276,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("ifc", type=Path)
     parser.add_argument("--department", metavar="PSET.PROP", help="property that holds the department")
     parser.add_argument("--area", metavar="PSET.PROP", help="take the area from this property (model units)")
+    parser.add_argument(
+        "--basis",
+        choices=list(BASES),
+        default="any",
+        help="any: NetFloorArea, else GrossFloorArea (default); net or gross: only that quantity",
+    )
     parser.add_argument("--ignore", action="append", default=[], choices=RULES, help="rule to skip")
     parser.add_argument("--csv", type=Path, help="write one row per space to this CSV")
-    parser.add_argument("--format", choices=["table", "json"], default="table")
+    parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -216,13 +296,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {args.ifc} not found", file=sys.stderr)
         return 2
     try:
-        result = inventory(args.ifc, args.department, args.area)
+        result = inventory(args.ifc, args.department, args.area, args.basis)
     except Exception as exc:  # unreadable IFC
         print(f"error: cannot read {args.ifc}: {exc}", file=sys.stderr)
         return 2
     result["findings"] = [f for f in result["findings"] if f["rule"] not in args.ignore]
     if not result["spaces"]:
-        print("warning: the model has no IfcSpace", file=sys.stderr)
+        print("warning: the model has no IfcSpace: nothing was checked", file=sys.stderr)
+    if len(result["area_bases"]) > 1:
+        mix = ", ".join(f"{k} {v}" for k, v in sorted(result["area_bases"].items()))
+        print(
+            f"warning: areas mix bases ({mix}): the total adds net and gross areas; "
+            "use --basis net or --basis gross, or fix the quantities",
+            file=sys.stderr,
+        )
     if args.csv:
         with args.csv.open("w", newline="", encoding="utf-8") as fh:
             writer = csv.DictWriter(
@@ -230,7 +317,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             writer.writeheader()
             writer.writerows(result["spaces"])
-    if args.format == "json":
+    if args.format == "issues":
+        print(json.dumps(to_issues(result), indent=2, ensure_ascii=False))
+    elif args.format == "json":
         print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
         print(f"{result['file']}: {len(result['spaces'])} space(s), {result['total_area_m2']:.2f} m2")
@@ -243,7 +332,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  [{rule}] {n}")
         for f in result["findings"][:20]:
             print(f"    {f['rule']}: {f['space']} {f['detail']}")
-    return 1 if result["findings"] else 0
+        if len(result["findings"]) > 20:
+            print(f"    ... and {len(result['findings']) - 20} more (use --format json or issues)")
+    return 1 if result["findings"] or not result["spaces"] else 0
 
 
 if __name__ == "__main__":
