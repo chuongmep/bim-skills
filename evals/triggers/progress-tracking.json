@@ -1,0 +1,48 @@
+{
+  "skill": "progress-tracking",
+  "should_trigger": [
+    "Write the site progress CSV into the IFC as CPset_Progress",
+    "Planned vs actual progress dashboard from the model and schedule",
+    "Calculate earned value SPI and CPI from model quantities installed",
+    "How do we define installed vs inspected status per element?",
+    "Use 360 capture and drones to track progress weekly",
+    "progress_to_ifc reports unknown GlobalIds, what happened?",
+    "Weekly progress report for the client with behind-plan zones",
+    "Write ActualStart and ActualFinish into the IfcTasks from element status",
+    "is an AI progress tracking tool accurate enough for our tower project?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Link schedule tasks to model elements for a 4D simulation",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Check the as-built geometry against the model with scans",
+      "better": "as-built-verification"
+    },
+    {
+      "query": "Update the P6 schedule and recalculate the critical path",
+      "better": "schedule-updating"
+    },
+    {
+      "query": "Build a Power BI report from IFC data in general",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Take off quantities by storey from the IFC",
+      "better": "quantity-takeoff"
+    },
+    {
+      "query": "Organise site issues and snags on tablets",
+      "better": "field-bim"
+    },
+    {
+      "query": "Write minutes for the weekly site meeting",
+      "better": "meeting-notes"
+    },
+    {
+      "query": "How do I track my personal fitness progress?",
+      "better": null
+    }
+  ]
+}

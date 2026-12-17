@@ -1,0 +1,48 @@
+{
+  "skill": "structural-analysis-exchange",
+  "should_trigger": [
+    "Send the Revit structural model to ETABS with CSiXRevit",
+    "The analytical model has gaps at the nodes after export to Robot, how to fix",
+    "Round-trip section changes from SAP2000 back to Revit",
+    "Set up a workflow between Revit and RFEM",
+    "Compare the member counts in sent.ifc and returned.ifc",
+    "Map sections UC 254x254x73 between Revit and the analysis software",
+    "Should we use SAF or IFC to exchange the analysis model with SCIA?",
+    "Revit Analytical Automation produced a strange analytical model, what should I check?",
+    "loads came back 1000x too big after importing to midas Gen"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Detail the steel connections and produce shop drawings in Tekla",
+      "better": "tekla-structures"
+    },
+    {
+      "query": "Model a bridge along the alignment with piers and girders",
+      "better": "bridge-bim"
+    },
+    {
+      "query": "Run a clash test between the structural and MEP models",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Write a Revit API script that changes beam types",
+      "better": "revit-api"
+    },
+    {
+      "query": "Model structural columns and framing in Revit",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Check this beam design against Eurocode 3 for bending",
+      "better": null
+    },
+    {
+      "query": "Size the ducts that pass through the beams",
+      "better": "mep-calculations"
+    },
+    {
+      "query": "Compare two IFC revisions and list what changed",
+      "better": "model-diff"
+    }
+  ]
+}

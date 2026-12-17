@@ -1,0 +1,49 @@
+{
+  "skill": "mep-calculations",
+  "should_trigger": [
+    "Size a supply duct for 1200 l/s with max 6 m/s and 1 Pa/m",
+    "What pipe size for 2.5 l/s chilled water, PPR pipe?",
+    "Check the voltage drop for a 63 A circuit, 85 m, 16 mm2 copper",
+    "Calculate the drainage flow for this stack from the fixture schedule (EN 12056)",
+    "Run mep_sizing.py batch on sections.csv",
+    "Check the heating and cooling load results from Revit spaces before we select the AHU",
+    "Critical path pressure loss for the fan selection",
+    "Write a design criteria sheet for the MEP calculations of an office project",
+    "cable size for a 30 kW three phase motor 120 m away",
+    "How do I set up Revit systems so its duct sizing uses our velocity limits?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Run an EnergyPlus simulation of the whole building for annual energy",
+      "better": "energy-modeling"
+    },
+    {
+      "query": "Model the ductwork and pipe runs in Revit with the right families",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Find clashes between ducts and beams in the federated model",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Write a Revit API add-in that reads duct sizes",
+      "better": "revit-api"
+    },
+    {
+      "query": "Map the BMS points of the AHUs to the model",
+      "better": "iot-integration"
+    },
+    {
+      "query": "Plan maintenance frequencies for the pumps",
+      "better": "maintenance-planning"
+    },
+    {
+      "query": "Price the MEP installation from the quantities",
+      "better": "cost-estimation"
+    },
+    {
+      "query": "How does a heat pump work?",
+      "better": null
+    }
+  ]
+}

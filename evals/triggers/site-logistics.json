@@ -1,0 +1,48 @@
+{
+  "skill": "site-logistics",
+  "should_trigger": [
+    "Plan the site logistics layout per phase: gates, laydown, welfare",
+    "Check crane reach and lifting loads of the precast units against the load chart",
+    "crane_reach.py shows overload on three beams, what now?",
+    "Where should we place the tower crane for the frame phase?",
+    "Two tower cranes overlap, how do we plan anti-collision?",
+    "Pedestrian routes and safety zones on the site plan",
+    "Check the logistics plan in 4D for each phase",
+    "Hoist and loading bay positions for the fit-out phase",
+    "the trucks unload 30 m from the crane, does the pick radius matter?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Design the crane foundation and the lifting plan",
+      "better": null
+    },
+    {
+      "query": "Build the construction schedule logic",
+      "better": "scheduling-fundamentals"
+    },
+    {
+      "query": "Link the schedule to the model for a 4D simulation",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Compute the earthworks haul and balance",
+      "better": "earthworks"
+    },
+    {
+      "query": "Model the permanent building in Revit",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Run clash detection between architecture and structure",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Plan the stacking of departments on floors",
+      "better": "space-management"
+    },
+    {
+      "query": "Write the safety induction presentation for new workers",
+      "better": "presentation-deck"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "skill": "green-certification",
+  "should_trigger": [
+    "Build a LEED credit tracker with owners and evidence for our project",
+    "Which EDGE credits can our Revit model support?",
+    "We are going for BREEAM Excellent, how do we organise the evidence?",
+    "Is LEED v4.1 still open for registration or must we use v5?",
+    "What evidence do we need from the model for the water use credit?",
+    "Prepare the design review submission for EDGE",
+    "Which credits can BIM help with in a Green Mark certification?",
+    "Add EPD reference properties to wall types so we can prove material credits",
+    "Respond to the LEED reviewer comments on our daylight credit"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Run the sDA simulation for the LEED daylight credit",
+      "better": "daylight-solar"
+    },
+    {
+      "query": "Model energy performance per ASHRAE 90.1 Appendix G for the energy credit",
+      "better": "energy-modeling"
+    },
+    {
+      "query": "Compute kgCO2e from our IFC materials and quantities",
+      "better": "embodied-carbon"
+    },
+    {
+      "query": "Write the IDS XML that requires CPset_Sustainability on all types",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Validate the delivered IFC against the client's IDS file",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Draft an ESG policy for our design firm",
+      "better": null
+    },
+    {
+      "query": "Create a marketing campaign about our green building projects",
+      "better": "content-marketing"
+    },
+    {
+      "query": "Size the rainwater pipes for the roof",
+      "better": "mep-calculations"
+    }
+  ]
+}

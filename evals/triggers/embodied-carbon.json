@@ -1,0 +1,49 @@
+{
+  "skill": "embodied-carbon",
+  "should_trigger": [
+    "Calculate kgCO2e for this IFC model using our factors.csv",
+    "What's the embodied carbon per m2 of the concrete frame vs a timber frame option?",
+    "Map the Revit materials to EPDs for an A1-A3 carbon assessment",
+    "carbon_from_ifc says 40 elements have no factor, how do I fix that?",
+    "Prepare whole life carbon input to RICS methodology for stage 3",
+    "Which materials are the carbon hotspots in model_rev4.ifc?",
+    "Should module D be subtracted from the total? Reviewing a consultant's carbon report",
+    "We have no base quantities in the IFC, can I still compute embodied carbon?",
+    "Use ICE database factors for an early-stage upfront carbon estimate",
+    "biogenic carbon of glulam, how do I report it in an LCA from BIM"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Run an energy simulation to compare operational carbon of two HVAC systems",
+      "better": "energy-modeling"
+    },
+    {
+      "query": "How many points can we get under LEED v5 materials credits?",
+      "better": "green-certification"
+    },
+    {
+      "query": "Extract concrete volumes by storey from the IFC for the bill of quantities",
+      "better": "quantity-takeoff"
+    },
+    {
+      "query": "Price the concrete and rebar quantities with our rates",
+      "better": "cost-estimation"
+    },
+    {
+      "query": "Add a CPset_Sustainability property set requirement to an IDS file",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Check the IFC model for elements without materials before handover",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Plot a bar chart of total carbon by material from this CSV",
+      "better": null
+    },
+    {
+      "query": "Write a sustainability section for our company newsletter",
+      "better": null
+    }
+  ]
+}

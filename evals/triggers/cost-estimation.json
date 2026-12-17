@@ -1,0 +1,48 @@
+{
+  "skill": "cost-estimation",
+  "should_trigger": [
+    "Price qto.csv with rates.csv and compare with estimate rev1",
+    "Set up a 5D estimate linked to the Revit model quantities",
+    "Build up a unit rate for concrete from labour, material and plant",
+    "Concept stage cost estimate per m2 for a school",
+    "How should I add contingency and escalation to the estimate?",
+    "The cost went up 8% between model revisions, show which items moved",
+    "cost_from_qto reports unit-mismatch on formwork, why?",
+    "Compare the cost of two structural options from the model",
+    "Use the national unit-rate norm codes as rate keys in the estimate"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Extract quantities by type and storey from the IFC",
+      "better": "quantity-takeoff"
+    },
+    {
+      "query": "Should we invest in this development or buy bonds?",
+      "better": null
+    },
+    {
+      "query": "Forecast lifecycle replacement costs of the plant over 30 years",
+      "better": "maintenance-planning"
+    },
+    {
+      "query": "Calculate the earned value SPI and CPI from site progress",
+      "better": "progress-tracking"
+    },
+    {
+      "query": "Build an Excel workbook with input sheets and formulas",
+      "better": "spreadsheet-builder"
+    },
+    {
+      "query": "Calculate the embodied carbon of the structure",
+      "better": "embodied-carbon"
+    },
+    {
+      "query": "Compute the cut and fill volumes of the site",
+      "better": "earthworks"
+    },
+    {
+      "query": "Make a Power BI dashboard of project costs",
+      "better": "powerbi-bim"
+    }
+  ]
+}

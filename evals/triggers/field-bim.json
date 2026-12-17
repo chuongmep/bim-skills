@@ -1,0 +1,48 @@
+{
+  "skill": "field-bim",
+  "should_trigger": [
+    "Set up Dalux for the site team with offline models on tablets",
+    "Export grid intersections from the IFC to the total station",
+    "setting_out.py wrote local coordinates and warned about the map conversion",
+    "Which field tool should we pick: ACC Build, Trimble Connect or Revizto?",
+    "Prepare a light federated model for the site, they only need MEP on level 3",
+    "Inspection checklists for pre-pour linked to zones",
+    "How do site issues get back to the design team as BCF?",
+    "Export column points with --class IfcColumn for layout",
+    "our site engineers don't use the model, how do we make field BIM stick"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set up shared coordinates and project base point in Revit",
+      "better": "shared-coordinates"
+    },
+    {
+      "query": "Run clash detection between disciplines before issue",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Measure weekly progress against the 4D model",
+      "better": "progress-tracking"
+    },
+    {
+      "query": "Compare the laser scan with the model for deviations",
+      "better": "as-built-verification"
+    },
+    {
+      "query": "Write an RFI to the architect about a missing dimension",
+      "better": "rfi-writer"
+    },
+    {
+      "query": "Administer folders and permissions in the CDE",
+      "better": "cde-administration"
+    },
+    {
+      "query": "Georeference the IFC in the national grid",
+      "better": "gis-bim"
+    },
+    {
+      "query": "Which tablet has the best battery life?",
+      "better": null
+    }
+  ]
+}

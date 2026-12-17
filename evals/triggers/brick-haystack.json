@@ -1,0 +1,48 @@
+{
+  "skill": "brick-haystack",
+  "should_trigger": [
+    "Create a Brick model from our IFC with ifc_to_brick.py",
+    "Brick or Project Haystack for our analytics platform?",
+    "Validate building.ttl with the Brick SHACL shapes",
+    "SPARQL query: all temperature sensors on floor 3",
+    "Convert a Haystack JSON export to Brick",
+    "Add feeds relationships AHU to VAV to zone in the Brick model",
+    "What is ASHRAE 223P and should we use it?",
+    "Haystack tags for an AHU discharge air temperature point",
+    "Brick 1.4 deprecated brick:Floor? what do I use instead"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Design the overall digital twin architecture and pick a platform",
+      "better": "digital-twin-architecture"
+    },
+    {
+      "query": "Connect BACnet devices through an edge gateway to the cloud",
+      "better": "iot-integration"
+    },
+    {
+      "query": "Parse the BMS point list names into equipment and point types",
+      "better": "iot-integration"
+    },
+    {
+      "query": "Extract COBie sheets from the IFC",
+      "better": "cobie-handover"
+    },
+    {
+      "query": "Build an asset register from the model",
+      "better": "fm-asset-data"
+    },
+    {
+      "query": "Load IFC data into a Databricks lakehouse",
+      "better": "databricks-bim"
+    },
+    {
+      "query": "Query the IFC file for spaces with IfcOpenShell",
+      "better": "ifc"
+    },
+    {
+      "query": "Explain what an ontology is in philosophy",
+      "better": null
+    }
+  ]
+}
