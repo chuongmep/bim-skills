@@ -42,7 +42,8 @@ whether read-only access is possible.
   The script applies the regex (named groups `equip`, `point`, optional `space`) to the
   `name` column, maps the point code to a point type with `--point-map`
   (`code,point_type`, e.g. `SAT,Supply_Air_Temperature_Sensor`), writes the mapping CSV
-  and lists unparsed names and unknown codes (exit code 1).
+  and lists unparsed names and unknown codes (exit code 1). Matching is case-sensitive;
+  `--ignore-case` accepts `ahu01_sat` for `AHU01` and `SAT` when the BMS mixes cases.
 * Link each point to its asset (asset tag, IFC GlobalId) and space; store the mapping in
   the semantic model (`brick-haystack`).
 * For new sensors, plan placement in the model (space, height, away from sun and
