@@ -119,8 +119,9 @@ The rules, the scoring and the BIM-specific attack surface are in
 * **A finding is a suspicion.** A spec saying "ignore the previous revision" or an IT
   guide quoting `rm -rf` can match. Check the context, then allow-list it.
 * **Clean is not safe.** Paraphrased, leetspeak, ROT13, image-only instructions and
-  instructions split over separate paragraphs pass. Rules are English and Vietnamese. Keep agents
-  read-only on third-party data and confirm every write, send or delete with the user.
+  instructions split over separate paragraphs pass. Rules are English and Vietnamese.
+  Keep agents read-only on third-party data and confirm every write, send or delete with
+  the user.
 * **Do not ask a model whether text is malicious** by pasting the text in. Use the
   script output, which quotes a short, revealed excerpt.
 * **OCR scans** carry an invisible text layer on every page; that alone is `info`.
