@@ -86,10 +86,11 @@ contract** and send a separate formal notice when it requires one. Examples:
 * FIDIC 2017 (Red and Yellow Books): Sub-Clause 1.9 *Delayed Drawings or Instructions*
   needs a separate Notice when late drawings or instructions will cause delay or cost;
   an RFI alone is not that Notice.
-* Vietnam: construction contracts follow Decree 37/2015/NĐ-CP as amended by Decree
-  50/2021/NĐ-CP; response periods for information come from the contract's own terms
-  (unverified: check the article your contract cites). Late answers that
-delay work feed `delay-analysis` (planning); keep dates exact.
+* NEC4 ECC: notify an early warning (clause 15) as soon as a late answer threatens time
+  or cost; information the Client does not provide by the date in the Accepted Programme
+  is a compensation event (clause 60.1(3)), notified within eight weeks (clause 61.3).
+
+Late answers that delay work feed `delay-analysis` (planning); keep dates exact.
 
 ## 7. Common bad RFIs
 

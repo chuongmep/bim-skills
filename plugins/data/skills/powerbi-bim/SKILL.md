@@ -15,10 +15,16 @@ description: Builds Power BI reports and dashboards on BIM data - choosing the d
 | ACC / BIM 360 Data Connector extracts (CSV) | Depends on where you store the extracts | Issues, RFIs and model coordination data from ACC |
 | Speckle Power BI connector (Speckle's own data connector and 3D visual) | Check the Speckle docs for gateway needs (unverified) | Model data already sent to Speckle (`speckle`) |
 | `bim-skills/issues@1` JSON files (clash, QA/QC, triage output) in a folder | Works without a gateway from SharePoint | Clash and issue trends (Power Query below) |
+| Microsoft Fabric lakehouse / OneLake (Parquet or Delta, Direct Lake; Databricks tables can be mirrored or shortcut into OneLake) | No gateway; needs Fabric capacity (check licence) | The company already runs Fabric, or Databricks gold tables should feed many reports |
 | Python script source | Needs a personal gateway | Avoid for shared reports |
 
 Keep the exports in one folder per project, with the date in the file or folder name,
 so history builds up for trend charts.
+
+Save reports as a **Power BI Project** (`.pbip`, semantic model in TMDL text files)
+instead of a single `.pbix` when the team wants them in Git: measures and Power Query
+steps then diff and review like code (check that your Desktop version and tenant
+support it; feature status unverified for 2026-12).
 
 ## 2. Model: a star schema
 
@@ -28,6 +34,10 @@ so history builds up for trend charts.
   single `ElementKey` column), `models`, `Date`, `Discipline`, `Storey`.
 * Relationships are one-to-many, single direction, from dimension to fact. Do not use
   bidirectional filters unless you have no alternative.
+* The clash tracker has two dates: make `'Date'[Date]` -> `tracker[raised]` the active
+  relationship and add `'Date'[Date]` -> `tracker[closed]` as an **inactive** one
+  (Model view: draw it, then clear *Make this relationship active*). `USERELATIONSHIP`
+  in the measures below only works on that inactive relationship.
 * Pivot only the few properties the report needs (Power Query → Pivot Column on
   `pset.name`). Keep the rest in long format.
 
@@ -65,7 +75,7 @@ Completeness % = DIVIDE ( [Filled], [Elements] )       -- slice by property name
 Open Issues = CALCULATE ( COUNTROWS ( issues ), issues[status] IN { "open", "in-progress" } )
 
 Closed (period) =
-    CALCULATE ( COUNTROWS ( tracker ), tracker[status] IN { "resolved", "closed" },
+    CALCULATE ( COUNTROWS ( tracker ), tracker[status] IN { "resolved", "closed", "approved" },
                 USERELATIONSHIP ( tracker[closed], 'Date'[Date] ) )
 
 Net Volume m3 = CALCULATE ( SUM ( quantities[value] ),
@@ -76,7 +86,9 @@ Statuses are the `bim-skills/issues@1` values (`open`, `in-progress`, `resolved`
 `closed`); map Navisworks `new`/`active`/`reviewed`/`approved` in Power Query first.
 Issues JSON has no resolved date: take it from the `closed` column of the clash tracker
 that `coordination-meeting` (`update_tracker.py`) keeps, which stamps the run date when an
-issue's key disappears. `quantities[value]` from `sqlite-bim` is already SI (m, m2, m3),
+issue's key disappears (`approved` = accepted clash). Its `clash-tracker-history.csv`
+has one row per run (opened, closed, reopened, open, overdue, average open age) for
+trend lines without DAX. `quantities[value]` from `sqlite-bim` is already SI (m, m2, m3),
 converted per quantity kind; never derive volume factors by cubing `length_unit_m`.
 
 ## 4. Pages that BIM teams use

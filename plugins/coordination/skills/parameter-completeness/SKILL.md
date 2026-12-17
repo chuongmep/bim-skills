@@ -41,7 +41,7 @@ Start from [templates/requirements.json](templates/requirements.json):
       "properties": [
         {"pset": "Pset_WallCommon", "name": "FireRating", "allowed": ["REI 60", "REI 120"]},
         {"pset": "Qto_WallBaseQuantities", "name": "NetVolume", "min": 0.01},
-        {"pset": "ePset_Project", "name": "AssetCode", "pattern": "^[A-Z]{2}\\d{4}$"}
+        {"pset": "CPset_Project", "name": "AssetCode", "pattern": "^[A-Z]{2}\\d{4}$"}
       ]
     }
   ]
@@ -64,7 +64,8 @@ Start from [templates/requirements.json](templates/requirements.json):
 1. Take the LOIN / property matrix from the EIR or BEP for the current stage.
 2. Map each row to an IFC class and a `Pset_*`/`Qto_*` property. Prefer the standard
    buildingSMART property sets; put project-specific data in one agreed custom set
-   (e.g. `ePset_Project`), never in `Pset_` names you invent.
+   (`CPset_Project` or a project prefix; the rule lives in `ifc`), never in `Pset_` names
+   you invent.
 3. Add `allowed` lists only where values come from a controlled vocabulary.
 4. Run on the latest model and share the per-class table.
 

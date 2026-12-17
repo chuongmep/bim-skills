@@ -15,6 +15,11 @@ in the BIM Execution Plan.
 | **FP**   |   |   |   |   |   | S | H 5 |
 | **ELE**  |   |   |   |   |   |   | S |
 
+In `templates/clash-matrix.json`: the H cells are tests 01-08, STR x HVAC C 50 is test 09
+(all MEP under slabs and beams), STR x PLU/DRN C 25 is 11, HVAC x PLU/DRN C 25 is 12,
+HVAC x ELE C 50 is 13 and PLU x ELE C 50 is 14. Tests 11-14 ship with `"enabled": false`;
+switch them on when the BEP asks for clearances. Change both together.
+
 ## Typical element sets per discipline (IFC)
 
 | Discipline | IFC classes |

@@ -12,7 +12,11 @@ QA/QC workflow:
         --json ids-report.json --html ids-report.html --issues ids-issues.json --bcf ids-issues.bcf
     uv run scripts/ids_validate.py requirements.ids --check-ids     # only validate the IDS file
 
-A console summary is always printed to stdout.
+A console summary is always printed to stdout. Issues (``--issues``) carry a stable
+``data.key`` (hash of the specification identifier or name and the element GlobalId).
+``--bcf`` is IfcTester's BCF 2.1 with random topic GUIDs: good for one review, but it
+cannot update the same topics next round; for tracked rounds use ``--issues`` and
+``bcf_tool.py from-issues`` (bcf-workflow).
 
 Exit codes: 0 all specifications pass, 1 at least one fails, 2 usage, IDS or IFC error.
 """
@@ -20,6 +24,7 @@ Exit codes: 0 all specifications pass, 1 at least one fails, 2 usage, IDS or IFC
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -27,6 +32,11 @@ from pathlib import Path
 from typing import Any
 
 SOURCE = "coordination/ids-validation"
+
+
+def finding_key(*parts: Any) -> str:
+    """Stable identity of a finding across runs (conventions: issues data.key)."""
+    return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
 
 
 def load_ids(path: Path):
@@ -78,6 +88,7 @@ def to_issues(results: dict[str, Any], model_name: str) -> dict[str, Any]:
                     "reasons": [f"{spec.get('total_applicable')} applicable element(s): {reason}"],
                     "summary": True,
                 }
+        spec_id = spec.get("identifier") or spec["name"]
         for entry in per_element.values():
             e = entry["entity"]
             issues.append(
@@ -102,7 +113,15 @@ def to_issues(results: dict[str, Any], model_name: str) -> dict[str, Any]:
                     ],
                     "labels": ["IDS"] + ([spec["identifier"]] if spec.get("identifier") else []),
                     "assigned_to": None,
-                    "data": {"specification": spec["name"], "instructions": spec.get("instructions")},
+                    "data": {
+                        "specification": spec["name"],
+                        "instructions": spec.get("instructions"),
+                        "key": finding_key(
+                            "ids",
+                            spec_id,
+                            "(summary)" if entry.get("summary") else (e.get("global_id") or e.get("id")),
+                        ),
+                    },
                 }
             )
         # A specification with cardinality "required" fails when nothing applies to it.
@@ -121,7 +140,7 @@ def to_issues(results: dict[str, Any], model_name: str) -> dict[str, Any]:
                     "elements": [],
                     "labels": ["IDS"],
                     "assigned_to": None,
-                    "data": {"specification": spec["name"]},
+                    "data": {"specification": spec["name"], "key": finding_key("ids-empty", spec_id)},
                 }
             )
     return {

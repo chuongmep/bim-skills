@@ -59,7 +59,17 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_RULES: dict[str, Any] = {
-    "ranks": {"STR": 100, "ARC": 80, "DRN": 70, "HVAC": 60, "PLU": 50, "FP": 40, "ELE": 30, "OTHER": 10},
+    "ranks": {
+        "STR": 100,
+        "ARC": 80,
+        "DRN": 70,
+        "HVAC": 60,
+        "PLU": 50,
+        "MEP": 45,
+        "FP": 40,
+        "ELE": 30,
+        "OTHER": 10,
+    },
     # Checked in order with is-a semantics on the class name prefix list below; first match wins.
     "disciplines": {
         "STR": [
@@ -141,6 +151,26 @@ DEFAULT_RULES: dict[str, Any] = {
         "IfcValve",
         "IfcBuildingElementProxy",
     ],
+    # IFC2X3 exports MEP as generic classes (IfcFlowSegment for ducts, pipes and cable trays).
+    # For them: model file token first, then these name keywords, else "MEP".
+    "generic_mep_classes": [
+        "IfcFlowSegment",
+        "IfcFlowFitting",
+        "IfcFlowTerminal",
+        "IfcFlowController",
+        "IfcFlowMovingDevice",
+        "IfcFlowStorageDevice",
+        "IfcFlowTreatmentDevice",
+        "IfcEnergyConversionDevice",
+        "IfcDistributionControlElement",
+        "IfcDistributionFlowElement",
+        "IfcDistributionElement",
+    ],
+    "generic_mep_keywords": {
+        "HVAC": ["duct", "air", "ventil", "ahu", "fan", "damper", "diffuser", "grille"],
+        "PLU": ["pipe", "water", "valve", "pump", "sanitary", "plumb"],
+        "ELE": ["cable", "tray", "light", "electr", "conduit", "busbar", "trunking"],
+    },
     # For these classes a discipline token in the model file name wins (STR walls and slabs).
     "model_first_classes": ["IfcWall", "IfcSlab"],
     # Any clash that involves one of these classes is critical (e.g. ["IfcColumn", "IfcBeam"]).
@@ -152,7 +182,7 @@ SEVERITY_ORDER = {"info": 0, "minor": 1, "major": 2, "critical": 3}
 # Issues in these states are passed through as they are, never regrouped (and so never reopened).
 DONE_STATUSES = {"closed", "resolved"}
 # First match wins in these maps, so project entries are checked before the defaults.
-ORDERED_RULES = ("disciplines", "name_overrides")
+ORDERED_RULES = ("disciplines", "name_overrides", "generic_mep_keywords")
 
 
 class RulesError(ValueError):
@@ -177,16 +207,16 @@ def load_rules(path: Path | None) -> dict[str, Any]:
 
 
 def validate_rules(rules: dict[str, Any]) -> None:
-    for key in ("ranks", "disciplines", "name_overrides", "severity"):
+    for key in ("ranks", "disciplines", "name_overrides", "severity", "generic_mep_keywords"):
         if not isinstance(rules.get(key), dict):
             raise RulesError(f"'{key}' must be an object")
     for key in ("critical", "major"):
         if not isinstance(rules["severity"].get(key), (int, float)):
             raise RulesError(f"'severity.{key}' must be a number (metres)")
-    for key in ("name_override_classes", "model_first_classes", "critical_classes"):
+    for key in ("name_override_classes", "model_first_classes", "critical_classes", "generic_mep_classes"):
         if not isinstance(rules.get(key), list):
             raise RulesError(f"'{key}' must be a list of IFC class names")
-    for key in ("disciplines", "name_overrides"):
+    for key in ("disciplines", "name_overrides", "generic_mep_keywords"):
         for disc, words in rules[key].items():
             if not isinstance(words, list):
                 raise RulesError(f"'{key}.{disc}' must be a list")
@@ -208,6 +238,15 @@ def discipline(element: dict[str, Any], rules: dict[str, Any]) -> str:
         for disc, words in rules["name_overrides"].items():
             if any(str(w).lower() in text for w in words):
                 return disc
+    if cls in rules["generic_mep_classes"]:
+        from_model = model_discipline(element, rules)
+        if from_model:
+            return from_model
+        text = str(element.get("name") or "").lower()
+        for disc, words in rules["generic_mep_keywords"].items():
+            if any(str(w).lower() in text for w in words):
+                return disc
+        return "MEP"
     if any(cls.startswith(p) for p in rules["model_first_classes"]):
         from_model = model_discipline(element, rules)
         if from_model:
@@ -233,6 +272,8 @@ def severity_for(issue: dict[str, Any], rules: dict[str, Any]) -> str:
         return "critical"
     if mode.startswith("dup"):
         return "major"
+    if mode.startswith("clearance") and data.get("clash_type") == "collision":
+        return "major"  # solids overlap; the clearance run cannot measure the depth
     if mode.startswith("clearance"):
         return "minor"
     if dist is None:
@@ -367,7 +408,17 @@ def collapse(name: str, members: list[dict[str, Any]], n: int, by: str) -> dict[
             "responsible": owner,
             "members": [m["id"] for m in members],
             "member_keys": keys,
-            "max_distance": max((abs(m["data"].get("distance") or 0) for m in members), default=None),
+            # penetration depth only: clearance gaps measure something else
+            "max_distance": max(
+                (
+                    abs(m["data"].get("distance") or 0)
+                    for m in members
+                    if not str(m["data"].get("mode") or "intersection")
+                    .lower()
+                    .startswith(("clearance", "dup"))
+                ),
+                default=None,
+            ),
         },
     }
 
@@ -452,7 +503,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, json.JSONDecodeError, RulesError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    if doc.get("schema") != "bim-skills/issues@1":
+    if not isinstance(doc, dict) or doc.get("schema") != "bim-skills/issues@1":
         print("error: input is not bim-skills/issues@1 JSON", file=sys.stderr)
         return 2
     if args.cell <= 0 or args.cell_z <= 0:

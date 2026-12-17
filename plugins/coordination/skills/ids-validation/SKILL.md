@@ -30,8 +30,8 @@ uv run scripts/ids_validate.py requirements.ids model.ifc \
 |---|---|
 | `--html` | IfcTester's HTML report, good for sharing with the author |
 | `--json` | full IfcTester JSON (every applicable, passed and failed entity) |
-| `--issues` | one `bim-skills/issues@1` issue per failing element, for `qaqc-report` |
-| `--bcf` | IfcTester BCF, open it in any BCF-capable viewer (Solibri, BIMcollab, Bonsai) |
+| `--issues` | one `bim-skills/issues@1` issue per failing element with a stable `data.key` (specification + GlobalId), for `qaqc-report` and `bcf-workflow` |
+| `--bcf` | IfcTester's BCF **2.1** with random topic GUIDs: fine for a one-off review in any BCF viewer (Solibri, BIMcollab, Bonsai), but the next round creates new topics. For tracked rounds use `--issues` and `bcf_tool.py from-issues` (`bcf-workflow`) |
 | `--filter-version` | skip specifications whose `ifcVersion` does not match the model |
 
 Exit codes: 0 all specifications pass (or the IDS is valid), 1 a specification fails (or

@@ -133,6 +133,21 @@ def markup_xml(
     if key:  # lets to-issues recover the key, so a returned BCF matches the tracker
         description = f"{description}\n\nkey: {key}".strip()
     _sub(topic, "Description", description)
+    # Comments carried in the issue (from to-issues, or added by a tracker) go back into BCF,
+    # so a round trip keeps the discussion. Their GUIDs come from their content: stable.
+    for comment in (issue.get("data") or {}).get("comments") or []:
+        if not isinstance(comment, dict):
+            continue
+        text = comment.get("text") or comment.get("comment")
+        if not text:
+            continue
+        date = comment.get("date") or _now()
+        who = comment.get("author") or author
+        seed = f"{topic_guid}:comment:{date}:{who}:{text}"
+        comment_el = _sub(markup, "Comment", Guid=str(uuid.uuid5(uuid.NAMESPACE_URL, seed)))
+        _sub(comment_el, "Date", date)
+        _sub(comment_el, "Author", who)
+        _sub(comment_el, "Comment", str(text))
     viewpoints = _sub(markup, "Viewpoints", Guid=viewpoint_guid)
     _sub(viewpoints, "Viewpoint", "viewpoint.bcfv")
     return _xml(markup)
@@ -185,6 +200,7 @@ def from_issues(document: dict, output: Path, author: str, project_code: str = "
             "overwrite an unrelated topic",
             file=sys.stderr,
         )
+    output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as bcf:
         version = ET.Element("Version", {"VersionId": "2.1", "xmlns:xsi": XSI})
         _sub(version, "DetailedVersion", "2.1")
@@ -374,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "to-issues":
         text = json.dumps(to_issues(topics, source), indent=2)
         if args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(text + "\n", encoding="utf-8")
             print(f"wrote {args.output}: {len(topics)} issue(s)", file=sys.stderr)
         else:

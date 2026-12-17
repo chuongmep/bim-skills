@@ -28,12 +28,18 @@ With `--output`, the summary table is also printed to stderr.
    items without an IFC class (`name_override_classes`), so a wall named `WAL-FIRE-200`
    stays ARC. Walls and slabs take a discipline token from their model file name when
    there is one (`PRJ-STR-01.ifc` -> STR, `model_first_classes`); otherwise they are ARC.
+   IFC2X3 exports use generic MEP classes (`IfcFlowSegment`, `IfcFlowFitting`,
+   `IfcFlowTerminal`, `IfcEnergyConversionDevice`, ...) for ducts, pipes and trays alike:
+   these take the model file token first, then name keywords (duct/air -> HVAC,
+   pipe/water -> PLU, cable/tray -> ELE; `generic_mep_keywords`), else `MEP` (rank 45).
 2. **Responsible discipline** = the lower-ranked discipline of the pair (the more
-   flexible system moves): STR 100 > ARC 80 > DRN 70 > HVAC 60 > PLU 50 > FP 40 > ELE 30 > OTHER 10.
+   flexible system moves): STR 100 > ARC 80 > DRN 70 > HVAC 60 > PLU 50 > MEP 45 > FP 40 >
+   ELE 30 > OTHER 10.
    Both elements in one discipline = internal clash, that discipline fixes it.
    An existing `assigned_to` (for example from Navisworks) is kept.
 3. **Severity** for hard clashes from `data.distance`: >= 0.10 m critical, >= 0.025 m
-   major, otherwise minor. Clearance = minor, duplicates = major. A clash with any class
+   major, otherwise minor. Clearance = minor (an overlap found by a clearance run, `clash_type`
+   collision, = major), duplicates = major. A clash with any class
    in `critical_classes` (empty by default, e.g. `["IfcColumn"]`) is critical. The
    severity set per test in the clash matrix is replaced by these rules.
 4. **Grouping**

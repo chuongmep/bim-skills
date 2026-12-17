@@ -29,7 +29,9 @@ uv run scripts/ifc_clash.py *.ifc --config clash-matrix.json --format issues --o
 PowerShell does not expand `*.ifc` for native programs: list the files
 (`ARC.ifc STR.ifc MEP.ifc`) or use `(Get-ChildItem *.ifc).FullName`.
 
-Exit code `0` = no clashes, `1` = clashes found, `2` = bad input. Progress goes to stderr.
+Exit code `0` = no clashes, `1` = clashes found or every test skipped (nothing checked),
+`2` = bad input (also a class name no loaded schema declares, e.g. `IfcWal`). Progress
+goes to stderr.
 
 ## Choosing the sets
 
@@ -42,7 +44,8 @@ Exit code `0` = no clashes, `1` = clashes found, `2` = bad input. Progress goes 
   contain similar classes.
 * Without `--b` the A set is checked against itself. Each pair is reported once, also when
   the A and B sets overlap (`--a IfcElement --b IfcBeam`).
-* A test whose model globs or query match nothing is logged as `skipped` on stderr.
+* A test whose model globs or query match nothing is logged as `skipped` on stderr; when
+  every test is skipped the run warns and exits 1.
 * `IfcOpeningElement`, `IfcSpace`, `IfcVirtualElement`, `IfcAnnotation` and `IfcGrid` are
   always excluded, as are elements without a representation.
 
@@ -50,12 +53,20 @@ Exit code `0` = no clashes, `1` = clashes found, `2` = bad input. Progress goes 
 
 | Mode | Reports | Key option | Default |
 |---|---|---|---|
-| `intersection` | solids overlapping deeper than the tolerance | `--tolerance` (m) | 0.01 |
-| `clearance` | solids closer than the required gap | `--clearance` (m) | 0.05 |
+| `intersection` | solids overlapping deeper than the tolerance, plus a collision pass | `--tolerance` (m), `--no-collision` | 0.01 |
+| `clearance` | solids closer than the required gap; overlapping pairs as `collision`, distance 0 | `--clearance` (m) | 0.05 |
 | `duplicates` | same IFC class, bounding boxes equal within tolerance | `--dup-tolerance` (m) | 0.001 |
 
 * The 10 mm default suits coordination runs (same as the `clash-matrix` template). Go down
   to 2 mm only for fabrication checks: it finds every touching joint and floods the report.
+* Collision pass (intersection mode): the intersection engine misses overlaps whose solids
+  share coplanar faces (a wall standing 200 mm into a slab edge, a beam flush with a slab
+  top). `clash_collision_many` finds them; they are reported as `clash_type` `collision`
+  with the depth estimated from the bounding-box overlap, and kept only when deeper than
+  the tolerance. It also reports overlapping wall corners in a self-check: pass
+  `--no-collision` (config key `"collision": false`) there, or for speed on huge sets.
+  This is the "touching/collision" test that Navisworks and Solibri users expect next to
+  hard and clearance.
 * Clearance results for pairs that are already hard clashes are dropped (one finding per
   pair). Pass `--keep-overlaps` to keep both.
 * Duplicates are detected by bounding box, not by the clash engine: two identical solids
@@ -81,7 +92,7 @@ Exit code `0` = no clashes, `1` = clashes found, `2` = bad input. Progress goes 
 ```
 
 `a`/`b` are either a selector string or `{"query", "models"}`. Per-test keys: `mode`,
-`tolerance`, `clearance`, `dup_tolerance`, `severity`, `labels`, `enabled`. A ready-made
+`tolerance`, `clearance`, `dup_tolerance`, `collision`, `severity`, `labels`, `enabled`. A ready-made
 matrix lives in the `clash-matrix` skill (`templates/clash-matrix.json`).
 
 ## Output
@@ -122,6 +133,9 @@ matrix lives in the `clash-matrix` skill (`templates/clash-matrix.json`).
 * **IFClite**: `ifc-lite clash model.ifc --matrix --bcf clashes.bcfzip` runs a matrix and
   writes BCF directly; `ifc-lite merge arch.ifc str.ifc mep.ifc --out fed.ifc` federates
   (command syntax unverified: check `ifc-lite --help` of your version).
+* **Autodesk Construction Cloud (ACC) Model Coordination**: runs automatic clash
+  detection on models published to ACC; read results through the APS API (see
+  `aps-api`, `references/forma-acc.md`).
 * **ifcnext**: the `ifc_clash` MCP tool (hard overlaps, clearance, duplicates, with `a`/`b`
   selections) when the ifcnext MCP server is connected.
 

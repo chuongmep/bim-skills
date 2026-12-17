@@ -471,3 +471,69 @@ def test_query_si_converts_quantities_by_kind(tmp_path: Path, capsys: pytest.Cap
     (row,) = json.loads(capsys.readouterr().out)
     assert row["Qto_SlabBaseQuantities.Width"] == pytest.approx(0.25)
     assert row["Qto_SlabBaseQuantities.NetVolume"] == pytest.approx(7.5)  # m3, not 7.5e-9
+
+
+def test_query_typo_class_is_an_error(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert query.main([str(sample_ifc), "IfcWal", "--count"]) == 2
+    assert "unknown IFC class 'IfcWal'" in capsys.readouterr().err
+    # classes after "!" and "+" are checked too; real ones still work
+    assert query.main([str(sample_ifc), "IfcElement, ! IfcWal"]) == 2
+    assert query.main([str(sample_ifc), "IfcWall + IfcColumn", "--count"]) == 0
+
+
+def test_summary_counts_type_property_sets(sample_ifc_mm: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert summary.main([str(sample_ifc_mm), "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["property_sets"].get("Pset_WallCommon (type)") == 1
+
+
+def test_summary_sorts_storeys_by_elevation(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import ifcopenshell.api.aggregate
+    import ifcopenshell.api.root
+    import ifcopenshell.api.unit
+
+    model = ifcopenshell.api.project.create_file(version="IFC4")
+    project = ifcopenshell.api.root.create_entity(model, ifc_class="IfcProject", name="P")
+    ifcopenshell.api.unit.assign_unit(model)
+    building = ifcopenshell.api.root.create_entity(model, ifc_class="IfcBuilding", name="B")
+    ifcopenshell.api.aggregate.assign_object(model, products=[building], relating_object=project)
+    for name, elevation in (("Level 2", 3.0), ("Level 1", 0.0)):
+        storey = ifcopenshell.api.root.create_entity(model, ifc_class="IfcBuildingStorey", name=name)
+        storey.Elevation = elevation
+        ifcopenshell.api.aggregate.assign_object(model, products=[storey], relating_object=building)
+    path = tmp_path / "storeys.ifc"
+    model.write(str(path))
+    assert summary.main([str(path), "--format", "json"]) == 0
+    tree = json.loads(capsys.readouterr().out)["spatial_structure"][0]["children"][0]["children"]
+    assert [s["name"] for s in tree] == ["Level 1", "Level 2"]
+
+
+def test_bcf_comments_round_trip_and_new_folders(tmp_path: Path) -> None:
+    doc = json.loads(json.dumps(ISSUES))
+    comment = {"author": "mep@example.com", "date": "2026-12-10T09:00:00Z", "text": "Duct lowered 100 mm"}
+    for n, issue in enumerate(doc["issues"]):
+        issue.setdefault("data", {})["key"] = f"k{n}"
+    doc["issues"][0]["data"]["comments"] = [comment]
+    src = tmp_path / "i.json"
+    src.write_text(json.dumps(doc), encoding="utf-8")
+    bcf_path = tmp_path / "new" / "round2.bcf"  # folder does not exist yet
+    assert bcf_tool.main(["from-issues", str(src), "-o", str(bcf_path)]) == 0
+    back = tmp_path / "also-new" / "back.json"
+    assert bcf_tool.main(["to-issues", str(bcf_path), "-o", str(back)]) == 0
+    restored = {i["id"]: i for i in json.loads(back.read_text(encoding="utf-8"))["issues"]}
+    assert restored["CL-0001"]["data"]["comments"] == [comment]
+    # writing the returned issues again keeps one copy of the comment, with the same GUID
+    again = tmp_path / "again.bcf"
+    assert bcf_tool.main(["from-issues", str(back), "-o", str(again)]) == 0
+    with zipfile.ZipFile(bcf_path) as a, zipfile.ZipFile(again) as b:
+
+        def markup(z: zipfile.ZipFile) -> bytes:
+            return next(
+                z.read(n) for n in z.namelist() if n.endswith("markup.bcf") and b"Duct lowered" in z.read(n)
+            )
+
+        def guid(m: bytes) -> bytes:
+            return m.split(b'<Comment Guid="')[1].split(b'"')[0]
+
+        assert markup(a).count(b"<Comment Guid=") == 1 and markup(b).count(b"<Comment Guid=") == 1
+        assert guid(markup(a)) == guid(markup(b))

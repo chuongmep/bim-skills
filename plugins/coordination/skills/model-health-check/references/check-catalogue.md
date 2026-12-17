@@ -16,7 +16,9 @@ Viewers guess (often millimetres) and federated models end up 1000x apart.
 uses `IfcMapConversion` + `IfcProjectedCRS`; IFC2X3 can only carry
 `IfcSite.RefLatitude/RefLongitude/RefElevation` (or the ePSet_MapConversion workaround).
 
-**Levels:** `IfcMapConversion` with an `IfcProjectedCRS` passes. Site latitude/longitude
+**Levels:** `IfcMapConversion` with an `IfcProjectedCRS` passes. In IFC2X3, the Revit
+exporter's `ePset_MapConversion` / `ePset_ProjectedCRS` on `IfcProject` or `IfcSite` also
+pass (property names unverified for the 2027 exporter). Site latitude/longitude
 alone is reported as `info` ("approximate only"): Revit writes it from the project
 location in every export, so it proves little. Latitude/longitude of 0,0, or nothing at
 all, fails.
@@ -108,3 +110,31 @@ Type mapping*).
 
 **Why:** empty storeys clutter the tree and may indicate missing exports (an entire
 level was filtered out). Confirm with the author before deleting.
+
+## H11 - File is valid against the schema (major)
+
+**Why:** a file with wrong attribute types, missing mandatory attributes or malformed
+GlobalIds breaks strict readers (checkers, CDE viewers) before any content check.
+Uses `ifcopenshell.validate` (schema level, not the EXPRESS WHERE rules); the first 50
+errors are listed. `--no-validate` skips it on very large files.
+
+**Fix:** usually an exporter bug or a hand/script edit; re-export, or fix with
+`ifcopenshell.api` (see `ifc`, `references/edit.md`).
+
+## H12 - Geometry near the origin (minor)
+
+**Why:** viewers and clash engines often work in single precision; coordinates beyond
+about 10 km lose millimetre accuracy (jittering, false clashes). Large map coordinates
+belong in `IfcMapConversion`, not in the placements. `--max-distance` changes the limit.
+
+**Fix:** export with a project/survey base point near the model and georeference it
+(H02).
+
+## H13 - Representations produce a shape (minor)
+
+**Why:** the geometry kernel silently drops representations it cannot triangulate
+(broken BReps, unsupported curves, point clouds as `Body`), so the element exists but
+is invisible in viewers and never clashes. H06 only catches a missing representation.
+
+**Fix:** re-export with a different geometry option (BRep vs extrusion), or remodel the
+element in the authoring tool.

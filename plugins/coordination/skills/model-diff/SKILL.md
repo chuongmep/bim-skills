@@ -17,10 +17,13 @@ uv run scripts/ifc_diff.py old.ifc new.ifc --format issues -o diff-issues.json
 |---|---|
 | `--class` | Limit to classes (subclasses included); default all `IfcProduct` |
 | `--no-psets` | Skip property and quantity values: faster on big models |
-| `--tolerance` | Placement tolerance in metres (default 0.001) |
+| `--tolerance` | Placement and bounding-box tolerance in metres (default 0.001) |
+| `--geometry` | Also compare world bounding-box sizes: catches shapes changed in place (slower) |
 | `--format issues` | Shared issues JSON for `qaqc-report` and BCF export (`bcf-workflow`) |
 
-Exit code 0 means no differences, 1 differences found, 2 a read error. The script reads
+Exit code 0 means no differences, 1 differences found, 2 a read error or a `--class`
+that is not an IFC class of the schema (typo). Issues carry a stable `data.key` (change
+kind + GlobalId), so BCF topics follow the element across rounds. The script reads
 units from each file, so a mm and a m export of the same model compare correctly.
 
 ## 2. What it detects
@@ -32,7 +35,8 @@ units from each file, so a mm and a m export of the same model compare correctly
 | Type and container (storey, space) | ✅ | By name |
 | Property and quantity values | ✅ | Type properties are included as inherited values |
 | Moved elements | ✅ | Placement origin only |
-| Shape changed in place (thicker wall, new opening) | ❌ | Compare quantities (`Qto_*`) or check visually |
+| Shape changed in place (thicker wall, longer beam) | with `--geometry` | Bounding-box size; also compare `Qto_*` quantities |
+| Shape changed inside the same box (new opening) | ❌ | Compare `Qto_*` net quantities or check visually |
 
 ## 3. Stable GlobalIds first
 
@@ -57,6 +61,9 @@ A diff is only meaningful when the same element keeps its GlobalId between expor
 3. Confirm requested fixes: closed issues should show the expected changes.
 4. Re-run model checks on the new version (`model-health-check`, `ids-validation`).
 5. Record the summary (added, removed, changed by class) with the model's acceptance.
+
+This skill is the home of version-to-version comparison. `bim-data-analysis` (`diff`
+chart) and `sqlite-bim` (`ATTACH` two databases) only chart or query the result.
 
 ## Units
 

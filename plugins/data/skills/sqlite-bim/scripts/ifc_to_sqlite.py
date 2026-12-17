@@ -159,8 +159,14 @@ def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
     )
     spatial = "IfcSpatialStructureElement" if ifc.schema == "IFC2X3" else "IfcSpatialElement"
     products = list(ifc.by_type("IfcElement")) + list(ifc.by_type(spatial))
+    seen: set[str] = set()
+    duplicates: list[str] = []
     for el in products:
         guid = el.GlobalId
+        if guid in seen:  # a second copy would mix its properties into the first element's rows
+            duplicates.append(guid)
+            continue
+        seen.add(guid)
         container = eu.get_container(el) if el.is_a("IfcElement") else None
         storey = find_storey(el)
         el_type = eu.get_type(el)
@@ -208,7 +214,14 @@ def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
         for material in eu.get_materials(el):
             label = getattr(material, "Name", None) or material.is_a()
             con.execute("INSERT INTO materials VALUES (?,?,?)", (model_name, guid, label))
-    return len(products)
+    if duplicates:
+        print(
+            f"warning: {len(duplicates)} element(s) in {path.name} reuse a GlobalId "
+            f"(first: {duplicates[0]}); only the first element of each GlobalId was exported "
+            "(see model-health-check H03)",
+            file=sys.stderr,
+        )
+    return len(products) - len(duplicates)
 
 
 def write_csv(con: sqlite3.Connection, folder: Path) -> None:

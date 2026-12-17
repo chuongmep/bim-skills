@@ -25,9 +25,10 @@ change: key, validate, diff, write, verify.
   column only, since it can change on worksharing operations and copies.
 * One sheet per category, or one for instances and one for types.
 * Header row with parameter name plus unit, e.g. `Width [mm]`; mark read-only columns
-  with `[RO]` (`Area [m2] [RO]`) so `excel_diff.py` flags edits to them; a hidden row
-  below the header or a separate sheet with the parameter identity (BuiltInParameter,
-  shared GUID); pass `--header-row` if the header is not row 1.
+  with `[RO]` (`Area [m2] [RO]`) so `excel_diff.py` flags edits to them. Keep the
+  parameter identity (BuiltInParameter, shared GUID) on a separate sheet without the key
+  column (the diff skips it), not in a hidden row under the header, which would be read
+  as data. Pass `--header-row` if the header is not row 1.
 * Lock the key and read-only columns (sheet protection), grey them out; data validation
   lists for parameters with fixed values (fire rating, Yes/No, phase).
 * Design rules for the workbook itself: `spreadsheet-builder`.
@@ -57,13 +58,15 @@ Instance vs type, StorageType and the return value of `Set`:
 
    ```bash
    uv run scripts/excel_diff.py exported.xlsx edited.xlsx --read-only Family --read-only Area
-   uv run scripts/excel_diff.py exported.xlsx edited.xlsx --format csv > changes.csv
+   uv run scripts/excel_diff.py exported.xlsx edited.xlsx --read-only Area --format csv > changes.csv
    ```
 
    It matches rows by `UniqueId` (`--key`) on every shared sheet and also reports edits to
-   read-only columns (`--read-only` or a header ending in `[RO]`), duplicate or empty
-   keys, rows added or deleted, and columns added or removed (exit 0 no differences,
-   1 differences, 2 bad input).
+   read-only columns (`--read-only Area` also matches `Area [m2]`; or a header ending in
+   `[RO]`), duplicate or empty keys, rows added or deleted, and columns added or removed
+   (exit 0 no differences, 1 differences, 2 bad input). `--format csv` is the import list:
+   it is refused (exit 1, error on stderr) while any problem remains, so only a clean
+   diff reaches the import.
 4. **Write** in a named transaction per batch (per category or per few thousand
    elements), on a synced, backed-up model; check the `Set` result per value.
 5. **Log** every change and every failure with the reason; keep the log with the workbook.

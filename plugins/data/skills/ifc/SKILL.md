@@ -69,8 +69,9 @@ IFC2X3 differences that break scripts: `IfcWallStandardCase` exists in IFC2X3 an
 ## Property sets and quantities
 
 * `Pset_*` and `Qto_*` names are **reserved for buildingSMART standard sets**. Company
-  data goes in your own prefix (`ACME_Common`, `EPset_` is used by some tools). Never
-  invent a `Pset_` name.
+  data goes in a project prefix (`ACME_Common`) or `CPset_` (`CPset_Project`); this is the
+  one rule other skills point to. Avoid `ePset_`/`EPset_`: Revit's exporter uses that prefix
+  for its own sets. Never invent a `Pset_` name.
 * Look up the standard property for a requirement before creating a custom one. Common
   ones are listed in [references/common-psets.md](references/common-psets.md).
 * Quantities live in `IfcElementQuantity` (`Qto_WallBaseQuantities.NetVolume`). Many
@@ -94,9 +95,13 @@ stripping it.
 
 ## Units
 
-* Lengths, areas and volumes each have their own unit: use `calculate_unit_scale(model,
-  "AREAUNIT")` and `"VOLUMEUNIT"` for quantities, and check `PLANEANGLEUNIT` (degrees or
-  radians).
+* Lengths, areas, volumes and masses each have their own unit (`LENGTHUNIT`, `AREAUNIT`,
+  `VOLUMEUNIT`, `MASSUNIT`); never square or cube the length factor. Convert each quantity
+  with `unit_to_si` (copy it from `scripts/ifc_query.py`), which raises the SI prefix to
+  the unit's power (MILLI SQUARE_METRE = 1e-6 m2) and returns mass in kg.
+  `calculate_unit_scale(model, unit_type)` is right only for length and angle: for
+  prefixed areas, volumes and masses it gives wrong factors (0.001 for mm2).
+* Check `PLANEANGLEUNIT` (degrees or radians).
 * IFC2X3 exports from imperial projects often use conversion-based units (feet, inches);
   always read units instead of assuming mm or m.
 * Quantity sets can come from different tools with different units in a federated set;

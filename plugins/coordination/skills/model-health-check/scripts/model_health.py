@@ -16,13 +16,19 @@ Checks (see references/check-catalogue.md for the rationale of each):
   H08 proxies        IfcBuildingElementProxy is not used
   H09 named          every physical element has a Name
   H10 empty-storeys  every storey contains something
+  H11 schema-valid   the file passes ifcopenshell.validate (schema types, cardinality,
+                     GlobalId syntax); --no-validate skips it
+  H12 far-from-origin  no geometry further than --max-distance (default 10 km) from 0,0,0
+  H13 shape-failed   elements with a representation produce a shape (triangulation)
+
+Every issue has a stable ``data.key`` (hash of check id and element GlobalIds).
 
 Usage::
 
     uv run scripts/model_health.py model.ifc                      # table on stdout
     uv run scripts/model_health.py model.ifc --format json -o health.json
     uv run scripts/model_health.py model.ifc --format issues -o health-issues.json
-    uv run scripts/model_health.py model.ifc --no-geometry        # skip H05 (fast)
+    uv run scripts/model_health.py model.ifc --no-geometry        # skip H05, H12, H13 (fast)
 
 Exit codes: 0 no findings (info only), 1 findings, 2 usage or input error.
 """
@@ -30,6 +36,7 @@ Exit codes: 0 no findings (info only), 1 findings, 2 usage or input error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import multiprocessing
 import sys
@@ -40,6 +47,7 @@ from typing import Any
 
 import ifcopenshell
 import ifcopenshell.util.element as uel
+import ifcopenshell.validate
 
 SOURCE = "coordination/model-health-check"
 SEVERITY_ORDER = ["critical", "major", "minor", "info"]
@@ -55,7 +63,20 @@ CHECKS: dict[str, dict[str, str]] = {
     "H08": {"key": "proxies", "title": "No IfcBuildingElementProxy", "severity": "minor"},
     "H09": {"key": "named", "title": "Elements have a Name", "severity": "minor"},
     "H10": {"key": "empty-storeys", "title": "Storeys are not empty", "severity": "info"},
+    "H11": {"key": "schema-valid", "title": "File is valid against the schema", "severity": "major"},
+    "H12": {"key": "far-from-origin", "title": "Geometry near the origin", "severity": "minor"},
+    "H13": {"key": "shape-failed", "title": "Representations produce a shape", "severity": "minor"},
 }
+VALIDATE_CAP = 50  # schema errors listed; the rest are counted in the note
+# IFC2X3 Revit exports carry georeferencing in these property sets on IfcProject/IfcSite.
+IFC2X3_GEOREF_PSETS = ("ePset_MapConversion", "ePset_ProjectedCRS")
+
+
+def finding_key(check_id: str, item: dict[str, Any], model_name: str) -> str:
+    """Stable identity of a finding: check id plus the sorted GlobalIds (else its title)."""
+    guids = sorted(str(e.get("guid") or e.get("step_id")) for e in item.get("elements", []))
+    parts = [check_id, *guids] if guids else [check_id, model_name, item.get("title", "")]
+    return hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()[:12]
 
 
 def physical_elements(model: ifcopenshell.file) -> list[ifcopenshell.entity_instance]:
@@ -155,7 +176,13 @@ def bounding_boxes(model: ifcopenshell.file, elements: list[ifcopenshell.entity_
     return boxes
 
 
-def run_checks(path: Path, use_geometry: bool = True, tolerance: float = 0.01) -> dict[str, Any]:
+def run_checks(
+    path: Path,
+    use_geometry: bool = True,
+    tolerance: float = 0.01,
+    validate: bool = True,
+    max_distance: float = 10_000.0,
+) -> dict[str, Any]:
     model = ifcopenshell.open(str(path))
     name = path.name
     elements = physical_elements(model)
@@ -174,6 +201,11 @@ def run_checks(path: Path, use_geometry: bool = True, tolerance: float = 0.01) -
         m.TargetCRS is not None and m.TargetCRS.is_a("IfcProjectedCRS")
         for m in model.by_type("IfcMapConversion")
     )
+    if not has_map and model.schema == "IFC2X3":
+        has_map = any(
+            any(p in uel.get_psets(obj) for p in IFC2X3_GEOREF_PSETS)
+            for obj in model.by_type("IfcProject") + model.by_type("IfcSite")
+        )
     sites = model.by_type("IfcSite")
     latlong = [(s.RefLatitude, s.RefLongitude) for s in sites if s.RefLatitude and s.RefLongitude]
     if not has_map:
@@ -227,7 +259,55 @@ def run_checks(path: Path, use_geometry: bool = True, tolerance: float = 0.01) -
                 }
             )
     else:
-        notes["H05"] = "skipped (--no-geometry)"
+        notes["H05"] = notes["H12"] = notes["H13"] = "skipped (--no-geometry)"
+
+    if use_geometry and "H05" not in notes:
+        # H12 far from origin: single precision in viewers and clash engines loses mm accuracy
+        far = []
+        for e in elements:
+            box = boxes.get(e.id())
+            if box:
+                reach = max(abs(v) for v in box[0] + box[1])
+                if reach > max_distance:
+                    far.append((reach, e))
+        if far:
+            far.sort(key=lambda t: -t[0])
+            findings["H12"].append(
+                {
+                    "title": f"{len(far)} element(s) more than {max_distance / 1000:g} km from the origin "
+                    f"(furthest {far[0][0] / 1000:.1f} km): move the model near 0,0,0 and georeference it",
+                    "elements": [e for _, e in far[:20]],
+                }
+            )
+        # H13 representation present but the geometry kernel produced nothing
+        for e in elements:
+            if e.Representation is not None and e.id() not in boxes and not is_container_only(e):
+                findings["H13"].append(
+                    {"title": f"{e.is_a()} '{e.Name}' has a representation but no shape", "elements": [e]}
+                )
+
+    # H11 schema validity
+    if validate:
+        logger = ifcopenshell.validate.json_logger()
+        try:
+            ifcopenshell.validate.validate(model, logger)
+        except Exception as exc:  # the validator itself can fail on very broken files
+            notes["H11"] = f"validation failed to run: {exc}"
+        errors = [st for st in logger.statements if st.get("level") == "error"]
+        for st in errors[:VALIDATE_CAP]:
+            inst = st.get("instance")
+            message = " ".join(str(st.get("message", "")).split())
+            title = message.split("Violated by:")[0][-160:] if "Violated by:" in message else message[:160]
+            findings["H11"].append(
+                {
+                    "title": f"#{inst.id() if inst is not None else '?'} {title}",
+                    "elements": [inst] if inst is not None and hasattr(inst, "GlobalId") else [],
+                }
+            )
+        if len(errors) > VALIDATE_CAP:
+            notes["H11"] = f"{len(errors)} schema errors, first {VALIDATE_CAP} listed"
+    else:
+        notes["H11"] = "skipped (--no-validate)"
 
     # H06-H09 per element
     for e in elements:
@@ -315,7 +395,7 @@ def to_issues(result: dict[str, Any]) -> dict[str, Any]:
                     "elements": item["elements"],
                     "labels": [check["id"], check["key"]],
                     "assigned_to": None,
-                    "data": {"check": check["id"]},
+                    "data": {"check": check["id"], "key": finding_key(check["id"], item, result["model"])},
                 }
             )
     return {
@@ -355,7 +435,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("model", type=Path, help="IFC file to check")
     parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     parser.add_argument("-o", "--output", type=Path, help="write the result to this file instead of stdout")
-    parser.add_argument("--no-geometry", action="store_true", help="skip geometry-based checks (H05)")
+    parser.add_argument(
+        "--no-geometry", action="store_true", help="skip geometry-based checks (H05, H12, H13)"
+    )
+    parser.add_argument("--no-validate", action="store_true", help="skip the schema validation (H11)")
+    parser.add_argument(
+        "--max-distance",
+        type=float,
+        default=10_000.0,
+        help="H12 distance from the origin in m (default 10000)",
+    )
     parser.add_argument(
         "--tolerance", type=float, default=0.01, help="duplicate-location tolerance in metres (default 0.01)"
     )
@@ -367,7 +456,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {args.model} not found", file=sys.stderr)
         return 2
     try:
-        result = run_checks(args.model, use_geometry=not args.no_geometry, tolerance=args.tolerance)
+        result = run_checks(
+            args.model,
+            use_geometry=not args.no_geometry,
+            tolerance=args.tolerance,
+            validate=not args.no_validate,
+            max_distance=args.max_distance,
+        )
     except Exception as exc:
         print(f"error: cannot read {args.model}: {exc}", file=sys.stderr)
         return 2

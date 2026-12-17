@@ -40,6 +40,9 @@ Selector syntax (IfcOpenShell selector, verified on 0.8):
 | By material / classification | `IfcElement, material=Concrete` / `IfcElement, classification=EF_25_10` |
 | By GlobalId | `0VA39624vBIxhRAWxx_WMZ` (a bare GlobalId selects that element) |
 
+A class name the model's schema does not declare (`IfcWal`, or `IfcAlignment` in an IFC4
+file) is an error (exit 2), not an empty result.
+
 Quote values containing spaces with double quotes, and wrap the whole selector in single
 quotes in bash (`'IfcElement, location="Level 1"'`).
 

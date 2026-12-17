@@ -27,11 +27,13 @@ import argparse
 import csv
 import io
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
 
 import ifcopenshell
+import ifcopenshell.ifcopenshell_wrapper as wrapper
 import ifcopenshell.util.selector
 
 DEFAULT_COLUMNS = ["id", "class", "GlobalId", "Name", "type.Name", "storey.Name"]
@@ -115,8 +117,28 @@ def quantity_factor(element, column: str, factors: dict[str, float]) -> float | 
     return None
 
 
+class UnknownClass(ValueError):
+    """A class named in the selector is not in the model's schema."""
+
+
+CLASS_TOKEN = re.compile(r"^!?\s*(Ifc[A-Za-z0-9_]+)$")
+
+
+def check_classes(selector: str, schema: str) -> None:
+    """Reject class names the schema does not declare, so a typo is not a silent 0."""
+    for part in re.split(r"[,+]", selector):
+        match = CLASS_TOKEN.match(part.strip())
+        if not match:
+            continue
+        try:
+            wrapper.schema_by_name(schema).declaration_by_name(match.group(1))
+        except Exception:  # RuntimeError / IndexError for unknown names, depending on version
+            raise UnknownClass(f"unknown IFC class {match.group(1)!r} in {schema} (typo?)") from None
+
+
 def query(path: Path, selector: str, columns: list[str], si: bool = False) -> list[dict]:
     model = ifcopenshell.open(str(path))
+    check_classes(selector, model.schema)
     elements = ifcopenshell.util.selector.filter_elements(model, selector)
     factors = si_factors(model) if si else {}
     rows = []
@@ -176,6 +198,9 @@ def main(argv: list[str] | None = None) -> int:
         columns = [*columns, args.group_by]
     try:
         rows = query(args.ifc, args.selector, columns, args.si)
+    except UnknownClass as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     except Exception as exc:  # selector syntax errors come from the lark parser
         print(f"error: invalid selector {args.selector!r}: {exc}", file=sys.stderr)
         return 2
