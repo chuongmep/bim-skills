@@ -1,0 +1,27 @@
+{
+  "skill_name": "computational-design",
+  "evals": [
+    {
+      "id": "compdesign-facade-panels",
+      "prompt": "Here is panels.csv with the corner points of 2400 facade panels in metres. How many panel types do we have at 2 mm tolerance, and are any too warped for flat glass?",
+      "expected_output": "Runs panel_types.py with --units m --tolerance 2 and asks the fabricator's warp limit for --max-warp, reports type count with tolerance, top-10 area share and warp statistics, and notes the greedy-grouping caveat.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/panel_types.py with --units m and --tolerance 2",
+        "Asks for or uses a fabricator warp limit instead of a rule of thumb",
+        "Reports the tolerance together with the type count"
+      ]
+    },
+    {
+      "id": "compdesign-pareto",
+      "prompt": "I ran 600 Wallacei iterations and exported the run log. Which options should I show the client?",
+      "expected_output": "Uses pareto.py on the run log with explicit min/max objectives, keeps infeasible runs marked, presents the Pareto front and trade-offs, and leaves the final choice to the user.",
+      "files": [],
+      "assertions": [
+        "Uses scripts/pareto.py with --min and --max",
+        "Keeps infeasible runs marked rather than dropped",
+        "Does not reduce the result to a single best option without stating trade-offs"
+      ]
+    }
+  ]
+}

@@ -1,27 +1,18 @@
 ---
 name: ui-ux-design
-description: "Designs usable interfaces for web apps, dashboards, add-ins and AI tools - understanding users and tasks, information architecture and user flows, wireframes to high-fidelity in Figma, layout, typography, colour and spacing systems, design tokens and a small design system, states (empty, loading, error, success), forms and data tables, dashboards, AI and chat interfaces, accessibility (WCAG 2.2 contrast, keyboard, focus, target size, labels), usability testing, and handoff to developers. Use when the user designs or reviews a screen, app, dashboard, plugin dialog or AI interface, builds a design system, or wants an interface that does not look generic. Not for choosing and coding UI libraries and animation (web-ui-components), slide decks (presentation-deck), diagrams and flowcharts as graphics (diagrams), print graphics (illustrator, indesign) or marketing content (marketing plugin)."
+description: "Designs usable interfaces for web apps, dashboards, add-ins and AI tools - understanding users and tasks, information architecture and user flows, wireframes to high-fidelity in Figma, layout, typography, colour and spacing systems, design tokens and a small design system, states (empty, loading, error, success), forms and data tables, dashboards, BIM and model-viewer interfaces (3D viewer with model tree and property panel, units and precision), AI and chat interfaces, accessibility (WCAG 2.2 contrast, keyboard, focus, target size, labels), usability testing, and handoff to developers. Use when the user designs or reviews a screen, app, dashboard, plugin dialog or AI interface, builds a design system, or wants an interface that does not look generic. Not for choosing and coding UI libraries and animation (web-ui-components), slide decks (presentation-deck), diagrams and flowcharts as graphics (diagrams), print graphics (illustrator, indesign) or marketing content (marketing plugin)."
 license: MIT
 ---
 
 # UI/UX design
 
-## 1. Users and tasks first
+## 1. Users, tasks, structure
 
 * Who uses it, for which 3-5 key tasks, how often, on which device, with what expertise.
-* Write each task as a job: "When [situation], I want to [action], so that [outcome]."
-* Map the flow for each task before drawing screens; remove steps, don't decorate them.
-* For internal tools (admin panels, add-ins, dashboards), watch one real user do the task today.
-
-## 2. Structure
-
-| Step | Output |
-|---|---|
-| Information architecture | Pages, navigation, naming in users' words |
-| User flows | Steps, decisions, errors, exits per task |
-| Wireframes | Grey boxes: hierarchy and layout, no colour |
-| Prototype | Clickable key flows (Figma) for testing |
-| High fidelity | Final visuals on the design system |
+  For internal tools (add-ins, dashboards), watch one real user do the task today.
+* Map the flow per task before drawing screens; remove steps, don't decorate them. Then
+  information architecture → wireframes (grey boxes) → clickable prototype of the key
+  flows → high fidelity on the design system.
 
 ## 3. Visual system
 
@@ -52,9 +43,28 @@ permission-denied states. Long names, many items and no items must not break the
 | AI and chat | Show what the AI can do, stream output, show sources and actions taken, easy undo, confirm destructive actions |
 | Dialogs (add-ins) | One purpose, default button is the safe action, remember last settings |
 
+## 2. BIM and model-viewer interfaces
+
+* The usual layout is a 3D viewer with a model tree and a property panel. **Two-way
+  selection sync** is the core requirement: selecting a row highlights the element in 3D
+  and picking in 3D selects the row, with the selection count visible.
+* A WebGL or canvas viewer is not reachable by keyboard or screen reader: every task done
+  in the viewer must also be possible from a list or table (WCAG 1.1.1, 2.1.1).
+* Show values in the project's units and precision (mm, m², 2 decimals as set), with the
+  unit in the column header; never round silently. GUIDs, element ids and names must be
+  selectable and copyable.
+* Add-in dialogs (Revit and others) follow the host's light or dark theme (Revit has a
+  dark UI theme since 2024; test both), never freeze the host for more than a few
+  seconds, and show progress with **Cancel** for long runs.
+* Filters and colour-by legends: state what is filtered and how many elements are hidden,
+  so an empty view is not mistaken for "no issues".
+
 ## 6. Accessibility
 
-Target **WCAG 2.2 AA** (W3C Recommendation, October 2023). Contrast at least 4.5:1 body
+Target **WCAG 2.2 AA** (W3C Recommendation, October 2023; also approved as the
+international standard ISO/IEC 40500:2025, announced by W3C on 2025-10-21; last verified:
+2026-12-17). WCAG 3.0 is still a W3C Working Draft (not re-checked 2026-12-17): do not
+target it for compliance. Contrast at least 4.5:1 body
 text, 3:1 large text and UI parts; full keyboard use with visible focus; labels on every
 input and icon button; no meaning by colour alone; respect reduced motion; text
 resizable to 200 %. New in 2.2 and easy to miss in add-in dialogs and canvas tools:
@@ -92,9 +102,20 @@ slows or confuses most users; **minor** polish. Fix critical and major before re
 
 ## 8. Test and hand off
 
-* Usability test with 5 users per round on the key tasks; note where they hesitate.
+* Usability test with about 5 users per round on the key tasks; note where they hesitate.
+  Five finds most problems only for qualitative tests with one homogeneous user group;
+  with several roles (BIM manager, site engineer, client), test about 5 per role.
 * Hand off: components and tokens named as in code, specs for states and breakpoints,
   motion specs (duration, easing), content rules. Build with `web-ui-components`.
+
+## Limits
+
+* This skill does not replace testing with real users, or an accessibility audit with
+  people who use assistive technology.
+* Automated checkers (axe) find only part of WCAG failures; legal accessibility duties
+  depend on the jurisdiction and the type of organisation: check local rules.
+* Design-system advice cannot fix a missing product decision: if the key tasks are not
+  agreed, the screens will not be either.
 
 ## Pitfalls
 

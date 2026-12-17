@@ -1,0 +1,3 @@
+id,topic,zone_or_element,requirement_value,clause,edition,design_value,design_source,status,notes
+CA-001,Occupancy,,[from code clause ...],,,,,TBC,
+CA-002,Egress,,[from code clause ...],,,,,TBC,

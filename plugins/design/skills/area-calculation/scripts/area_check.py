@@ -5,8 +5,11 @@
 """Sum IfcSpace areas per storey and type from an IFC model, and check them.
 
 Reads the area quantity of every IfcSpace (``Qto_SpaceBaseQuantities``, or
-``BaseQuantities`` in IFC2X3 exports), converts it to m2 with the file's own AREAUNIT,
-and reports totals grouped by storey, by space type, or both.
+``BaseQuantities`` in IFC2X3 exports), converts it to m2 with the quantity's own ``Unit``
+or else the file's AREAUNIT, and reports totals grouped by storey (in elevation order), by
+space type, or both. With ``--from-geometry`` a space without the quantity is measured from
+its body geometry instead (plan footprint area, so gross of the space solid, not a net
+area to any standard); the output says how many spaces came from each source.
 
 Only one area basis goes into a total: spaces are filtered on ``PredefinedType``
 (IFC4 ``IfcSpaceTypeEnum``: GFA, SPACE, INTERNAL, EXTERNAL, PARKING, ...). By default GFA
@@ -17,12 +20,20 @@ IfcSpace are left out of the totals (their parent already covers them) and liste
 Findings (exit 1): no IfcSpace at all, spaces without the quantity, net area larger
 than gross area, spaces not placed on a storey, GFA and room spaces mixed in one model,
 a ``--predefined-type`` filter that matches nothing, and (with ``--expect-total``) a
-total that differs from the figure you expect by more than ``--tolerance`` percent.
+total that differs from the figure you expect by more than ``--tolerance`` percent,
+and (with ``--compare``) a group whose area moved by more than ``--compare-abs`` m2 plus
+``--tolerance`` percent since a previous JSON run.
+
+The script only adds up what is in the file: it does not re-measure boundaries to a
+standard, find overlaps or gaps, or know which measurement standard the exporter used.
 
     uv run scripts/area_check.py model.ifc
     uv run scripts/area_check.py model.ifc --quantity GrossFloorArea --group-by storey+type
     uv run scripts/area_check.py model.ifc --expect-total 18250 --tolerance 0.5 --format json
     uv run scripts/area_check.py model.ifc --predefined-type GFA --quantity GrossFloorArea
+    uv run scripts/area_check.py model.ifc --from-geometry --format issues > area-issues.json
+    uv run scripts/area_check.py model.ifc --format json > issue-P02.json
+    uv run scripts/area_check.py model-P03.ifc --compare issue-P02.json --compare-abs 1
 
 Exit codes: 0 no findings, 1 findings, 2 usage or input error.
 """
@@ -31,31 +42,80 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import sys
 from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 QTO_SETS = ("Qto_SpaceBaseQuantities", "BaseQuantities")
+SOURCE = "design/area-calculation"
+SEVERITY = {
+    "no-spaces": "major",
+    "missing-quantity": "major",
+    "net-exceeds-gross": "major",
+    "no-storey": "minor",
+    "mixed-space-types": "minor",
+    "no-matching-spaces": "minor",
+    "total-mismatch": "major",
+    "changed-since-previous": "info",
+    "geometry-failed": "minor",
+}
 
 
-def _quantities(space) -> dict[str, float]:
-    import ifcopenshell.util.element as ue
-
-    qtos = ue.get_psets(space, qtos_only=True)
-    for name in QTO_SETS:
-        if name in qtos:
-            return {k: v for k, v in qtos[name].items() if isinstance(v, (int, float)) and k != "id"}
+def _quantities(space, default_scale: float) -> dict[str, float]:
+    """Area quantities of the space in m2, each converted with its own Unit when it has one."""
+    for rel in getattr(space, "IsDefinedBy", None) or []:
+        if not rel.is_a("IfcRelDefinesByProperties"):
+            continue
+        qto = rel.RelatingPropertyDefinition
+        if not qto.is_a("IfcElementQuantity") or qto.Name not in QTO_SETS:
+            continue
+        found: dict[str, float] = {}
+        for q in qto.Quantities or []:
+            if q.is_a("IfcQuantityArea") and q.AreaValue is not None:
+                scale = unit_to_si(q.Unit) if q.Unit is not None else default_scale
+                found[q.Name] = float(q.AreaValue) * scale
+        if found:
+            return found
     return {}
 
 
-def _storey(space) -> str | None:
+def _storey_entity(space):
     import ifcopenshell.util.element as ue
 
     parent = ue.get_aggregate(space) or ue.get_container(space)
     while parent is not None and not parent.is_a("IfcBuildingStorey"):
         parent = ue.get_aggregate(parent)
-    return (parent.Name or parent.GlobalId) if parent is not None else None
+    return parent
+
+
+def _footprint_m2(space, settings) -> float | None:
+    """Plan footprint area of the space body in m2 (None when it has no usable geometry)."""
+    import ifcopenshell.geom
+    import ifcopenshell.util.shape as us
+
+    try:
+        shape = ifcopenshell.geom.create_shape(settings, space)
+    except Exception:  # no representation, or the kernel could not build it
+        return None
+    area = us.get_footprint_area(shape.geometry)
+    return float(area) if area and area > 0 else None
+
+
+def _key(*parts: object) -> str:
+    return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
+
+
+def _read_text(path: Path) -> str:
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252")
 
 
 def _parent_space(space):
@@ -125,10 +185,16 @@ def check(
     expect_total: float | None,
     tolerance: float,
     predefined_type: str = "auto",
+    *,
+    model=None,
+    from_geometry: bool = False,
+    previous: dict | None = None,
+    compare_abs: float = 1.0,
 ) -> dict:
     import ifcopenshell
 
-    model = ifcopenshell.open(str(path))
+    if model is None:
+        model = ifcopenshell.open(str(path))
     area_scale = project_unit_scale(model, "AREAUNIT")
     all_spaces = model.by_type("IfcSpace")
     findings: list[dict] = []
@@ -162,23 +228,41 @@ def check(
                 }
             )
 
+    settings = None
+    if from_geometry:
+        import ifcopenshell.geom
+
+        settings = ifcopenshell.geom.settings()
     groups: dict[tuple[str, ...], dict] = defaultdict(lambda: {"spaces": 0, "area_m2": 0.0})
-    missing, no_storey, net_gross = [], [], []
+    missing, no_storey, net_gross, geom_failed = [], [], [], []
+    sources = {"quantity": 0, "geometry": 0}
+    storey_order: dict[str, tuple[float, str]] = {}
     total = 0.0
     for space in spaces:
-        label = space.Name or space.GlobalId
-        qtys = _quantities(space)
-        storey = _storey(space)
+        qtys = _quantities(space, area_scale)
+        storey_entity = _storey_entity(space)
+        storey = (storey_entity.Name or storey_entity.GlobalId) if storey_entity is not None else None
         if storey is None:
-            no_storey.append(label)
+            no_storey.append(space)
+        else:
+            elevation = getattr(storey_entity, "Elevation", None)
+            storey_order[storey] = (float(elevation) if elevation is not None else float("inf"), storey)
         net, gross = qtys.get("NetFloorArea"), qtys.get("GrossFloorArea")
         if net is not None and gross is not None and net > gross * (1 + 1e-6):
-            net_gross.append(f"{label} ({net * area_scale:.2f} > {gross * area_scale:.2f} m2)")
-        value = qtys.get(quantity)
-        if value is None:
-            missing.append(label)
+            net_gross.append((space, f"{net:.2f} > {gross:.2f} m2"))
+        area = qtys.get(quantity)
+        if area is not None:
+            sources["quantity"] += 1
+        elif settings is not None:
+            area = _footprint_m2(space, settings)
+            if area is None:
+                geom_failed.append(space)
+            else:
+                sources["geometry"] += 1
+        if area is None:
+            if space not in geom_failed:
+                missing.append(space)
             continue
-        area = value * area_scale
         total += area
         key = {
             "storey": (storey or "(no storey)",),
@@ -190,14 +274,31 @@ def check(
 
     if not all_spaces:
         findings.append({"rule": "no-spaces", "detail": "the model has no IfcSpace; nothing to measure"})
-    for rule, items, text in (
-        ("missing-quantity", missing, f"space(s) without {quantity} in {' or '.join(QTO_SETS)}"),
-        ("no-storey", no_storey, "space(s) not placed on a storey"),
+    per_space = (
+        (
+            "missing-quantity",
+            [(s, "") for s in missing],
+            f"space(s) without {quantity} in {' or '.join(QTO_SETS)}",
+        ),
+        (
+            "geometry-failed",
+            [(s, "") for s in geom_failed],
+            f"space(s) without {quantity} and without usable body geometry",
+        ),
+        ("no-storey", [(s, "") for s in no_storey], "space(s) not placed on a storey"),
         ("net-exceeds-gross", net_gross, "space(s) with NetFloorArea larger than GrossFloorArea"),
-    ):
+    )
+    for rule, items, text in per_space:
         if items:
-            shown = ", ".join(items[:10]) + (" ..." if len(items) > 10 else "")
-            findings.append({"rule": rule, "detail": f"{len(items)} {text}: {shown}"})
+            labels = [(s.Name or s.GlobalId) + (f" ({extra})" if extra else "") for s, extra in items]
+            shown = ", ".join(labels[:10]) + (" ..." if len(labels) > 10 else "")
+            findings.append(
+                {
+                    "rule": rule,
+                    "detail": f"{len(items)} {text}: {shown}",
+                    "spaces": [{"guid": s.GlobalId, "name": s.Name, "note": extra} for s, extra in items],
+                }
+            )
     if expect_total is not None:
         diff = total - expect_total
         if abs(diff) > abs(expect_total) * tolerance / 100:
@@ -209,11 +310,40 @@ def check(
                 }
             )
 
+    def order(item: tuple[tuple[str, ...], dict]) -> tuple:
+        key = item[0]
+        if group_by == "type":
+            return key
+        return (*storey_order.get(key[0], (float("inf"), key[0])), *key[1:])
+
     columns = group_by.split("+")
     rows = [
         {**dict(zip(columns, key, strict=True)), "spaces": g["spaces"], "area_m2": round(g["area_m2"], 3)}
-        for key, g in sorted(groups.items())
+        for key, g in sorted(groups.items(), key=order)
     ]
+    changes: list[dict] = []
+    if previous is not None:
+
+        def label_of(row: dict) -> str:
+            return " / ".join(str(row.get(c, "")) for c in columns)
+
+        before = {label_of(r): float(r.get("area_m2", 0.0)) for r in previous.get("groups", [])}
+        now = {label_of(r): r["area_m2"] for r in rows}
+        for label in [*now, *(k for k in before if k not in now)]:
+            old, new = before.get(label, 0.0), now.get(label, 0.0)
+            if abs(new - old) > compare_abs + abs(old) * tolerance / 100:
+                changes.append(
+                    {"group": label, "previous_m2": old, "current_m2": new, "diff_m2": round(new - old, 3)}
+                )
+        if changes:
+            shown = ", ".join(f"{c['group']} {c['diff_m2']:+.2f} m2" for c in changes[:10])
+            findings.append(
+                {
+                    "rule": "changed-since-previous",
+                    "detail": f"{len(changes)} group(s) moved more than {compare_abs} m2 + {tolerance}% "
+                    f"since the previous run: {shown}",
+                }
+            )
     return {
         "file": str(path),
         "schema": model.schema,
@@ -222,21 +352,83 @@ def check(
         "predefined_type": predefined_type,
         "spaces": len(spaces),
         "nested": [s.Name or s.GlobalId for s in nested],
+        "sources": sources,
         "groups": rows,
         "total_m2": round(total, 3),
+        "changes": changes,
         "findings": findings,
     }
 
 
+def to_issues(info: dict) -> dict:
+    """issues@1 document: one issue per space for per-space findings, one per model-level finding."""
+    issues: list[dict] = []
+    model_name = Path(info["file"]).name
+    for finding in info["findings"]:
+        rule = finding["rule"]
+        common = {
+            "category": "data",
+            "severity": SEVERITY.get(rule, "minor"),
+            "status": "open",
+            "labels": ["AREA"],
+            "assigned_to": None,
+        }
+        for space in finding.get("spaces") or []:
+            name = space["name"] or space["guid"]
+            note = f" ({space['note']})" if space["note"] else ""
+            issues.append(
+                {
+                    "title": f"IfcSpace {name}: {rule}",
+                    "description": f"{rule}{note}; quantity {info['quantity']}",
+                    **common,
+                    "elements": [
+                        {
+                            "guid": space["guid"],
+                            "ifc_class": "IfcSpace",
+                            "name": space["name"],
+                            "model": model_name,
+                        }
+                    ],
+                    "data": {"key": _key(rule, info["quantity"], space["guid"]), "rule": rule},
+                }
+            )
+        if not finding.get("spaces"):
+            issues.append(
+                {
+                    "title": f"Area check: {rule}",
+                    "description": finding["detail"],
+                    **common,
+                    "elements": [],
+                    "data": {"key": _key(rule, info["quantity"], model_name), "rule": rule},
+                }
+            )
+    return {
+        "schema": "bim-skills/issues@1",
+        "source": SOURCE,
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "models": [model_name],
+        "issues": [{"id": f"AREA-{n:04d}", **issue} for n, issue in enumerate(issues, 1)],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__.split("\n\n", 1)[0],
+        epilog=__doc__.split("\n\n", 1)[1],
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("model", type=Path, help="IFC file")
     parser.add_argument(
         "--quantity",
         default="NetFloorArea",
         help="area quantity to sum: NetFloorArea (default), GrossFloorArea, ...",
     )
-    parser.add_argument("--group-by", choices=["storey", "type", "storey+type"], default="storey")
+    parser.add_argument(
+        "--group-by",
+        choices=["storey", "type", "storey+type"],
+        default="storey",
+        help="group totals by storey (elevation order, default), by space type, or both",
+    )
     parser.add_argument(
         "--type-from",
         default="objecttype",
@@ -253,7 +445,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--tolerance", type=float, default=0.5, help="percent for --expect-total (default 0.5)"
     )
-    parser.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    parser.add_argument(
+        "--from-geometry",
+        action="store_true",
+        help="measure spaces without the quantity from their body geometry (plan footprint)",
+    )
+    parser.add_argument(
+        "--compare", type=Path, metavar="JSON", help="a previous --format json output to compare groups with"
+    )
+    parser.add_argument(
+        "--compare-abs",
+        type=float,
+        default=1.0,
+        metavar="M2",
+        help="absolute allowance per group for --compare, added to --tolerance percent (default 1)",
+    )
+    parser.add_argument(
+        "--format",
+        choices=["table", "json", "csv", "issues"],
+        default="table",
+        help="table (default), json, csv (groups), or issues (bim-skills/issues@1 for bcf-workflow)",
+    )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -268,19 +480,36 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    previous = None
+    if args.compare is not None:
+        try:
+            previous = json.loads(_read_text(args.compare))
+            if not isinstance(previous, dict) or not isinstance(previous.get("groups"), list):
+                raise ValueError("no 'groups' list (use a --format json output of this script)")
+        except (OSError, ValueError) as exc:
+            print(f"error: cannot use --compare {args.compare}: {exc}", file=sys.stderr)
+            return 2
+    import ifcopenshell
+
     try:
-        info = check(
-            args.model,
-            args.quantity,
-            args.group_by,
-            args.type_from,
-            args.expect_total,
-            args.tolerance,
-            args.predefined_type,
-        )
+        model = ifcopenshell.open(str(args.model))
     except Exception as exc:  # ifcopenshell raises plain errors on unreadable files
         print(f"error: cannot read {args.model}: {exc}", file=sys.stderr)
         return 2
+    # Only opening the file is guarded: a bug in the check itself must not look like bad input.
+    info = check(
+        args.model,
+        args.quantity,
+        args.group_by,
+        args.type_from,
+        args.expect_total,
+        args.tolerance,
+        args.predefined_type,
+        model=model,
+        from_geometry=args.from_geometry,
+        previous=previous,
+        compare_abs=args.compare_abs,
+    )
 
     for finding in info["findings"]:
         print(f"[{finding['rule']}] {finding['detail']}", file=sys.stderr)
@@ -292,6 +521,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.format == "json":
         print(json.dumps(info, indent=2, ensure_ascii=False))
+    elif args.format == "issues":
+        print(json.dumps(to_issues(info), indent=2, ensure_ascii=False))
     elif args.format == "csv":
         columns = list(info["groups"][0]) if info["groups"] else ["group", "spaces", "area_m2"]
         writer = csv.DictWriter(sys.stdout, fieldnames=columns, lineterminator="\n")
@@ -303,6 +534,8 @@ def main(argv: list[str] | None = None) -> int:
             label = " / ".join(str(v) for k, v in row.items() if k not in ("spaces", "area_m2"))
             print(f"  {label:<40} {row['spaces']:>5}  {row['area_m2']:>12.2f}")
         print(f"  {'Total':<40} {'':>5}  {info['total_m2']:>12.2f}")
+        if info["sources"]["geometry"]:
+            print(f"  ({info['sources']['geometry']} space(s) measured from geometry, plan footprint)")
         print(f"Findings ({len(info['findings'])})")
     return 1 if info["findings"] else 0
 
