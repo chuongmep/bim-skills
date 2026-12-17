@@ -15,10 +15,11 @@ Fixes from the Claude plugin directory validation of 0.9.0.
   `/plugin install <group>@chuongmep-aec-skills`.
 * "pass `--option`" in skills reads "add `--option`"; the directory scanner took "pass" for a
   password.
-* Directory build: writes a root `.claude-plugin/marketplace.json` (one submission for all
-  plugins), and bundles only Markdown, text, JSON and PNG files; CSV, XML, IDS and the
-  CI workflow template are linked on GitHub like the scripts. It also checks the 500 KiB limit
-  for files other than images.
+* Directory build: the directory takes at most 500 KiB of text per submission, so the plugins
+  are built into four group folders (`modeling-design`, `software-data`, `project-delivery`,
+  `office`), each a marketplace (`chuongmep-aec-<group>`) with its own README and LICENSE,
+  submitted one by one. It bundles only Markdown, text, JSON and PNG files; CSV, XML, IDS and
+  the CI workflow template are linked on GitHub like the scripts.
 * aps-api and speckle examples use `YOUR_...` placeholders instead of reading tokens from the
   environment; pyrevit, prompt-injection-scan and agent `tools:` frontmatter reworded so the
   directory scanner no longer misreads them.

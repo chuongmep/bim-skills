@@ -10,7 +10,10 @@ file at its copy on GitHub, pinned to one commit or tag:
 
     uv run scripts/build_directory.py --out dist/directory --ref v0.9.0
 
-It also writes .claude-plugin/marketplace.json at the root, so the whole build is one submission.
+The directory takes at most 500 KiB of text per submission from organizations that are not
+Verified, so the plugins are built into a few group folders (GROUPS below), each with its own
+.claude-plugin/marketplace.json, README.md and LICENSE. Submit each group folder as the plugin
+path, with branch `directory`. Every plugin must be in exactly one group.
 
 `uv run scripts/qto_from_ifc.py model.ifc` in a SKILL.md becomes
 `uv run https://raw.githubusercontent.com/<repo>/<ref>/plugins/.../scripts/qto_from_ifc.py model.ifc`,
@@ -36,6 +39,14 @@ BUNDLED_SUFFIXES = {".md", ".txt", ".json", ".png"}
 IMAGE_SUFFIXES = {".png"}
 MAX_FILE = 256 * 1024
 MAX_TEXT_TOTAL = 500 * 1024  # files other than images, together
+# Group folder -> plugins. Keep each group's text under MAX_TEXT_TOTAL, with room to grow.
+GROUPS = {
+    "modeling-design": ["modeling", "design", "analysis", "civil"],
+    "software-data": ["programming", "data", "infrastructure"],
+    "project-delivery": ["coordination", "management", "planning", "construction", "operations"],
+    "office": ["digital", "documents", "marketing", "hr"],
+}
+MARKETPLACE_PREFIX = "chuongmep-aec-"
 NOTE = (
     "> **Directory build.** The scripts, code templates and data files of this skill are not"
     " bundled here; the links below point at them in {repo} at `{ref}`. Installing from GitHub"
@@ -141,23 +152,43 @@ def check_plugin(folder: Path) -> list[str]:
     return problems
 
 
-def write_marketplace(out: Path, built: list[Path]) -> None:
-    """Write .claude-plugin/marketplace.json at the root of the build, listing the built folders.
+def check_group(folder: Path) -> list[str]:
+    """The whole group folder is one submission: its text counts toward one 500 KiB limit."""
+    total = sum(
+        p.stat().st_size for p in folder.rglob("*") if p.is_file() and p.suffix.lower() not in IMAGE_SUFFIXES
+    )
+    if total > MAX_TEXT_TOTAL:
+        return [f"{folder.name}: {total // 1024} KiB of files other than images (over 500); regroup"]
+    return []
 
-    The directory then takes the whole branch as one submission (plugin path left empty).
-    """
+
+def write_group(folder: Path, built: list[Path], repo: str, ref: str) -> None:
+    """Write the group's .claude-plugin/marketplace.json, README.md and LICENSE."""
     marketplace = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
     names = {p.name for p in built}
     entries = []
     for entry in marketplace["plugins"]:
-        folder = Path(entry["source"]).name
-        if folder in names:
-            entries.append({**entry, "source": f"./{folder}"})
+        name = Path(entry["source"]).name
+        if name in names:
+            entries.append({**entry, "source": f"./{name}"})
+    marketplace["name"] = MARKETPLACE_PREFIX + folder.name
     marketplace["plugins"] = entries
-    target = out / ".claude-plugin" / "marketplace.json"
+    target = folder / ".claude-plugin" / "marketplace.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(marketplace, indent=2, ensure_ascii=False) + "\n"
     target.write_text(text, encoding="utf-8", newline="\n")
+    lines = [
+        f"# {marketplace['name']}",
+        "",
+        f"Claude plugin directory build of {repo} at `{ref}`: the {folder.name} group of plugins.",
+        "Scripts, code templates and data files are not bundled; the skills link to them on GitHub.",
+        f"Install from GitHub (`/plugin marketplace add {repo}`) to get them in the plugin.",
+        "",
+        *(f"* `{e['name']}`: {e['description']}" for e in entries),
+        "",
+    ]
+    (folder / "README.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    shutil.copy2(ROOT / "LICENSE", folder / "LICENSE")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -182,13 +213,24 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: unknown plugin(s): {sorted(unknown)}", file=sys.stderr)
             return 2
         plugins = [p for p in plugins if p.name in args.plugin]
+    group_of = {name: group for group, names in GROUPS.items() for name in names}
+    ungrouped = sorted({p.name for p in plugins} - set(group_of))
+    if ungrouped or sum(map(len, GROUPS.values())) != len(group_of):
+        print(f"error: add each plugin to exactly one of GROUPS (ungrouped: {ungrouped})", file=sys.stderr)
+        return 2
     args.out.mkdir(parents=True, exist_ok=True)
     problems = []
-    for plugin in plugins:
-        removed = build_plugin(plugin, args.out, repo, ref)
-        problems += check_plugin(args.out / plugin.name)
-        print(f"{plugin.name}: {len(removed)} file(s) linked to GitHub instead of bundled")
-    write_marketplace(args.out, plugins)
+    for group in GROUPS:
+        members = [p for p in plugins if group_of[p.name] == group]
+        if not members:
+            continue
+        folder = args.out / group
+        for plugin in members:
+            removed = build_plugin(plugin, folder, repo, ref)
+            problems += check_plugin(folder / plugin.name)
+            print(f"{group}/{plugin.name}: {len(removed)} file(s) linked to GitHub instead of bundled")
+        write_group(folder, members, repo, ref)
+        problems += check_group(folder)
     for problem in problems:
         print(f"problem: {problem}", file=sys.stderr)
     print(f"built {len(plugins)} plugin(s) in {args.out} for {repo}@{ref}", file=sys.stderr)
