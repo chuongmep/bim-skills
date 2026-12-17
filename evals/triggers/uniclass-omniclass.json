@@ -1,0 +1,48 @@
+{
+  "skill": "uniclass-omniclass",
+  "should_trigger": [
+    "Which Uniclass table should I use for doors at handover?",
+    "List the elements in model.ifc that have no classification",
+    "Bulk classify the IFC model from this mapping CSV",
+    "What's the OmniClass equivalent of Uniclass Pr?",
+    "Add Uniclass EF codes to the walls and floors in our IFC",
+    "How do I fill COBie Category with Uniclass?",
+    "Map our Revit assembly codes to Uniclass 2015 Ss",
+    "Classify the spaces with SL codes",
+    "Should we classify types or occurrences?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Change the FireRating property on all doors in model.ifc",
+      "better": "ifc"
+    },
+    {
+      "query": "Produce the COBie workbook for handover",
+      "better": "cobie-handover"
+    },
+    {
+      "query": "Which classification system does the client require in the EIR? Write that section",
+      "better": "eir-air-oir"
+    },
+    {
+      "query": "Check the naming of types and rooms in the model",
+      "better": "naming-convention-check"
+    },
+    {
+      "query": "Classify these emails into urgent and not urgent",
+      "better": null
+    },
+    {
+      "query": "Train an ML model to classify point cloud points into walls and floors",
+      "better": "point-cloud-processing"
+    },
+    {
+      "query": "Estimate the cost of the building by element",
+      "better": "cost-estimation"
+    },
+    {
+      "query": "Write an IDS that requires a Uniclass Pr code on every door",
+      "better": "ids-authoring"
+    }
+  ]
+}

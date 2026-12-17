@@ -1,0 +1,48 @@
+{
+  "skill": "primavera-p6",
+  "should_trigger": [
+    "Which P6 schedule options should I use, retained logic or progress override?",
+    "Set up EPS, OBS and WBS for a new project in Primavera",
+    "How do I maintain baselines and assign the project baseline in P6?",
+    "Export an XER for the client without our global calendars",
+    "Activity types in P6: when to use level of effort vs WBS summary?",
+    "Read an XER file in Python with xerparser",
+    "Use global change to set the calendar on all MEP activities",
+    "In P6 the critical path filter shows total float <= 0, should I use longest path?",
+    "Update the P6 schedule: move the data date and reschedule"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Fix the task mode and baseline in Microsoft Project",
+      "better": "ms-project"
+    },
+    {
+      "query": "Run DCMA checks on our XER",
+      "better": "schedule-quality-check"
+    },
+    {
+      "query": "Which scheduling tool should we buy, P6 or Asta?",
+      "better": "scheduling-tools"
+    },
+    {
+      "query": "Explain schedule levels 1 to 5",
+      "better": "scheduling-fundamentals"
+    },
+    {
+      "query": "Prepare a time impact analysis for the late steel delivery",
+      "better": "delay-analysis"
+    },
+    {
+      "query": "Link P6 activities to Revit elements for a 4D simulation in Synchro",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Set up Oracle database backups for the server",
+      "better": "backup-security"
+    },
+    {
+      "query": "Build a cost estimate from the BIM model",
+      "better": "cost-estimation"
+    }
+  ]
+}

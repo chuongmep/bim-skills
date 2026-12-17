@@ -1,0 +1,48 @@
+{
+  "skill": "email-writer",
+  "should_trigger": [
+    "Write an email asking the client to approve the budget by Friday",
+    "Reply to this email and decline politely",
+    "Make this email shorter and more direct",
+    "Follow-up email, the supplier hasn't answered for two weeks",
+    "Escalation email to the project director about late design info",
+    "Translate my email into French and keep it formal",
+    "Draft a meeting request for next week's design review",
+    "Write an intro email connecting our BIM manager with the client's IT lead",
+    "status update email for the steering group"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write the minutes and action list from the meeting",
+      "better": "meeting-notes"
+    },
+    {
+      "query": "Write an RFI to the architect about the stair dimensions",
+      "better": "rfi-writer"
+    },
+    {
+      "query": "Issue a transmittal with the drawing list",
+      "better": "transmittal"
+    },
+    {
+      "query": "Write a monthly progress report in Word",
+      "better": "document-writer"
+    },
+    {
+      "query": "Set up our mail server and spam filters",
+      "better": "it-support"
+    },
+    {
+      "query": "Write a marketing newsletter for our clients",
+      "better": "content-marketing"
+    },
+    {
+      "query": "Write a job description for a BIM coordinator",
+      "better": "recruitment"
+    },
+    {
+      "query": "Translate this 40-page contract into English with a glossary",
+      "better": "translation-glossary"
+    }
+  ]
+}

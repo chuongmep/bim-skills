@@ -1,0 +1,48 @@
+{
+  "skill": "delay-analysis",
+  "should_trigger": [
+    "Help me prepare an extension of time claim for the late design information",
+    "Which delay analysis method should we use: TIA or windows?",
+    "Set up a delay event register for the project",
+    "Draft a delay notice under our FIDIC contract",
+    "Review the contractor's EOT submission and its time impact analysis",
+    "We have monthly XER updates, how do I run a windows analysis?",
+    "What is concurrency and who owns the float?",
+    "Explain collapsed as-built vs impacted as-planned",
+    "what records do I need to support a delay claim?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Update the schedule with this month's progress",
+      "better": "schedule-updating"
+    },
+    {
+      "query": "Run a DCMA 14-point check on the baseline",
+      "better": "schedule-quality-check"
+    },
+    {
+      "query": "Why is my critical path jumping around in P6?",
+      "better": "scheduling-fundamentals"
+    },
+    {
+      "query": "Compare update 6 and update 7 XER files",
+      "better": "scheduling-tools"
+    },
+    {
+      "query": "Write an RFI about the missing slab reinforcement details",
+      "better": "rfi-writer"
+    },
+    {
+      "query": "My flight was delayed 5 hours, how do I claim compensation?",
+      "better": null
+    },
+    {
+      "query": "Calculate the cost of the variation for the extra basement",
+      "better": "cost-estimation"
+    },
+    {
+      "query": "Track progress from the model against the 4D plan",
+      "better": "progress-tracking"
+    }
+  ]
+}

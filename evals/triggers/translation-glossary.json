@@ -1,0 +1,48 @@
+{
+  "skill": "translation-glossary",
+  "should_trigger": [
+    "Translate this Word document into German and keep the formatting",
+    "Make a bilingual version of the deck",
+    "Build a glossary before we translate the contract",
+    "Check the French translation uses our approved terms",
+    "Translate the workbook sheet names and text cells into Spanish",
+    "Keep terminology consistent across these three translated manuals",
+    "Run glossary_check.py on target.docx",
+    "translate the slides to Japanese, don't change the layout",
+    "Our client has a translation memory, use it for this report"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write a new report in Word",
+      "better": "document-writer"
+    },
+    {
+      "query": "Translate this short email into Italian",
+      "better": "email-writer"
+    },
+    {
+      "query": "Create the slides from scratch",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "Build a glossary of BIM terms for the company wiki",
+      "better": "knowledge-management"
+    },
+    {
+      "query": "Localise our web app strings with i18n",
+      "better": "web-ui-components"
+    },
+    {
+      "query": "Convert units in the IFC from mm to m",
+      "better": "ifc"
+    },
+    {
+      "query": "What does 'maîtrise d'œuvre' mean?",
+      "better": null
+    },
+    {
+      "query": "Add a voice-over in Spanish to the video",
+      "better": "ai-voice-audio"
+    }
+  ]
+}

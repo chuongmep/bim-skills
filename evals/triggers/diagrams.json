@@ -1,0 +1,48 @@
+{
+  "skill": "diagrams",
+  "should_trigger": [
+    "Draw a flowchart of our RFI approval process",
+    "Make a swimlane diagram showing who does each step of onboarding",
+    "Create an org chart for the project team in Mermaid",
+    "Sequence diagram for the login flow between app, API and database",
+    "Clean up this messy Mermaid diagram",
+    "Architecture diagram of our data pipeline from Revit to Power BI",
+    "mind map of ideas for the innovation workshop",
+    "Turn this process description into a process map I can put in the report",
+    "Timeline of the project phases as a diagram"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Plot monthly costs as a bar chart from this CSV",
+      "better": null
+    },
+    {
+      "query": "Build a Power BI dashboard of model quantities",
+      "better": "powerbi-bim"
+    },
+    {
+      "query": "Design the UI screens for our mobile app",
+      "better": "ui-ux-design"
+    },
+    {
+      "query": "Make a CPM schedule for the project in P6",
+      "better": "primavera-p6"
+    },
+    {
+      "query": "Create a logo in Illustrator",
+      "better": "illustrator"
+    },
+    {
+      "query": "Write the architecture design document with context, goals and alternatives",
+      "better": "technical-writing"
+    },
+    {
+      "query": "Make the slides for the board presentation",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "Draw a section through the building in Revit",
+      "better": "revit-documentation"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "skill": "technical-writing",
+  "should_trigger": [
+    "Write a README for our Python package",
+    "Write API reference docs for these endpoints",
+    "Create an architecture decision record for choosing PostgreSQL",
+    "Write a runbook for restoring the CDE backup",
+    "Release notes for version 2.3",
+    "Write an installation guide for the Revit add-in",
+    "Improve the user manual for our internal tool",
+    "Design doc for the new sync service",
+    "our docs are a mess, how should we structure them?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Write a company procedure on our Word template",
+      "better": "document-writer"
+    },
+    {
+      "query": "Write test cases for the export feature",
+      "better": "test-documentation"
+    },
+    {
+      "query": "Draw the system architecture diagram",
+      "better": "diagrams"
+    },
+    {
+      "query": "Write a blog post about our new product",
+      "better": "content-marketing"
+    },
+    {
+      "query": "Write the unit tests for this module",
+      "better": null
+    },
+    {
+      "query": "Set up a CI pipeline for the docs site",
+      "better": "devops-ci-cd"
+    },
+    {
+      "query": "Translate the user guide into Japanese",
+      "better": "translation-glossary"
+    },
+    {
+      "query": "Write a pyRevit button script",
+      "better": "pyrevit"
+    }
+  ]
+}

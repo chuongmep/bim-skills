@@ -1,0 +1,48 @@
+{
+  "skill": "ms-project",
+  "should_trigger": [
+    "My tasks in MS Project don't move when the predecessor slips",
+    "How do I set a baseline and track against a status date in Microsoft Project?",
+    "Show the critical path in Project and filter by total slack",
+    "Durations show 0.6d in my .mpp, why?",
+    "Export the schedule from MS Project as XML for the client",
+    "Set up project and task calendars for night shifts in MS Project",
+    "Should I use Fixed Duration or Fixed Work for construction tasks?",
+    "Project Online is retired, how do we move our schedules?",
+    "Use a deadline instead of Must Finish On in Microsoft Project"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set retained logic and longest path in P6 schedule options",
+      "better": "primavera-p6"
+    },
+    {
+      "query": "Run a schedule quality check on project.xml",
+      "better": "schedule-quality-check"
+    },
+    {
+      "query": "Explain total float and free float",
+      "better": "scheduling-fundamentals"
+    },
+    {
+      "query": "Convert our MS Project file to P6 and check nothing changed",
+      "better": "scheduling-tools"
+    },
+    {
+      "query": "Link the MS Project tasks to model elements in Navisworks TimeLiner",
+      "better": "4d-scheduling"
+    },
+    {
+      "query": "Build an Excel tracker for our small renovation jobs",
+      "better": "spreadsheet-builder"
+    },
+    {
+      "query": "Write the monthly schedule narrative",
+      "better": "schedule-updating"
+    },
+    {
+      "query": "How do I install Microsoft Office on a new laptop?",
+      "better": "software-deployment"
+    }
+  ]
+}

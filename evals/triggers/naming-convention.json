@@ -1,0 +1,48 @@
+{
+  "skill": "naming-convention",
+  "should_trigger": [
+    "Is PRJ1-ABC-ZZ-01-DR-A-0001 a valid ISO 19650 name?",
+    "Check all file names in exports/ against our naming standard",
+    "What's the next drawing number for PRJ1-ABC-ZZ-02-DR-S?",
+    "Validate status and revision codes in register.csv",
+    "Our naming convention uses underscores and an extra zone field, can you adapt the checker?",
+    "Why is 'PRJ1-ABC-ZZ-01-DR-A-0001.P01' rejected?",
+    "Check document numbering in this CDE export",
+    "Set up a naming config with our project's originator and role codes",
+    "Do these sheet numbers from Revit follow the container naming rules?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Check the names of walls, levels and rooms inside model.ifc",
+      "better": "naming-convention-check"
+    },
+    {
+      "query": "What does suitability code S3 mean?",
+      "better": "iso-19650"
+    },
+    {
+      "query": "Merge the TIDPs and report late deliverables",
+      "better": "midp-tidp"
+    },
+    {
+      "query": "Rename the Revit family types to our company standard",
+      "better": "revit-families"
+    },
+    {
+      "query": "What Uniclass code should a curtain wall system get?",
+      "better": "uniclass-omniclass"
+    },
+    {
+      "query": "Issue these drawings with a transmittal",
+      "better": "transmittal"
+    },
+    {
+      "query": "Suggest a naming convention for Python variables in our scripts",
+      "better": null
+    },
+    {
+      "query": "Batch rename my holiday photos by date",
+      "better": null
+    }
+  ]
+}
