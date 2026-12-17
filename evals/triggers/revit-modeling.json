@@ -1,0 +1,53 @@
+{
+  "skill": "revit-modeling",
+  "should_trigger": [
+    "Start a new Revit project: template, coordinates, levels, grids, links",
+    "Set up worksharing and worksets for a team of eight",
+    "Copy/Monitor levels and grids from the architect's model",
+    "Link vs import a DWG in Revit",
+    "Design options in Revit before the final IFC export",
+    "How should I model a slab edge and beams in Revit structure?",
+    "Upgrade a workshared project and its links to Revit 2026",
+    "Phases for a renovation project in Revit",
+    "Someone else owns the element, how do I edit it?",
+    "Model MEP ducts so systems connect and schedule properly"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Build a parametric Revit door family",
+      "better": "revit-families"
+    },
+    {
+      "query": "Batch export sheets to PDF with revisions",
+      "better": "revit-documentation"
+    },
+    {
+      "query": "Our Revit model has 5000 warnings, audit and clean it",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "What goes in the company Revit template?",
+      "better": "template-setup"
+    },
+    {
+      "query": "C# Revit API code to create walls from lines",
+      "better": "revit-api"
+    },
+    {
+      "query": "Set up the survey point and shared coordinates strategy for all disciplines",
+      "better": "shared-coordinates"
+    },
+    {
+      "query": "Model in Archicad with Teamwork",
+      "better": "archicad"
+    },
+    {
+      "query": "pyRevit button that renumbers rooms",
+      "better": "pyrevit"
+    },
+    {
+      "query": "Which Revit license type do I need?",
+      "better": "license-management"
+    }
+  ]
+}

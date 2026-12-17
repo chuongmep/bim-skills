@@ -1,0 +1,52 @@
+{
+  "skill": "shared-coordinates",
+  "should_trigger": [
+    "Federated models don't line up in Navisworks, architecture is 30 m off",
+    "Write the coordinate section of the BEP: EPSG, survey point, base point, true north",
+    "Acquire vs publish coordinates in Revit",
+    "Make a coordination marker model for all disciplines",
+    "Tekla IFC lands in a different place from Revit",
+    "Set IfcMapConversion on Revit IFC export",
+    "Model is 40 km from the internal origin and graphics are broken",
+    "Project base point vs survey point in Revit",
+    "Check that all discipline IFCs use the same georeferencing"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Transform coordinates between WGS84 and a projected CRS for GIS",
+      "better": "gis-bim"
+    },
+    {
+      "query": "C# code converting Revit internal coordinates to shared",
+      "better": "revit-api"
+    },
+    {
+      "query": "Imported DWG is 1000 times too big",
+      "better": "cad-interop"
+    },
+    {
+      "query": "Register scans to survey control",
+      "better": "point-cloud-processing"
+    },
+    {
+      "query": "Write the full BIM Execution Plan",
+      "better": "bep-builder"
+    },
+    {
+      "query": "Run a clash detection between architecture and structure",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Set up alignments and stationing for the road",
+      "better": "alignment-corridor"
+    },
+    {
+      "query": "Assign a coordinate system in Civil 3D drawing settings",
+      "better": "civil3d"
+    },
+    {
+      "query": "What is the difference between latitude and longitude?",
+      "better": null
+    }
+  ]
+}

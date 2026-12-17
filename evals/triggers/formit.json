@@ -1,0 +1,51 @@
+{
+  "skill": "formit",
+  "should_trigger": [
+    "I still have FormIt .axm files, how do I get them into Revit?",
+    "Is FormIt still supported or should we move to Forma?",
+    "Gross floor area per level in FormIt for my massing",
+    "FormIt Converter add-in for Revit 2025",
+    "Dynamo in FormIt for a parametric tower mass",
+    "Migrate our old FormIt concept models before support ends",
+    "Solar study in FormIt for an early massing option",
+    "When should we move the design from FormIt to Revit?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Concept massing in SketchUp with groups, tags and scenes",
+      "better": "sketchup"
+    },
+    {
+      "query": "Model walls and floors properly in Revit from masses",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Early energy analysis for the concept options",
+      "better": "energy-modeling"
+    },
+    {
+      "query": "Daylight and sun hours study for the site",
+      "better": "daylight-solar"
+    },
+    {
+      "query": "Parametric massing in Grasshopper",
+      "better": "grasshopper"
+    },
+    {
+      "query": "Calculate GIA and NIA for a planning submission",
+      "better": "area-calculation"
+    },
+    {
+      "query": "Build a Dynamo graph in Revit that renames views",
+      "better": "dynamo"
+    },
+    {
+      "query": "Write a technology adoption plan for moving the office to a new design tool",
+      "better": "technology-adoption"
+    },
+    {
+      "query": "Explain what massing means in architecture",
+      "better": null
+    }
+  ]
+}

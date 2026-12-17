@@ -1,0 +1,53 @@
+{
+  "skill": "point-cloud-processing",
+  "should_trigger": [
+    "Check this LAS header: uv run scripts/pointcloud_summary.py scan.laz",
+    "Registration report shows 4 mm mean error, is that acceptable for LOA30?",
+    "Which point cloud format should we deliver, E57 or RCP?",
+    "Decimate a 200 GB scan to 5 mm spacing with CloudCompare",
+    "Plan a laser scan survey of a hospital: TLS, SLAM or both?",
+    "Write a scan deliverable spec with USIBD LOA levels",
+    "Georeference the registered point cloud to site survey control",
+    "pdal translate to compress LAS to LAZ and thin it",
+    "Remove noise and moving people from terrestrial scans",
+    "Drone LiDAR vs photogrammetry for a site survey"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Model walls and floors in Revit from the point cloud",
+      "better": "scan-to-bim"
+    },
+    {
+      "query": "Run a deviation heat map of the existing-conditions model against the scan",
+      "better": "scan-to-bim"
+    },
+    {
+      "query": "Check that the new slab was built where the design says",
+      "better": "as-built-verification"
+    },
+    {
+      "query": "Track site progress weekly from drone photos",
+      "better": "progress-tracking"
+    },
+    {
+      "query": "Set up shared coordinates between architecture and structure models",
+      "better": "shared-coordinates"
+    },
+    {
+      "query": "Transform coordinates between two CRSs for GIS",
+      "better": "gis-bim"
+    },
+    {
+      "query": "Write a LOD matrix per element for the BEP",
+      "better": "lod-loin-guide"
+    },
+    {
+      "query": "Our file server is full of scan data, how should backups work?",
+      "better": "backup-security"
+    },
+    {
+      "query": "what is LiDAR on a phone used for?",
+      "better": null
+    }
+  ]
+}

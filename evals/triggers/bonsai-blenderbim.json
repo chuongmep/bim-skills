@@ -1,0 +1,53 @@
+{
+  "skill": "bonsai-blenderbim",
+  "should_trigger": [
+    "Install Bonsai in Blender and open an IFC file directly",
+    "Where do I edit property sets on an IFC element in Bonsai?",
+    "Free open-source tool to fix an IFC: reclassify proxies to walls without Revit",
+    "Script inside Bonsai: set Pset_WallCommon.FireRating on all walls missing it",
+    "Run an IDS check and a clash run from the Bonsai Quality & Coordination tab",
+    "BlenderBIM drawings and sheets: how do I make a floor plan?",
+    "my mesh in Bonsai is not exported to the IFC, how do I assign a class?",
+    "Set up georeferencing for a new IFC project in Bonsai",
+    "Create wall types and assign them in Bonsai's type manager",
+    "Which Blender version does the latest Bonsai need?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Render an interior in Blender Cycles from a Revit FBX",
+      "better": "blender"
+    },
+    {
+      "query": "Write a standalone IfcOpenShell script to list storeys and element counts",
+      "better": "ifc"
+    },
+    {
+      "query": "Model a building in FreeCAD with NativeIFC",
+      "better": "freecad"
+    },
+    {
+      "query": "Validate an IFC against IDS rules from the command line in CI",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Write an IDS specification for door fire ratings",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Run clash detection between architecture and MEP IFC files with a script",
+      "better": "clash-detection"
+    },
+    {
+      "query": "Turn a clash list into BCF topics for the coordination meeting",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "Set up Blender materials and a camera path for a walkthrough",
+      "better": "blender"
+    },
+    {
+      "query": "Is open source software allowed under our company IT policy?",
+      "better": "it-governance"
+    }
+  ]
+}

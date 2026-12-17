@@ -1,0 +1,53 @@
+{
+  "skill": "revit-documentation",
+  "should_trigger": [
+    "Set up view templates and view naming for our Revit drawing set",
+    "Batch export all sheets to PDF with revision in the file name",
+    "Issue a revision in Revit: clouds, revision schedule, issued status",
+    "Key plan on every sheet in Revit",
+    "Scope boxes and dependent views for a large floor plate",
+    "Sheet Collections in Revit 2025 for packages",
+    "Room schedule totals don't add up to the rounded values",
+    "Keynotes and legends on sheets in Revit",
+    "Checklist before issuing a Revit drawing set",
+    "Publish the sheet set to Autodesk Docs from Revit"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Export Revit views to DWG with layer mapping for the consultant",
+      "better": "cad-interop"
+    },
+    {
+      "query": "Build the view templates and title blocks into our company RTE",
+      "better": "template-setup"
+    },
+    {
+      "query": "Model walls with the right types and levels",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Set up CTB plot styles for AutoCAD layouts",
+      "better": "autocad"
+    },
+    {
+      "query": "pyRevit script that renames sheets in bulk",
+      "better": "pyrevit"
+    },
+    {
+      "query": "Write a transmittal for the drawing issue",
+      "better": "transmittal"
+    },
+    {
+      "query": "Export Revit schedules to Excel and import the edits back",
+      "better": "schedule-excel-roundtrip"
+    },
+    {
+      "query": "Set up folder states and permissions on Autodesk Docs",
+      "better": "cde-administration"
+    },
+    {
+      "query": "How do I merge several PDF files into one?",
+      "better": null
+    }
+  ]
+}

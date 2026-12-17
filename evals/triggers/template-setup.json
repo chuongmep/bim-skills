@@ -1,0 +1,52 @@
+{
+  "skill": "template-setup",
+  "should_trigger": [
+    "Build a company Revit template: what belongs in it?",
+    "Upgrade our Revit template to 2026",
+    "Release notes and change control for the Revit template",
+    "Transfer Project Standards overwrote our view templates",
+    "Discipline variants ARC, STR, MEP from one core template",
+    "Test a new Revit template with a sample project",
+    "Template IFC export setup and property mapping",
+    "Project units and browser organisation in the RTE",
+    "Audit our 400 MB template"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set up views and sheets for this project's drawing set",
+      "better": "revit-documentation"
+    },
+    {
+      "query": "Model a project from the template: levels, grids, links",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Build a family library with type catalogues",
+      "better": "revit-families"
+    },
+    {
+      "query": "Audit the project model for warnings and imported CAD",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "Naming convention for files per ISO 19650",
+      "better": "naming-convention"
+    },
+    {
+      "query": "Set up an AutoCAD DWT with layers and plot styles",
+      "better": "autocad"
+    },
+    {
+      "query": "Deploy Revit to all workstations with SCCM",
+      "better": "software-deployment"
+    },
+    {
+      "query": "Write a training programme for the new template",
+      "better": "training-program"
+    },
+    {
+      "query": "Template for a project status email",
+      "better": "email-writer"
+    }
+  ]
+}

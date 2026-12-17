@@ -1,0 +1,52 @@
+{
+  "skill": "sketchup",
+  "should_trigger": [
+    "Clean up a messy SketchUp model I received: loose geometry, tags, purge",
+    "SketchUp template setup with mm units and length snapping",
+    "Prepare SketchUp scenes and styles for LayOut drawings",
+    "Classify SketchUp components for IFC export",
+    "Groups vs components in SketchUp",
+    "Raw geometry on tags is hiding randomly",
+    "Export SketchUp to Revit as a massing reference",
+    "SketchUp model is 300 MB and laggy",
+    "Ruby script gets inches even though the model is in mm"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Model walls and floors correctly in Revit",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Set up an Archicad project with layers and composites",
+      "better": "archicad"
+    },
+    {
+      "query": "Concept massing in FormIt with levels",
+      "better": "formit"
+    },
+    {
+      "query": "Render the SketchUp model in V-Ray with good sampling",
+      "better": "render-engines"
+    },
+    {
+      "query": "Prepare a 3ds Max scene from an imported SKP",
+      "better": "3dsmax"
+    },
+    {
+      "query": "Check the exported IFC with IDS",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Make a presentation deck of the design options",
+      "better": "presentation-deck"
+    },
+    {
+      "query": "Model freeform surfaces in Rhino",
+      "better": "rhino-modeling"
+    },
+    {
+      "query": "Is SketchUp Free enough for a hobby project?",
+      "better": null
+    }
+  ]
+}

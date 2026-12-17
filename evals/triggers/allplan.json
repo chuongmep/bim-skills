@@ -1,0 +1,53 @@
+{
+  "skill": "allplan",
+  "should_trigger": [
+    "Set up a new Allplan project from our office standard with the building structure and storeys",
+    "How do I model reinforcement in Allplan so the bending schedule picks it up?",
+    "Allplan IFC export: which attribute mapping and IFC version for a coordination model?",
+    "my Allplan walls don't follow when I change the storey height, plane model question",
+    "Assign IFC object types to general 3D solids in Allplan before export",
+    "Write a PythonPart for a parametric precast stair in Allplan",
+    "Share an Allplan model through Bimplus and track issues with BCF",
+    "drawing files and layers in Allplan: how should I split them per storey and discipline?",
+    "Bar marks in my Allplan rebar are inconsistent after I changed the slab, how to renumber?",
+    "Use Allplan Visual Scripting to automate repeated openings"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Detail steel connections and generate NC files in Tekla",
+      "better": "tekla-structures"
+    },
+    {
+      "query": "Set up layer combinations and building materials in Archicad",
+      "better": "archicad"
+    },
+    {
+      "query": "Validate the IFC we exported against the client's IDS file",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Run a health check on this IFC: proxies, missing storeys, duplicate GUIDs",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Model rebar in Revit structure and schedule it",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Create BCF topics from a list of clashes in Python",
+      "better": "bcf-workflow"
+    },
+    {
+      "query": "How should IFC property set mapping work in general, for any authoring tool?",
+      "better": "ifc"
+    },
+    {
+      "query": "Calculate concrete and rebar quantities from an IFC file",
+      "better": "quantity-takeoff"
+    },
+    {
+      "query": "what is the difference between precast and cast-in-place concrete?",
+      "better": null
+    }
+  ]
+}

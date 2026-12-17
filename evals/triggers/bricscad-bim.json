@@ -1,0 +1,52 @@
+{
+  "skill": "bricscad-bim",
+  "should_trigger": [
+    "Run BIMIFY on my massing solids in BricsCAD and fix the wrong classifications",
+    "Coming from AutoCAD, how do I start modelling a building in BricsCAD BIM?",
+    "Generate plans and sections from a BricsCAD BIM model with BIMSECTION",
+    "Set up compositions for wall build-ups in BricsCAD",
+    "Export a BricsCAD BIM model to IFC4 with storeys and georeference",
+    "Assign spatial locations, buildings and storeys, in BricsCAD",
+    "Propagate wall junction details along the model in BricsCAD",
+    "Create spaces and room schedules from walls in BricsCAD BIM",
+    "convert old AutoCAD 3D solids into a classified BIM model in Bricscad"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set up AIA layers and CTB plot styles in an AutoCAD template",
+      "better": "autocad"
+    },
+    {
+      "query": "Create a Revit project with levels, grids and worksets",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Check the IFC from BricsCAD against our IDS",
+      "better": "ids-validation"
+    },
+    {
+      "query": "IFC health check: proxies, storeys, duplicate GUIDs in the exported file",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Clean up a received DWG with purge, audit and overkill",
+      "better": "autocad"
+    },
+    {
+      "query": "Convert DWG drawings to DXF for exchange with a GIS tool",
+      "better": "cad-interop"
+    },
+    {
+      "query": "Write LISP or .NET code against the AutoCAD API",
+      "better": "autocad-api"
+    },
+    {
+      "query": "Calculate gross and net floor areas for a planning application",
+      "better": "area-calculation"
+    },
+    {
+      "query": "How much does a BricsCAD licence cost compared to AutoCAD?",
+      "better": null
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "skill": "autocad",
+  "should_trigger": [
+    "Clean up this DWG I got from the contractor: purge, audit, overkill, layers to our standard",
+    "Set up an AutoCAD template with AIA layers, CTB plot style and annotative dimensions",
+    "run dxf_audit on plan.dxf and tell me what is wrong with the layers",
+    "Batch purge 300 drawings overnight with accoreconsole and a script file",
+    "Write an AutoLISP routine that renames layers to ISO 13567 fields",
+    "xrefs keep breaking when we send the project folder, absolute vs relative paths?",
+    "Blocks change colour depending on where I insert them, ByBlock vs ByLayer on layer 0",
+    "Check a DXF for objects on layer 0, proxy objects and missing xrefs",
+    "Sheet Set Manager setup for numbering layouts in AutoCAD",
+    "A block drawn in metres comes in 1000 times too big in my mm drawing"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Export Revit sheets to DWG with layer mapping and shared coordinates",
+      "better": "cad-interop"
+    },
+    {
+      "query": "Create a Civil 3D corridor from an alignment and assembly",
+      "better": "civil3d"
+    },
+    {
+      "query": "Write a C# .NET plugin for AutoCAD that reads block attributes",
+      "better": "autocad-api"
+    },
+    {
+      "query": "Model a building with BIMIFY in BricsCAD",
+      "better": "bricscad-bim"
+    },
+    {
+      "query": "Link a DWG survey into Revit at the right position",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Set up DGNLibs and levels in a MicroStation WorkSpace",
+      "better": "microstation-openroads"
+    },
+    {
+      "query": "Our AutoCAD licences are expiring, how do we manage named users?",
+      "better": "license-management"
+    },
+    {
+      "query": "Draw a flowchart of our drawing approval process",
+      "better": "diagrams"
+    },
+    {
+      "query": "What is the difference between a vector and a raster image file?",
+      "better": null
+    }
+  ]
+}

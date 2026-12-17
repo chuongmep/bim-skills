@@ -1,0 +1,53 @@
+{
+  "skill": "revit-families",
+  "should_trigger": [
+    "Build a parametric door family in Revit with reference planes and a type catalogue",
+    "Check my type catalogue: uv run scripts/catalog_check.py Door_Single.txt",
+    "Family flexes wrong when I change the width parameter",
+    "Shared vs family parameters for tagging a fitting",
+    "Set Export Type to IFC As on a Revit family",
+    "Revit family formula: if width is less than 900 then one leaf",
+    "Family is 15 MB, how do I make it lighter?",
+    "Publish checklist for our Revit family library",
+    "Nested shared families: when should I use them?",
+    "Coarse, medium, fine visibility in a family"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Model walls and floors as system families in a project",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Write C# that creates family instances through the Revit API",
+      "better": "revit-api"
+    },
+    {
+      "query": "IFC export mapping file and property sets setup",
+      "better": "ifc"
+    },
+    {
+      "query": "What belongs in our Revit project template?",
+      "better": "template-setup"
+    },
+    {
+      "query": "Audit the project for in-place families and warnings",
+      "better": "revit-model-health"
+    },
+    {
+      "query": "Write a GDL object in Archicad",
+      "better": "archicad"
+    },
+    {
+      "query": "Dynamo graph to place families along a line",
+      "better": "dynamo"
+    },
+    {
+      "query": "Naming convention for files and containers per ISO 19650",
+      "better": "naming-convention"
+    },
+    {
+      "query": "how do family trusts work for inheritance?",
+      "better": null
+    }
+  ]
+}

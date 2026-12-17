@@ -1,0 +1,53 @@
+{
+  "skill": "archicad",
+  "should_trigger": [
+    "Set up an Archicad template with layer combinations, pens and building materials",
+    "Walls and slabs in Archicad don't clean up at junctions, how should intersection priorities be set?",
+    "Which IFC translator settings in Archicad for a coordination model, IFC4 Reference View?",
+    "Write a GDL object for a parametric bench with 2D and 3D scripts",
+    "Use the Archicad JSON API with Tapir to list all walls and their properties from Python",
+    "Teamwork on BIMcloud: rules for reserving and releasing elements",
+    "renovation filters in Archicad for existing, demolished and new",
+    "Map Archicad classifications and properties to IFC property sets on export",
+    "Design Options in Archicad 28: how do I show alternatives per view?",
+    "My Archicad IFC lands at the wrong place, how do I export the survey point as IfcMapConversion?"
+  ],
+  "should_not_trigger": [
+    {
+      "query": "Set up worksets and links in a new Revit project",
+      "better": "revit-modeling"
+    },
+    {
+      "query": "Model a building in Vectorworks Architect with stories and layer levels",
+      "better": "vectorworks"
+    },
+    {
+      "query": "Check our exported IFC against the IDS from the client",
+      "better": "ids-validation"
+    },
+    {
+      "query": "Write an IDS file requiring FireRating on all walls",
+      "better": "ids-authoring"
+    },
+    {
+      "query": "Grasshopper definition for a parametric facade with attractor points",
+      "better": "grasshopper"
+    },
+    {
+      "query": "Audit the IFC from the architect: proxies, missing storeys, empty property sets",
+      "better": "model-health-check"
+    },
+    {
+      "query": "Build a Uniclass classification table for our BIM objects",
+      "better": "uniclass-omniclass"
+    },
+    {
+      "query": "Write an IfcOpenShell script that adds a property set to every wall",
+      "better": "ifc"
+    },
+    {
+      "query": "Which BIM authoring software is best for a small architecture firm?",
+      "better": null
+    }
+  ]
+}
