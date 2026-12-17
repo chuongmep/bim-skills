@@ -1,6 +1,6 @@
 ---
 name: email-writer
-description: "Drafts and improves work emails in the user's language - purpose in the first line, the action and deadline for the reader, structure and length by type (request, reply, follow-up, status update, escalation, decline, introduction, meeting request and recap), tone set by the relationship, and a pre-send check. Use when the user asks to write, reply to, shorten, translate or improve an email or a similar work message. Drafts only; the user sends. Not for meeting minutes (meeting-notes), RFIs (rfi-writer) or document transmittals (transmittal)."
+description: "Drafts and improves work emails in the user's language - purpose in the first line, the action and deadline for the reader, structure and length by type (request, reply, follow-up, status update, escalation, decline, introduction, meeting request and recap), tone set by the relationship, and a pre-send check. Use when the user asks to write, reply to, shorten, translate or improve an email or a similar work message. Drafts only; the user sends. Not for meeting minutes (meeting-notes), RFIs (rfi-writer), document transmittals (transmittal) or long documents translated with a glossary (translation-glossary)."
 license: MIT
 ---
 
@@ -18,11 +18,15 @@ Use what the user gave you. Ask only for what is missing:
 * the deadline, plus any facts or attachments to mention;
 * the language and how formal it should be.
 
+Never invent facts, figures, dates or commitments. Leave `[TBC: ...]` in the draft and
+list the items under it.
+
 ## Structure
 
 1. **Subject:** specific and searchable. Put the action and deadline in it when there
    is one ("Approval needed: Q1 budget by Fri 20 Dec").
-2. **First line:** the purpose or the request. No warm-up paragraph.
+2. **First line:** the purpose or the request. No warm-up paragraph. The first two lines
+   show in the inbox preview, so they must carry the ask.
 3. **Body:** only the context the reader needs to act. Use bullets for several items and
    numbered points for questions you want answered.
 4. **Ask:** who does what, and by when.
@@ -40,20 +44,26 @@ Keep it under about 150 words. If it needs more, attach a document and summarise
 | Status update | Status in one line (on track / at risk / late), progress, issues, decisions needed |
 | Escalation | Facts, impact, what has been tried, the decision or help needed, the deadline. No emotion |
 | Decline | Thanks, a clear no, a short reason, an alternative if there is one |
-| Meeting request | Purpose, the proposed times, duration, attendees, agenda |
+| Meeting request | Purpose, the proposed times with time zone, duration, attendees, agenda. Across time zones, send a calendar invite as well |
 | Meeting recap | Short cover email only; the minutes themselves: see `meeting-notes` |
 
 ## Tone
 
-* Write in the language the user asks for, or the language of the email you answer. Use
-  the forms of address and the closing customary for that language and relationship
-  (titles, honorifics, formal or informal "you").
-* Be polite but direct. Prefer plain verbs ("please confirm") to hedging ("I was
-  wondering if…").
-* Mirror the recipient's level of formality. With a new client or someone senior,
-  be more formal.
-* Use no emoji, no all-caps and no "urgent" unless it really is urgent. State the
-  deadline instead.
+* Write in the language the user asks for, or the language of the email you answer, with
+  the forms of address customary for it (titles, honorifics, formal "you"). Mirror the
+  recipient's formality; be more formal with a new client or someone senior.
+* Direct, plain verbs ("please confirm"), no emoji or all-caps; state the deadline
+  instead of "urgent".
+
+## An email is a record
+
+* Do not promise scope, price or dates the user has not confirmed: the email may be
+  read later as a commitment.
+* If a contract requires formal notice (claims, delays, termination), check its notice
+  clause: method, address, deadline. An ordinary email may not count as notice; tell the
+  user.
+* Large files: share a link instead of attaching. Many mail systems reject messages
+  above a few tens of MB.
 
 ## Pre-send check
 
@@ -72,3 +82,15 @@ Keep it under about 150 words. If it needs more, attach a document and summarise
 * Mentioning an attachment you cannot attach: list the files for the user to add.
 * Replying to a long thread: earlier messages may hold content not meant for the new
   recipients; trim the quoted thread.
+
+## Hand over
+
+Give the subject line, then the body ready to paste, then a short list of the
+assumptions and `[TBC]` items for the user to fill.
+
+## Limits
+
+* The skill cannot check recipient addresses, distribution lists or attachments, and
+  does not send (by design).
+* Politeness conventions in another language: for an important email, have a native
+  speaker read the draft.

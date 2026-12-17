@@ -9,17 +9,28 @@ and footers, document properties and placeholders still to fill ([Project name],
 content controls that are empty or still show their placeholder text), so a document can
 be written in the template's own styles.
 ``check`` reviews a finished .docx: styles that are not in the template, headings faked
-with bold Normal text, skipped heading levels, empty headings and leftover placeholders.
+with bold body text, skipped heading levels, empty headings and leftover placeholders.
+Paragraphs in tables count, and a heading is any style named "Heading N" or with an
+outline level (custom styles such as "Company H1").
+``release-check`` lists what must not leave the company: tracked changes, comments, hidden
+text, personal metadata (author, last modified by, company, manager), pictures without
+alt text, tables without a repeating header row, no document language, direct formatting
+(font, colour or size set on a run of body text) and fields that will not refresh on open.
 ``convert`` writes a .docx copy of a .dotx (python-docx cannot open .dotx).
+
+Limits: python-docx does not render, calculate fields or page numbers, or read .doc/.docm
+macros. Only the main body is checked for headings; headers, footers and text boxes are
+read for placeholders only.
 
 Examples::
 
     uv run scripts/docx_template.py inspect "Company Report.dotx"
     uv run scripts/docx_template.py inspect template.docx --format json > template.json
     uv run scripts/docx_template.py check report.docx --template "Company Report.dotx"
+    uv run scripts/docx_template.py release-check report.docx
     uv run scripts/docx_template.py convert "Company Report.dotx" base.docx
 
-Exit codes: 0 success (``check``: no findings), 1 ``check`` findings, 2 usage or read error.
+Exit codes: 0 success (no findings), 1 ``check``/``release-check`` findings, 2 usage or read error.
 """
 
 from __future__ import annotations
@@ -30,7 +41,9 @@ import re
 import sys
 import tempfile
 import zipfile
+from collections import Counter
 from pathlib import Path
+from xml.etree import ElementTree
 
 TEMPLATE_TYPE = b"wordprocessingml.template.main+xml"
 DOCUMENT_TYPE = b"wordprocessingml.document.main+xml"
@@ -81,6 +94,33 @@ def heading_level(style_name: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def outline_level(paragraph) -> int | None:
+    """Heading level 1-9 from the style name, the paragraph's or its style chain's outline level."""
+    level = heading_level(paragraph.style.name if paragraph.style is not None else "")
+    if level:
+        return level
+    own = paragraph._p.find(f"{W}pPr/{W}outlineLvl")
+    if own is not None:
+        value = int(own.get(f"{W}val", "9"))
+        return value + 1 if value < 9 else None
+    style = paragraph.style
+    while style is not None:
+        found = style.element.find(f"{W}pPr/{W}outlineLvl")
+        if found is not None:
+            value = int(found.get(f"{W}val", "9"))
+            return value + 1 if value < 9 else None
+        style = style.base_style
+    return None
+
+
+def body_paragraphs(doc):
+    """Every paragraph of the main body in document order, tables and content controls included."""
+    from docx.text.paragraph import Paragraph
+
+    for p in doc.element.body.iter(f"{W}p"):
+        yield Paragraph(p, doc._body)
+
+
 def all_paragraphs(doc):
     yield from doc.paragraphs
     for table in doc.tables:
@@ -110,7 +150,13 @@ def placeholders(doc, ignore: list[re.Pattern] | None = None) -> list[dict]:
             for match in PLACEHOLDER.findall(paragraph.text):
                 if is_placeholder(match, ignore):
                     found.append({"where": where, "text": match})
-    for sdt in doc.element.body.iter(f"{W}sdt"):
+    roots = [doc.element.body]
+    for section in doc.sections:
+        for part in ("header", "footer"):
+            hf = getattr(section, part)
+            if not hf.is_linked_to_previous:
+                roots.append(hf._element)
+    for sdt in (sdt for root in roots for sdt in root.iter(f"{W}sdt")):
         props = sdt.find(f"{W}sdtPr")
         if props is not None and (
             props.find(f"{W}docPartObj") is not None or props.find(f"{W}docPartList") is not None
@@ -182,11 +228,15 @@ def check(path: Path, template: Path | None, ignore: list[re.Pattern] | None = N
             allowed = {s.name.lower() for s in styles}
             allowed |= {ls.name.lower() for ls in styles.latent_styles if ls.name}
         doc = open_document(path, tmp)
+        paragraphs = list(body_paragraphs(doc))
+        levels = [outline_level(p) for p in paragraphs]
+        pairs = list(zip(paragraphs, levels, strict=True))
+        counts = Counter(p.style.name for p, lvl in pairs if not lvl and p.text.strip())
+        body_styles = {"Normal", "Body Text"} | {name for name, _ in counts.most_common(1)}
         previous = 0
-        for index, p in enumerate(doc.paragraphs, start=1):
+        for index, (p, level) in enumerate(pairs, start=1):
             text = p.text.strip()
             style = p.style.name
-            level = heading_level(style)
             if allowed is not None and style.lower() not in allowed:
                 findings.append({"rule": "style-not-in-template", "paragraph": index, "detail": style})
             if level:
@@ -198,14 +248,14 @@ def check(path: Path, template: Path | None, ignore: list[re.Pattern] | None = N
                         {
                             "rule": "skipped-heading-level",
                             "paragraph": index,
-                            "detail": f"{before} -> {style}: {text[:60]}",
+                            "detail": f"{before} -> {style} (level {level}): {text[:60]}",
                         }
                     )
                 previous = level
             elif (
                 text
                 and len(text) < 80
-                and style in ("Normal", "Body Text")
+                and style in body_styles
                 and p.runs
                 and all(r.bold for r in p.runs if r.text.strip())
                 and not text.endswith((".", ":"))
@@ -228,6 +278,92 @@ def check(path: Path, template: Path | None, ignore: list[re.Pattern] | None = N
     return findings
 
 
+WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+CP = "{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}"
+DC = "{http://purl.org/dc/elements/1.1/}"
+EP = "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}"
+STORY_PARTS = re.compile(r"word/(document|header\d*|footer\d*|footnotes|endnotes)\.xml")
+DIRECT = ("rFonts", "color", "sz", "highlight")
+
+
+def release_check(path: Path, allow_metadata: bool = False) -> list[dict]:
+    """What must not leave the company, read straight from the package XML."""
+    findings: list[dict] = []
+
+    def add(rule: str, detail: str, paragraph: int | None = None) -> None:
+        findings.append({"rule": rule, "paragraph": paragraph, "detail": detail})
+
+    with zipfile.ZipFile(path) as zf:
+        names = set(zf.namelist())
+
+        def xml(name: str):
+            return ElementTree.fromstring(zf.read(name)) if name in names else None
+
+        stories = {n: xml(n) for n in sorted(names) if STORY_PARTS.fullmatch(n)}
+        revisions = {
+            tag: sum(1 for root in stories.values() for _ in root.iter(f"{W}{tag}"))
+            for tag in ("ins", "del", "moveFrom", "moveTo")
+        }
+        revisions["formatting"] = sum(1 for root in stories.values() for _ in root.iter(f"{W}rPrChange"))
+        if any(revisions.values()):
+            counts = ", ".join(f"{k} {v}" for k, v in revisions.items() if v)
+            add("tracked-changes", f"{counts}: accept or reject them (ask the author which)")
+        comments = xml("word/comments.xml")
+        n_comments = len(comments.findall(f"{W}comment")) if comments is not None else 0
+        if n_comments:
+            add("comments", f"{n_comments} comment(s): delete them before issue")
+        hidden = sum(1 for root in stories.values() for _ in root.iter(f"{W}vanish"))
+        if hidden:
+            add("hidden-text", f"{hidden} run(s) formatted as hidden text")
+        if not allow_metadata:
+            core, app = xml("docProps/core.xml"), xml("docProps/app.xml")
+            fields = []
+            if core is not None:
+                fields += [(f"{DC}creator", "Author"), (f"{CP}lastModifiedBy", "Last modified by")]
+            for tag, label in fields:
+                el = core.find(tag)
+                if el is not None and (el.text or "").strip():
+                    add("personal-metadata", f"{label}: {el.text.strip()}")
+            if app is not None:
+                for tag in ("Company", "Manager"):
+                    el = app.find(f"{EP}{tag}")
+                    if el is not None and (el.text or "").strip():
+                        add("personal-metadata", f"{tag}: {el.text.strip()}")
+        for root in stories.values():
+            for pr in root.iter(f"{WP}docPr"):
+                decorative = any("decorative" in (child.tag + "".join(child.attrib)) for child in pr.iter())
+                if not (pr.get("descr") or "").strip() and not decorative:
+                    add("missing-alt-text", f"picture '{pr.get('name', '?')}' has no alt text")
+        document = stories.get("word/document.xml")
+        if document is not None:
+            for i, tbl in enumerate(document.iter(f"{W}tbl"), start=1):
+                first = tbl.find(f"{W}tr")
+                if first is not None and first.find(f"{W}trPr/{W}tblHeader") is None:
+                    add("table-without-header-row", f"table {i}: first row does not repeat as header row")
+            styles = xml("word/styles.xml")
+            if styles is None or styles.find(f".//{W}lang") is None:
+                if document.find(f".//{W}lang") is None:
+                    add("no-language", "no proofing language set (Review > Language)")
+            body_styles = {None, "Normal", "BodyText"}
+            for i, para in enumerate(document.iter(f"{W}p"), start=1):
+                pstyle = para.find(f"{W}pPr/{W}pStyle")
+                if (pstyle.get(f"{W}val") if pstyle is not None else None) not in body_styles:
+                    continue
+                runs = para.findall(f".//{W}r")
+                direct = sorted({d for r in runs for d in DIRECT if r.find(f"{W}rPr/{W}{d}") is not None})
+                if direct and "".join(t.text or "" for t in para.iter(f"{W}t")).strip():
+                    add("direct-formatting", f"{', '.join(direct)} set on body text runs: use a style", i)
+            has_fields = any(document.find(f".//{W}{tag}") is not None for tag in ("fldSimple", "instrText"))
+            settings = xml("word/settings.xml")
+            if has_fields and (settings is None or settings.find(f"{W}updateFields") is None):
+                add(
+                    "fields-not-refreshed",
+                    "document has fields (contents, cross-references) and no updateFields setting: "
+                    "update them in Word (Ctrl+A, F9) or set w:updateFields",
+                )
+    return findings
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -243,6 +379,12 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         default=[],
         help="regex for bracketed text that is not a placeholder, e.g. '^\\[ISO' (repeatable)",
+    )
+    p_release = sub.add_parser("release-check", help="list what must not leave the company")
+    p_release.add_argument("file", type=Path)
+    p_release.add_argument("--format", choices=["table", "json"], default="table")
+    p_release.add_argument(
+        "--allow-metadata", action="store_true", help="do not report author, company and manager"
     )
     p_convert = sub.add_parser("convert", help="write a .docx copy of a .dotx")
     p_convert.add_argument("file", type=Path)
@@ -270,6 +412,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "inspect":
             info = inspect(args.file)
+        elif args.command == "release-check":
+            if args.file.suffix.lower() != ".docx":
+                print("error: release-check needs a .docx", file=sys.stderr)
+                return 2
+            findings = release_check(args.file, args.allow_metadata)
         else:
             findings = check(args.file, args.template, ignore)
     except Exception as exc:  # BadZipFile, python-docx package errors, malformed XML

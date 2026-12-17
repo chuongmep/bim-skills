@@ -1,6 +1,6 @@
 ---
 name: spreadsheet-builder
-description: "Designs, builds and checks Excel workbooks (.xlsx) that others can trust and maintain - organisation template first, separate input, calculation and output areas, formulas instead of typed numbers, named ranges and data validation, consistent number formats and units, and a check for error values, broken or external references, overwritten formulas, inconsistent formulas and constants hidden in formulas. Use when the user asks for a spreadsheet, calculation sheet, tracker, register, budget or Excel template, or wants an existing workbook reviewed. Not for analysing large datasets (use a database or BI tool)."
+description: "Designs, builds and checks Excel workbooks (.xlsx) that others can trust and maintain - organisation template first, separate input, calculation and output areas, formulas instead of typed numbers, named ranges and data validation, consistent number formats and units, and a check for error values, broken or external references, overwritten formulas, inconsistent formulas and constants hidden in formulas. Use when the user asks for a spreadsheet, calculation sheet, tracker, register, budget or Excel template, or wants an existing workbook reviewed. Not for analysing large datasets (a database or BI tool; see bim-data-analysis, powerbi-bim), schedule round-trips with a model (schedule-excel-roundtrip) or translating a workbook (translation-glossary)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -32,7 +32,24 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 * Use the same number format for the same quantity everywhere. Put the units in the
   headers.
 * Protect the formula cells and sheets only after testing, and leave the input cells
-  unlocked.
+  unlocked. Sheet protection prevents accidents, not access: its password is weak and
+  easy to remove. Never use it to keep data confidential.
+
+### Formula rules
+
+* Lookups use exact match: `XLOOKUP`, or `INDEX`/`MATCH` with match type `0`. `VLOOKUP`
+  without its fourth argument does an approximate match and returns a wrong row silently
+  when the list is not sorted.
+* Catch a missing lookup with `IFNA`, not `IFERROR`: `IFERROR` also hides `#REF!`,
+  `#DIV/0!` and typing errors.
+* Excel keeps 15 significant digits. Round money with `ROUND` where it is stored or
+  compared, and compare decimals with a tolerance (`ABS(a-b)<0.005`), not `=`.
+* Avoid volatile functions (`INDIRECT`, `OFFSET`, `TODAY`, `NOW`, `RAND`) in large
+  models: they recalculate on every change and hide what depends on what.
+* Excel limits: 1,048,576 rows by 16,384 columns, 8,192 characters per formula, 64
+  nested function levels, 255 arguments per function, 15-digit precision; sheet names
+  at most 31 characters, without `/ \ ? * : [ ]`. Last verified: 2026-12-17 (Microsoft
+  "Excel specifications and limits" and "Rename a worksheet").
 
 ## Step 2: build
 
@@ -41,25 +58,35 @@ Create or edit the file with Anthropic's **xlsx** skill
 `/plugin marketplace add anthropics/skills`), which writes formulas and recalculates.
 Without it, use openpyxl: write formulas as strings (`"=SUM(C2:C20)"`).
 
+**Recalculate before checking.** Error values exist only after a calculation. A file
+written by openpyxl has formulas and no results until the xlsx skill's recalculation runs
+or the file is opened, recalculated (Excel: Ctrl+Alt+F9) and saved in Excel or
+LibreOffice. A plain headless LibreOffice conversion may keep stale values, depending on
+its "recalculation on file load" setting.
+
 ## Step 3: check
 
 ```bash
 uv run scripts/xlsx_check.py workbook.xlsx            # exit 1 = findings
 uv run scripts/xlsx_check.py workbook.xlsx --sheet Calc --format json
+uv run scripts/xlsx_check.py workbook.xlsx --allow-constants 12,100,1000
 ```
 
 The script reports:
 
-* error values (`#REF!`, `#DIV/0!`, ...);
-* formulas with `#REF!`;
-* links to other workbooks;
-* typed numbers inside a formula column (overwritten formulas);
-* formulas that break their column's pattern;
+* error values, classic (`#REF!`, `#DIV/0!`, ...) and newer (`#SPILL!`, `#CALC!`,
+  `#FIELD!`, `#BLOCKED!`, `#CONNECT!`, `#BUSY!`, `#UNKNOWN!`, `#PYTHON!`);
+* formulas and defined names with `#REF!`;
+* links to other workbooks (in formulas, or stored external-link parts);
+* very hidden sheets (hidden sheets are noted on stderr);
+* typed numbers inside a block of formulas, down a column or across a row (overwrites);
+* formulas that break their column's or row's pattern;
 * constants other than 0 and 1 used in arithmetic inside a formula (`=A2*1.1`), once per
-  copied formula with its cell range.
+  copied formula with its cell range; accept conversion factors with `--allow-constants`.
 
-Array formulas are checked too. An unknown `--sheet` name stops with exit 2 and lists the
-sheets.
+**`not-calculated`** means no formula has a cached value: the error checks could not run.
+Recalculate and run again. Use `--structure-only` only when recalculating is impossible,
+and say in the handover that error values were not checked.
 
 Then test by hand:
 
@@ -70,7 +97,14 @@ Then test by hand:
 
 ## Hand over
 
-Hand over with:
+```bash
+uv run scripts/xlsx_map.py workbook.xlsx              # Markdown sheet map for README and handover
+```
+
+`scripts/xlsx_map.py` lists each sheet (visible, hidden, very hidden) with its used range,
+Excel Tables, data validation, protection, print area and frozen panes, plus the defined
+names. Paste it into the `README` sheet and the handover note, then add what each sheet is
+for. Hand over with:
 
 * the file path;
 * the sheet map (what each sheet is for);
@@ -80,8 +114,6 @@ Hand over with:
 
 ## Pitfalls
 
-* openpyxl stores formulas without results: other readers and the check see no values,
-  and no error values, until the file is opened and recalculated in Excel or LibreOffice.
 * Loading with `data_only=True` and saving replaces every formula with its last value;
   keep that mode for reading only.
 * Formulas written through openpyxl use English function names and commas whatever the
@@ -91,7 +123,22 @@ Hand over with:
   number format.
 * Merged cells inside a data block break sorting, filtering and Excel Tables; merge only
   in titles.
+* Dynamic-array formulas (`FILTER`, `UNIQUE`, `SORT`) written by a library may open with
+  an implicit-intersection `@` and return one value instead of spilling. Unverified for
+  every library and Excel build: open the file in Excel and check that they spill.
+
+## Limits
+
+* `xlsx_check.py` has no calculation engine. It cannot find circular references, check
+  that a result is right, or see an error in a formula that was never calculated.
+* Pattern checks need at least 3 formulas in a column or row. A wrong formula in a short
+  block, or a block where most formulas are wrong, is not found.
+* It reads `.xlsx` and `.xlsm` only (not `.xls`, `.xlsb`, `.ods`), and does not check
+  conditional formats, data validation rules, pivot tables, charts, Power Query or macros.
+* It loads the workbook twice in full; very large files need much memory.
+* Hand tests are the only proof that the outputs are right.
 
 ## Resources
 
-Libraries, SDKs, samples and tools: [references/resources.md](references/resources.md).
+When the workbook is write-only and heavily formatted (reports, charts) and nobody needs
+to read it back in Python, read [references/resources.md](references/resources.md).

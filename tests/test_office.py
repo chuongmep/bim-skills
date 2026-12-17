@@ -43,7 +43,8 @@ def test_xlsx_findings(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
 
 
 def test_xlsx_clean(tmp_path: Path) -> None:
-    assert xlsx.main([str(make_workbook(tmp_path / "ok.xlsx", broken=False))]) == 0
+    path = make_workbook(tmp_path / "ok.xlsx", broken=False)
+    assert xlsx.main([str(path), "--structure-only"]) == 0
 
 
 def test_xlsx_sheet_and_defined_names_are_not_cells(
@@ -64,7 +65,7 @@ def test_xlsx_sheet_and_defined_names_are_not_cells(
     ws["D4"] = "='Q1 2024'!C4+FY2024!C4"  # wrong sheet
     path = tmp_path / "sheets.xlsx"
     wb.save(path)
-    assert xlsx.main([str(path), "--format", "json"]) == 1
+    assert xlsx.main([str(path), "--format", "json", "--structure-only"]) == 1
     found = {(f["rule"], f["cell"]) for f in json.loads(capsys.readouterr().out)["findings"]}
     assert found == {
         ("inconsistent-formula", "B5"),
@@ -83,7 +84,7 @@ def test_xlsx_hardcoded_constant(tmp_path: Path, capsys: pytest.CaptureFixture[s
     ws["B4"] = "=SUM(A1:A3)/12"
     path = tmp_path / "constants.xlsx"
     wb.save(path)
-    assert xlsx.main([str(path), "--format", "json"]) == 1
+    assert xlsx.main([str(path), "--format", "json", "--structure-only"]) == 1
     found = {(f["rule"], f["cell"]) for f in json.loads(capsys.readouterr().out)["findings"]}
     assert found == {("hardcoded-constant", "B1"), ("hardcoded-constant", "B4")}
 
@@ -99,7 +100,7 @@ def test_xlsx_unknown_sheet_is_input_error(tmp_path: Path, capsys: pytest.Captur
     path = make_workbook(tmp_path / "ok.xlsx", broken=False)
     assert xlsx.main([str(path), "--sheet", "Nope"]) == 2
     assert "no sheet named Nope (sheets: Calc)" in capsys.readouterr().err
-    assert xlsx.main([str(path), "--sheet", "Calc"]) == 0
+    assert xlsx.main([str(path), "--sheet", "Calc", "--structure-only"]) == 0
 
 
 def test_xlsx_array_formula_and_copied_constants(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -238,3 +239,175 @@ def test_glossary_plural_suffix_only_on_target_terms(tmp_path: Path) -> None:
     assert glossary.check("Two buildings.", entries, "Der Bau.") == []
     assert glossary.check("Two buildings.", entries, "Der Bau.", plurals=()) != []
     assert glossary.check("Two houses.", entries, None)[0]["rule"] == "avoided-term"
+
+
+# --- review v0.9.1: red-level regressions -------------------------------------------
+
+
+def test_xlsx_uncalculated_workbook_is_not_a_pass(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """openpyxl writes formulas without cached values: error checks cannot run, so no exit 0."""
+    wb = Workbook()
+    ws = wb.active
+    for r in range(2, 8):
+        ws[f"A{r}"] = r
+        ws[f"B{r}"] = f"=A{r}/0"
+    path = tmp_path / "nocache.xlsx"
+    wb.save(path)
+    assert xlsx.main([str(path), "--format", "json"]) == 1
+    out = capsys.readouterr()
+    rules = [f["rule"] for f in json.loads(out.out)["findings"]]
+    assert rules == ["not-calculated"]
+    assert "recalculate" in out.err.lower()
+    # the user can accept a structure-only check explicitly
+    assert xlsx.main([str(path), "--structure-only"]) == 0
+    assert "not checked" in capsys.readouterr().err
+
+
+def test_glossary_cjk_terms_match_without_spaces(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Chinese, Japanese and Thai have no spaces between words: no word-boundary rule there."""
+    entries = [{"term": "Vertrag", "translation": "合同", "avoid": ["契约"]}]
+    findings = glossary.check("这份合同很好。契约无效。", entries, "Der Vertrag ist gut.")
+    assert [(f["rule"], f["term"]) for f in findings] == [("avoided-term", "契约")]
+    ja = [{"term": "contract", "translation": "契約書", "avoid": []}]
+    assert glossary.check("この契約書は有効です。", ja, "The contract is valid.") == []
+    th = [{"term": "contract", "translation": "สัญญา", "avoid": []}]
+    assert glossary.check("สัญญานี้มีผลบังคับใช้", th, "This contract applies.") == []
+
+
+def test_glossary_reads_excel_csv_and_legacy_text(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    terms = tmp_path / "glossary.csv"
+    terms.write_bytes("term;translation;avoid\nGröße;size;magnitude\n".encode("cp1252"))
+    target = tmp_path / "target.txt"
+    target.write_bytes("The magnitude of the order.".encode("utf-16"))
+    assert glossary.main([str(target), "--glossary", str(terms), "--format", "json"]) == 1
+    assert json.loads(capsys.readouterr().out)["findings"][0]["term"] == "magnitude"
+
+
+def test_glossary_counts_and_compounds(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    entries = [{"term": "Vertrag", "translation": "contract", "avoid": []}]
+    source = "Der Mietvertrag und der Vertrag. Der Vertrag gilt."
+    target = "The lease and the contract. It applies."
+    # default: whole words, one target hit is enough
+    assert glossary.check(target, entries, source) == []
+    # --compare-counts: source 2, target 1
+    found = glossary.check(target, entries, source, compare_counts=True)
+    assert [(f["rule"], f["detail"]) for f in found] == [
+        ("count-mismatch", "'Vertrag' 2x in the source, 'contract' 1x in the target")
+    ]
+    # --compounds: Mietvertrag also counts in the source (3x)
+    found = glossary.check(target, entries, source, compare_counts=True, compounds=True)
+    assert "3x in the source" in found[0]["detail"]
+
+
+def test_xlsx_row_patterns_and_allowed_constants(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A monthly model copies formulas across a row: check the row pattern too."""
+    wb = Workbook()
+    ws = wb.active
+    for c in "BCDEFGH":
+        ws[f"{c}1"] = 10
+        ws[f"{c}2"] = f"={c}1*12"
+    ws["E2"] = 5  # typed over a formula
+    ws["G2"] = "=F1*12"  # wrong column
+    path = tmp_path / "horiz.xlsx"
+    wb.save(path)
+    assert xlsx.main([str(path), "--format", "json", "--structure-only"]) == 1
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    found = {(f["rule"], f["cell"]) for f in findings}
+    assert ("constant-in-formulas", "E2") in found
+    assert ("inconsistent-formula", "G2") in found
+    constants = [f for f in findings if f["rule"] == "hardcoded-constant"]
+    # the copied formula is one finding (not one per column); the wrong G2 is its own
+    assert [f["cell"] for f in constants] == ["B2:H2", "G2"]
+    assert "5 cells" in constants[0]["detail"]
+    assert xlsx.main([str(path), "--format", "json", "--structure-only", "--allow-constants", "12"]) == 1
+    rules = {f["rule"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert "hardcoded-constant" not in rules
+
+
+def test_xlsx_modern_errors_names_and_hidden_sheets(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from openpyxl.workbook.defined_name import DefinedName
+
+    wb = Workbook()
+    ws = wb.active
+    ws["A1"] = "#SPILL!"
+    ws["A2"] = "#CALC!"
+    wb.defined_names["Rate"] = DefinedName("Rate", attr_text="#REF!")
+    wb.create_sheet("Secret").sheet_state = "veryHidden"
+    path = tmp_path / "modern.xlsx"
+    wb.save(path)
+    assert xlsx.main([str(path), "--format", "json"]) == 1
+    found = {(f["rule"], f["cell"]) for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert ("error-value", "A1") in found and ("error-value", "A2") in found
+    assert ("broken-name", "Rate") in found
+    assert ("very-hidden-sheet", "*") in found
+
+
+xlsx_map = load_script("plugins/documents/skills/spreadsheet-builder/scripts/xlsx_map.py")
+
+
+def test_xlsx_map_lists_sheets_tables_names(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from openpyxl.workbook.defined_name import DefinedName
+    from openpyxl.worksheet.datavalidation import DataValidation
+    from openpyxl.worksheet.table import Table
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Inputs"
+    ws.append(["Item", "Qty"])
+    ws.append(["A", 2])
+    ws.add_table(Table(displayName="Items", ref="A1:B2"))
+    dv = DataValidation(type="whole")
+    dv.add("B2")
+    ws.add_data_validation(dv)
+    ws.freeze_panes = "A2"
+    calc = wb.create_sheet("Calc")
+    calc["A1"] = "=Inputs!B2*2"
+    calc.protection.sheet = True
+    wb.create_sheet("Lists").sheet_state = "hidden"
+    wb.defined_names["Qty"] = DefinedName("Qty", attr_text="Inputs!$B$2")
+    path = tmp_path / "map.xlsx"
+    wb.save(path)
+    assert xlsx_map.main([str(path), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    sheets = {s["sheet"]: s for s in info["sheets"]}
+    assert sheets["Inputs"]["tables"] == ["Items (A1:B2)"] and sheets["Inputs"]["freeze_panes"] == "A2"
+    assert len(sheets["Inputs"]["validations"]) == 1
+    assert sheets["Calc"]["formulas"] == 1 and sheets["Calc"]["protected"]
+    assert sheets["Lists"]["state"] == "hidden"
+    assert info["names"] == [{"name": "Qty", "refers_to": "Inputs!$B$2"}]
+    assert xlsx_map.main([str(path)]) == 0
+    assert "| Inputs | visible |" in capsys.readouterr().out
+    assert xlsx_map.main([str(tmp_path / "missing.xlsx")]) == 2
+
+
+bilingual = load_script("plugins/documents/skills/translation-glossary/scripts/bilingual_table.py")
+
+
+def test_bilingual_table_flags(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    src, tgt = Document(), Document()
+    for text in ("Der Vertrag gilt ab 1.234,5 Stunden.", "ACME GmbH", "Bitte prüfen."):
+        src.add_paragraph(text)
+    for text in ("The agreement applies from 1,234.5 hours.", "ACME GmbH", "Bitte prüfen."):
+        tgt.add_paragraph(text)
+    tgt.add_paragraph("Extra line.")
+    source, target = tmp_path / "de.docx", tmp_path / "en.docx"
+    src.save(source)
+    tgt.save(target)
+    terms = write_glossary(tmp_path / "glossary.csv")
+    args = [str(source), str(target), "--glossary", str(terms), "--format", "json"]
+    assert bilingual.main(args) == 1
+    out = capsys.readouterr()
+    rows = json.loads(out.out)["rows"]
+    assert rows[0]["flags"] == "missing-term:contract"  # numbers equal after normalising
+    assert rows[1]["flags"] == "untranslated"  # a company name: the reviewer decides
+    assert rows[2]["flags"] == "untranslated"
+    assert rows[3]["source"] == "" and rows[3]["target"] == "Extra line."
+    assert "count-mismatch" in out.err
+    csv_out = tmp_path / "review.csv"
+    assert bilingual.main([str(source), str(source), "--output", str(csv_out)]) == 1  # all untranslated
+    assert csv_out.read_text(encoding="utf-8-sig").startswith("n,where,source,target,flags")
+    assert bilingual.main([str(source), str(tmp_path / "en.pptx")]) == 2

@@ -1,0 +1,30 @@
+{
+  "skill_name": "meeting-notes",
+  "evals": [
+    {
+      "id": "transcript-to-minutes",
+      "prompt": "Turn this 70-minute meeting transcript into minutes. (transcript attached)",
+      "expected_output": "Minutes with decisions and actions first, series IDs (Mnn-Dn, Mnn-An), one person per action with a date or [owner?], Draft status, timestamps kept in working notes, no invented owners.",
+      "files": [],
+      "assertions": [
+        "Decisions and actions appear before the discussion",
+        "Action IDs are unique across the series (e.g. M07-A1), not bare A1",
+        "Every action has one named person or [owner?], never a team",
+        "Relative dates are converted to dates or marked to confirm",
+        "The minutes are marked Draft",
+        "Nothing is attributed to a speaker without a note that speaker labels need confirming"
+      ]
+    },
+    {
+      "id": "action-log-check",
+      "prompt": "Here is our action log CSV; what is overdue before tomorrow's meeting?",
+      "expected_output": "Runs action_log.py with --today and lists overdue, ownerless and team-owned actions first.",
+      "files": [],
+      "assertions": [
+        "The answer runs or names 'action_log.py' with --today",
+        "Overdue actions are listed with their owner and days late",
+        "Actions owned by a team are reported"
+      ]
+    }
+  ]
+}

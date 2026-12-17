@@ -1,0 +1,29 @@
+{
+  "skill_name": "translation-glossary",
+  "evals": [
+    {
+      "id": "translate-with-glossary",
+      "prompt": "Translate this German contract summary (docx) into English using our glossary.csv.",
+      "expected_output": "Edits a copy in place, keeps styles, sets proofing language, runs glossary_check.py with --source, hands over glossary updates, [TBC] items and a review table.",
+      "files": [],
+      "assertions": [
+        "glossary_check.py is run with --source and its result is reported",
+        "The translated file keeps the original styles and layout (edited in place)",
+        "Names, codes and document numbers are not translated",
+        "Ambiguous terms are marked [TBC: ...]",
+        "The proofing language of the target text is set to English"
+      ]
+    },
+    {
+      "id": "cjk-target",
+      "prompt": "Translate our English slide deck into Japanese and check terminology.",
+      "expected_output": "Checks target fonts for Japanese glyphs (East Asian theme font), length/width of titles, runs glossary_check (CJK terms match without spaces).",
+      "files": [],
+      "assertions": [
+        "The answer checks that the template has an East Asian font for Japanese",
+        "Slide titles and table headers are checked for overflow after translation",
+        "glossary_check.py is run and its findings reported"
+      ]
+    }
+  ]
+}
