@@ -243,3 +243,92 @@ def test_control_overlay_resizes_and_rejects_bad_input(
     assert overlay.main([str(text), str(control)]) == 2
     assert overlay.main([str(tmp_path / "none.png"), str(control)]) == 2
     assert overlay.main([str(control), str(control), "--min-recall", "2"]) == 2
+
+
+# ---------------------------------------------------------------- building-codes/egress_calc
+
+egress = load_script("plugins/design/skills/building-codes/scripts/egress_calc.py")
+
+FACTORS = (
+    "use,area_per_person_m2,width_per_person_mm,min_width_mm,quantity,clause\n"
+    "Office,10,5,900,NetFloorArea,TEST cl. 1\n"
+    "Assembly,1.5,5,1200,,TEST cl. 2\n"
+)
+
+
+def build_use_model(path: Path, spaces: list[dict]) -> Path:
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    model = ifcopenshell.file(schema="IFC4")
+    new = ifcopenshell.guid.new
+    mm = model.createIfcSIUnit(None, "LENGTHUNIT", "MILLI", "METRE")
+    m2 = model.createIfcSIUnit(None, "AREAUNIT", None, "SQUARE_METRE")
+    project = model.createIfcProject(new(), Name="P", UnitsInContext=model.createIfcUnitAssignment([mm, m2]))
+    storeys: dict[str, object] = {}
+    for spec in spaces:
+        name = spec["storey"]
+        if name not in storeys:
+            storeys[name] = model.createIfcBuildingStorey(new(), Name=name, Elevation=spec.get("elev", 0.0))
+            model.createIfcRelAggregates(new(), RelatingObject=project, RelatedObjects=[storeys[name]])
+        space = model.createIfcSpace(new(), Name=spec["name"], ObjectType=spec["use"])
+        model.createIfcRelAggregates(new(), RelatingObject=storeys[name], RelatedObjects=[space])
+        if spec.get("net") is not None:
+            qto = model.createIfcElementQuantity(
+                new(),
+                Name="Qto_SpaceBaseQuantities",
+                Quantities=[model.createIfcQuantityArea("NetFloorArea", None, None, spec["net"])],
+            )
+            model.createIfcRelDefinesByProperties(
+                new(), RelatedObjects=[space], RelatingPropertyDefinition=qto
+            )
+    model.write(str(path))
+    return path
+
+
+def test_egress_loads_and_widths(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    factors = tmp_path / "factors.csv"
+    factors.write_text(FACTORS, encoding="utf-8")
+    model = build_use_model(
+        tmp_path / "m.ifc",
+        [
+            {"name": "101", "storey": "L1", "use": "Office", "net": 95.0},  # 9.5 -> 10 persons
+            {"name": "102", "storey": "L1", "use": "Assembly", "net": 300.0},  # 200 persons
+            {"name": "B01", "storey": "B1", "use": "office", "net": 20.0, "elev": -3000.0},
+        ],
+    )
+    assert egress.main([str(model), "--factors", str(factors), "--format", "json"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    by_space = {r["space"]: r for r in info["spaces"]}
+    assert by_space["101"]["occupant_load"] == 10
+    assert by_space["101"]["required_width_mm"] == 900  # minimum width governs (10 x 5 = 50)
+    assert by_space["102"]["required_width_mm"] == 1200  # 200 x 5 = 1000 < 1200 minimum
+    assert by_space["B01"]["clause"] == "TEST cl. 1"  # use matched case-insensitively
+    assert [s["storey"] for s in info["storeys"]] == ["B1", "L1"]
+    assert info["storeys"][1]["occupant_load"] == 210
+
+
+def test_egress_missing_factor_is_an_issue(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    factors = tmp_path / "factors.csv"
+    factors.write_text(FACTORS, encoding="utf-8")
+    model = build_use_model(
+        tmp_path / "m.ifc",
+        [
+            {"name": "201", "storey": "L2", "use": "Kitchen", "net": 30.0},
+            {"name": "202", "storey": "L2", "use": "Office"},
+        ],
+    )
+    assert egress.main([str(model), "--factors", str(factors), "--format", "issues"]) == 1
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["schema"] == "bim-skills/issues@1"
+    assert {i["data"]["rule"] for i in doc["issues"]} == {"missing-factor", "missing-area"}
+    assert all(len(i["data"]["key"]) == 12 for i in doc["issues"])
+
+
+def test_egress_rejects_bad_factors(tmp_path: Path) -> None:
+    model = build_use_model(tmp_path / "m.ifc", [{"name": "1", "storey": "L1", "use": "Office", "net": 1.0}])
+    bad = tmp_path / "bad.csv"
+    bad.write_text("use,width_per_person_mm\nOffice,5\n", encoding="utf-8")
+    assert egress.main([str(model), "--factors", str(bad)]) == 2
+    assert egress.main([str(model), "--factors", str(tmp_path / "none.csv")]) == 2
+    assert egress.main([str(model), "--factors", str(bad), "--use-from", "pset:nodot"]) == 2

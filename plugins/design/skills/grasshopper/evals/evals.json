@@ -1,0 +1,27 @@
+{
+  "skill_name": "grasshopper",
+  "evals": [
+    {
+      "id": "gh-share-definition",
+      "prompt": "I am sending facade.gh to a colleague in another office. What do I check so it opens and runs for them?",
+      "expected_output": "Asks for a .ghx copy and runs gh_deps.py, lists plug-ins with versions, # r: packages and Hops URLs, adds them to a note, and states the Rhino and Grasshopper version.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/gh_deps.py on a .ghx file",
+        "Mentions # r: script packages or Hops URLs as dependencies",
+        "Says to note the Rhino and Grasshopper version"
+      ]
+    },
+    {
+      "id": "gh-hops-large-mesh",
+      "prompt": "My Hops component times out when I send a 60 MB terrain mesh to my Python server. Should I just raise the timeout?",
+      "expected_output": "Explains that Hops sends JSON over HTTP, recommends sending parameters and building geometry on the server or returning less, then raising timeouts only after the payload is cut; mentions Hops 9 needing Rhino 9 on both sides for the new data format.",
+      "files": [],
+      "assertions": [
+        "Recommends reducing the payload before raising the timeout",
+        "Mentions that Hops payloads are JSON over HTTP",
+        "Does not claim Hops streams geometry"
+      ]
+    }
+  ]
+}
