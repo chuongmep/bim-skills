@@ -134,7 +134,9 @@ external event; never call the API from `Task.Run`.
 ## 5. Without the templates: the .addin manifest
 
 Revit loads add-ins from `%AppData%\Autodesk\Revit\Addins\<version>\` (current user) or
-`%ProgramData%\Autodesk\Revit\Addins\<version>\` (all users) through a manifest:
+the all-users folder, which is `%ProgramData%\Autodesk\Revit\Addins\<version>\` up to
+Revit 2026 and `C:\Program Files\Autodesk\Revit\Addins\<version>\` from Revit 2027
+(table in [deployment.md](deployment.md)), through a manifest:
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>

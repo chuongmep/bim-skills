@@ -139,10 +139,16 @@ _.QSAVE
 
 * **Autoloader bundle:** a `MyTool.bundle` folder with `PackageContents.xml` (the
   supported releases via `SeriesMin`/`SeriesMax`, and the `.dll` or `.lsp` components),
-  copied to `%APPDATA%\Autodesk\ApplicationPlugins` (one user) or
-  `%PROGRAMDATA%\Autodesk\ApplicationPlugins` (all users).
-* Trusted locations: add the bundle folder to `TRUSTEDPATHS`, or the user gets security
-  prompts (`SECURELOAD`).
+  copied to `%APPDATA%\Autodesk\ApplicationPlugins` (one user) or, for all users,
+  `%ProgramFiles%\Autodesk\ApplicationPlugins` (admin install). **AutoCAD 2026 (R25.1)
+  and later no longer load bundles from `%ProgramData%\Autodesk\ApplicationPlugins`**;
+  installers written for 2025 and earlier must change. Table per host and year:
+  `references/deployment.md` in the `revit-api` skill (last verified: 2026-12-17).
+* Trusted locations: `%ProgramFiles%` and the autoloader folders are trusted; for any
+  other folder add it to `TRUSTEDPATHS`, or the user gets security prompts
+  (`SECURELOAD`). Sign the DLL (Authenticode) as well: AutoCAD shows the publisher in the
+  load prompt (unverified that a signature alone suppresses the prompt outside trusted
+  paths: test on your release).
 * Installers: the same free tools as for Revit add-ins (WixSharp/WiX, Inno Setup); see
   `revit-api/references/deployment.md`.
 

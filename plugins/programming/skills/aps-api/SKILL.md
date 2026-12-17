@@ -22,9 +22,27 @@ for the task:
 | Elements and parameters of Revit models as data (GraphQL) | [references/aec-data-model.md](references/aec-data-model.md) |
 | Run Revit, AutoCAD, Inventor, 3ds Max in the cloud | [references/design-automation.md](references/design-automation.md) |
 
+## Cost and access (check before any batch job)
+
+Last verified: 2026-12-17 (APS blog "APS business model evolution" and "How to create a
+Developer Hub and migrate your applications").
+
+* **Free and Paid tiers since 8 December 2025.** *Rated* APIs are the Automation API
+  (Design Automation), Model Derivative, Flow Graph Engine and Reality Capture; all other
+  APIs are unrated. On Free, each rated API has a monthly cap, and above the cap that API
+  is **suspended until the next month** unless you move to Paid. Paid is metered: Flex
+  tokens (prepaid, used first) and/or pay-as-you-go. A batch of `translate --force` calls
+  or Design Automation work items spends quota: count the jobs and check the cap in the
+  APS portal first.
+* **Every app must sit in a Developer Hub**, created by a team admin in
+  manage.autodesk.com (*Products and Services > Hubs > APS developer hub*). An app outside
+  a hub is archived: calls fail with HTTP 400 "Application must be assigned to a
+  Developer Hub." or token calls with "The client credentials are invalid." Moving the
+  app into a hub un-archives it.
+
 ## Quick start with aps.py
 
-Create a Server-to-Server app at aps.autodesk.com (*My Apps*), then:
+Create a Server-to-Server app inside your Developer Hub (aps.autodesk.com), then:
 
 ```bash
 export APS_CLIENT_ID=... APS_CLIENT_SECRET=...      # PowerShell: $env:APS_CLIENT_ID="..."
@@ -89,6 +107,8 @@ are plain REST calls, shown in the references.
 | Symptom | Cause |
 |---|---|
 | 401 | Expired token (1 hour), wrong `Basic` header, or a v1 endpoint (`/authentication/v1` is gone) |
+| "client credentials are invalid" with the right id and secret, or 400 "must be assigned to a Developer Hub" | App archived because it is not in a Developer Hub (Cost and access) |
+| A rated API (Model Derivative, Automation) stops working mid-month | Free-tier cap reached: suspended until next month, or move to Paid |
 | 403 on Forma/ACC/BIM 360 data | Client id not added under *Custom Integrations*, user not on the project, or missing scope |
 | 403 on ACC admin endpoints with 3LO | Some `/hq/v1` endpoints are 2-legged only unless Autodesk enables 3LO for your client id |
 | 404 project | `b.` prefix missing (Data Management) or present (Forma/ACC APIs) |

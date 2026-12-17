@@ -47,9 +47,13 @@ tr.Commit();
 
 ## Rules for correct code
 
-* **Collections:** `GetSurfaceIds()`, `GetAlignmentIds()` (site-less only, so also loop
-  over `GetSiteIds()` and each site's alignments), `GetPipeNetworkIds()`,
+* **Collections:** `GetSurfaceIds()`, `GetAlignmentIds()`, `GetPipeNetworkIds()`,
   `CorridorCollection`. Check the type of each object (`TinSurface`, `GridSurface`...).
+  `GetAlignmentIds()` returns **every** alignment, sited and site-less;
+  `GetSitelessAlignmentIds()` only the site-less ones; `Site.GetAlignmentIds()` only that
+  site's. Never add the site loops to `GetAlignmentIds()`: sited alignments are then
+  counted twice (Civil 3D .NET API reference, `CivilDocument.GetAlignmentIds`; last
+  verified: 2026-12-17).
 * **Station and offset:** `Alignment.PointLocation` (station, offset → x, y) and
   `StationOffset` (x, y → station, offset). Both throw when the point is outside the
   alignment, so catch and report. Station equations change the displayed stations, so
@@ -164,8 +168,8 @@ documentation. Check the members against the reference for your Civil 3D release
 
 ## Pitfalls
 
-* `GetAlignmentIds()` returns site-less alignments only: also loop over `GetSiteIds()` and
-  each site's alignments, or sited alignments are missed.
+* Looping over `GetAlignmentIds()` *and* each site's alignments counts sited alignments
+  twice: `GetAlignmentIds()` already returns all of them.
 * With station equations the API works in raw stations: get labels from
   `GetStationStringWithEquations`, never by adding numbers.
 * `PointLocation`, `StationOffset`, `ElevationAt` and `FindElevationAtXY` throw outside

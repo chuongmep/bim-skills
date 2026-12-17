@@ -1,15 +1,43 @@
 # Deploying a Revit add-in: free installer options
 
-## Where Revit loads add-ins from
+## Where Autodesk hosts load add-ins from (one home for this table)
 
-| Location | Scope | Notes |
+`autocad-api`, `civil3d-api` and `navisworks-api` point here. Per-user folders are
+unchanged; the **all-users** folders moved from `ProgramData` to `Program Files` for
+security (only administrators can write there).
+
+| Host and release | Per user (no admin) | All users (per-machine installer, admin) |
 |---|---|---|
-| `%AppData%\Autodesk\Revit\Addins\<version>\` | Current user | `.addin` manifest plus a sub-folder with the DLLs; no admin rights needed |
-| `%ProgramData%\Autodesk\Revit\Addins\<version>\` | All users | Needs admin rights (per-machine installer) |
-| `%ProgramData%\Autodesk\ApplicationPlugins\<Name>.bundle\` (or `%AppData%\...`) | Bundle | `PackageContents.xml` lists one `.addin` per Revit version; the Autodesk App Store format |
+| Revit 2026 and earlier | `%AppData%\Autodesk\Revit\Addins\<year>\` | `%ProgramData%\Autodesk\Revit\Addins\<year>\` |
+| Revit 2027 and later | same | `C:\Program Files\Autodesk\Revit\Addins\<year>\` (`ProgramData` is no longer read; `Application.AllUsersAddinsLocation` returns the new folder) |
+| Bundles, Revit 2026 and earlier | `%AppData%\Autodesk\ApplicationPlugins\<Name>.bundle\` | `%ProgramData%\Autodesk\ApplicationPlugins\<Name>.bundle\` |
+| Bundles, Revit 2027 and later | same | `C:\Program Files\Autodesk\ApplicationPlugins\<Name>.bundle\` |
+| AutoCAD and verticals (Civil 3D) 2025 and earlier | `%AppData%\Autodesk\ApplicationPlugins\` | `%ProgramData%\Autodesk\ApplicationPlugins\` |
+| AutoCAD and verticals 2026 (R25.1) and later | same | `%ProgramFiles%\Autodesk\ApplicationPlugins\`. `ProgramData` bundles are not loaded and cannot be installed (temporary admin override: DWORD `LoadFromProgramData` = 1 under `HKLM\SOFTWARE\Autodesk\AutoCAD\R25.1\<ProductId>\Applications\AcadAutoLoader`). 2027 not separately confirmed: test it |
+| Navisworks | `%AppData%\Autodesk\ApplicationPlugins\` (bundle) | `<Navisworks install>\Plugins\<Name>\` |
 
-Each Revit version loads only the build compiled for it. An installer copies the right
-build into each installed version's folder.
+Sources, last verified: 2026-12-17: "Revit 2027 SDK: .NET 10, API changes and additions"
+and "Enhancing security by removing ProgramData support for AutoCAD plugins" (both on
+blog.autodesk.io). Navisworks row: Navisworks SDK readme; no 2027 change found (unverified).
+
+A `.bundle` holds `PackageContents.xml`, which lists one component per release
+(`SeriesMin`/`SeriesMax`); it is the Autodesk App Store format. Each Revit version loads
+only the build compiled for it. An installer copies the right build into each installed
+version's folder, and a per-machine installer must pick the folder **by year**: one MSI
+that supports 2025-2027 writes to `ProgramData` for 2025-2026 and to `Program Files` for
+2027. Read the folder from `Application.AllUsersAddinsLocation` at run time rather than
+hard-coding it.
+
+## One build per runtime (.NET 8 and .NET 10)
+
+Revit 2025.5 and 2026.5 run on .NET 10; the base 2025 and 2026 releases run on .NET 8
+(runtime table in [porting.md](porting.md)). Compatibility goes one way: a .NET 8 build
+loads on .NET 10 unless it hits a .NET 10 breaking change, but a .NET 10 build does not
+load on .NET 8. Recommendation: ship the .NET 8 build for every 2025 and 2026 release,
+test it on the .5 updates, and build for .NET 10 only for 2027. Move 2025/2026 to a
+.NET 10 build only once every user has the .5 update, and then make the installer check
+the installed Revit build before copying (Autodesk forum "Revit 2025/2026 migration to
+.NET 10", last verified: 2026-12-17).
 
 ## Options
 
@@ -63,7 +91,8 @@ to a different folder.
 * Ship the `.addin` with `<VendorId>` and `<VendorDescription>` filled in. Revit shows
   them in the load prompt.
 * A per-user install needs no admin rights. A per-machine install is what IT expects.
-  Offer the one your users need, or both, as the Nice3point template does.
+  Offer the one your users need, or both, as the Nice3point template does. Check that the
+  per-machine installer uses the 2027 `Program Files` folder (table above).
 
 Sources: jrsoftware.org (Inno Setup licence and ordering pages), wixtoolset/wix
 README and OSMF EULA, oleg-shilo/wixsharp README, nsis.sourceforge.io/License,

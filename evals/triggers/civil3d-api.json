@@ -6,7 +6,7 @@
     "List pipe networks with diameters and lengths from Civil 3D code",
     "Create a TIN surface from points and breaklines through the API",
     "Dynamo for Civil 3D Python node that reads alignment names",
-    "GetAlignmentIds misses some alignments, why?",
+    "My Civil 3D alignment export lists some alignments twice, why?",
     "Rebuild the corridors after changing the profile in my add-in",
     "Sample surface elevations along an alignment every 20 m in C#",
     "station equations make my labels wrong in the Civil 3D API"
