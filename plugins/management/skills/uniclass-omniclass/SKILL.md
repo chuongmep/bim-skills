@@ -1,24 +1,27 @@
 ---
 name: uniclass-omniclass
-description: "Explains and applies construction classification systems - Uniclass 2015 (tables Co, En, SL, EF, Ss, Pr, TE, PM, Ac, FI, Zz, Ro, PC, Ma, RK) and OmniClass (tables 11-49) - and writes them into IFC models as IfcClassificationReference. Lists which elements are classified and bulk-classifies an IFC model from a mapping CSV. Use when the user asks about Uniclass, OmniClass, classification codes, which code to use for an element, classifying a model, Revit assembly codes or keynotes mapping, COBie category, or missing classification in IFC. Not for general IFC property edits (ifc) or COBie handover sheets (cobie-handover)."
+description: "Explains and applies construction classification systems - Uniclass (NBS; tables Co, En, SL, EF, Ss, Pr, TE, PM, Ac, FI, Zz, Ro, PC, Ma, RK) and OmniClass (tables 11-49) - and writes them into IFC models as IfcClassificationReference. Lists which elements are classified (table, CSV, JSON or issues JSON) and bulk-classifies an IFC model from a mapping CSV, checking code format, IFC class names and table-to-class fit. Use when the user asks about Uniclass or Uniclass 2015, OmniClass, classification codes, which code to use for an element or space, classifying a model, Revit Assembly Code or ClassificationCode parameters, or missing classification in IFC. Not for general IFC property edits (see ifc) or COBie sheets and the COBie Category column (see cobie-handover)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
 
-# Uniclass 2015 and OmniClass
+# Uniclass and OmniClass
 
 Classification gives every object a code that people and software in different
 organizations interpret the same way: cost plans, specifications, COBie categories and
 asset registers all key on it.
 
-* **Uniclass 2015**: UK system maintained by NBS, free to use, aligned with ISO 12006-2,
-  updated quarterly (latest release: 1 Oct 2026). Record each table's version (shown on
-  the NBS download page) in the BEP. Browse at https://uniclass.thenbs.com.
+* **Uniclass** (formerly branded Uniclass 2015): UK system maintained by NBS, aligned with
+  ISO 12006-2, updated quarterly; each table has its own version. Current release and
+  table versions: [references/tables.md](references/tables.md). Browse at
+  https://uniclass.thenbs.com.
 * **OmniClass**: North American system (CSI / CSC), also ISO 12006-2 based. Table 21
   (Elements) shares roots with UniFormat; Table 22 (Work Results) with MasterFormat.
 
-Table overview and choice guidance: [references/tables.md](references/tables.md).
-IFC storage details: [references/classification-in-ifc.md](references/classification-in-ifc.md).
+Read [references/tables.md](references/tables.md) for the table list, verified example
+codes, licence and how to choose between the systems. Read
+[references/classification-in-ifc.md](references/classification-in-ifc.md) when writing
+code that reads or writes classification, or when setting up Revit/Archicad export.
 
 ## Which table for which object?
 
@@ -40,18 +43,19 @@ design/specification, **Pr** for products at construction and handover, **SL** o
 ## Rules for picking codes
 
 * Never invent or guess a code. Look it up in the current release of the official table
-  (NBS Uniclass toolkit, or the OmniClass tables from CSI) and record the release
-  version in the BEP.
+  (NBS Uniclass site, or the OmniClass tables from CSI).
 * Choose the most specific code that is certainly correct; a parent code beats a wrong child.
 * Classify **types** where possible (all instances inherit), and only override on
   occurrences when they really differ.
+* Uniclass is licensed CC BY-ND 4.0: use and share it freely, but never add or alter codes
+  in the Uniclass tables. Project-specific codes go in a separate system (its own
+  `IfcClassification` name); propose missing codes to NBS.
+* Record the release date and **each table's version** (for example Pr v1.44, EF v1.16) in
+  the BEP. `IfcClassification.Edition` holds one value: put the release date there.
+* Use one system name per project (`Uniclass` or `Uniclass 2015`, not both): two names
+  become two `IfcClassification` systems and IDS checks by system name miss half the codes.
 
-## COBie Category
-
-COBie `Category` on Type rows is the code and title of the type's Uniclass Pr (or Ss)
-reference in the form `Pr_xx_xx_xx : Title`; Space rows use an SL code the same way.
-Take code and title from the same `IfcClassificationReference`, never retype them. COBie
-sheets themselves: see `cobie-handover`.
+COBie `Category` is taken from these references; the COBie rules live in `cobie-handover`.
 
 ## Check classification in an IFC model
 
@@ -59,24 +63,34 @@ sheets themselves: see `cobie-handover`.
 uv run scripts/classify_ifc.py list model.ifc                 # table, exit 1 if any unclassified
 uv run scripts/classify_ifc.py list model.ifc --unclassified  # only the gaps
 uv run scripts/classify_ifc.py list model.ifc --format csv > classification.csv
+uv run scripts/classify_ifc.py list model.ifc --format issues > classification-issues.json
 ```
 
-References inherited from the element's type are reported too.
+References inherited from the element's type are reported too. `--format issues` writes
+one issues@1 entry per unclassified element (category `classification`, stable key from
+the GUID) for BCF or triage.
 
 ## Bulk-classify from a mapping
 
 1. Copy [assets/example-mapping.csv](assets/example-mapping.csv). Columns:
-   `ifc_class, name_pattern, code, title, system`. `name_pattern` is a case-insensitive
-   regex on the element Name; leave it blank to match any name.
+   `ifc_class, name_pattern, code, title, system`, optional `edition` and `location` (a
+   bSDD URI written to `IfcClassificationReference.Location`). `name_pattern` is a
+   case-insensitive regex on the element Name; leave it blank to match any name.
 2. Replace the example codes with codes from the official table for your project. The
-   example rows were checked against the NBS Uniclass site (EF_25_10 Walls,
-   EF_25_10_25 External walls, EF_30_20 Floors, EF_20_10 Superstructure, EF_65_40
-   Ventilation) but are only a demonstration.
-3. Run:
+   example codes were checked on the NBS Uniclass site in December 2026 (see
+   `references/tables.md`) but are only a demonstration.
+3. Try it, then write:
 
    ```bash
+   uv run scripts/classify_ifc.py apply model.ifc --mapping mapping.csv --dry-run
    uv run scripts/classify_ifc.py apply model.ifc --mapping mapping.csv --output model-classified.ifc
    ```
+
+   `--dry-run` prints the hits per mapping row, so you see which row swallows which
+   elements. Every run warns about IFC classes that do not exist in the schema (`IfcWal`),
+   rows that match nothing, two Uniclass system names, and table prefixes that do not suit
+   the class (SL on a wall, EF/Ss/Pr on a space). A code that does not look like a Uniclass
+   code (`ef_30_20`) in a Uniclass system stops the run (exit 2).
 
    `--target` decides where the code goes:
 
@@ -88,30 +102,41 @@ References inherited from the element's type are reported too.
 
    Elements that already have a code in the same system are skipped unless you add
    `--overwrite`. One `IfcClassification` per system and one shared
-   `IfcClassificationReference` per code are created. Give `--edition` (e.g. the release
-   date of the table you used) and optionally `--source`; an `edition` column in the
-   mapping overrides it per system.
-   IFC2X3 output stays valid: `Source` and `Edition` are filled (default `unknown`), the
-   classification is not linked to the project (IFC2X3 does not allow it), and the file's
-   `IfcOwnerHistory` is reused. Check with `ifcopenshell.validate` or your viewer's
-   schema check.
+   `IfcClassificationReference` per code are created. Give `--edition` (the release date
+   of the tables you used) and optionally `--source`; an `edition` column in the mapping
+   overrides it per system. IFC2X3 output stays valid: `Source` and `Edition` are filled
+   (default `unknown`), the classification is not linked to the project (IFC2X3 does not
+   allow it), and the file's `IfcOwnerHistory` is reused. Check with
+   `ifcopenshell.validate` or your viewer's schema check.
 4. Re-run `list` to confirm coverage.
+
+## Limits
+
+* Maps by IFC class and name regex only. It cannot infer the right code from geometry or
+  properties, has no offline copy of the tables, and does not check that a code exists in
+  the official table: only that it is shaped like one.
+* One code per system per object per run: an element cannot get both an EF and a Pr code
+  in the same system from one mapping. Run a second mapping, or classify types and
+  occurrences separately.
+* Codes written only into the IFC are lost at the next export from the authoring tool
+  (see Pitfalls).
+* OmniClass: current editions of the tables are not verified here (most date from
+  2012-2019); confirm with CSI before naming an edition. No format check is applied to
+  OmniClass codes.
 
 ## Pitfalls
 
 * Fixing codes only in the IFC: the next export from the authoring tool loses them. Feed
-  them back into Revit (Assembly Code / Classification parameters), Archicad
+  them back into Revit (`ClassificationCode` or Assembly Code parameters), Archicad
   (Classification Manager) or the source of the IFC.
 * Mapping rows in the wrong order: the first matching row wins, so a blank
-  `name_pattern` row above a specific one swallows its elements. Put specific rows first.
-* Mixing table levels: an EF code on a product type or a Pr code on a space; use EF
-  early, Ss on system types, Pr on products, SL on spaces.
-* Codes without an edition: Uniclass tables are revised quarterly and codes get retired,
-  so pass `--edition` and record the release in the BEP.
-* Retyping the COBie Category: take code and title from the same reference, or the two
-  drift apart.
+  `name_pattern` row above a specific one swallows its elements. Put specific rows first
+  and check with `--dry-run`.
+* Mixing table levels: an EF code on a product type or a Pr code on a space.
+* Codes without an edition: tables are revised quarterly and codes get retired, so pass
+  `--edition` and record the release in the BEP.
 
 ## Related skills
 
-`ifc` (data plugin) for other property edits, `eir-air-oir` (which tables the
-client requires), `bep-builder` (record the classification release).
+`ifc` (data plugin) for other property edits, `cobie-handover` (COBie Category),
+`eir-air-oir` (which tables the client requires), `bep-builder` (record the release).

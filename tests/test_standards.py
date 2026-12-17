@@ -549,6 +549,7 @@ def test_legal_references_carry_a_recent_last_verified_date() -> None:
         "iso-19650/references/process-and-cde.md",
         "iso-19650/references/parts-overview.md",
         "uniclass-omniclass/references/tables.md",
+        "naming-convention/references/uk-na-fields.md",
     ]
     today = date.today()
     for relative in required:
@@ -558,3 +559,441 @@ def test_legal_references_carry_a_recent_last_verified_date() -> None:
         year, month = int(found.group(1)), int(found.group(2))
         if (today.year - year) * 12 + today.month - month > 6:
             warnings.warn(f"{relative}: last verified {year}-{month:02d}, re-check it", stacklevel=1)
+
+
+# --- naming-convention: UK NA editions (review v0.9.1) -------------------------------
+
+
+def test_default_config_is_pre_2021_and_rejects_long_spatial_code() -> None:
+    config = naming.load_config(None)
+    assert config.get("edition") == "pre-2021"
+    assert not naming.validate_name("PRJ1-ABC-ZZ-Z1L02-M3-A-0001", config)["valid"]
+
+
+def test_2021_edition_accepts_project_defined_lengths(capsys: pytest.CaptureFixture[str]) -> None:
+    config = naming.load_config(None, edition="2021")
+    assert config["edition"] == "2021"
+    assert [f["name"] for f in config["fields"]] == [
+        "project", "originator", "functional", "spatial", "form", "discipline", "number",
+    ]  # fmt: skip
+    for name in ("PRJ1-ABC-ZZ-Z1L02-M3-A-0001", "P-AB-SYS01-Z1L02-M-A-01"):
+        result = naming.validate_name(name, config)
+        assert result["valid"], result["errors"]
+    assert naming.main(["--edition", "2021", "validate", "PRJ1-ABC-ZZ-Z1L02-M3-A-0001"]) == 0
+    capsys.readouterr()
+
+
+def test_2021_edition_still_rejects_lower_case_and_wrong_field_count() -> None:
+    config = naming.load_config(None, edition="2021")
+    assert not naming.validate_name("prj1-ABC-ZZ-01-M3-A-0001", config)["valid"]
+    assert not naming.validate_name("PRJ1-ABC-ZZ-01-M3-0001", config)["valid"]
+
+
+def test_next_accepts_2021_and_pre_2021_field_names(capsys: pytest.CaptureFixture[str]) -> None:
+    base = ["--project", "PRJ1", "--originator", "ABC"]
+    new = ["--functional", "ZZ", "--spatial", "Z1L02", "--form", "M3", "--discipline", "A"]
+    assert naming.main(["--edition", "2021", "next", *base, *new]) == 0
+    assert capsys.readouterr().out.strip() == "PRJ1-ABC-ZZ-Z1L02-M3-A-0001"
+    old = ["--volume", "ZZ", "--level", "01", "--type", "DR", "--role", "A"]
+    assert naming.main(["--edition", "2021", "next", *base, *old]) == 0
+    assert capsys.readouterr().out.strip() == "PRJ1-ABC-ZZ-01-DR-A-0001"
+    assert (
+        naming.main(
+            ["next", *base, "--functional", "ZZ", "--spatial", "01", "--form", "DR", "--discipline", "A"]
+        )
+        == 0
+    )
+    assert capsys.readouterr().out.strip() == "PRJ1-ABC-ZZ-01-DR-A-0001"
+
+
+def test_edition_and_config_are_exclusive(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    cfg = tmp_path / "c.json"
+    cfg.write_text(json.dumps({"fields": [{"name": "a", "pattern": "^A$"}]}), encoding="utf-8")
+    assert naming.main(["--edition", "2021", "--config", str(cfg), "validate", "A"]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+def test_register_flags_duplicate_container_names(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    register = tmp_path / "register.csv"
+    register.write_text(
+        "container_name,status,revision\n"
+        "PRJ1-ABC-ZZ-01-DR-A-0006,A1,C02\n"
+        "PRJ1-ABC-ZZ-01-DR-A-0006,S2,P02\n"
+        "PRJ1-ABC-ZZ-01-DR-A-0007,S2,P01\n",
+        encoding="utf-8",
+    )
+    args = ["validate", "--register", str(register), "--status-col", "status", "--revision-col", "revision"]
+    assert naming.main([*args, "--format", "json"]) == 1
+    results = json.loads(capsys.readouterr().out)
+    assert any("duplicate" in e for e in results[1]["errors"]), results[1]
+    assert results[2]["valid"]
+    # a revision history lists one container on several rows, one per revision
+    assert naming.main([*args, "--allow-history"]) == 0
+    capsys.readouterr()
+
+
+def test_file_list_duplicates_ignore_renditions(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    names = tmp_path / "names.txt"
+    names.write_text(
+        "PRJ1-ABC-ZZ-01-DR-A-0001.pdf\nPRJ1-ABC-ZZ-01-DR-A-0001.dwg\nPRJ1-ABC-ZZ-01-DR-A-0002.pdf\n"
+        "PRJ1-ABC-ZZ-01-DR-A-0002.pdf\n",
+        encoding="utf-8",
+    )
+    assert naming.main(["validate", "--file", str(names), "--format", "json"]) == 1
+    results = json.loads(capsys.readouterr().out)
+    assert [r["valid"] for r in results] == [True, True, True, False]
+
+
+def test_unknown_extension_has_a_clear_message() -> None:
+    config = naming.load_config(None)
+    errors = naming.validate_name("PRJ1-ABC-ZZ-01-DR-A-0001.dwfx", config)["errors"]
+    assert errors == ["unknown extension '.dwfx' (add it to 'extensions' in the config)"]
+    errors = naming.validate_name("PRJ1-ABC-ZZ-01-DR-A-0001.P01", config)["errors"]
+    assert len(errors) == 1 and "revision" in errors[0]
+
+
+def test_lower_case_name_gets_one_hint() -> None:
+    errors = naming.validate_name("prj1-abc-zz-01-dr-a-0001", naming.load_config(None))["errors"]
+    assert len(errors) == 1 and "upper case" in errors[0] and "project" in errors[0]
+
+
+def test_issues_format_has_stable_keys(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    names = tmp_path / "names.txt"
+    names.write_text("PRJ1-ABC-ZZ-01-DR-A-0001\nPRJ1-ABC-ZZ-01-XX-A-0002\n", encoding="utf-8")
+    assert naming.main(["validate", "--file", str(names), "--format", "issues"]) == 1
+    first = json.loads(capsys.readouterr().out)
+    assert first["schema"] == "bim-skills/issues@1"
+    assert first["source"] == "management/naming-convention"
+    (issue,) = first["issues"]
+    assert issue["category"] == "naming" and issue["data"]["name"] == "PRJ1-ABC-ZZ-01-XX-A-0002"
+    assert naming.main(["validate", "--file", str(names), "--format", "issues"]) == 1
+    assert json.loads(capsys.readouterr().out)["issues"][0]["data"]["key"] == issue["data"]["key"]
+
+
+def test_next_warns_when_number_outgrows_width(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    existing = tmp_path / "existing.txt"
+    existing.write_text("PRJ1-ABC-ZZ-01-DR-A-9999\n", encoding="utf-8")
+    args = ["next", "--project", "PRJ1", "--originator", "ABC", "--volume", "ZZ", "--level", "01"]
+    assert naming.main([*args, "--type", "DR", "--role", "A", "--existing", str(existing)]) == 0
+    out = capsys.readouterr()
+    assert out.out.strip() == "PRJ1-ABC-ZZ-01-DR-A-10000"
+    assert "warning" in out.err and "width" in out.err
+
+
+# --- midp-tidp: review v0.9.1 ---------------------------------------------------------
+
+MIDP_HEADER = "container_name,title,task_team,planned_date,information_type,suitability\n"
+
+
+def test_midp_reads_cp1252_and_utf16(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for encoding in ("cp1252", "utf-16"):
+        path = tmp_path / f"{encoding}.csv"
+        path.write_text(
+            MIDP_HEADER + "PRJ1-ARC-ZZ-01-DR-A-0001,Façade plan,ARC,2027-05-01,DR,S4\n", encoding=encoding
+        )
+        assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "md"]) == 0
+        assert "Façade plan" in capsys.readouterr().out
+
+
+def test_midp_undecodable_file_names_the_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "broken.csv"
+    path.write_bytes(MIDP_HEADER.encode() + b"PRJ1-ARC-ZZ-01-DR-A-0001,\x81\x8d,ARC,2027-05-01,DR,S4\n")
+    assert midp.main([str(path)]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("error:") and "broken.csv" in err
+
+
+def test_midp_reads_semicolon_csv(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "excel-eu.csv"
+    path.write_text(
+        MIDP_HEADER.replace(",", ";") + "PRJ1-ARC-ZZ-01-DR-A-0001;Plan;ARC;2027-05-01;DR;S4\n",
+        encoding="utf-8",
+    )
+    assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["issues"] == []
+
+
+def test_midp_checks_suitability_and_type_in_name(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "tidp.csv"
+    path.write_text(
+        MIDP_HEADER
+        + "PRJ1-ARC-ZZ-01-DR-A-0001,Plan,ARC,2027-05-01,DR,S5\n"  # withdrawn code
+        + "PRJ1-ARC-ZZ-01-M3-A-0002,Model,ARC,2027-05-01,DR,S4\n"  # type in name is M3
+        + "PRJ1-ARC-ZZ-01-DR-A-0003,Plan,ARC,2027-05-01,DR,A2\n",  # fine
+        encoding="utf-8",
+    )
+    assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "json"]) == 1
+    titles = [i["title"] for i in json.loads(capsys.readouterr().out)["issues"]]
+    assert titles == [
+        "Unknown suitability S5: PRJ1-ARC-ZZ-01-DR-A-0001",
+        "Type mismatch: PRJ1-ARC-ZZ-01-M3-A-0002",
+    ]
+    args = [
+        str(path),
+        "--as-of",
+        "2027-04-01",
+        "--format",
+        "json",
+        "--status-codes",
+        "S5,S4,A2",
+        "--type-field",
+        "0",
+    ]
+    assert midp.main(args) == 0
+    capsys.readouterr()
+
+
+def test_midp_lateness_severity_tiers(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "tidp.csv"
+    path.write_text(
+        "container_name,title,task_team,stage,planned_date\n"
+        "PRJ1-ARC-ZZ-01-DR-A-0001,A,ARC,4,2027-03-28\n"  # 4 days late -> minor
+        "PRJ1-ARC-ZZ-01-DR-A-0002,B,ARC,4,2027-03-01\n"  # 31 days late -> major
+        "PRJ1-ARC-ZZ-01-DR-A-0003,C,ARC,3,2027-03-01\n",  # milestone 3 passed -> critical
+        encoding="utf-8",
+    )
+    milestones = tmp_path / "m.csv"
+    milestones.write_text("stage,date\n3,2027-03-15\n4,2027-06-30\n", encoding="utf-8")
+    assert (
+        midp.main([str(path), "--milestones", str(milestones), "--as-of", "2027-04-01", "--format", "json"])
+        == 1
+    )
+    late = {
+        i["data"]["container_name"][-4:]: i["severity"]
+        for i in json.loads(capsys.readouterr().out)["issues"]
+        if i["title"].startswith("Late")
+    }
+    assert late == {"0001": "minor", "0002": "major", "0003": "critical"}
+
+
+def test_midp_forecast_and_kpis(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "tidp.csv"
+    path.write_text(
+        "container_name,title,task_team,planned_date,forecast_date,actual_date\n"
+        "PRJ1-ARC-ZZ-01-DR-A-0001,A,ARC,2027-03-01,,2027-03-01\n"  # on time
+        "PRJ1-ARC-ZZ-01-DR-A-0002,B,ARC,2027-03-01,,2027-03-05\n"  # delivered late
+        "PRJ1-STR-ZZ-01-DR-S-0001,C,STR,2027-05-01,2027-05-20,\n"  # forecast slips
+        "PRJ1-STR-ZZ-01-DR-S-0002,D,STR,2027-05-01,,\n",
+        encoding="utf-8",
+    )
+    assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "json"]) == 1
+    titles = [i["title"] for i in json.loads(capsys.readouterr().out)["issues"]]
+    assert "Forecast after plan: PRJ1-STR-ZZ-01-DR-S-0001" in titles
+    assert midp.main([str(path), "--as-of", "2027-04-01", "--format", "md"]) == 1
+    out = capsys.readouterr().out
+    assert "Delivered: 2/4 (50 %)" in out and "on time: 1/2 (50 %)" in out
+
+
+# --- uniclass-omniclass: review v0.9.1 -------------------------------------------------
+
+
+def test_apply_warns_on_unknown_ifc_class(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mapping = _write_mapping(
+        tmp_path / "m.csv", ["IfcWal,,EF_25_10,Walls,Uniclass 2015", "IfcSlab,,EF_30_20,Floors,Uniclass 2015"]
+    )
+    out = tmp_path / "o.ifc"
+    assert classify.main(["apply", str(sample_ifc), "--mapping", str(mapping), "--output", str(out)]) == 0
+    err = capsys.readouterr().err
+    assert "unknown IFC class 'IfcWal'" in err
+    assert "matched no element" in err
+
+
+def test_apply_rejects_malformed_uniclass_codes(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mapping = _write_mapping(
+        tmp_path / "m.csv", ["IfcSlab,,ef_30_20,Floors,Uniclass", "IfcWall,,X-100,Walls,Company"]
+    )
+    out = tmp_path / "o.ifc"
+    assert classify.main(["apply", str(sample_ifc), "--mapping", str(mapping), "--output", str(out)]) == 2
+    err = capsys.readouterr().err
+    assert "ef_30_20" in err and "X-100" not in err
+    assert not out.exists()
+
+
+def test_apply_warns_on_two_uniclass_system_names(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mapping = _write_mapping(
+        tmp_path / "m.csv", ["IfcSlab,,EF_30_20,Floors,Uniclass", "IfcWall,,EF_25_10,Walls,Uniclass 2015"]
+    )
+    out = tmp_path / "o.ifc"
+    assert classify.main(["apply", str(sample_ifc), "--mapping", str(mapping), "--output", str(out)]) == 0
+    assert "Uniclass systems" in capsys.readouterr().err
+
+
+def test_apply_warns_on_table_and_class_mismatch(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mapping = _write_mapping(tmp_path / "m.csv", ["IfcWall,,SL_20_15,Rooms,Uniclass 2015"])
+    out = tmp_path / "o.ifc"
+    assert classify.main(["apply", str(sample_ifc), "--mapping", str(mapping), "--output", str(out)]) == 0
+    assert "SL code on IfcWall" in capsys.readouterr().err
+
+
+def test_apply_dry_run_reports_hits_per_row(
+    sample_ifc: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "o.ifc"
+    assert classify.main(["apply", str(sample_ifc), "--mapping", str(MAPPING), "--dry-run"]) == 0
+    captured = capsys.readouterr()
+    assert not out.exists()
+    assert "row 2" in captured.out and "EF_25_10_25" in captured.out
+    assert "dry run" in captured.err
+
+
+def test_apply_writes_location_column(sample_ifc: Path, tmp_path: Path) -> None:
+    path = tmp_path / "m.csv"
+    path.write_text(
+        "ifc_class,name_pattern,code,title,system,location\n"
+        "IfcSlab,,EF_30_20,Floors,Uniclass 2015,https://identifier.buildingsmart.org/uri/nbs/uniclass2015/1/class/EF_30_20\n",
+        encoding="utf-8",
+    )
+    model = ifcopenshell.open(str(sample_ifc))
+    classify.apply_mapping(model, classify.read_mapping(path))
+    (ref,) = model.by_type("IfcClassificationReference")
+    assert ref.Location.endswith("/EF_30_20")
+
+
+def test_list_issues_format(sample_ifc: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert classify.main(["list", str(sample_ifc), "--format", "issues"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["schema"] == "bim-skills/issues@1"
+    issue = report["issues"][0]
+    assert issue["category"] == "classification" and len(issue["data"]["key"]) == 12
+    assert issue["elements"][0]["guid"]
+
+
+# --- eir-air-oir: eir_req_check.py -------------------------------------------------------
+
+eir_check = load_script(f"{SKILLS}/eir-air-oir/scripts/eir_req_check.py")
+EIR_HEADER = "requirement_id,stage,element_group,spec,threshold,check_method,accepted_by\n"
+
+
+def test_eir_check_clean_csv(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "project.ids").write_text("<ids/>", encoding="utf-8")
+    path = tmp_path / "eir.csv"
+    path.write_text(
+        EIR_HEADER
+        + "EIR-A01,3,All containers,naming-config.json,100 %,naming check,Client IM\n"
+        + "EIR-A02,3,Walls,project.ids,100 %,IDS validation,Client IM\n"
+        + "EIR-A03,3,All models,clash matrix,<= 25 mm,clash detection,Lead IM\n",
+        encoding="utf-8",
+    )
+    assert eir_check.main([str(path)]) == 0
+    assert "3 requirement(s), 0 issue(s)" in capsys.readouterr().out
+
+
+def test_eir_check_finds_unmeasurable_rows(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "eir.csv"
+    path.write_text(
+        EIR_HEADER
+        + "EIR-A01,3,Walls,missing.ids,100 %,IDS validation,Client IM\n"  # IDS file absent
+        + "EIR-A01,3,Doors,,minimal clashes,clash detection,\n"  # duplicate, vague, no acceptor
+        + "REQ 4,,Model,,95 %,eyeballing,Client IM\n",  # bad ID, no stage, unknown method
+        encoding="utf-8",
+    )
+    assert eir_check.main([str(path), "--format", "issues"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    titles = {i["title"] for i in report["issues"]}
+    for expected in (
+        "IDS file not found: EIR-A01",
+        "Duplicate requirement_id: EIR-A01",
+        "Threshold not measurable: EIR-A01",
+        "Missing accepted_by: EIR-A01",
+        "Unexpected ID format: REQ 4",
+        "Missing stage: REQ 4",
+        "Unknown check method: REQ 4",
+    ):
+        assert expected in titles, titles
+    assert all(len(i["data"]["key"]) == 12 for i in report["issues"])
+
+
+def test_eir_check_input_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    bad = tmp_path / "bad.csv"
+    bad.write_text("requirement_id,stage\nEIR-A01,3\n", encoding="utf-8")
+    assert eir_check.main([str(bad)]) == 2
+    assert eir_check.main([str(tmp_path / "none.csv")]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+# --- bep-builder: bep_check.py -----------------------------------------------------------
+
+bep_check = load_script(f"{SKILLS}/bep-builder/scripts/bep_check.py")
+NAMING_CONFIG = ROOT / SKILLS / "naming-convention/assets/naming-config.json"
+
+GOOD_POST_BEP = """# BIM Execution Plan (post-appointment)
+
+## 2. Information management roles and contacts
+
+| Role | Name | Organisation | Authority | Contact |
+|---|---|---|---|---|
+| Delivery team information manager | A. Person | Org | Authorization | a.person@example.com |
+
+### 3.2 Federation strategy and information container breakdown
+
+| Volume / system code | Description | Model container | Owner task team |
+|---|---|---|---|
+| ZZ | Whole building | PRJ1-ABC-ZZ-ZZ-M3-A-0001 | ARC |
+
+## Appendix A - EIR compliance matrix
+
+| EIR clause | Requirement (summary) | BEP section | Compliance | Comment |
+|---|---|---|---|---|
+| EIR-A01 | Names conform | 4 | Yes | |
+| EIR-A02 | IDS passes | 5.2 | Yes | |
+"""
+
+
+def _eir_csv(path: Path) -> Path:
+    path.write_text(
+        EIR_HEADER + "EIR-A01,3,All,n.json,100 %,naming,IM\nEIR-A02,3,All,p.ids,100 %,ids,IM\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_bep_check_clean_post_bep(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    bep = tmp_path / "bep.md"
+    bep.write_text(GOOD_POST_BEP, encoding="utf-8")
+    args = [str(bep), "--eir-csv", str(_eir_csv(tmp_path / "eir.csv")), "--naming-config", str(NAMING_CONFIG)]
+    assert bep_check.main(args) == 0
+    assert "post-appointment BEP bep.md: 0 gap(s)" in capsys.readouterr().out
+
+
+def test_bep_check_finds_gaps(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    text = (
+        GOOD_POST_BEP.replace("A. Person", "TBC")
+        .replace("a.person@example.com", "{{email}}")
+        .replace("| ZZ |", "| VOL1 |")
+        .replace("| EIR-A02 |", "| EIR-A20 |")
+    )
+    bep = tmp_path / "bep.md"
+    bep.write_text(text, encoding="utf-8")
+    args = [str(bep), "--eir-csv", str(_eir_csv(tmp_path / "eir.csv")), "--naming-config", str(NAMING_CONFIG)]
+    assert bep_check.main([*args, "--format", "issues"]) == 1
+    titles = {i["title"] for i in json.loads(capsys.readouterr().out)["issues"]}
+    for expected in (
+        "Unfilled placeholder {{email}}",
+        "1 TBC item(s)",
+        "No named person: Delivery team information manager",
+        "No e-mail contact: Delivery team information manager",
+        "EIR requirement not answered: EIR-A02",
+        "Federation code not in the naming convention: VOL1",
+    ):
+        assert expected in titles, titles
+
+
+def test_bep_check_pre_template_and_type_detection(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    template = ROOT / SKILLS / "bep-builder/assets/bep-pre-appointment.md"
+    assert bep_check.main([str(template)]) == 1  # the template is all placeholders
+    assert "pre-appointment BEP" in capsys.readouterr().out
+    untitled = tmp_path / "x.md"
+    untitled.write_text("# Plan\n", encoding="utf-8")
+    assert bep_check.main([str(untitled)]) == 2
+    assert bep_check.main([str(untitled), "--type", "pre"]) == 0
+    capsys.readouterr()

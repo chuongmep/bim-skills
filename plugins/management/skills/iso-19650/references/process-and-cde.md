@@ -1,6 +1,6 @@
 # Delivery process and CDE
 
-Last verified: 2026-12.
+Last verified: 2026-12-17.
 
 ## ISO 19650-2 delivery activities (clause 5)
 
@@ -17,7 +17,8 @@ Last verified: 2026-12.
 
 5.7 in steps: 5.7.1 submit the information model for lead appointed party authorization,
 5.7.2 review and authorize it, 5.7.3 submit it for appointing party acceptance, 5.7.4
-review and accept it.
+review and accept it. If 5.7.4 rejects it, the delivery team amends it (5.6) and repeats
+5.7.1 to 5.7.4, recording the reasons and the containers concerned.
 
 Activities 5.2 to 5.7 repeat for every appointment; 5.6 and 5.7 repeat for every
 information delivery milestone.
@@ -42,8 +43,9 @@ Rules worth enforcing:
 
 ## UK National Annex status codes
 
-From Table NA.1 of the UK National Annex to BS EN ISO 19650-2 (2021 edition), summarised.
-Check the edition used on your project. This is the one home for these codes in the
+From Table NA.1 of the UK National Annex to BS EN ISO 19650-2, summarised (current
+edition; check the edition your appointment names with BSI). Cross-checked against UK
+BIM Framework Guidance Part C, Table 2 (2026-12-17). This is the one home for these codes in the
 repository; `naming-convention` points here and keeps only the machine-readable copy in
 its config.
 
@@ -54,16 +56,13 @@ its config.
 | S2 | Shared | Suitable for information | P01 ... |
 | S3 | Shared | Suitable for review and comment | P01 ... |
 | S4 | Shared | Suitable for stage approval | P01 ... |
-| S5 | - | Withdrawn in current editions of the UK NA (older guidance used it for review and authorisation); do not use on new projects | - |
+| S5 | - | Withdrawn in current editions of the UK NA (older guidance used it for review and authorisation; some secondary sources still list it); do not use unless the project standard says so | - |
 | S6 | Shared | Suitable for PIM authorization | P01 ... |
 | S7 | Shared | Suitable for AIM authorization | P01 ... |
 | A1, A2 ... An | Published | Authorized and accepted, n = stage | C01 ... |
 | B1, B2 ... Bn | Published | Partially authorized and accepted, with comments | P01 ... |
 | CR | Published | As-constructed record | C01 ... |
 
-Note on sources: some secondary sources still list S5 as "Suitable for review and
-authorisation" (older guidance). Treat S5 as withdrawn unless the project standard
-says otherwise.
 
 ## Revision convention (UK NA)
 

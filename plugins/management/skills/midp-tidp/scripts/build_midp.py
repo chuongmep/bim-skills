@@ -12,9 +12,16 @@ Checks performed:
 * required columns present and filled
 * container names match the naming pattern (``--name-pattern``)
 * dates are valid ISO dates
+* ``suitability`` is a known status code (``--status-codes``; default the UK National
+  Annex codes S0-S4, S6, S7, A1..An, B1..Bn, CR; S5 is withdrawn)
+* ``information_type`` matches the type/form field of the container name
+  (``--type-field``, default the 5th field; ``0`` turns the check off)
 * the same container name appears only once across all TIDPs
-* deliverables are late: planned date passed and no actual date (``--as-of``, default today),
-  or delivered after the planned date
+* deliverables are late: planned date passed and no actual date (``--as-of``, default today):
+  ``minor`` up to 7 days, ``major`` beyond, ``critical`` once the row's milestone date
+  has passed; or delivered after the planned date
+* ``forecast_date`` (optional re-plan; ``planned_date`` stays the agreed baseline) after
+  the planned date, or after the milestone date
 * ``production_start`` (optional) is not after ``planned_date``
 * predecessors reference containers that exist in the MIDP, are planned no later than
   their successors, and do not form a dependency cycle
@@ -23,6 +30,9 @@ Checks performed:
   ``information_types``, ``;``-separated): milestones with no deliverables, deliverables
   planned after their milestone date, required information types missing at a milestone,
   and deliverables whose stage is not a known milestone
+
+TIDPs may be UTF-8 (with or without BOM), UTF-16 with a BOM or cp1252, with ``,``, ``;`` or
+tab as delimiter (Excel's "CSV" on Windows and in many European locales).
 
 A CSV that already has a ``source_tidp`` column (an MIDP written by this script) is
 skipped with a warning, so ``--output`` inside the TIDP folder does not double-count.
@@ -46,6 +56,7 @@ import io
 import json
 import re
 import sys
+import unicodedata
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -58,6 +69,7 @@ OPTIONAL = [
     "loin_ref",
     "suitability",
     "production_start",
+    "forecast_date",
     "actual_date",
     "predecessor",
     "notes",
@@ -66,6 +78,9 @@ OPTIONAL = [
 DEFAULT_NAME_PATTERN = (
     r"^[A-Z0-9]{2,6}-[A-Z0-9]{3,6}-[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z]{1,2}-[0-9]{4,6}$"
 )
+# UK National Annex suitability / status codes (S5 withdrawn).
+DEFAULT_STATUS_PATTERN = r"^(S[0-4]|S[67]|A[0-9]+|B[0-9]+|CR)$"
+LATE_MINOR_DAYS = 7
 
 
 class InputError(ValueError):
@@ -86,50 +101,71 @@ def collect_files(paths: list[Path]) -> list[Path]:
     return files
 
 
+def read_text_any(path: Path) -> str:
+    """UTF-16 with BOM, UTF-8 with or without BOM, then cp1252; NFC-normalised."""
+    data = path.read_bytes()
+    encodings = ["utf-16"] if data.startswith((b"\xff\xfe", b"\xfe\xff")) else ["utf-8-sig", "cp1252"]
+    for encoding in encodings:
+        try:
+            return unicodedata.normalize("NFC", data.decode(encoding))
+        except UnicodeError:
+            continue
+    raise InputError(f"cannot decode {path.name}: save it as UTF-8 CSV")
+
+
+def csv_reader(path: Path) -> csv.DictReader:
+    """DictReader over a CSV in any supported encoding, sniffing ``,`` / ``;`` / tab."""
+    text = read_text_any(path)
+    first = text.split("\n", 1)[0]
+    try:
+        dialect: Any = csv.Sniffer().sniff(first, delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel
+    return csv.DictReader(io.StringIO(text, newline=""), dialect=dialect)
+
+
 def read_tidp(path: Path) -> list[dict[str, str]]:
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        header = [h.strip() for h in (reader.fieldnames or [])]
-        if "source_tidp" in header:
-            print(f"warning: skipping {path.name}: it is an MIDP written by this script", file=sys.stderr)
-            return []
-        missing = [c for c in REQUIRED if c not in header]
-        if missing:
-            raise InputError(f"{path.name}: missing required columns: {', '.join(missing)}")
-        rows = []
-        for line_no, row in enumerate(reader, start=2):
-            if None in row:  # DictReader keeps surplus fields under the key None
-                raise InputError(
-                    f"{path.name} line {line_no}: {len(row[None])} more field(s) than the header "
-                    "(an unquoted comma?)"
-                )
-            clean = {(k or "").strip(): (v or "").strip() for k, v in row.items()}
-            if not any(clean.values()):
-                continue
-            clean["source_tidp"] = path.name
-            clean["source_line"] = str(line_no)
-            rows.append(clean)
-        return rows
+    reader = csv_reader(path)
+    header = [h.strip() for h in (reader.fieldnames or [])]
+    if "source_tidp" in header:
+        print(f"warning: skipping {path.name}: it is an MIDP written by this script", file=sys.stderr)
+        return []
+    missing = [c for c in REQUIRED if c not in header]
+    if missing:
+        raise InputError(f"{path.name}: missing required columns: {', '.join(missing)}")
+    rows = []
+    for line_no, row in enumerate(reader, start=2):
+        if None in row:  # DictReader keeps surplus fields under the key None
+            raise InputError(
+                f"{path.name} line {line_no}: {len(row[None])} more field(s) than the header "
+                "(an unquoted comma?)"
+            )
+        clean = {(k or "").strip(): (v or "").strip() for k, v in row.items()}
+        if not any(clean.values()):
+            continue
+        clean["source_tidp"] = path.name
+        clean["source_line"] = str(line_no)
+        rows.append(clean)
+    return rows
 
 
 def read_milestones(path: Path) -> list[dict[str, Any]]:
     """Milestones CSV: stage, date (YYYY-MM-DD), optional information_types (``;``-separated)."""
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        header = [h.strip() for h in (reader.fieldnames or [])]
-        missing = [c for c in ("stage", "date") if c not in header]
-        if missing:
-            raise InputError(f"{path.name}: missing required columns: {', '.join(missing)}")
-        milestones = []
-        for line_no, row in enumerate(reader, start=2):
-            clean = {(k or "").strip(): (v or "").strip() for k, v in row.items() if k}
-            if not any(clean.values()):
-                continue
-            when = parse_date(clean.get("date", ""))
-            if not clean.get("stage") or when is None:
-                raise InputError(f"{path.name} line {line_no}: needs a stage and a YYYY-MM-DD date")
-            types = [t.strip() for t in clean.get("information_types", "").split(";") if t.strip()]
-            milestones.append({"stage": clean["stage"], "date": when, "types": types})
+    reader = csv_reader(path)
+    header = [h.strip() for h in (reader.fieldnames or [])]
+    missing = [c for c in ("stage", "date") if c not in header]
+    if missing:
+        raise InputError(f"{path.name}: missing required columns: {', '.join(missing)}")
+    milestones = []
+    for line_no, row in enumerate(reader, start=2):
+        clean = {(k or "").strip(): (v or "").strip() for k, v in row.items() if k}
+        if not any(clean.values()):
+            continue
+        when = parse_date(clean.get("date", ""))
+        if not clean.get("stage") or when is None:
+            raise InputError(f"{path.name} line {line_no}: needs a stage and a YYYY-MM-DD date")
+        types = [t.strip() for t in clean.get("information_types", "").split(";") if t.strip()]
+        milestones.append({"stage": clean["stage"], "date": when, "types": types})
     if not milestones:
         raise InputError(f"{path.name}: no milestones")
     return milestones
@@ -217,10 +253,24 @@ def parse_date(value: str) -> date | None:
         return None
 
 
-def check(rows: list[dict[str, str]], name_pattern: str, as_of: date) -> list[dict[str, Any]]:
-    """Return issues in the bim-skills issues format (without the envelope)."""
+def check(
+    rows: list[dict[str, str]],
+    name_pattern: str,
+    as_of: date,
+    milestones: list[dict[str, Any]] | None = None,
+    status_codes: str | None = None,
+    type_field: int = 5,
+) -> list[dict[str, Any]]:
+    """Return issues in the bim-skills issues format (without the envelope).
+
+    ``status_codes`` is a comma-separated list of allowed suitability codes (default: the
+    UK National Annex pattern). ``type_field`` is the 1-based field of the container name
+    that must equal ``information_type`` (0 = no check).
+    """
     issues: list[dict[str, Any]] = []
     pattern = re.compile(name_pattern)
+    allowed = {c.strip() for c in status_codes.split(",") if c.strip()} if status_codes else None
+    milestone_dates = {m["stage"]: m["date"] for m in milestones or []}
 
     def add(row: dict[str, str], category: str, severity: str, title: str, description: str) -> None:
         issues.append(
@@ -264,6 +314,28 @@ def check(rows: list[dict[str, str]], name_pattern: str, as_of: date) -> list[di
                 f"Invalid container name {name}",
                 f"{where}: does not match {name_pattern}",
             )
+        suitability = row.get("suitability", "")
+        if suitability and not (
+            suitability in allowed if allowed is not None else re.match(DEFAULT_STATUS_PATTERN, suitability)
+        ):
+            add(
+                row,
+                "data",
+                "major",
+                f"Unknown suitability {suitability}: {name}",
+                f"{where}: '{suitability}' is not an allowed status code"
+                + ("" if allowed is not None else " (UK NA; S5 is withdrawn; see --status-codes)"),
+            )
+        info_type = row.get("information_type", "")
+        parts = name.split("-")
+        if type_field and info_type and len(parts) >= type_field and parts[type_field - 1] != info_type:
+            add(
+                row,
+                "naming",
+                "minor",
+                f"Type mismatch: {name}",
+                f"{where}: information_type '{info_type}' but the name has '{parts[type_field - 1]}'",
+            )
         if name:
             if name in seen:
                 first = seen[name]
@@ -296,9 +368,34 @@ def check(rows: list[dict[str, str]], name_pattern: str, as_of: date) -> list[di
                 f"Production starts after delivery: {name}",
                 f"{where}: production_start {start} is after planned_date {planned}",
             )
+        due = milestone_dates.get(row.get("stage", ""))
         if planned and not actual_raw and planned < as_of:
             days = (as_of - planned).days
-            add(row, "other", "major", f"Late: {name}", f"{where}: planned {planned}, {days} day(s) overdue")
+            if due and due < as_of:
+                severity, note = "critical", f"; milestone {row['stage']} ({due}) has passed"
+            else:
+                severity, note = ("minor" if days <= LATE_MINOR_DAYS else "major"), ""
+            add(
+                row,
+                "other",
+                severity,
+                f"Late: {name}",
+                f"{where}: planned {planned}, {days} day(s) overdue{note}",
+            )
+        forecast_raw = row.get("forecast_date", "")
+        forecast = parse_date(forecast_raw) if forecast_raw else None
+        if forecast_raw and forecast is None:
+            add(row, "data", "major", f"Invalid forecast_date '{forecast_raw}'", f"{where}: use YYYY-MM-DD")
+        if forecast and planned and not actual_raw and forecast > planned:
+            after_milestone = bool(due and forecast > due)
+            add(
+                row,
+                "other",
+                "major" if after_milestone else "minor",
+                f"Forecast after plan: {name}",
+                f"{where}: forecast {forecast}, baseline {planned}"
+                + (f", after milestone {row['stage']} ({due})" if after_milestone else ""),
+            )
         if planned and actual and actual > planned:
             days = (actual - planned).days
             add(
@@ -403,10 +500,35 @@ def md(text: str) -> str:
     return text.replace("|", "\\|").replace("\n", " ")
 
 
-def to_markdown(rows: list[dict[str, str]], issues: list[dict[str, Any]], as_of: date) -> str:
-    teams: dict[str, int] = {}
+def pct(part: int, whole: int) -> str:
+    return f"{part}/{whole} ({round(100 * part / whole) if whole else 0} %)"
+
+
+def kpi_lines(rows: list[dict[str, str]], as_of: date) -> list[str]:
+    """Progress KPIs: delivered, on time and late (not delivered) per task team."""
+    stats: dict[str, list[int]] = {}  # team -> [deliverables, delivered, on time, late]
     for row in rows:
-        teams[row.get("task_team") or "(none)"] = teams.get(row.get("task_team") or "(none)", 0) + 1
+        team = stats.setdefault(row.get("task_team") or "(none)", [0, 0, 0, 0])
+        planned, actual = parse_date(row.get("planned_date", "")), parse_date(row.get("actual_date", ""))
+        team[0] += 1
+        if actual:
+            team[1] += 1
+            team[2] += bool(planned and actual <= planned)
+        elif planned and planned < as_of:
+            team[3] += 1
+    total = [sum(v[i] for v in stats.values()) for i in range(4)]
+    lines = [
+        f"Delivered: {pct(total[1], total[0])}; on time: {pct(total[2], total[1])}; "
+        f"late (not delivered): {total[3]}.",
+        "",
+        "| Task team | Deliverables | Delivered | On time | Late |",
+        "|---|---|---|---|---|",
+    ]
+    lines += [f"| {md(t)} | {v[0]} | {v[1]} | {v[2]} | {v[3]} |" for t, v in sorted(stats.items())]
+    return lines
+
+
+def to_markdown(rows: list[dict[str, str]], issues: list[dict[str, Any]], as_of: date) -> str:
     tidp_count = len({r["source_tidp"] for r in rows})
     lines = [
         "# Master information delivery plan (MIDP)",
@@ -414,10 +536,8 @@ def to_markdown(rows: list[dict[str, str]], issues: list[dict[str, Any]], as_of:
         f"As of {as_of.isoformat()}: {len(rows)} deliverables from {tidp_count} TIDP(s), "
         f"{len(issues)} issue(s).",
         "",
-        "| Task team | Deliverables |",
-        "|---|---|",
+        *kpi_lines(rows, as_of),
     ]
-    lines += [f"| {md(team)} | {count} |" for team, count in sorted(teams.items())]
     lines += [
         "",
         "## Deliverables",
@@ -457,6 +577,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--as-of", help="reference date for lateness, YYYY-MM-DD (default: today)")
     parser.add_argument("--name-pattern", default=DEFAULT_NAME_PATTERN, help="regex for container names")
     parser.add_argument("--milestones", type=Path, help="CSV with stage, date and optional information_types")
+    parser.add_argument(
+        "--status-codes",
+        help="comma-separated allowed suitability codes (default: UK NA S0-S4, S6, S7, An, Bn, CR)",
+    )
+    parser.add_argument(
+        "--type-field",
+        type=int,
+        default=5,
+        help="1-based field of the container name that must equal information_type (0 = off; default 5)",
+    )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -473,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    issues = check(rows, args.name_pattern, as_of)
+    issues = check(rows, args.name_pattern, as_of, milestones, args.status_codes, args.type_field)
     if milestones:
         check_milestones(rows, milestones, issues)
     if args.format == "csv":

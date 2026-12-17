@@ -3,13 +3,21 @@
 Summaries in our own words. Buy the standards from ISO, BSI or your national body for
 the authoritative text.
 
-Last verified: 2026-12.
+Last verified: 2026-12-17.
 
-**Revision in progress:** ISO/DIS 19650-1 (stage 40.93, Aug 2026: decision for a new DIS
-ballot) and prEN ISO 19650-2:2026 are under way. The revision merges the delivery (part 2)
-and operational (part 3) processes into one whole-life process in part 2; part 3 becomes an
-implementation guideline. The editions below stay current until the new ones are published
-(expected 2027, unverified).
+**Revision in progress:** ISO/DIS 19650-1 and ISO/DIS 19650-2 (prEN ISO 19650-2) are both
+at "decision for a new DIS ballot" (stage 40.93, August 2026), so the first DIS did not
+pass. The revision merges the delivery (part 2) and operational (part 3) processes into
+one whole-life process in part 2; part 3 becomes an implementation guideline. The editions
+below stay current until the new ones are published (2027 at the earliest, unverified).
+
+Watch list for the revision (check the ISO catalogue before relying on any of these):
+
+* second DIS ballot for parts 1 and 2;
+* merge of parts 2 and 3;
+* **reported, unverified:** a secondary source says the draft renames the BEP (to
+  "information production plan") and regroups the process into nine steps. If a user
+  mentions these terms, explain they come from a draft, not from a published standard.
 
 Full title prefix for all parts: *Organization and digitization of information about
 buildings and civil engineering works, including building information modelling (BIM)

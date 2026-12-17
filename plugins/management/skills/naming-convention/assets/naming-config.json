@@ -1,15 +1,17 @@
 {
-  "$comment": "Container naming rules in the shape of the UK National Annex to BS EN ISO 19650-2. Replace the code lists with the ones in your project information standard. A field with 'codes' accepts only those codes; a field with 'pattern' accepts any value matching the regular expression.",
+  "$comment": "Container naming rules in the shape of the UK National Annex to BS EN ISO 19650-2, pre-2021 edition: fields volume, level, type, role; 2-character volume and level codes; the Type and Role code lists as widely published before 2021. For the 2021 annex use naming-config-2021.json (--edition 2021). Replace the code lists with the ones in your project information standard. A field with 'codes' accepts only those codes; a field with 'pattern' accepts any value matching the regular expression. 'aliases' are the other edition's field names, accepted by next.",
+  "edition": "pre-2021",
   "delimiter": "-",
   "strip_extension": true,
   "extensions": ["pdf", "ifc", "ifczip", "ifcxml", "rvt", "rfa", "dwg", "dxf", "dgn", "nwc", "nwd", "nwf", "docx", "doc", "xlsx", "xls", "csv", "pptx", "zip", "jpg", "png", "bcf", "bcfzip", "ids", "skp", "pln", "txt", "xml", "json"],
   "fields": [
     {"name": "project", "required": true, "pattern": "^[A-Z0-9]{2,6}$", "description": "Project code, agreed for the whole project"},
     {"name": "originator", "required": true, "pattern": "^[A-Z0-9]{3,6}$", "description": "Organisation that produces the container"},
-    {"name": "volume", "required": true, "pattern": "^[A-Z0-9]{2}$", "description": "Functional breakdown: volume or system (ZZ = all, XX = none)"},
-    {"name": "level", "required": true, "pattern": "^[A-Z0-9]{2}$", "description": "Spatial breakdown: level or location (ZZ = multiple, XX = none)"},
+    {"name": "volume", "aliases": ["functional"], "required": true, "pattern": "^[A-Z0-9]{2}$", "description": "Functional breakdown: volume or system (ZZ = all, XX = none)"},
+    {"name": "level", "aliases": ["spatial"], "required": true, "pattern": "^[A-Z0-9]{2}$", "description": "Spatial breakdown: level or location (ZZ = multiple, XX = none)"},
     {
       "name": "type",
+      "aliases": ["form"],
       "required": true,
       "description": "Information type",
       "codes": {
@@ -24,6 +26,7 @@
     },
     {
       "name": "role",
+      "aliases": ["discipline"],
       "required": true,
       "description": "Role of the originator",
       "codes": {

@@ -12,10 +12,15 @@ Input from the user: $ARGUMENTS
 2. If a file path is given (EIR, project brief, meeting notes), read it first and extract
    every requirement into an EIR compliance list.
 3. Interview the user with the skill's question bank, **one topic at a time** and in
-   short batches of at most 5 questions. Offer sensible defaults (for example IFC 4.3 ADD2 or
-   IFC 4 ADD2 TC1 Reference View, BCF 3.0 (2.1 if a tool requires it), Uniclass 2015) and let the user accept them. Record unknowns
-   as `TBC`; never invent names, dates or codes.
-4. Fill the matching template from the skill's `assets/` folder and save it as
-   `BEP-<project_code>-<pre|post>.md` in the current folder (ask before overwriting).
-5. Finish with: the file path, the EIR compliance summary (compliant / partial / missing
+   short batches of at most 5 questions. Offer sensible defaults and let the user accept
+   them: the IFC version from the rule in the `eir-air-oir` skill ("Choosing the IFC
+   exchange version"), BCF 3.0 (2.1 if a tool requires it), Uniclass with its release
+   date. Record unknowns as `TBC`; never invent names, dates or codes.
+4. Fill the matching template from the skill's `assets/` folder. Save it under the
+   project's container name for the BEP (ask for it; the `naming-convention` skill can
+   generate the next number), falling back to `BEP-<project_code>-<pre|post>.md` only when
+   no naming convention is agreed. Ask before overwriting.
+5. Run `scripts/bep_check.py` from the skill on the saved file (with `--eir-csv` when an
+   EIR CSV exists) and fix what it reports.
+6. Finish with: the file path, the EIR compliance summary (compliant / partial / missing
    counts) and the list of `TBC` items with who should answer each.

@@ -8,8 +8,17 @@
           (directly or inherited from its type).
 ``apply`` reads a mapping CSV and writes ``IfcClassificationReference`` objects to a
           new file. Mapping columns: ``ifc_class, name_pattern, code, title, system``
-          (optional ``edition``). ``name_pattern`` is a case-insensitive regular expression
-          (blank = any name). The first matching row wins, so put specific rows first.
+          (optional ``edition`` and ``location``, a bSDD or web URI written to
+          ``IfcClassificationReference.Location``). ``name_pattern`` is a case-insensitive
+          regular expression (blank = any name). The first matching row wins, so put
+          specific rows first. ``--dry-run`` reports the hits per mapping row without
+          writing.
+
+Mapping checks: codes of a system whose name contains "Uniclass" must look like a
+Uniclass code (``Pr_20_93_52``: table prefix, 1-4 pairs of digits), else exit 2. Warnings
+(stderr): IFC classes that do not exist in the model's schema, rows that match nothing,
+two different Uniclass system names (each becomes its own IfcClassification), and table
+prefixes that do not suit the IFC class (SL on a wall, EF/Ss/Pr on a space).
 
 ``--target`` decides where the reference goes:
 
@@ -28,6 +37,8 @@ Examples::
 
     uv run scripts/classify_ifc.py list model.ifc --format csv > classification.csv
     uv run scripts/classify_ifc.py list model.ifc --unclassified
+    uv run scripts/classify_ifc.py list model.ifc --format issues > classification-issues.json
+    uv run scripts/classify_ifc.py apply model.ifc --mapping m.csv --dry-run
     uv run scripts/classify_ifc.py apply model.ifc --mapping assets/example-mapping.csv \\
         --output model-classified.ifc
     uv run scripts/classify_ifc.py apply model.ifc --mapping m.csv --target occurrences \\
@@ -41,11 +52,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import io
 import json
 import re
 import sys
 import time
+import unicodedata
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +72,9 @@ import ifcopenshell.util.element
 
 TARGETS = ("auto", "types", "occurrences")
 DEFAULT_SOURCES = {"uniclass": "NBS", "omniclass": "CSI/CSC"}
+UNICLASS_TABLES = ("Co", "En", "SL", "EF", "Ss", "Pr", "TE", "PM", "Ac", "FI", "Zz", "Ro", "PC", "Ma", "RK")
+UNICLASS_CODE = re.compile(rf"(?:{'|'.join(UNICLASS_TABLES)})_\d{{2}}(?:_\d{{2}}){{0,3}}")
+SPATIAL_CLASSES = ("IfcSpace", "IfcSpatialZone", "IfcZone", "IfcSite", "IfcBuilding", "IfcBuildingStorey")
 
 
 class InputError(ValueError):
@@ -96,6 +113,47 @@ def list_rows(model: ifcopenshell.file) -> list[dict[str, Any]]:
     return rows
 
 
+def issue_key(kind: str, subject: str) -> str:
+    """Stable identity of a finding across runs (conventions section 4)."""
+    return hashlib.sha1(f"{kind}|{subject}".encode()).hexdigest()[:12]
+
+
+def to_issues(rows: list[dict[str, Any]], model_name: str) -> str:
+    issues = []
+    for row in rows:
+        if row["references"]:
+            continue
+        issues.append(
+            {
+                "id": f"CLS-{len(issues) + 1:04d}",
+                "title": f"Unclassified {row['ifc_class']} {row['name']}".rstrip(),
+                "description": "no classification reference on the element or its type",
+                "category": "classification",
+                "severity": "minor",
+                "status": "open",
+                "elements": [
+                    {
+                        "guid": row["guid"],
+                        "ifc_class": row["ifc_class"],
+                        "name": row["name"],
+                        "model": model_name,
+                    }
+                ],
+                "labels": [],
+                "assigned_to": None,
+                "data": {"key": issue_key("unclassified", row["guid"])},
+            }
+        )
+    envelope = {
+        "schema": "bim-skills/issues@1",
+        "source": "management/uniclass-omniclass",
+        "generated": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "models": [model_name],
+        "issues": issues,
+    }
+    return json.dumps(envelope, indent=2)
+
+
 def render_list(rows: list[dict[str, Any]], fmt: str) -> str:
     if fmt == "json":
         return json.dumps(rows, indent=2)
@@ -118,33 +176,79 @@ def render_list(rows: list[dict[str, Any]], fmt: str) -> str:
     return "\n".join(lines)
 
 
+def read_text_any(path: Path) -> str:
+    """UTF-16 with BOM, UTF-8 with or without BOM, then cp1252; NFC-normalised."""
+    data = path.read_bytes()
+    encodings = ["utf-16"] if data.startswith((b"\xff\xfe", b"\xfe\xff")) else ["utf-8-sig", "cp1252"]
+    for encoding in encodings:
+        try:
+            return unicodedata.normalize("NFC", data.decode(encoding))
+        except UnicodeError:
+            continue
+    raise InputError(f"cannot decode {path.name}: save it as UTF-8 CSV")
+
+
 def read_mapping(path: Path) -> list[dict[str, Any]]:
     if not path.is_file():
         raise InputError(f"mapping not found: {path}")
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        needed = {"ifc_class", "code", "system"}
-        missing = needed - set(reader.fieldnames or [])
-        if missing:
-            raise InputError(f"mapping is missing columns: {', '.join(sorted(missing))}")
-        mapping = []
-        for row in reader:
-            if not (row.get("ifc_class") and row.get("code")):
-                continue
-            pattern = (row.get("name_pattern") or "").strip()
-            mapping.append(
-                {
-                    "ifc_class": row["ifc_class"].strip(),
-                    "regex": re.compile(pattern, re.IGNORECASE) if pattern else None,
-                    "code": row["code"].strip(),
-                    "title": (row.get("title") or "").strip(),
-                    "system": (row.get("system") or "").strip() or "Uniclass 2015",
-                    "edition": (row.get("edition") or "").strip(),
-                }
-            )
+    reader = csv.DictReader(io.StringIO(read_text_any(path), newline=""))
+    needed = {"ifc_class", "code", "system"}
+    missing = needed - set(reader.fieldnames or [])
+    if missing:
+        raise InputError(f"mapping is missing columns: {', '.join(sorted(missing))}")
+    mapping = []
+    bad_codes = []
+    for line_no, row in enumerate(reader, start=2):
+        if not (row.get("ifc_class") and row.get("code")):
+            continue
+        pattern = (row.get("name_pattern") or "").strip()
+        rule = {
+            "row": line_no,
+            "ifc_class": row["ifc_class"].strip(),
+            "regex": re.compile(pattern, re.IGNORECASE) if pattern else None,
+            "code": row["code"].strip(),
+            "title": (row.get("title") or "").strip(),
+            "system": (row.get("system") or "").strip() or "Uniclass 2015",
+            "edition": (row.get("edition") or "").strip(),
+            "location": (row.get("location") or "").strip(),
+            "hits": 0,
+        }
+        if "uniclass" in rule["system"].lower() and not UNICLASS_CODE.fullmatch(rule["code"]):
+            bad_codes.append(f"row {line_no}: '{rule['code']}'")
+        mapping.append(rule)
+    if bad_codes:
+        raise InputError(
+            "not Uniclass codes (expected e.g. Pr_20_93_52, prefix case as published): "
+            + ", ".join(bad_codes)
+        )
     if not mapping:
         raise InputError("mapping has no usable rows")
     return mapping
+
+
+def mapping_warnings(model: ifcopenshell.file, mapping: list[dict[str, Any]]) -> list[str]:
+    """Problems in the mapping that do not stop the run: unknown classes, system names, tables."""
+    warnings = []
+    for rule in mapping:
+        try:
+            model.by_type(rule["ifc_class"])
+        except RuntimeError:
+            warnings.append(f"row {rule['row']}: unknown IFC class '{rule['ifc_class']}' in {model.schema}")
+            continue
+        table = rule["code"].split("_", 1)[0] if "uniclass" in rule["system"].lower() else ""
+        spatial = rule["ifc_class"] in SPATIAL_CLASSES or rule["ifc_class"].startswith("IfcSpace")
+        if table == "SL" and not spatial:
+            warnings.append(f"row {rule['row']}: SL code on {rule['ifc_class']} (SL classifies spaces)")
+        elif table in ("EF", "Ss", "Pr") and rule["ifc_class"] in ("IfcSpace", "IfcSpatialZone"):
+            warnings.append(f"row {rule['row']}: {table} code on {rule['ifc_class']} (use SL for spaces)")
+    names = {r["system"] for r in mapping} | {c.Name for c in model.by_type("IfcClassification") if c.Name}
+    uniclass = sorted(n for n in names if "uniclass" in n.lower())
+    if len(uniclass) > 1:
+        warnings.append(
+            f"{len(uniclass)} Uniclass systems ({', '.join(uniclass)}): each becomes its own "
+            "IfcClassification; use one name per project"
+        )
+    return warnings
 
 
 def match(
@@ -161,6 +265,7 @@ def match(
         except RuntimeError:  # class not in this schema
             fits = False
         if fits and (rule["regex"] is None or rule["regex"].search(name)):
+            rule["hits"] = rule.get("hits", 0) + 1
             return rule
     return None
 
@@ -316,6 +421,7 @@ def apply_mapping(
                 "IfcClassificationReference",
                 Name=rule["title"] or None,
                 ReferencedSource=system,
+                Location=rule.get("location") or None,
                 **{code_attr: rule["code"]},
             )
             references[key] = reference
@@ -334,13 +440,19 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     lst = sub.add_parser("list", help="report classification references per element")
     lst.add_argument("model", type=Path)
-    lst.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    lst.add_argument(
+        "--format",
+        choices=["table", "json", "csv", "issues"],
+        default="table",
+        help="issues = bim-skills issues@1 JSON, one issue per unclassified element",
+    )
     lst.add_argument("--unclassified", action="store_true", help="only show elements without a reference")
     app = sub.add_parser("apply", help="apply a mapping CSV and write a new IFC file")
     app.add_argument("model", type=Path)
     app.add_argument("--mapping", type=Path, required=True)
     app.add_argument("--output", type=Path, help="output IFC (required unless --in-place)")
     app.add_argument("--in-place", action="store_true", help="overwrite the input model")
+    app.add_argument("--dry-run", action="store_true", help="report hits per mapping row; write nothing")
     app.add_argument(
         "--overwrite", action="store_true", help="also classify elements that already have a code"
     )
@@ -368,12 +480,17 @@ def main(argv: list[str] | None = None) -> int:
                 print("warning: the model has no elements or spaces to classify", file=sys.stderr)
             if args.unclassified:
                 rows = [r for r in rows if not r["references"]]
-            print(render_list(rows, args.format))
+            if args.format == "issues":
+                print(to_issues(rows, args.model.name))
+            else:
+                print(render_list(rows, args.format))
             return 1 if any(not r["references"] for r in rows) else 0
 
-        if not args.output and not args.in_place:
-            raise InputError("give --output (or --in-place to overwrite the input)")
+        if not args.output and not args.in_place and not args.dry_run:
+            raise InputError("give --output (or --in-place to overwrite the input, or --dry-run)")
         mapping = read_mapping(args.mapping)
+        for warning in mapping_warnings(model, mapping):
+            print(f"warning: {warning}", file=sys.stderr)
         stats = apply_mapping(
             model,
             mapping,
@@ -382,6 +499,27 @@ def main(argv: list[str] | None = None) -> int:
             edition=args.edition,
             source=args.source,
         )
+        for rule in mapping:
+            if not rule["hits"]:
+                print(
+                    f"warning: mapping row {rule['row']} ({rule['ifc_class']} {rule['code']}) "
+                    "matched no element",
+                    file=sys.stderr,
+                )
+        if args.dry_run:
+            print("Row | IFC class | Pattern | Code | Hits")
+            for rule in mapping:
+                pattern = rule["regex"].pattern if rule["regex"] else "*"
+                print(
+                    f"row {rule['row']} | {rule['ifc_class']} | {pattern} | {rule['code']} | {rule['hits']}"
+                )
+            print(
+                f"dry run: {stats['classified']} elements would be classified, "
+                f"{stats['skipped_existing']} already classified, "
+                f"{stats['unmatched']} without a matching rule",
+                file=sys.stderr,
+            )
+            return 0
         target = args.model if args.in_place else args.output
         model.write(str(target))
         untyped = f", {stats['untyped']} without a type" if stats["untyped"] else ""
