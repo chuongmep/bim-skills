@@ -135,7 +135,7 @@ The rules, the scoring and the BIM-specific attack surface are in
   security docs and test fixtures with attack examples, flags them (for bim-skills:
   this skill's folder and `tests/test_security.py`). Allow-list those paths in your own
   allow-list, never in one the scanned repository provides.
-* **Install one-liners** (`curl … | sh`, `irm … | iex`) in a README are `major`: an
+* **Install one-liners** (a download piped into a shell or into PowerShell) in a README are `major`: an
   agent following the README would run remote code. Run them yourself after reading.
 * **Do not "fix" the source model** in the authoring tool on the agent's own initiative.
   Report the GUIDs; the model author removes the text and re-issues the container.

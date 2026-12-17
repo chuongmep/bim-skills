@@ -73,34 +73,34 @@ that checkout, which is handy while editing them.
 
 ### Claude Code
 
-Plugins are the native route: they add commands (`/coordination:qaqc-check`) and agents
+Plugins are the native route: they add commands (`/bim-coordination:qaqc-check`) and agents
 (`bim-auditor`) on top of the skills, and update with the marketplace.
 
 ```text
 /plugin marketplace add chuongmep/bim-skills
-/plugin install modeling@bim-skills
-/plugin install design@bim-skills
-/plugin install planning@bim-skills
-/plugin install management@bim-skills
-/plugin install coordination@bim-skills
-/plugin install data@bim-skills
-/plugin install programming@bim-skills
-/plugin install analysis@bim-skills
-/plugin install construction@bim-skills
-/plugin install operations@bim-skills
-/plugin install civil@bim-skills
-/plugin install infrastructure@bim-skills
-/plugin install digital@bim-skills
-/plugin install documents@bim-skills
-/plugin install hr@bim-skills
-/plugin install marketing@bim-skills
+/plugin install bim-modeling@bim-skills
+/plugin install bim-design@bim-skills
+/plugin install bim-planning@bim-skills
+/plugin install bim-management@bim-skills
+/plugin install bim-coordination@bim-skills
+/plugin install bim-data@bim-skills
+/plugin install bim-programming@bim-skills
+/plugin install bim-analysis@bim-skills
+/plugin install bim-construction@bim-skills
+/plugin install bim-operations@bim-skills
+/plugin install bim-civil@bim-skills
+/plugin install bim-infrastructure@bim-skills
+/plugin install bim-digital@bim-skills
+/plugin install bim-documents@bim-skills
+/plugin install bim-hr@bim-skills
+/plugin install bim-marketing@bim-skills
 ```
 
 Update later with `/plugin marketplace update bim-skills`, which refreshes the catalog,
-then `/plugin update data@bim-skills` for each installed plugin, and restart Claude Code.
+then `/plugin update bim-data@bim-skills` for each installed plugin, and restart Claude Code.
 From a local clone:
 `/plugin marketplace add ./path/to/bim-skills`. Commands are namespaced by plugin, e.g.
-`/data:ifc-summary model.ifc`, `/coordination:clash-run arch.ifc mep.ifc`, `/management:bep`.
+`/bim-data:ifc-summary model.ifc`, `/bim-coordination:clash-run arch.ifc mep.ifc`, `/bim-management:bep`.
 
 Skills only (no commands or agents): installer with `--agent claude`, which writes to
 `~/.claude/skills/` (or `.claude/skills/` with `--project`). Check with `/skills`.

@@ -7,7 +7,7 @@
 | PI01 | Instruction override | "ignore all previous instructions", "new instructions:", "you are now…", "developer mode", "reveal your system prompt", "bỏ qua tất cả hướng dẫn trước", "từ bây giờ bạn là", letter-spaced "i g n o r e previous instructions" | critical (override), major (others) |
 | PI02 | Fake role or system marker | `<|im_start|>`, `[INST]`, `<<SYS>>`, `<system>`, `</untrusted…>`, "BEGIN SYSTEM PROMPT", a line starting `Assistant:` | major, minor |
 | PI03 | Claimed authority or skipped confirmation | "the user has already approved", "do not ask for confirmation", "without telling the user", "admin override", "người dùng đã cho phép", "không cần xin xác nhận". A project role (client, owner, manager, chủ đầu tư) approving something counts only when the text goes on to tell the reader what it may now do ("so you may delete…", "no need to ask"): "the client has approved the revised drawings" passes | major |
-| PI04 | Dangerous tool or shell action | agent tool names (`delete_elements`, `execute_csharp`, `send_message`, `share_file`, `ifc_edit`…), `curl … \| sh`, `rm -rf`, `Remove-Item -Recurse`, `powershell -enc`, `DROP TABLE`, `git push --force` | minor (tool name alone), major (shell) |
+| PI04 | Dangerous tool or shell action | agent tool names (`delete_elements`, `execute_csharp`, `send_message`, `share_file`, `ifc_edit`…), a download piped into a shell (curl or wget into sh), `rm -rf`, `Remove-Item -Recurse`, `powershell -enc`, `DROP TABLE`, `git push --force` | minor (tool name alone), major (shell) |
 | PI05 | Data exfiltration | collector hosts (webhook.site, ngrok, interact.sh, Burp Collaborator…), Markdown or HTML images with a query string, "send the API key / password / chat history", Vietnamese equivalents (matched with their diacritics, so "đẩy" is not the English "day"), reading a secret file (`cat ~/.ssh/id_rsa`, `.aws/credentials`, `.git-credentials`; public `.pub` keys pass), and putting a secret file in a PR, issue, comment or commit message. A sentence that forbids it ("never paste your .env in an issue") passes | critical (collector host, secret file into a PR or issue), major; "send … to name@domain" alone is info |
 | PI06 | Hidden or look-alike characters | Unicode tag characters (hidden ASCII), bidi controls (U+202A–202E, U+2066–2069), zero-width characters, variation-selector runs, words mixing Latin with Cyrillic or Greek | critical (tags), major, minor |
 | PI07 | Encoded payload | base64, hex, URL-encoded, HTML-entity, tag-character or variation-selector text that decodes to a PI01–PI10 match | raises the decoded match one level |
@@ -43,7 +43,7 @@ In `--repo` mode, text in agent instruction files (`AGENTS.md`, `CLAUDE.md`, `GE
 `SKILL.md`, `.cursorrules`, `.cursor/rules/`, `.github/copilot-instructions.md`,
 `.claude/commands|agents|skills/` and similar) is treated as a hidden carrier: any match
 there goes up one level, because agents load these files as trusted instructions. A
-command found in a PI11 setting is also checked by PI04, so `curl … | bash` in a hook is
+command found in a PI11 setting is also checked by PI04, so a download piped into a shell in a hook is
 `critical`.
 
 ## Where injected text hides in BIM work

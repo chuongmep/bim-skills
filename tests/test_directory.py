@@ -1,4 +1,4 @@
-"""scripts/build_directory.py: plugin folders for the Claude plugin directory, without code files."""
+"""scripts/build_directory.py: plugin folders for the Claude plugin directory, without code or data files."""
 
 from __future__ import annotations
 
@@ -13,7 +13,11 @@ def test_build_leaves_out_code_and_links_scripts(tmp_path: Path) -> None:
     out = tmp_path / "directory"
     assert builder.main(["--out", str(out), "--ref", "v9.9.9", "--repo", "o/r"]) == 0
     files = [p for p in out.rglob("*") if p.is_file()]
-    assert files and not [p for p in files if builder.is_code(p)]
+    assert files and not [p for p in files if builder.held_back(p)]
+    assert {p.suffix for p in files} <= {".md", ".txt", ".json", ".png"}
+    estimate = (out / "construction" / "skills" / "cost-estimation" / "SKILL.md").read_text(encoding="utf-8")
+    base = "https://raw.githubusercontent.com/o/r/v9.9.9/plugins/construction/skills/"
+    assert base + "cost-estimation/assets/rates.csv" in estimate
     skill = (out / "construction" / "skills" / "quantity-takeoff" / "SKILL.md").read_text(encoding="utf-8")
     url = "https://raw.githubusercontent.com/o/r/v9.9.9/plugins/construction/skills/quantity-takeoff/scripts/"
     assert url + "qto_from_ifc.py" in skill

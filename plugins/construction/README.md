@@ -12,4 +12,4 @@ Construction with BIM: quantity takeoff from IFC in SI units, 5D cost estimation
 | [progress-tracking](skills/progress-tracking/SKILL.md) | Status definitions, capture methods, status write-back to IFC, planned vs actual, earned value | `progress_to_ifc.py` |
 | [as-built-verification](skills/as-built-verification/SKILL.md) | Tolerances, scans, deviation analysis by tolerance class, as-built acceptance | `deviation_classes.py` |
 
-Install: `/plugin install construction@bim-skills`.
+Install: `/plugin install bim-construction@bim-skills`.

@@ -5,7 +5,7 @@
   },
   "plugins": [
     {
-      "name": "modeling",
+      "name": "bim-modeling",
       "source": "./plugins/modeling",
       "description": "Model authoring across tools: Revit (modelling, families, documentation, model health), AutoCAD, Civil 3D, 3ds Max, SketchUp, Archicad, Tekla Structures, Bonsai, Blender, FreeCAD, FormIt, MicroStation/OpenRoads, Allplan, Vectorworks and BricsCAD BIM, plus shared coordinates and CAD/BIM exchange, with DXF and LandXML check scripts.",
       "version": "0.9.0",
@@ -30,7 +30,7 @@
       ]
     },
     {
-      "name": "design",
+      "name": "bim-design",
       "source": "./plugins/design",
       "description": "Design and presentation: Grasshopper, Rhino.Inside.Revit, computational design, Rhino modelling, render engines, AI rendering, and presentation graphics in Illustrator, Photoshop and InDesign.",
       "version": "0.9.0",
@@ -52,7 +52,7 @@
       ]
     },
     {
-      "name": "planning",
+      "name": "bim-planning",
       "source": "./plugins/planning",
       "description": "Project planning and scheduling: CPM fundamentals, Primavera P6, Microsoft Project, other scheduling tools and exchange, schedule quality checks (DCMA), updating and delay analysis.",
       "version": "0.9.0",
@@ -70,7 +70,7 @@
       ]
     },
     {
-      "name": "management",
+      "name": "bim-management",
       "source": "./plugins/management",
       "description": "Information management: ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming and classification.",
       "version": "0.9.0",
@@ -88,7 +88,7 @@
       ]
     },
     {
-      "name": "coordination",
+      "name": "bim-coordination",
       "source": "./plugins/coordination",
       "description": "Model QA/QC and coordination: model health, IDS validation, naming and completeness checks, clash detection and triage, coordination meetings and a scored report.",
       "version": "0.9.0",
@@ -104,7 +104,7 @@
       ]
     },
     {
-      "name": "data",
+      "name": "bim-data",
       "source": "./plugins/data",
       "description": "BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS authoring, BCF, IFC export mapping, and analytics with SQLite, Polars, Matplotlib/Seaborn charts, Power BI and Databricks.",
       "version": "0.9.0",
@@ -120,7 +120,7 @@
       ]
     },
     {
-      "name": "analysis",
+      "name": "bim-analysis",
       "source": "./plugins/analysis",
       "description": "Building performance and engineering analysis from BIM: embodied carbon from IFC, energy modelling, daylight and solar studies, green certification (LEED, EDGE, BREEAM), structural analysis exchange and MEP calculations with a duct and pipe sizing script.",
       "version": "0.9.0",
@@ -139,7 +139,7 @@
       ]
     },
     {
-      "name": "construction",
+      "name": "bim-construction",
       "source": "./plugins/construction",
       "description": "Construction with BIM: quantity takeoff from IFC, 5D cost estimation, 4D scheduling with a task-link checker, site logistics, field BIM, progress tracking and as-built verification.",
       "version": "0.9.0",
@@ -159,7 +159,7 @@
       ]
     },
     {
-      "name": "operations",
+      "name": "bim-operations",
       "source": "./plugins/operations",
       "description": "Operations and facility management with BIM: COBie handover, FM asset registers from IFC, maintenance planning, digital twin architecture, IoT and BMS integration, Brick and Haystack semantic models (IFC to Brick), and space management.",
       "version": "0.9.0",
@@ -180,7 +180,7 @@
       ]
     },
     {
-      "name": "civil",
+      "name": "bim-civil",
       "source": "./plugins/civil",
       "description": "Civil and infrastructure BIM: IFC 4.3 alignments and facilities, GIS and georeferencing, alignments and corridors, bridges and earthworks, with alignment, georeferencing and cut/fill check scripts.",
       "version": "0.9.0",
@@ -199,7 +199,7 @@
       ]
     },
     {
-      "name": "programming",
+      "name": "bim-programming",
       "source": "./plugins/programming",
       "description": "Programming against BIM and CAD tools, one skill per API: Revit (add-ins, API checklist, lookup, testing, deployment), Rhino (RhinoCommon, rhino3dm, MCP), AutoCAD (.NET, AutoLISP, ezdxf), Civil 3D (.NET, Dynamo), Navisworks (.NET, Clash API, automation) and Autodesk Platform Services (APS: auth, Data Management, Model Derivative, Viewer, Forma/ACC, AEC Data Model, Design Automation).",
       "version": "0.9.0",
@@ -224,7 +224,7 @@
       ]
     },
     {
-      "name": "infrastructure",
+      "name": "bim-infrastructure",
       "source": "./plugins/infrastructure",
       "description": "IT infrastructure for AEC offices: DevOps and CI/CD, IT support for BIM/CAD workstations, help desk, software deployment, licence management, CDE administration, workstation standards, and backup and security.",
       "version": "0.9.0",
@@ -244,7 +244,7 @@
       ]
     },
     {
-      "name": "digital",
+      "name": "bim-digital",
       "source": "./plugins/digital",
       "description": "Digital transformation in AEC: digital strategy, innovation and AI use cases, LLM agents on BIM data, innovation proposals, technology radar, technology adoption, training programmes, knowledge management and low-code automation.",
       "version": "0.9.0",
@@ -264,7 +264,7 @@
       ]
     },
     {
-      "name": "documents",
+      "name": "bim-documents",
       "source": "./plugins/documents",
       "description": "Office work on an organisation's own templates: Word documents, PowerPoint decks, Excel workbooks, work emails, diagrams and glossary-checked translations, each with a final quality check.",
       "version": "0.9.0",
@@ -283,7 +283,7 @@
       ]
     },
     {
-      "name": "hr",
+      "name": "bim-hr",
       "source": "./plugins/hr",
       "description": "Human resources for any organisation: recruitment and interviews, onboarding and offboarding, performance reviews and HR policies and letters.",
       "version": "0.9.0",
@@ -300,7 +300,7 @@
       ]
     },
     {
-      "name": "marketing",
+      "name": "bim-marketing",
       "source": "./plugins/marketing",
       "description": "Marketing for any organisation: marketing plans, content and case studies, video production, programmatic video and GIFs with code, and AI voice and audio.",
       "version": "0.9.0",

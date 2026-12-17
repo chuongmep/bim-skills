@@ -21,7 +21,7 @@ MyExt.extension/
       Renumber.pushbutton/
         script.py
         bundle.yaml        # title, tooltip, author, engine options
-        icon.png           # PNG; icon.dark.png for the dark theme
+        (button icon)      # a PNG named icon, plus icon.dark for the dark theme
       Tools.pulldown/      # also .stack, .splitbutton
   lib/                     # shared modules, importable from every script
 ```
