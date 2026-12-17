@@ -1,6 +1,7 @@
 ---
 name: presentation-deck
 description: Plans and builds PowerPoint presentations (.pptx) on an organisation's own template - status and progress reports, proposals and pitches, recommendations for a decision, training and reviews - starting from the company or client template and brand guide, with one message per slide, consistent layouts, charts and tables that read at a glance, and a visual check before handover. Use when the user asks for slides, a deck, a presentation or a PowerPoint, especially for a company, client, board or tender. Not for Word documents (document-writer).
+license: MIT
 ---
 
 # Presentation deck

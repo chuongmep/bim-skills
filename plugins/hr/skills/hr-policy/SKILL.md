@@ -1,6 +1,7 @@
 ---
 name: hr-policy
 description: Writes HR policies, handbook sections and HR letters - a standard policy structure (purpose, scope, policy, procedure, responsibilities, related documents, review date), common policies (leave, working hours and remote work, code of conduct, anti-harassment, disciplinary and grievance, expenses, IT and AI use, employee data privacy), plain language, consistency with law and contracts, versioning and acknowledgement, employee data basics (minimum data, access, retention), a warning letter template and the content of confirmation of employment and reference letters. Use when the user drafts or reviews an HR policy, handbook or HR letter, or asks how to handle employee records. Not for hiring steps (recruitment), joiner and leaver checklists (onboarding-offboarding) or review processes (performance-review).
+license: MIT
 ---
 
 # HR policy

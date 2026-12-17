@@ -1,6 +1,7 @@
 ---
 name: daylight-solar
 description: Runs daylight, glare, sun-hours and solar radiation studies from BIM and Rhino models - choosing metrics (daylight factor, sDA and ASE, UDI, EN 17037 levels, glare DGP), preparing geometry and materials (reflectance, glazing transmittance), sensor grids, tools (Radiance-based Ladybug Tools and Honeybee, ClimateStudio, Revit Lighting Analysis, IES VE), sun path and shadow studies, solar radiation on roofs and facades for PV and shading design, and reporting against targets. Use when the user analyses daylight or glare, checks a design against a daylight standard or certification credit, studies shadows on neighbours, or sizes PV from solar radiation. Not for energy simulation (energy-modeling).
+license: MIT
 ---
 
 # Daylight and solar studies

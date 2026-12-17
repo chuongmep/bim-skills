@@ -1,6 +1,7 @@
 ---
 name: sqlite-bim
 description: Turns IFC models into a SQLite database (elements, properties, quantities, materials, one row per value) and answers BIM questions with SQL - counts by class and storey, property completeness, value distributions, cross-model comparison and version-to-version change. Use when the user wants to analyse model data with SQL, build a dataset for Power BI, Databricks or pandas, or compare models or exports in tables. Not for single quick lookups in one model (ifc), dataframe analysis and charts (bim-data-analysis) or rule-based checking (coordination skills).
+license: MIT
 ---
 
 # SQLite for BIM data

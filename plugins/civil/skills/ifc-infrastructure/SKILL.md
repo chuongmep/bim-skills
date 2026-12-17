@@ -1,6 +1,7 @@
 ---
 name: ifc-infrastructure
 description: Works with IFC 4.3 (ISO 16739-1:2024) for infrastructure - the new facility classes (IfcRoad, IfcRailway, IfcBridge, IfcMarineFacility and their parts), alignments (IfcAlignment with horizontal, vertical and cant layouts and their segments), linear placement and referents (stations), courses, earthworks and geotechnical elements, how to test what an exporter writes, and a script that summarises facilities and checks alignment geometry (tangency, gaps, vertical continuity, zero-length end segments, lengths) in the file's length and angle units. Use when the user exports, receives or checks IFC 4.3 road, rail or bridge models, asks how alignments or stationing work in IFC, or validates an alignment in IFC. Not for general IFC querying and editing (ifc in the data plugin) or LandXML alignments (alignment-corridor).
+license: MIT
 ---
 
 # IFC 4.3 for infrastructure

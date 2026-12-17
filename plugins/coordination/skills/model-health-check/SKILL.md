@@ -1,6 +1,7 @@
 ---
 name: model-health-check
 description: Runs a structural health check on IFC models (BIM model audit) - schema validity, units, georeferencing, duplicate GlobalIds, elements outside the spatial structure, duplicated/overlapping elements, missing geometry, untyped elements, IfcBuildingElementProxy usage, unnamed elements, empty storeys, geometry far from the origin and shapes that fail to triangulate - and outputs a table, JSON or bim-skills issues JSON. Use when the user asks to audit, health-check, sanity-check or "QA" an .ifc file, before model submission or federation, or when a model behaves oddly in a viewer or coordination tool. Not for native Revit .rvt model health (revit-model-health), clash runs (clash-detection) or property requirements (ids-validation, parameter-completeness).
+license: MIT
 ---
 
 # Model health check

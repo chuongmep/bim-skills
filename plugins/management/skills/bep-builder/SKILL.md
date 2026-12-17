@@ -1,6 +1,7 @@
 ---
 name: bep-builder
 description: Drafts and reviews BIM Execution Plans (BEP) in line with ISO 19650-2 - the pre-appointment BEP submitted with a tender and the post-appointment BEP confirmed at appointment - by interviewing the user and filling structured templates (information management roles, delivery strategy, federation strategy, responsibility matrix, information standard, production methods, software and IT, CDE, LOIN, milestones). Use when the user asks to write, review, update or check a BEP, BIM execution plan, BIM plan, project execution plan for BIM, or to respond to an EIR. Not for writing the client's EIR (see eir-air-oir), the MIDP/TIDP register (see midp-tidp) or LOD/LOIN matrices (see lod-loin-guide).
+license: MIT
 ---
 
 # BEP builder

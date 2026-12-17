@@ -1,6 +1,7 @@
 ---
 name: revit-documentation
 description: Produces drawing sets from Revit consistently - view templates and view naming, scope boxes and dependent views, sheets and title blocks, tags, keynotes and legends, schedules, revisions and issue sheets, and batch export to PDF and DWG with consistent settings. Use when the user sets up views and sheets, standardises drawing output, issues a revision, or exports a drawing set from Revit. Not for modelling (revit-modeling), view templates and title blocks kept in the template (template-setup), DWG export setups and layer mapping (cad-interop) or CAD layer standards (autocad).
+license: MIT
 ---
 
 # Revit documentation

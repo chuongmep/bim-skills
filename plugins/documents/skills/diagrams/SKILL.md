@@ -1,6 +1,7 @@
 ---
 name: diagrams
 description: Creates clear, consistent diagrams as code - flowcharts and process maps, swimlanes, org charts, timelines and Gantt charts, sequence and system architecture diagrams, mind maps - with Mermaid (or draw.io when hand editing is needed), one visual language for shapes, colours and direction, and a render check before handover. Use when the user asks for a diagram, flowchart, process map, org chart, timeline or architecture picture, or wants an existing diagram cleaned up. Not for data charts (use a plotting or BI tool).
+license: MIT
 ---
 
 # Diagrams

@@ -1,6 +1,7 @@
 ---
 name: recruitment
 description: Runs hiring end to end - role definition and job description (outcomes, must-have versus nice-to-have, inclusive language, salary range and pay transparency rules such as the EU Pay Transparency Directive), sourcing channels, screening criteria, structured interviews with competency questions, scoring rubrics and panels, fair practical tasks, reference checks, offer letter content, candidate communication and rejection messages, and hiring metrics. Use when the user opens a role, writes a job ad, plans or scores interviews, designs a work sample, prepares an offer or rejection, or reviews hiring performance. Not for the new hire's first weeks (onboarding-offboarding) or employment policies (hr-policy).
+license: MIT
 ---
 
 # Recruitment

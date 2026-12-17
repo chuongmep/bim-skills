@@ -1,6 +1,7 @@
 ---
 name: tekla-structures
 description: Models steel and concrete structures in Tekla Structures for detailing and fabrication - model set-up and environment, grids and phases, parts and assemblies, cast units, components and connections, numbering, drawings (general arrangement, assembly, single-part, cast-unit), reports and NC/DSTV files, Organizer and multi-user or Tekla Model Sharing, and IFC exchange with design models. Use when the user models, details or issues steel or precast/cast-in-place concrete in Tekla, sets up numbering or drawings, or exchanges Tekla models through IFC. Not for structural analysis exchange (structural-analysis-exchange) or IFC export mapping in general (ifc). Tekla Open API code has no skill here yet; the official examples are listed in references/resources.md.
+license: MIT
 ---
 
 # Tekla Structures

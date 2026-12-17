@@ -1,6 +1,7 @@
 ---
 name: cde-administration
 description: Administers common data environment and collaboration platforms - Autodesk Construction Cloud (and legacy BIM 360), Trimble Connect, Bentley ProjectWise and iTwin, SharePoint for documents - project templates, folder structure aligned with ISO 19650 states (WIP, shared, published, archived), roles and permissions, onboarding and offboarding of external users, naming enforcement, audit logs, and archiving and export at project close. Use when the user sets up a project on a CDE, designs permissions, adds or removes partners, audits access, or closes and archives a project. Not for the ISO 19650 process itself (iso-19650) or defining the naming scheme (naming-convention).
+license: MIT
 ---
 
 # CDE administration

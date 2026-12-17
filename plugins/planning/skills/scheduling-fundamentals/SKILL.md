@@ -1,6 +1,7 @@
 ---
 name: scheduling-fundamentals
 description: Builds sound critical path method (CPM) schedules in any tool - schedule levels (1 summary to 5 detailed), WBS and activity breakdown, activity naming and duration rules, logic (FS, SS, FF, SF), leads and lags, constraints, calendars, resources, critical path and total and free float, milestones, baselines, and the schedule basis document. Use when the user starts or reviews a project schedule, explains CPM concepts, sets a scheduling specification, or asks why a critical path or float looks wrong. Not for tool-specific steps (primavera-p6, ms-project), metric checks of an existing schedule (schedule-quality-check) or linking a schedule to a model (4d-scheduling).
+license: MIT
 ---
 
 # Scheduling fundamentals

@@ -1,6 +1,7 @@
 ---
 name: earthworks
 description: Calculates and plans earthworks with surfaces - existing ground and design surfaces (TIN from survey, corridor and grading), cut and fill volumes by grid or TIN-to-TIN and by average end area, a script that computes cut and fill between two LandXML surfaces within a boundary polygon, with swell and compaction factors and a per-cell CSV for heatmaps, material balance and mass haul, topsoil, unsuitable material and benching, staging, and checking volumes against survey for payment. Use when the user computes cut and fill, balances earthworks, prepares a mass haul or earthworks quantities, or checks contractor volumes. Not for designing alignments and corridors (alignment-corridor) or general quantity takeoff of buildings (quantity-takeoff in construction).
+license: MIT
 ---
 
 # Earthworks

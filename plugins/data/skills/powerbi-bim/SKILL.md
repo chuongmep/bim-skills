@@ -1,6 +1,7 @@
 ---
 name: powerbi-bim
 description: Builds Power BI reports and dashboards on BIM data - choosing the data source (CSV or Parquet in SharePoint, SQLite, Databricks, ACC data exports), a star schema for elements, properties, quantities, issues and clashes, DAX measures for BIM KPIs (completeness, clash and issue trends, QA score, quantities), Power Query steps, refresh and sharing. Use when the user wants a Power BI dashboard or report on model data, clash or issue tracking, QA/QC results or quantities. Not for preparing the data itself (sqlite-bim, databricks-bim) or charts in Python (bim-data-analysis).
+license: MIT
 ---
 
 # Power BI for BIM

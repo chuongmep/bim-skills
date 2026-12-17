@@ -1,6 +1,7 @@
 ---
 name: workstation-standards
 description: Defines hardware and OS baselines for BIM, CAD, rendering and visualisation workstations - CPU single-thread vs multi-core needs, RAM, GPU (certified drivers, VRAM for rendering), storage, monitors, standard Windows 11 image and configuration (Windows 10 end of support and ESU), VDI and cloud workstations (when they fit, latency, GPU-backed VMs), peripherals, and the refresh cycle. Gives selection criteria, not product picks or prices. Use when the user specifies new workstations, sets user tiers, builds a standard image, evaluates VDI or cloud workstations, or plans hardware refresh. Not for troubleshooting a single machine (it-support) or deploying software (software-deployment).
+license: MIT
 ---
 
 # Workstation standards

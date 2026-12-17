@@ -1,6 +1,7 @@
 ---
 name: render-engines
 description: Chooses and uses real-time and offline renderers for architecture - Enscape, Twinmotion, Lumion, D5 Render, V-Ray and Corona compared by host apps, live link, strengths and licence model, PBR material workflow at real-world scale, sun and sky, HDRI and IES lighting, cameras (eye height, two-point perspective), draft versus final render settings, render passes, animation, panoramas and VR, and an output checklist. Use when the user picks a renderer, sets up materials, lights or cameras, gets noisy or flat renders, or prepares stills, animations or VR for a review. Not for scene preparation in 3ds Max (3dsmax), image post-production (photoshop) or AI image generation (ai-render).
+license: MIT
 ---
 
 # Render engines for architecture

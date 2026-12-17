@@ -1,6 +1,7 @@
 ---
 name: my-skill-name
 description: One sentence on what the skill does, naming the concrete inputs and outputs (file types, tools, standards). Use when the user asks to ..., mentions ..., or needs ... (list the words people actually type).
+license: MIT
 ---
 
 # Skill title

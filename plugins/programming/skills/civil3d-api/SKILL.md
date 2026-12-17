@@ -1,6 +1,7 @@
 ---
 name: civil3d-api
 description: Programs Autodesk Civil 3D - the Civil 3D .NET API on top of the AutoCAD .NET API (CivilApplication and CivilDocument, surfaces, alignments, profiles, corridors and pipe networks, COGO points and point groups, feature lines, TIN surface creation and breaklines, sample lines and sections, property sets, station and offset maths, surface elevations, styles and label sets, creating objects, rebuilding corridors, CSV export, headless batch with accoreconsole), the COM API for gaps, and Dynamo for Civil 3D with Python. Use when the user writes or debugs Civil 3D add-ins or Dynamo graphs, extracts data from alignments, surfaces or pipes, or automates repetitive civil design tasks. Not for plain AutoCAD code (autocad-api), Civil 3D modelling practice (civil3d in modeling), or alignment design criteria and LandXML checks (alignment-corridor).
+license: MIT
 ---
 
 # Civil 3D API

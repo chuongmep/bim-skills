@@ -1,6 +1,7 @@
 ---
 name: autocad
 description: Produces and cleans AutoCAD drawings to a CAD standard - layer naming (AIA, ISO 13567 or company), colour, lineweight and plot styles (CTB/STB), blocks and attributes, xrefs with relative paths, model and paper space with annotative scaling, sheet sets, drawing clean-up (AUDIT, PURGE, OVERKILL, RECOVER), batch work with scripts and AutoLISP, and an audit script for DXF files. Use when the user drafts or checks DWG/DXF drawings, sets up a CAD standard or template, cleans drawings received from others, or automates repetitive AutoCAD tasks. Not for exporting Revit to DWG (cad-interop) or civil design objects (civil3d).
+license: MIT
 ---
 
 # AutoCAD

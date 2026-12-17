@@ -1,6 +1,7 @@
 ---
 name: rfi-writer
 description: Writes and manages Requests for Information - deciding when an RFI is the right tool versus a BCF issue, design query or change request, one question per RFI, structure with references (drawing, model, spec clause, gridlines), proposed solution, cost and time impact, required-by date and attachments, clear question wording, RFI log fields and statuses, response time tracking, closing and linking answers back into model and drawings, and contract notice implications. Use when the user drafts an RFI, reviews a weak one, sets up or audits an RFI log, chases overdue responses or closes RFIs out. Not for model coordination issues (bcf-workflow), clash results (clash-triage) or general emails (email-writer).
+license: MIT
 ---
 
 # RFI writer

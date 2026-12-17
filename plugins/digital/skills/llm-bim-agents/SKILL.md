@@ -1,6 +1,7 @@
 ---
 name: llm-bim-agents
 description: Designs LLM agents that read and change BIM data safely - MCP servers for Revit, IFC (ifcnext, IFClite) and Rhino, tool design (narrow tools, read before write, dry-run and rollback transactions, confirmation for destructive edits, paging large results), MCP tool annotations, structured output and elicitation, grounding answers in model queries instead of model memory, a copyable evaluation set, logging and audit, and BIM-specific safety rules. Use when the user builds, configures or reviews an AI agent or MCP server for Revit, IFC or Rhino models, designs its tools, or tests whether its answers are correct. Not for the Revit, Rhino or IFC APIs themselves (revit-api, rhino-api, ifc), choosing AI use cases (ai-in-aec) or organisation-wide AI security controls (ai-security).
+license: MIT
 ---
 
 # LLM agents on BIM data

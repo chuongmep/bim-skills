@@ -1,6 +1,7 @@
 ---
 name: aps-api
 description: Autodesk Platform Services (APS, formerly Forge) programming - OAuth v2 tokens (2-legged, 3-legged with PKCE, Secure Service Accounts), scopes and provisioning in Autodesk Forma / ACC and BIM 360 hubs, Data Management (hubs, projects, folders, items, versions, uploads), OSS buckets with signed S3 upload, Model Derivative (SVF2 translation, manifest, metadata and properties), the Viewer, Forma/ACC APIs (issues, admin, model coordination), the AEC Data Model GraphQL API, Design Automation for Revit and AutoCAD, webhooks and rate limits. Includes aps.py, a dependency-free CLI to get tokens, browse hubs, upload, translate and read properties. Use when the user mentions APS, Forge, developer.api.autodesk.com, ACC or Forma API, BIM 360 API, URN, derivative, SVF2, viewer, Design Automation, or gets 401, 403 or 429 from Autodesk cloud APIs. Not for desktop Revit add-ins (see revit-api) or Navisworks plug-ins (see navisworks-api).
+license: MIT
 ---
 
 # APS API

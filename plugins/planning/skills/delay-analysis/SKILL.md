@@ -1,6 +1,7 @@
 ---
 name: delay-analysis
 description: Supports preparing time-related claims and extension of time submissions - contract notice and EOT requirements, delay events and contemporaneous records, delay analysis methods (as-planned vs as-built, impacted as-planned, time impact analysis, windows or contemporaneous period analysis, collapsed as-built) and when each fits, concurrency, float ownership, the SCL Delay and Disruption Protocol and AACE RP 29R-03 as references, the documentation and evidence an analysis needs and a delay event register template. Use when the user records delay events, prepares a notice or EOT submission, chooses or runs a delay analysis method on schedule updates, or reviews a delay claim. Not legal advice and not a substitute for a delay expert; not for routine updates (schedule-updating).
+license: MIT
 ---
 
 # Delay analysis

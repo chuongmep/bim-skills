@@ -1,6 +1,7 @@
 ---
 name: technical-writing
 description: Writes technical documentation that readers can act on - choosing the type (tutorial, how-to guide, reference, explanation), READMEs, installation and user guides, API and CLI reference, architecture and design documents, decision records (ADR), runbooks and troubleshooting guides, release notes and changelogs, with audience analysis, task-based structure, exact commands and code examples that run, diagrams, versioning, docs-as-code in Markdown and review for accuracy. Use when the user writes or improves a README, user manual, API docs, architecture or design doc, ADR, runbook, release notes or any software or system documentation. Not for business reports and procedures on a Word template (document-writer) or test plans and test reports (test-documentation).
+license: MIT
 ---
 
 # Technical writing

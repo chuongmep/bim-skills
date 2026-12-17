@@ -1,6 +1,7 @@
 ---
 name: alignment-corridor
 description: Designs and checks road and rail alignments and corridors as data - design criteria (design speed, minimum radius, transitions, superelevation, grades and vertical curves from the applicable standard), horizontal and vertical geometry rules, stationing, typical sections and assemblies, corridor regions and targets, a script that checks LandXML alignments for gaps, kinks, minimum radius, length, maximum grade and crest/sag K-values, and exchange between tools (LandXML, IFC 4.3). Use when the user lays out or reviews an alignment, checks alignment geometry from LandXML, sets up typical sections and corridors, or hands alignments to other tools. Not for Civil 3D commands and drawing set-up (civil3d in modeling), Civil 3D .NET or Dynamo code (civil3d-api) or IFC 4.3 files (ifc-infrastructure).
+license: MIT
 ---
 
 # Alignments and corridors

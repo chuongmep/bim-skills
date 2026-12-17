@@ -1,6 +1,7 @@
 ---
 name: iso-19650
 description: Explains and applies the ISO 19650 series (parts 1-6) for information management using BIM - the delivery and operational processes, roles (appointing party, lead appointed party, appointed party, task team), information requirements, common data environment (CDE) states WIP/Shared/Published/Archived and UK National Annex status codes. Use when the user asks about ISO 19650, BS EN ISO 19650, CDE workflow, information containers, suitability or status codes, project or asset information models (PIM/AIM), or how to set up a project to be ISO 19650 compliant. Not for setting up a CDE platform (see cde-administration), container names (see naming-convention) or issuing a transmittal (see transmittal).
+license: MIT
 ---
 
 # ISO 19650 information management

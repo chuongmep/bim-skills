@@ -1,6 +1,7 @@
 ---
 name: databricks-bim
 description: Builds BIM data platforms on Databricks with the Databricks CLI, Unity Catalog and Lakeflow - CLI profiles, catalogs, schemas and volumes, uploading IFC files and exports with databricks fs cp, a raw/bronze/silver/gold data layer for elements, properties, quantities, issues and clashes across many projects, ETL with an IfcOpenShell parse task, Auto Loader (read_files) and Lakeflow Spark Declarative Pipelines with expectations, deployed and scheduled as a Declarative Automation Bundle (databricks.yml), and serving gold tables to Databricks SQL and Power BI. Use when the user wants to analyse BIM data across many models or projects, automate model data extraction on a schedule, set up the Databricks CLI or a bundle for BIM data, or build a company-wide BIM data platform on Databricks. Not for one model on a laptop (sqlite-bim), dataframe analysis and charts (bim-data-analysis) or report design (powerbi-bim).
+license: MIT
 ---
 
 # Databricks for BIM

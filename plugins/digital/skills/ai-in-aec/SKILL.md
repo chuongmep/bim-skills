@@ -1,6 +1,7 @@
 ---
 name: ai-in-aec
 description: Maps and assesses AI use cases across the AEC lifecycle - design generation, code and rule checking, document and specification drafting, takeoff from drawings, clash triage, site progress from images, facility management - with the firm's scoring method for AI use cases (value, data readiness, risk, accuracy needed, human review), example products per use case, client confidentiality rules, the regulations that govern sending project data to AI services (EU AI Act, national AI and personal data laws), how to measure results against a baseline, and how to separate real capability from hype. Use when the user asks where AI fits in design or construction, shortlists or ranks AI use cases, reviews an AI vendor claim, or sets rules for using AI on project data. Not for building LLM agents on model data (llm-bim-agents), the data classification table and AI tool security (ai-security), writing the pilot business case (innovation-proposal) or AI image rendering (ai-render).
+license: MIT
 ---
 
 # AI in AEC

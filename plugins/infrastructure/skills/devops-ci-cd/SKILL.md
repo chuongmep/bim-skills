@@ -1,6 +1,7 @@
 ---
 name: devops-ci-cd
 description: Sets up source control and CI/CD for an AEC firm's in-house code - Git branching and pull request reviews, GitHub Actions and Azure DevOps pipelines for add-ins, scripts and skill repos (build, test, code signing, release), semantic versioning and changelogs, secrets management, environments with approvals, and artefact retention. Use when the user creates or fixes a pipeline, chooses a branching model, automates releases of a Revit/AutoCAD add-in or script library, or stores signing certificates and API keys. Not for writing the add-in or its installer (revit-api and the other API skills) or rolling it out to workstations (software-deployment).
+license: MIT
 ---
 
 # DevOps and CI/CD for AEC code

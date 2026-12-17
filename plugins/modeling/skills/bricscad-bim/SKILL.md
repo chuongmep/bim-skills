@@ -1,6 +1,7 @@
 ---
 name: bricscad-bim
 description: Models buildings in BricsCAD BIM in a DWG-native workflow - set-up for AutoCAD users, direct modelling with 3D solids, BIMIFY automatic classification, manual classification, building materials and compositions, spatial locations (buildings and storeys), spaces, propagating details, generating plans, sections and sheets from the model, property sets and IFC export. Use when the user models or documents a building in BricsCAD BIM, converts massing or AutoCAD solids into a BIM model, or exports BricsCAD to IFC. Not for AutoCAD drafting standards (autocad), Revit (revit-modeling) or IFC checks after export (model-health-check, ids-validation).
+license: MIT
 ---
 
 # BricsCAD BIM

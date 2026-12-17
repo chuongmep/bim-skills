@@ -1,6 +1,7 @@
 ---
 name: programmatic-video
 description: Makes videos and animated GIFs with code for data-driven or repeatable output - Remotion (React), Motion Canvas (TypeScript), Manim Community (Python), gifenc for fast GIF encoding and ffmpeg for trimming, scaling, H.264 encoding and palette GIFs, with a tool comparison, minimal Remotion and Manim workflows, templating one video per data row from JSON or CSV, rendering at scale, and quality checks. Use when the user wants product-update videos, animated charts, tutorials or social clips generated from data or templates, or needs to convert and encode video from scripts. Not for filmed or hand-edited videos (video-production) or web page animation (web-ui-components).
+license: MIT
 ---
 
 # Programmatic video

@@ -1,6 +1,7 @@
 ---
 name: bonsai-blenderbim
 description: Guides native IFC authoring and editing in Bonsai (formerly BlenderBIM, the IfcOpenShell add-on for Blender) - installing, opening and saving IFC directly, spatial tree, types and classes, property sets, drawings and sheets, clash, IDS and BCF panels, and scripting Bonsai with Python. Use when the user works in Blender or Bonsai, wants a free/open-source IFC authoring tool, or asks how to do an IFC task in Bonsai. Not for rendering and visualisation in Blender (blender), IfcOpenShell scripts outside Blender (ifc) or FreeCAD's BIM workbench (freecad).
+license: MIT
 ---
 
 # Bonsai (BlenderBIM)

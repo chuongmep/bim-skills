@@ -1,6 +1,7 @@
 ---
 name: scan-to-bim
 description: Models existing conditions from point clouds - agreeing scope, LOD and LOA, linking clouds in Revit and Archicad, setting up sections and views to trace, modelling walls, floors, structure and MEP from the cloud, idealised versus as-is tolerances, deviation analysis (cloud versus model heat maps), QA and sign-off, and common pitfalls. Use when the user plans or runs a scan-to-BIM job, writes its scope, models from a point cloud, or checks a model against the scan. Not for registering or cleaning scans (point-cloud-processing) or checking new construction against design (as-built-verification).
+license: MIT
 ---
 
 # Scan to BIM

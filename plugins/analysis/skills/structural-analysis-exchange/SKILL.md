@@ -1,6 +1,7 @@
 ---
 name: structural-analysis-exchange
 description: Exchanges structural models between BIM and analysis software without losing or corrupting data - the physical vs analytical model, preparing the Revit analytical model (nodes, alignment, releases, supports, loads), exchange routes (Revit to Robot, ETABS, SAP2000 and SAFE through CSiXRevit, midas Gen through midas Link for Revit, Dlubal RFEM, Tekla Structural Designer, SCIA, SAF format, IFC2x3 structural analysis view and IFC4 structural analysis entities), mapping sections and materials, round-tripping results and design changes, and checks after every exchange (a script that counts and compares IFC structural analysis entities). Use when the user sends a structural model to analysis software, brings analysis changes back to Revit or Tekla, fixes a broken analytical model, or sets up a structural BIM-analysis workflow. Not for structural design checks themselves or detailing (tekla-structures).
+license: MIT
 ---
 
 # Structural analysis exchange

@@ -1,6 +1,7 @@
 ---
 name: microstation-openroads
 description: Works in the Bentley design stack - MicroStation fundamentals (DGN, WorkSpaces and WorkSets, DGNLib standards, levels, references, design and sheet models, item types, geographic coordinate systems), OpenBuildings Designer for building models, OpenRoads Designer for terrain, horizontal and vertical geometry, templates and corridors (high level), sharing through the iTwin Platform and iModels (formerly iModelHub) with iTwin Synchronizer connectors, and IFC exchange. Use when the user models, references or publishes in MicroStation, OpenBuildings or OpenRoads, sets up Bentley standards, or exchanges Bentley models through IFC or iModels. Not for road design rules (alignment-corridor, earthworks), IFC for infrastructure schemas (ifc-infrastructure) or AutoCAD/Civil 3D (autocad, civil3d).
+license: MIT
 ---
 
 # MicroStation, OpenBuildings and OpenRoads

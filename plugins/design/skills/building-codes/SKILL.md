@@ -1,6 +1,7 @@
 ---
 name: building-codes
 description: Supports checking designs against building codes and regulations - identifying applicable codes (national building codes and technical regulations, IBC and NFPA, UK Approved Documents, Eurocodes), building classification, a code-analysis sheet (occupancy, height, area, fire compartments, egress, fire resistance, accessibility, parking, setbacks), turning rules into model checks with parameters, IDS, schedules and rule-based checkers, documentation for authority submission and an assumptions log. Use when the user starts a code analysis, asks which codes apply, builds a compliance checklist or model check from regulations, or prepares a code report for permit submission. Not for area figures (area-calculation) or IDS file details (ids-authoring).
+license: MIT
 ---
 
 # Building codes

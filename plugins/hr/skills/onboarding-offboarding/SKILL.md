@@ -1,6 +1,7 @@
 ---
 name: onboarding-offboarding
 description: Manages the employee lifecycle administration - pre-boarding checklist, first day and first week, a 30-60-90 day plan, buddy, account and equipment requests, policy acknowledgements, probation review, and on leaving a knowledge handover, access removal, equipment return, exit interview and final pay items. Use when the user prepares for a new starter, writes an onboarding plan or checklist, runs a probation review, or handles a resignation or leaver. Not for role-specific tool or BIM training (training-program), hiring (recruitment) or the IT steps to create and remove accounts, licences and CDE access (help-desk).
+license: MIT
 ---
 
 # Onboarding and offboarding

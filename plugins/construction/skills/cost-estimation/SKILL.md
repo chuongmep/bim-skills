@@ -1,6 +1,7 @@
 ---
 name: cost-estimation
 description: Builds BIM-based cost estimates (5D) that can be traced and updated - estimate levels by design stage, linking model quantities to cost items and unit rates, rate build-up (labour, material, plant, overheads, profit), national unit-rate norms, contingency and escalation, a script that prices a takeoff CSV with a rates CSV, adds percentage lines and compares estimate revisions, and a cost report with assumptions. Use when the user prepares or reviews a cost estimate from model quantities, sets up 5D, compares design options by cost, or tracks cost changes between model revisions. Not for extracting quantities (see quantity-takeoff) or for investment or financial advice.
+license: MIT
 ---
 
 # Cost estimation (5D)

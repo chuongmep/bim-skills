@@ -1,6 +1,7 @@
 ---
 name: pyrevit
 description: pyRevit tools for Revit - extension, tab, panel and pushbutton folder structure with bundle.yaml and icons, smart, URL, invoke and content buttons, the pyrevit module (revit, DB, forms, script), selection, transactions, forms.alert, SelectFromList and WPF windows, output window with print_md, linkify and charts, event hooks and Routes, CPython vs IronPython engines, user config and logging, units, testing on a copy, deploying extensions to a team from git with the pyrevit CLI, the pyRevit Agent Runtime that lets MCP agents such as Claude Code run queries and approved changes in a live Revit model (pyrevit mcp, run_query, run_modify), and when to move to a C# add-in. Use when the user writes, debugs or deploys a pyRevit button or extension, or connects an AI agent to Revit through pyRevit. Not for Dynamo graphs (dynamo), compiled C# add-ins (revit-api) or designing agent tools in general (llm-bim-agents).
+license: MIT
 ---
 
 # pyRevit

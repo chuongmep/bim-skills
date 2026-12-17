@@ -1,6 +1,7 @@
 ---
 name: revit-api
 description: Revit programming in C# end to end - scaffolding add-ins with the Nice3point templates and SDK (one codebase for Revit 2023-2027, .NET 8/10), the checklist for correct API code (internal units and ForgeTypeId, type vs instance parameters, StorageType, transactions and failures, collectors, element state, coordinates, version differences), inspecting live models with RevitLookup and RevitDBExplorer, reloading with RevitAddInManager, testing with Nice3point.TUnit.Revit, and packaging as MSI, EXE or .bundle. Use when the user writes, reviews, debugs, tests or deploys Revit add-in or API code, asks why a parameter or unit is wrong, or ports an add-in to a newer Revit. Not for Revit modelling practice (modeling plugin) or Rhino.Inside.Revit (design plugin).
+license: MIT
 ---
 
 # Revit API

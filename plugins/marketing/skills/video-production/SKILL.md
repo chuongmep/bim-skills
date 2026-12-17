@@ -1,6 +1,7 @@
 ---
 name: video-production
 description: Plans and makes marketing and explainer videos - brief (goal, audience, platform, length, aspect ratio), script and storyboard, shot list, recording (screen capture for software demos, B-roll, interviews, audio first), editing (hook, value, call to action, pacing, captions burnt-in or SRT, licensed music, brand intro and outro), export settings per platform, thumbnails, accessibility, and AI tools with disclosure and rights checks. Use when the user plans, scripts, records, edits or exports a promo, demo, tutorial, testimonial or social video. Not for videos built from code or data (programmatic-video), AI voice and subtitles in depth (ai-voice-audio), or architectural flythroughs (render-engines).
+license: MIT
 ---
 
 # Video production

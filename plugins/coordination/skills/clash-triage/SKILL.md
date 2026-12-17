@@ -1,6 +1,7 @@
 ---
 name: clash-triage
 description: Triage clash results into actionable issues - group clashes by shared element or by spatial grid cell, assign the responsible discipline with priority rules (the more flexible system moves), set severity from penetration depth, and output grouped issues JSON and a summary per discipline. Use when the user has a clash report (from IFC clash runs or Navisworks) that is too long to act on, asks who should fix which clash, wants clashes prioritised or grouped, or needs to prepare clashes for BCF or a coordination meeting. Not for running clash tests (clash-detection, navisworks-clash), planning tests and tolerances (clash-matrix) or writing the BCF file (bcf-workflow).
+license: MIT
 ---
 
 # Clash triage

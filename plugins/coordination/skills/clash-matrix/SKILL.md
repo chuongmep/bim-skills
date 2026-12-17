@@ -1,6 +1,7 @@
 ---
 name: clash-matrix
 description: Design a clash matrix for a project - which discipline pairs to test, hard vs clearance tests, tolerances per element pair, exclusions and priorities - and turn it into a runnable config for ifc_clash.py or a Navisworks test plan. Use when the user asks to plan clash tests, set clash tolerances, define a clash matrix or coordination strategy, write the clash section of a BEP, or reduce false positives and noisy clash reports. Not for running the tests (clash-detection, navisworks-clash) or grouping and assigning results (clash-triage).
+license: MIT
 ---
 
 # Clash matrix

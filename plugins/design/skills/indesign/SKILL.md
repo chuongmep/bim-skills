@@ -1,6 +1,7 @@
 ---
 name: indesign
 description: Lays out presentation boards, portfolios, design reports and competition panels in Adobe InDesign - document setup with bleed and slug, parent (master) pages, column and baseline grids, paragraph, character and object styles, linked images rather than embedded, live preflight, package, and PDF export presets (PDF/X-4, PDF/X-1a, screen PDF). Use when the user builds a board or portfolio template, places renders and drawings for print, checks a layout before sending to print or a competition upload, or exports a print-ready PDF. Not for editing images (photoshop), drawing graphics (illustrator) or slide decks (presentation-deck).
+license: MIT
 ---
 
 # InDesign for boards and portfolios

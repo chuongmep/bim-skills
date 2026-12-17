@@ -1,6 +1,7 @@
 ---
 name: as-built-verification
 description: Verifies what was built against the model and prepares as-built models - tolerances by element and standard, survey and laser-scan capture planning, registration and georeferencing of point clouds, scan-vs-BIM deviation analysis (CloudCompare cloud-to-mesh, heat maps, a script that sorts distances into tolerance classes), recording and resolving deviations, updating the model to as-built, and as-built model acceptance before handover. Use when the user checks construction against the model with scans or surveys, sets tolerances, analyses deviations, or produces and accepts as-built models. Not for converting scans into a new model of an existing building (see scan-to-bim), scan registration and cleaning (see point-cloud-processing) or progress status (see progress-tracking).
+license: MIT
 ---
 
 # As-built verification

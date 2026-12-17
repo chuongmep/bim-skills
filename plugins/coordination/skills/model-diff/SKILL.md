@@ -1,6 +1,7 @@
 ---
 name: model-diff
 description: Compares two versions of a model to show what changed between issues - added, removed and changed elements by IFC GlobalId, changed names, types, storeys, property and quantity values and moved elements, with a script that writes a table, JSON or the shared issues JSON; plus how to keep GlobalIds stable on export, comparing Revit versions, and reviewing changes before accepting a new model into the federated set. Use when the user asks what changed between two IFC or model versions, checks a consultant's revised model, verifies that comments were addressed, or reports changes per issue. Not for clashes between disciplines (clash-detection) or a full QA check of one model (model-health-check).
+license: MIT
 ---
 
 # Model diff

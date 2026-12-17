@@ -1,6 +1,7 @@
 ---
 name: prompt-injection-scan
 description: Scans files and cloned repositories for prompt injection before an AI agent reads or uses them - instruction overrides, fake system markers, claimed approval, destructive commands, exfiltration links, text addressed to an AI, hidden Unicode, encoded payloads and hidden text (white text, hidden sheets, comments, invisible PDF text). Reads IFC, BCF, Office, PDF, e-mail, HTML, Markdown, XML/IDS, JSON, CSV and zip; in repositories also checks agent instruction files, hooks, MCP servers, pre-approved tools, folder-open tasks and install scripts, and keeps a ledger of scanned commits. Use when the user asks to check incoming files, a model, an RFI, an e-mail or a CDE drop for prompt injection or hidden instructions, before giving third-party files to an agent, whenever a reference repository is cloned for the first time or pulled, or after an agent behaved strangely. Not for AI policy or incidents (ai-security), agent tool design (llm-bim-agents) or malware (antivirus).
+license: MIT
 ---
 
 # Prompt injection scan

@@ -1,6 +1,7 @@
 ---
 name: software-deployment
 description: Packages and mass-deploys design software on Windows - Microsoft Intune and Configuration Manager (SCCM), winget, silent install switches, Autodesk deployment packages and other vendor deployment tools, version and update rings, pilot groups, deploying add-ins to Program Files (Revit 2027+), ProgramData or AppData, detection rules, rollback, and software inventory. Use when the user rolls out BIM/CAD software, updates or add-ins to many workstations, builds an Intune or SCCM package, or plans an annual version upgrade. Not for building the add-in installer itself (revit-api) or CI release pipelines (devops-ci-cd).
+license: MIT
 ---
 
 # Software deployment
