@@ -1,33 +1,24 @@
-# Credit areas and BIM data sources (EDGE, LOTUS)
+# Credit areas and BIM data sources
 
-Category names below are from memory of the current manuals and are **unverified**: check
-the credit list and codes in the edition the project registers under before using them in
-a tracker ([../templates/credit-tracker.csv](../templates/credit-tracker.csv)).
+Generic map from the credit areas most rating systems share to the BIM data that supports
+them. Credit names, codes and thresholds differ by system and version: take them from the
+reference guide of the version the project registers under, and record them in the
+tracker ([../templates/credit-tracker.csv](../templates/credit-tracker.csv)).
 
-## EDGE (version 3, EDGE app)
+| Credit area | Typical measures | BIM data |
+|---|---|---|
+| Energy | Window-to-wall ratio, shading, roof and wall insulation, glazing, lighting power, HVAC efficiency, energy model result | Facade and glazing areas per orientation (`gbxml_check.py` in `energy-modeling`), constructions and U-values on wall and roof types, lighting power from fixture schedules |
+| Water | Fixture flow rates, rainwater and grey water reuse, irrigation | Plumbing fixture schedule with flow rate per type; landscape irrigation areas |
+| Materials and embodied carbon | Whole-building LCA, EPDs, recycled and regional content, reuse | Material per type and quantities by element class (`quantity-takeoff`, `embodied-carbon`); EPD references and recycled content as type properties |
+| Site and ecology | Green, permeable and hardscape areas, heat island, parking | Site model areas by surface type |
+| Indoor environment | Daylight, views, ventilation rates, acoustics, materials emissions | Room schedules (areas, occupancy, ventilation rates), daylight and view studies (`daylight-solar`) |
+| Waste, management, community | Construction waste plan, commissioning, operations | Mostly documents, not model data |
 
-EDGE certifies at least 20 % predicted savings against a local baseline in each of
-energy, water and materials. Since version 3 the materials indicator is embodied carbon
-(earlier versions used embodied energy); the Version 3 Material Measures guide Rev 1
-applies from 1 January 2025.
+## EDGE specifics
 
-| Measure group | BIM data |
-|---|---|
-| Energy (EEM): window-to-wall ratio, shading, roof and wall insulation, glazing, lighting, HVAC efficiency | Facade areas and glazing per orientation (`gbxml_check.py` in `energy-modeling`), construction types and U-values on wall/roof types, lighting power from fixture schedules |
-| Water (WEM): fixture flow rates, rainwater and grey water | Plumbing fixture schedule with flow rate per type |
-| Materials (MEM): floor slabs, roof, walls, windows, insulation | Material per type and quantities by element class (`quantity-takeoff`, `embodied-carbon`) |
-
-## LOTUS (VGBC, Vietnam)
-
-LOTUS has separate tools by building type (for example new non-residential, residential,
-interiors, buildings in operation). Typical categories and BIM sources:
-
-| Category | BIM data |
-|---|---|
-| Energy | Energy model and envelope data (`energy-modeling`), QCVN energy compliance results |
-| Water | Fixture schedule with flow rates, landscape irrigation areas |
-| Materials and resources | Material quantities, recycled and local content on types, EPD references |
-| Ecology / site | Site model areas: green, permeable, hardscape |
-| Waste and pollution | Construction waste plan (not from the model) |
-| Health and comfort | Room schedules (areas, ventilation rates), daylight and views (`daylight-solar`) |
-| Adaptation and mitigation, community, management | Mostly documents, not model data |
+EDGE certifies at least 20 % predicted savings against a local baseline in each of energy,
+water and materials, entered in the EDGE app; measure groups are energy (EEM), water (WEM)
+and materials (MEM). Since version 3 the materials indicator is embodied carbon (earlier
+versions used embodied energy). EDGE v4 was presented in August 2026; which version a new
+project registers under, and any change to the materials method, is unverified: check the
+EDGE site before planning credits. Last verified: 2026-12 (edgebuildings.com webinar page).
