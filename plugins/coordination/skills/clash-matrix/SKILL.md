@@ -30,8 +30,10 @@ A good matrix keeps reports small enough that teams actually fix the clashes.
 
 ## Config template
 
-`templates/clash-matrix.json` holds ten tests: STR x HVAC/PLU/ELE, ARC x STR, ARC x MEP,
-MEP x MEP pairs, a clearance test under slabs and beams, and a duplicate check. Every test
+`templates/clash-matrix.json` holds fourteen tests: STR x HVAC/PLU/ELE, ARC x STR, ARC x
+MEP (ceilings only, so duct and pipe insulation does not clash with its host), MEP x MEP
+pairs, a clearance test under slabs and beams, a duplicate check, and four more clearance
+tests (11-14, disabled until the BEP asks for them). Every test
 runs on every loaded file until you restrict it. To adapt it:
 
 * add `"models": ["*STR*"]` style globs to `a`/`b` when models are split by discipline

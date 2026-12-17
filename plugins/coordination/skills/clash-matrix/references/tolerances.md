@@ -31,7 +31,7 @@ manufacturer data override them.
 
 | Situation | Exclude by |
 |---|---|
-| Insulation vs its own duct or pipe | test the host class only, or exclude `IfcCovering` with insulation type |
+| Insulation vs its own duct or pipe | test the host class only, or select only ceilings: `IfcCovering, PredefinedType=CEILING` (as template test 05 does) |
 | Sleeves, fire collars, openings | exclude `IfcOpeningElement` (automatic in ifc_clash.py), sleeve families |
 | Structural connections (beam-column, wall-slab) | do not self-test the structural model for intersections; use duplicates only |
 | Embedded items (cast-in channels, anchors) | separate class or property filter |
@@ -48,5 +48,7 @@ manufacturer data override them.
 | hard < 25 mm, any clearance | minor |
 | duplicates | major (data quality) |
 
-The `clash-triage` skill applies the depth thresholds by default. The primary-structure
+The `clash-triage` skill applies the depth thresholds by default, whatever the project
+stage. When the matrix uses larger tolerances at concept stage (H 50), raise the triage
+thresholds too (`"severity"` in its `--rules` file), or most results stay `minor`. The primary-structure
 rule needs `"critical_classes": ["IfcColumn", "IfcBeam"]` in its `--rules` file.

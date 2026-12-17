@@ -669,3 +669,24 @@ def test_tracker_keeps_human_status_and_accepted_clashes(tracker_tool, tmp_path)
     assert history[-1]["reopened"] == "0" and history[-1]["open"] == "0"
     assert history[0]["avg_open_age_days"] == "0.0"
     assert rows(tracker)["c"]["status"] == "resolved"
+
+
+def test_matrix_arc_mep_test_skips_insulation(clash, sample_ifc_copy):
+    import ifcopenshell
+    import ifcopenshell.api
+
+    model = ifcopenshell.open(str(sample_ifc_copy))
+    for kind in ("CEILING", "INSULATION"):
+        ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcCovering", predefined_type=kind)
+    raw = json.loads(MATRIX.read_text(encoding="utf-8"))
+    test05 = next(t for t in raw["tests"] if t["name"].startswith("05"))
+    loaded = [clash.LoadedModel(sample_ifc_copy, model)]
+    import ifcopenshell.util.selector as sel
+
+    picked = sel.filter_elements(model, test05["a"]["query"])
+    kinds = {e.PredefinedType for e in picked if e.is_a("IfcCovering")}
+    assert kinds == {"CEILING"}
+    clash.check_classes(test05["a"]["query"], loaded)  # every class in it exists
+    names = [t.name for t in clash.load_config(MATRIX)]
+    assert not any(n.startswith(("11", "12", "13", "14")) for n in names)  # shipped disabled
+    assert {t["name"][:2] for t in raw["tests"]} >= {"11", "12", "13", "14"}
