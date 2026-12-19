@@ -13,8 +13,9 @@ Checks, per bundle folder (`.tab`, `.panel`, `.pushbutton`, `.pulldown`, ...):
 * children missing from the parent's `layout` list (from the pyRevit develop branch
   after 7.1 such children are hidden; 6.0-7.1 show them after the listed ones), and
   `layout` entries that name no child;
-* Python scripts that read `ElementId.IntegerValue` (removed in Revit 2026) without a
-  `getattr`/`hasattr` fallback on that line or the two above;
+* Python files anywhere in the extension (scripts, `lib/`, `startup.py`) that read
+  `ElementId.IntegerValue` (removed in Revit 2026) without a `getattr`/`hasattr`
+  fallback on that line or the two above (comments and docstrings are ignored);
 * a `#! python3` first line together with an `engine:` key (the key wins).
 
 Examples::
@@ -45,6 +46,7 @@ CONTAINERS = {".tab", ".panel", ".pulldown", ".splitbutton", ".splitpushbutton",
 NEEDS_ICON = BUTTONS | {".pulldown", ".splitbutton", ".splitpushbutton"}
 SCRIPT_EXTS = {".py", ".cs", ".vb", ".dyn", ".lsp", ".rb", ".gh"}
 GUARD_RE = re.compile(r"getattr\(|hasattr\(|AttributeError")
+LAYOUT_DIRECTIVE_RE = re.compile(r"(.+)\[(.+):(.*)\]")  # "Name[title:New title]", as in genericcomps.py
 SEVERITY_ORDER = {"critical": 0, "major": 1, "minor": 2, "info": 3}
 
 
@@ -58,6 +60,38 @@ def read_text(path: Path) -> str:
         except UnicodeDecodeError:
             text = raw.decode("cp1252")
     return unicodedata.normalize("NFC", text)
+
+
+# Triple-quoted strings, other strings, comments: strings come first so a "#" inside one is kept.
+_PY_TOKEN = re.compile(
+    r"""[rRbBuUfF]{0,2}("{3}|'{3})(?:\\.|.)*?(?:\1|\Z)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|#[^\n]*""",
+    re.S,
+)
+
+
+def python_code_lines(text: str) -> list[str]:
+    """Lines of Python code with comments and docstrings blanked; line numbers do not change."""
+    text = "\n".join(text.splitlines())
+
+    def blank(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if token.startswith("#"):
+            return ""
+        if match.group(1):
+            before = text[: match.start()].rstrip(" \t")
+            # a string that starts a line is a docstring unless it continues an expression
+            if before[-1:] in ("", "\n") and before.rstrip()[-1:] not in tuple("(,=[{+%\\"):
+                return "\n" * token.count("\n")
+        return token
+
+    return _PY_TOKEN.sub(blank, text).split("\n")
+
+
+def layout_name(entry: object) -> str:
+    """Component name of a layout entry, without its `[directive:value]`."""
+    text = str(entry).strip()
+    match = LAYOUT_DIRECTIVE_RE.match(text)
+    return (match.group(1) if match else text).strip().lower()
 
 
 def bundle_kind(path: Path) -> str | None:
@@ -109,8 +143,11 @@ def lint(root: Path) -> list[dict]:
 
         children = [c for c in folder.iterdir() if c.is_dir() and bundle_kind(c)]
         layout = bundle.get("layout")
+        if layout and not isinstance(layout, list):
+            where = next(files[n] for n in ("bundle.yaml", "bundle.yml") if n in files)
+            add("bundle-yaml", "major", "layout is not a list: the order was not checked", where)
         if isinstance(layout, list) and children:
-            listed = {str(e).strip().lower() for e in layout}
+            listed = {layout_name(e) for e in layout}
             names = {c.stem.lower(): c for c in children} | {c.name.lower(): c for c in children}
             for child in children:
                 if child.stem.lower() not in listed and child.name.lower() not in listed:
@@ -137,17 +174,21 @@ def lint(root: Path) -> list[dict]:
                     "'#! python3' and an engine key in bundle.yaml: the key wins",
                     script,
                 )
-            for i, line in enumerate(lines):
-                if line.lstrip().startswith("#") or ".IntegerValue" not in line:
-                    continue
-                if not any(GUARD_RE.search(w) for w in lines[max(0, i - 2) : i + 1]):
-                    add(
-                        "integer-value",
-                        "major",
-                        f"line {i + 1}: ElementId.IntegerValue is removed in Revit 2026; "
-                        "read Value with a fallback",
-                        script,
-                    )
+
+    for source in sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() == ".py"):
+        text = read_text(source)
+        lines = text.splitlines()
+        for i, line in enumerate(python_code_lines(text)):
+            if ".IntegerValue" not in line:
+                continue
+            if not any(GUARD_RE.search(w) for w in lines[max(0, i - 2) : i + 1]):
+                add(
+                    "integer-value",
+                    "major",
+                    f"line {i + 1}: ElementId.IntegerValue is removed in Revit 2026; "
+                    "read Value with a fallback",
+                    source,
+                )
     return findings
 
 

@@ -33,6 +33,7 @@ import sys
 import unicodedata
 import uuid
 import xml.etree.ElementTree as ET
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -157,10 +158,18 @@ def collect(paths: list[Path]) -> list[Path]:
     return files
 
 
+def key_names(files: list[str]) -> dict[str, str]:
+    """File name for the issue key; the path as given when two files share that name."""
+    counts = Counter(Path(f).name for f in files)
+    return {f: Path(f).name if counts[Path(f).name] == 1 else Path(f).as_posix() for f in files}
+
+
 def to_issues(findings: list[dict], paths: list[Path]) -> dict:
     issues = []
+    names = key_names([str(p) for p in collect(paths)])
     for n, f in enumerate(findings, 1):
-        key = hashlib.sha1(f"addin|{f['rule']}|{Path(f['file']).name}|{f['addin']}".encode()).hexdigest()[:12]
+        identity = f"addin|{f['rule']}|{names[f['file']]}|{f['addin']}"
+        key = hashlib.sha1(identity.encode()).hexdigest()[:12]
         issues.append(
             {
                 "id": f"AM-{n:04d}",
@@ -208,13 +217,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     findings: list[dict] = []
     seen: dict[str, str] = {}
-    years = set()
+    no_year: list[str] = []
     for path in files:
         year = _year_of(path, args.year)
-        years.add(year)
+        if year is None:
+            no_year.append(path.name)
         try:
             found, ids = check_manifest(path, year, not args.no_assembly_check)
-        except OSError as err:
+        except (OSError, UnicodeDecodeError) as err:
             print(f"error: cannot read {path}: {err}", file=sys.stderr)
             return 2
         findings += found
@@ -233,9 +243,11 @@ def main(argv: list[str] | None = None) -> int:
                 )
             else:
                 seen[scope] = where
-    if years == {None}:
+    if no_year:
         print(
-            "warning: no Addins/<year> folder in the path and no --year: folder rules not checked",
+            "warning: no Addins/<year> folder in the path and no --year: folder rules not checked for "
+            + ", ".join(no_year[:10])
+            + (f" and {len(no_year) - 10} more" if len(no_year) > 10 else ""),
             file=sys.stderr,
         )
     findings.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], f["file"]))

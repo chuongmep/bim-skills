@@ -117,11 +117,11 @@ public class ClashExport : AddInPlugin
 * Run tests with `clash.TestsData.TestsRunTest(test)` or `TestsRunAllTests()`. Change
   statuses, names and assignments through the `TestsData.TestsEdit...` methods, never by
   setting copies.
-* Read results: `Status`, `DisplayName`, `Distance`, `Center`, `Item1`, `Item2`,
-  `CreatedTime`, and the approval fields. Group with the matrix and triage rules in the
+* Read results: `Status`, `DisplayName`, `Distance`, `Center`, `Item1`/`Item2` (leaf
+  geometry), `CompositeItem1`/`CompositeItem2` (the object that holds it), `CreatedTime`, and the approval fields. Group with the matrix and triage rules in the
   coordination plugin.
 * Export results with a stable key so the next run updates the same BCF topic: code for
-  issues@1 JSON (status map, metres, `ClashKey` from the two item GUIDs, since
+  issues@1 JSON (status map, metres, `ClashKey` from the two object GUIDs, since
   `result.Guid` changes when a test is reset) in [references/clash-export.md](references/clash-export.md).
   `Center` is in model coordinates: world metres only if the models were appended in
   shared coordinates. `Distance` is negative for penetrations.
@@ -176,7 +176,8 @@ names and the target framework against the SDK for your Navisworks release.
 * A clash test built from items stays fixed to those items: re-create it after the search
   sets change.
 * Keying exported clashes on `result.Guid` alone duplicates BCF topics after a test reset:
-  hash the item GUIDs (`ClashKey` above).
+  hash the object GUIDs (`ClashKey` in `references/clash-export.md`). Looping only over
+  `test.Children.OfType<ClashResult>()` misses every grouped clash.
 
 ## Resources
 

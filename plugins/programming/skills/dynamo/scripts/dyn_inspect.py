@@ -11,7 +11,7 @@ model-bound selections, and checks the graph against a target Revit year:
 
 * Python engine available in that year's Dynamo (IronPython2/3 are packages from Revit
   2023; PythonNet3 is the default in Revit 2027 and a package on Revit 2025.4+/2026;
-  CPython3 still runs older graphs in 2027);
+  Dynamo 4 in Revit 2027 has no CPython3 and moves those nodes to PythonNet3 on opening);
 * `.IntegerValue` in Python code without a `getattr`/`hasattr` fallback (removed in 2026);
 * hard-coded paths and element ids in Python code and string inputs;
 * Dynamo 1.x XML graphs, which need migration.
@@ -22,9 +22,9 @@ Examples::
     uv run scripts/dyn_inspect.py graphs/ --target 2027 --format json
     uv run scripts/dyn_inspect.py graphs/ --format issues > dynamo.issues.json
 
-It reads the file only: it cannot tell whether a package has a build for the target
-Dynamo, whether OOTB nodes changed behaviour, or whether the Python runs. Open the graph
-in the target Revit to confirm.
+It reads the file only (a custom node is a .dyf of its own: pass it too). It cannot tell
+whether a package has a build for the target Dynamo, whether OOTB nodes changed
+behaviour, or whether the Python runs. Open the graph in the target Revit to confirm.
 
 Exit codes: 0 ready for the target (only minor or info findings), 1 at least one critical
 or major finding, 2 usage or input error.
@@ -38,6 +38,7 @@ import json
 import re
 import sys
 import unicodedata
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -69,19 +70,46 @@ def read_text(path: Path) -> str:
     return unicodedata.normalize("NFC", text)
 
 
+# Triple-quoted strings, other strings, comments: strings come first so a "#" inside one is kept.
+_PY_TOKEN = re.compile(
+    r"""[rRbBuUfF]{0,2}("{3}|'{3})(?:\\.|.)*?(?:\1|\Z)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|#[^\n]*""",
+    re.S,
+)
+
+
+def python_code_lines(text: str) -> list[str]:
+    """Lines of Python code with comments and docstrings blanked; line numbers do not change."""
+    text = "\n".join(text.splitlines())
+
+    def blank(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if token.startswith("#"):
+            return ""
+        if match.group(1):
+            before = text[: match.start()].rstrip(" \t")
+            # a string that starts a line is a docstring unless it continues an expression
+            if before[-1:] in ("", "\n") and before.rstrip()[-1:] not in tuple("(,=[{+%\\"):
+                return "\n" * token.count("\n")
+        return token
+
+    return _PY_TOKEN.sub(blank, text).split("\n")
+
+
 def engine_finding(engine: str, year: int) -> tuple[str, str] | None:
     """(severity, message) for a Python engine in the target Revit year, or None when fine."""
     major = dynamo_major(year)
     if engine in ("IronPython2", "IronPython3"):
         if year >= 2023:
             sev = "major" if major >= 4 else "minor"
-            return sev, f"{engine} is a package from Revit 2023; migrate the node to PythonNet3 (or CPython3)"
+            new = {2: "CPython3", 3: "PythonNet3 or CPython3"}.get(major, "PythonNet3")
+            return sev, f"{engine} is a package from Revit 2023; migrate the node to {new}"
         return None
     if engine == "CPython3":
         if major >= 4:
             return (
-                "minor",
-                "CPython3 runs older graphs in Dynamo 4, but new nodes use PythonNet3: plan migration",
+                "major",
+                "Dynamo 4 has no CPython3 and moves this node to PythonNet3 when the graph opens: "
+                "run it and compare OUT with the old result before saving",
             )
         return None
     if engine == "PythonNet3":
@@ -143,10 +171,11 @@ def inspect_graph(path: Path, year: int) -> dict:
             problem = engine_finding(engine, year)
             if problem:
                 add("python-engine", problem[0], problem[1], node_id, name)
-            lines = str(node.get("Code") or "").splitlines()
-            for i, line in enumerate(lines):
-                if line.lstrip().startswith("#"):
-                    continue
+            source = str(node.get("Code") or "")
+            if kind.startswith("PythonNodeModels.PythonStringNode"):
+                add("code-not-checked", "info", "code comes from an input port: not checked", node_id, name)
+            lines = source.splitlines()
+            for i, line in enumerate(python_code_lines(source)):
                 if ".IntegerValue" in line and year >= 2026:
                     window = lines[max(0, i - 2) : i + 1]
                     if not any(GUARD_RE.search(w) for w in window):
@@ -222,8 +251,15 @@ def inspect_graph(path: Path, year: int) -> dict:
     }
 
 
+def key_names(files: list[str]) -> dict[str, str]:
+    """File name for the issue key; the path as given when two files share that name."""
+    counts = Counter(Path(f).name for f in files)
+    return {f: Path(f).name if counts[Path(f).name] == 1 else Path(f).as_posix() for f in files}
+
+
 def to_issues(reports: list[dict]) -> dict:
     issues = []
+    names = key_names([r["file"] for r in reports])
     category = {
         "python-engine": "other",
         "integer-value": "other",
@@ -239,9 +275,8 @@ def to_issues(reports: list[dict]) -> dict:
     for report in reports:
         graph = Path(report["file"]).name
         for f in report["findings"]:
-            key = hashlib.sha1(f"dyn|{f['rule']}|{graph}|{f['node_id']}|{f['message']}".encode()).hexdigest()[
-                :12
-            ]
+            identity = f"dyn|{f['rule']}|{names[report['file']]}|{f['node_id']}|{f['message']}"
+            key = hashlib.sha1(identity.encode()).hexdigest()[:12]
             issues.append(
                 {
                     "id": f"DY-{len(issues) + 1:04d}",
@@ -308,6 +343,9 @@ def main(argv: list[str] | None = None) -> int:
             reports.append(inspect_graph(f, args.target))
         except (OSError, ValueError) as err:
             print(f"error: {f}: {err}", file=sys.stderr)
+            return 2
+        except (AttributeError, TypeError) as err:  # valid JSON, but not the shape of a graph
+            print(f"error: {f}: malformed graph: {err}", file=sys.stderr)
             return 2
     if args.format == "json":
         print(json.dumps(reports, indent=2, ensure_ascii=False))

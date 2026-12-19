@@ -416,7 +416,7 @@ def test_dyn_inspect_flags_engines_integer_value_and_paths(tmp_path: Path, capsy
     assert [n["engine"] for n in report["python_nodes"]] == ["IronPython2", "CPython3", "PythonNet3"]
     found = {(f["rule"], f["node_id"], f["severity"]) for f in report["findings"]}
     assert ("python-engine", "a", "major") in found
-    assert ("python-engine", "b", "minor") in found
+    assert ("python-engine", "b", "major") in found  # Dynamo 4 moves it to PythonNet3
     assert ("integer-value", "b", "major") in found
     assert not [f for f in report["findings"] if f["node_id"] == "c"]  # guarded and PythonNet3
     assert ("hard-coded-path", "b", "minor") in found and ("hard-coded-path", "d", "minor") in found
