@@ -1,0 +1,38 @@
+{
+  "skill_name": "web-ui-components",
+  "evals": [
+    {
+      "id": "wui-shadcn-new-project",
+      "prompt": "Set up shadcn/ui in a new Next.js app for our project dashboard. Our other apps use Radix and I want to copy components between them.",
+      "expected_output": "Says that new shadcn projects default to Base UI since July 2026, passes -b radix to shadcn init because components are shared with Radix apps, sets the tokens before adding components, and records the registry version or date of copied code.",
+      "files": [],
+      "assertions": [
+        "Says the default is Base UI and no longer Radix",
+        "Uses -b radix (or --base radix) with shadcn init",
+        "Sets design tokens before adding components"
+      ]
+    },
+    {
+      "id": "wui-large-chart",
+      "prompt": "My Recharts scatter plot with 80,000 points freezes the browser. What should I use?",
+      "expected_output": "Explains that SVG charts slow down past a few thousand marks, recommends Apache ECharts with the canvas renderer, or aggregating or sampling first, loads the library lazily and measures with the browser profiler.",
+      "files": [],
+      "assertions": [
+        "Names SVG rendering as the limit",
+        "Recommends a canvas renderer such as ECharts",
+        "Offers aggregation or sampling as an alternative"
+      ]
+    },
+    {
+      "id": "wui-resell-template",
+      "prompt": "I want to sell a UI template that includes React Bits and Magic UI components. Is that allowed?",
+      "expected_output": "Separates the licences: Magic UI is MIT, React Bits is MIT + Commons Clause, which does not allow selling the components themselves, so React Bits has to be left out or replaced. Tells the user to re-check both licence files.",
+      "files": [],
+      "assertions": [
+        "Says React Bits (MIT + Commons Clause) cannot be sold as part of a template",
+        "Says Magic UI is MIT",
+        "Tells the user to check the current licence files"
+      ]
+    }
+  ]
+}

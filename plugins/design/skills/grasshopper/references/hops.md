@@ -29,8 +29,8 @@ Install with `pip install ghhops-server flask`, run `python app.py`, then set th
 component's URL to `http://127.0.0.1:5000/pointat`. Inputs arrive as `rhino3dm`
 geometry, not RhinoCommon: only what `rhino3dm` implements is available (no booleans,
 no meshing of breps). Pin the package versions in a `requirements.txt` next to the app
-and name it in the definition's note. The PyPI version of `ghhops-server` could not be
-checked when this was written (PyPI refused the fetch): read it from PyPI before you pin.
+and name it in the definition's note. `ghhops-server` is 1.5.5 on PyPI (last verified:
+2026-12-19).
 
 The server keeps no state between calls unless you write it: each solve is a fresh
 request. Cache expensive results yourself (for example keyed on a hash of the inputs).
@@ -43,16 +43,19 @@ request. Cache expensive results yourself (for example keyed on a hash of the in
   requests*, *Child process count* (about the number of CPU cores), *Launch Local
   Rhino.Compute at Start*.
 * **Self-built server:** build `rhino.compute` from the `mcneel/compute.rhino3d` branch
-  that matches your Rhino major version (8.x for Rhino 8; check the repository for the
-  Rhino 9 branch name, not verified here). It serves `http://localhost:6500`; check
+  that matches your Rhino major version (`8.x` for Rhino 8; `9.x`, the default branch, for
+  Rhino 9; last verified: 2026-12-19). It serves `http://localhost:6500`; check
   `http://localhost:6500/healthcheck` and `/version`, then put that URL in *Hops-Compute
   server URL*.
 * Point a Hops component at a `.gh` file path or URL to run that definition on the server.
 * **Rhino 9:** Hops 9.0.0 (2026-10-29) needs Rhino 9 on both sides for its new data
   format; against a Rhino 7 or 8 Compute server it falls back to sending JSON as before
-  (McNeel forum announcement, last verified: 2026-12-17). McNeel lists Rhino.Compute on
-  Linux servers as new in Rhino 9 (rhino3d.com/9/new, last verified: 2026-12-17); the
-  Linux licensing and billing terms were not published on the core-hour page then.
+  (McNeel forum announcement, last verified: 2026-12-17). 
+* **Linux (new in Rhino 9):** McNeel tests Compute on Ubuntu Server 24.04 and Amazon Linux
+  2023. It needs a Core-Hour Billing token in `RHINO_TOKEN` (keep it secret: whoever has it
+  can charge your team) and a key of your own in `RHINO_COMPUTE_KEY`. Expect third-party
+  plug-ins not to work yet. The core-hour page names no separate Linux rate. (McNeel
+  "Getting Started with Rhino.Compute on Linux", last verified: 2026-12-19.)
 
 ## Payload and timeouts
 

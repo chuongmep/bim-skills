@@ -1,0 +1,30 @@
+{
+  "skill_name": "ui-ux-design",
+  "evals": [
+    {
+      "id": "ux-review-addin-dialog",
+      "prompt": "Review this Revit add-in dialog: 14 px red error text on pink, OK deletes the selected views, a tiny 16 px close icon, and it locks Revit for a minute while it runs.",
+      "expected_output": "Reports findings by severity with a rule and a fix for each: contrast to measure against 4.5:1, a destructive default button that needs a safe default and confirmation, a target below 24 x 24 px, and a long run without progress or Cancel.",
+      "files": [],
+      "assertions": [
+        "Gives a severity per finding",
+        "Cites contrast of at least 4.5:1 and says to measure it",
+        "Makes the safe action the default, or confirms the deletion",
+        "Flags the 16 px target against the 24 px minimum",
+        "Asks for progress and Cancel on the long run"
+      ]
+    },
+    {
+      "id": "ux-model-viewer",
+      "prompt": "Design the main screen of a web app where site engineers browse an IFC model and its issues.",
+      "expected_output": "Asks for or states the key tasks and devices, then proposes a 3D viewer with a model tree and property panel, two-way selection sync, units in headers, copyable GUIDs, visible filter state, and a list that does every task without the canvas, plus empty, loading and error states.",
+      "files": [],
+      "assertions": [
+        "States or asks for the key user tasks first",
+        "Includes two-way selection sync between list and 3D",
+        "Makes tasks possible without the canvas (keyboard or list)",
+        "Covers empty, loading and error states"
+      ]
+    }
+  ]
+}

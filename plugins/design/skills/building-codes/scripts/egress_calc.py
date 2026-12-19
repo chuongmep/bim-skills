@@ -31,9 +31,17 @@ Only one area basis is summed: sub-spaces aggregated into another IfcSpace are l
 too (finding ``mixed-space-types``; choose ``--predefined-type GFA``, ``all`` or a list).
 This is the same rule as ``area_check.py`` in the area-calculation skill.
 
+Storeys are kept apart by entity, not by name: when two buildings both have a "Level 1" the
+rows read ``Tower A / Level 1`` and ``Tower B / Level 1``.
+
+A factors file with the same use twice, a value that is not a number, or a negative or
+infinite one is rejected (exit 2).
+
 Findings (exit 1): a space use with no row in the factors file, a space without the area
-quantity, no IfcSpace at all, mixed GFA/room spaces, a ``--predefined-type`` filter that
-matches nothing. Results are a screening aid for the code-analysis sheet: exit
+quantity or with an area of zero or less, a ``--fixed-from`` value that is not a number of
+people (``bad-fixed-occupants``), no IfcSpace at all, mixed GFA/room spaces, a
+``--predefined-type`` filter that matches nothing. A space with a finding is not in the
+storey load. Results are a screening aid for the code-analysis sheet: exit
 distribution, converging routes, travel distance and the code's rounding rules still need
 the designer.
 
@@ -55,7 +63,7 @@ import json
 import math
 import sys
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -94,9 +102,28 @@ def _read_text(path: Path) -> str:
         return raw.decode("cp1252")
 
 
-def _num(row: dict, key: str) -> float | None:
+def _num(row: dict, key: str, where: str) -> float | None:
     value = (row.get(key) or "").strip()
-    return float(value) if value else None
+    if not value:
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        number = math.nan
+    if not math.isfinite(number) or number < 0:
+        raise ValueError(f"{where}: {key} must be a number of 0 or more, not {value!r}")
+    return number
+
+
+def _occupants(value: object) -> float | None:
+    """A fixed occupant number from a space property; None when it is not one."""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
 
 
 def load_factors(path: Path) -> dict[str, dict]:
@@ -111,24 +138,28 @@ def load_factors(path: Path) -> dict[str, dict]:
         row = {(k or "").strip(): v for k, v in raw.items()}
         use = _norm(row.get("use", ""))
         if not use:
+            if any(isinstance(v, str) and v.strip() for v in row.values()):
+                raise ValueError(f"line {n}: the row has values but no use")
             continue
-        per_person, fixed = _num(row, "area_per_person_m2"), _num(row, "fixed_occupants")
-        width = _num(row, "width_per_person_mm")
+        where = f"line {n} ({use})"
+        if use.casefold() in factors:
+            raise ValueError(f"{where}: this use is listed twice; keep one row per use")
+        per_person, fixed = _num(row, "area_per_person_m2", where), _num(row, "fixed_occupants", where)
+        width = _num(row, "width_per_person_mm", where)
         if (
             width is None
             or (per_person is None and fixed is None)
             or (per_person is not None and per_person <= 0)
         ):
             raise ValueError(
-                f"line {n} ({use}): need width_per_person_mm and a positive area_per_person_m2 "
-                "or fixed_occupants"
+                f"{where}: need width_per_person_mm and a positive area_per_person_m2 or fixed_occupants"
             )
         factors[use.casefold()] = {
             "use": use,
             "area_per_person_m2": per_person,
             "fixed_occupants": fixed,
             "width_per_person_mm": width,
-            "min_width_mm": _num(row, "min_width_mm") or 0.0,
+            "min_width_mm": _num(row, "min_width_mm", where) or 0.0,
             "quantity": (row.get("quantity") or "").strip() or None,
             "clause": (row.get("clause") or "").strip(),
         }
@@ -170,6 +201,33 @@ def _storey(space):
     while parent is not None and not parent.is_a("IfcBuildingStorey"):
         parent = ue.get_aggregate(parent)
     return parent
+
+
+def storey_labels(model) -> dict[int, str]:
+    """Label per storey entity id: its name, with the building when the name is not unique.
+
+    Two buildings in one file often both have a "Level 1"; their areas must not be added up.
+    A name used twice in one building gets the GlobalId as well.
+    """
+    import ifcopenshell.util.element as ue
+
+    def building(storey) -> str:
+        parent = ue.get_aggregate(storey)
+        while parent is not None and not parent.is_a("IfcBuilding"):
+            parent = ue.get_aggregate(parent)
+        return (parent.Name or parent.GlobalId).strip() if parent is not None else "(no building)"
+
+    storeys = model.by_type("IfcBuildingStorey")
+    labels = {s.id(): (s.Name or s.GlobalId).strip() for s in storeys}
+    names = Counter(labels.values())
+    for s in storeys:
+        if names[labels[s.id()]] > 1:
+            labels[s.id()] = f"{building(s)} / {labels[s.id()]}"
+    names = Counter(labels.values())
+    for s in storeys:
+        if names[labels[s.id()]] > 1:
+            labels[s.id()] += f" [{s.GlobalId}]"
+    return labels
 
 
 def _parent_space(space):
@@ -236,12 +294,15 @@ def calculate(
                     f"found {', '.join(sorted(kinds))}",
                 }
             )
-    storeys: dict[str, dict] = defaultdict(lambda: {"load": 0.0, "width_mm": 0.0, "elevation": math.inf})
+    labels = storey_labels(model)
+    storeys: dict[int | None, dict] = defaultdict(
+        lambda: {"load": 0.0, "width_mm": 0.0, "elevation": math.inf}
+    )
     for space in spaces:
         use_value = _read_field(space, use_from)
         use = _norm(use_value) if use_value not in (None, "") else "(none)"
         storey = _storey(space)
-        storey_name = (storey.Name or storey.GlobalId) if storey is not None else "(no storey)"
+        storey_name = labels[storey.id()] if storey is not None else "(no storey)"
         factor = factors.get(use.casefold())
         if factor is None:
             findings.append(
@@ -250,7 +311,17 @@ def calculate(
             continue
         fixed = _read_field(space, fixed_from) if fixed_from else None
         if fixed not in (None, ""):
-            load, basis = float(fixed), "fixed (space)"
+            occupants = _occupants(fixed)
+            if occupants is None:
+                findings.append(
+                    {
+                        "rule": "bad-fixed-occupants",
+                        "space": space,
+                        "detail": f"{fixed_from} is {fixed!r}, not a number of people",
+                    }
+                )
+                continue
+            load, basis = occupants, "fixed (space)"
         elif factor["area_per_person_m2"] is None:
             load, basis = float(factor["fixed_occupants"]), "fixed (factors)"
         else:
@@ -259,6 +330,11 @@ def calculate(
             if area is None:
                 findings.append({"rule": "missing-area", "space": space, "detail": f"no {qname}"})
                 continue
+            if area <= 0:
+                findings.append(
+                    {"rule": "missing-area", "space": space, "detail": f"{qname} is {area:.2f} m2"}
+                )
+                continue
             load, basis = area / factor["area_per_person_m2"], f"{area:.2f} m2 {qname}"
         if rounding == "up-per-space":
             load = math.ceil(load - 1e-9)
@@ -266,6 +342,7 @@ def calculate(
         rows.append(
             {
                 "storey": storey_name,
+                "storey_guid": storey.GlobalId if storey is not None else None,
                 "space": space.Name or space.GlobalId,
                 "guid": space.GlobalId,
                 "use": factor["use"],
@@ -275,7 +352,9 @@ def calculate(
                 "clause": factor["clause"],
             }
         )
-        s = storeys[storey_name]
+        s = storeys[storey.id() if storey is not None else None]
+        s["label"] = storey_name
+        s["guid"] = storey.GlobalId if storey is not None else None
         s["load"] += load
         s["width_mm"] += load * factor["width_per_person_mm"]
         if storey is not None and getattr(storey, "Elevation", None) is not None:
@@ -284,13 +363,14 @@ def calculate(
         findings.append({"rule": "no-spaces", "space": None, "detail": "the model has no IfcSpace"})
     storey_rows = [
         {
-            "storey": name,
+            "storey": v["label"],
+            "storey_guid": v["guid"],
             "occupant_load": math.ceil(v["load"] - 1e-9)
             if rounding == "up-per-storey"
             else round(v["load"], 2),
             "capacity_width_mm": round(v["width_mm"], 1),
         }
-        for name, v in sorted(storeys.items(), key=lambda kv: (kv[1]["elevation"], kv[0]))
+        for v in sorted(storeys.values(), key=lambda v: (v["elevation"], v["label"]))
     ]
     return {
         "spaces": rows,
@@ -422,7 +502,17 @@ def main(argv: list[str] | None = None) -> int:
         }
         print(json.dumps(out, indent=2, ensure_ascii=False))
     elif args.format == "csv":
-        fields = ["storey", "space", "guid", "use", "basis", "occupant_load", "required_width_mm", "clause"]
+        fields = [
+            "storey",
+            "space",
+            "guid",
+            "use",
+            "basis",
+            "occupant_load",
+            "required_width_mm",
+            "clause",
+            "storey_guid",
+        ]
         writer = csv.DictWriter(sys.stdout, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         writer.writerows(result["spaces"])

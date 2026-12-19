@@ -87,6 +87,7 @@ compatibility: "Needs Rhino 8 or 9 (Rhino 9 released October 2026)."
 | AutoCAD | DWG with an export scheme (units, layers) | See `cad-interop` |
 | Renderers | Live link plug-in or FBX/OBJ by layer | Settings in `render-engines` |
 | Revit / BIM | Rhino.Inside.Revit, or DirectShape/SAT/3DM import | Live mapping in `rhino-inside-revit`; scripting in `rhino-api` |
+| Navisworks | NWD or NWC, built in from Rhino 9 (McNeel "New in Rhino 9", last verified: 2026-12-19) | For clash coordination (`clash-detection`); check units and origin in the federated model |
 | IFC | A plug-in: Rhino 8 has no built-in IFC import or export (McNeel import/export index). The Rhino 9 "new" page does not mention IFC (both last verified: 2026-12-17), so plan VisualARQ, BEAM IFC or GeometryGym for either version until McNeel lists IFC | Classes and properties per object, set as in `rhino-api` (Handover to BIM) |
 
 ## Checklist

@@ -4,12 +4,18 @@
 # ///
 """Measure how well an AI image keeps the design lines of its lineart control image.
 
-Finds edges in the AI image (Sobel gradient on grey, threshold by percentile) and
-compares them with the line pixels of the control image (lineart, Make2D or hidden-line
+Finds edges in the AI image (light blur, Sobel gradient on grey, threshold by percentile)
+and compares them with the line pixels of the control image (lineart, Make2D or hidden-line
 export from the same camera):
 
 * ``line_recall``: share of design-line pixels with an AI edge within ``--tolerance-px``.
-  Low recall means openings, floor lines or roof edges were moved or lost.
+  Low recall means openings, floor lines or roof edges were moved or lost. Texture
+  (foliage, brick, noise) puts edges everywhere and covers lines by accident.
+* ``chance_recall``: that accidental share, measured as the part of each line's surroundings
+  that also has an AI edge within the tolerance.
+* ``corrected_recall``: ``(line_recall - chance) / (1 - chance)``; 1 = every line kept, about
+  0 = no better than chance. **Pass or fail uses this value.** When chance is above 0.95
+  the edges cover nearly everything, nothing can be proven, and the check fails.
 * ``extra_edges``: share of AI edge pixels with no design line within the tolerance.
   High values mean invented detail (extra mullions, texture, entourage), which is often
   fine for planting and sky but not on the building.
@@ -20,12 +26,16 @@ more than 1 % are an input error (crop or re-export from the same view first).
 
     uv run scripts/control_overlay.py ai.png lineart.png
     uv run scripts/control_overlay.py ai.png lineart.png --overlay check.png --format json
-    uv run scripts/control_overlay.py ai.png lineart.png --tolerance-px 4 --min-recall 0.7
+    uv run scripts/control_overlay.py ai.png lineart.png --tolerance-px 4 --min-recall 0.8
 
-The defaults are starting points: calibrate --min-recall on images the team accepted.
+The defaults are starting points: calibrate --min-recall on images the team accepted, and
+on one image of another design, which must fail. In the synthetic tests faithful images, with
+or without texture, score above 0.9, one with a floor missing about 0.6, another building
+under 0.5 and noise about 0.
 The metric is 2D only and cannot tell a moved window from a moved shadow.
 
-Exit codes: 0 recall at or above --min-recall, 1 below it, 2 usage or input error.
+Exit codes: 0 corrected recall at or above --min-recall, 1 below it or unproven, 2 usage or
+input error.
 """
 
 from __future__ import annotations
@@ -35,11 +45,21 @@ import json
 import sys
 from pathlib import Path
 
+BLUR_PX = 1.5  # Gaussian radius before the edge filter: removes pixel noise, keeps design edges
+DIRECTIONS = 6  # edge directions told apart (every 30 degrees)
+MAX_CHANCE = 0.95  # above this the AI edges cover nearly everything and prove nothing
+
 
 def _grey(img):
     import numpy as np
 
     return np.asarray(img.convert("L"), dtype=np.float32) / 255.0
+
+
+def _blurred_grey(img):
+    from PIL import ImageFilter
+
+    return _grey(img.convert("L").filter(ImageFilter.GaussianBlur(BLUR_PX)))
 
 
 def control_lines(control) -> object:
@@ -50,7 +70,8 @@ def control_lines(control) -> object:
     return grey > 0.5
 
 
-def edges(grey, percentile: float) -> object:
+def gradient(grey) -> tuple:
+    """Sobel gradient (gx, gy)."""
     import numpy as np
 
     padded = np.pad(grey, 1, mode="edge")
@@ -70,6 +91,12 @@ def edges(grey, percentile: float) -> object:
         - 2 * padded[:-2, 1:-1]
         - padded[:-2, 2:]
     )
+    return gx, gy
+
+
+def edges(gx, gy, percentile: float) -> object:
+    import numpy as np
+
     magnitude = np.hypot(gx, gy)
     if not magnitude.any():
         return magnitude > 0
@@ -92,7 +119,52 @@ def dilate(mask, radius: int):
     return out
 
 
-def compare(ai, control, tolerance_px: int, edge_percentile: float) -> tuple[dict, object, object]:
+def box_sum(values, radius: int):
+    """Sum over the square of +/- radius around each pixel."""
+    import numpy as np
+
+    size = 2 * radius + 1
+    total = (
+        np.pad(values.astype(np.float64), ((radius + 1, radius), (radius + 1, radius))).cumsum(0).cumsum(1)
+    )
+    return total[size:, size:] - total[:-size, size:] - total[size:, :-size] + total[:-size, :-size]
+
+
+def match_lines(control, lines, gx, gy, ai_edges, tolerance_px: int) -> tuple:
+    """(kept, chance): line pixels with a parallel AI edge in reach, and the chance of that.
+
+    An edge counts only when it runs in the direction of the line, so that texture, which has
+    edges in all directions, matches less often. The chance of a line pixel is the share of its
+    surroundings that such edges cover, leaving out the strip an edge on a design line itself
+    can reach. It is local because texture usually covers the building and not the sky.
+    """
+    import numpy as np
+
+    lx, ly = gradient(_blurred_grey(control))
+    # Averaged over a few pixels, because the gradient is zero on the centre of a line.
+    line_angle = 0.5 * np.arctan2(2 * box_sum(lx * ly, 2), box_sum(lx * lx - ly * ly, 2))
+    ai_angle = np.arctan2(gy, gx)
+    step = np.pi / DIRECTIONS
+    line_direction = np.rint(line_angle / step).astype(int) % DIRECTIONS
+    beside = box_sum(lines, 2 * tolerance_px + 3) == 0
+    radius = 8 * tolerance_px + 16
+    area = box_sum(beside, radius)
+    kept = np.zeros_like(lines)
+    chance = np.zeros(lines.shape, dtype=np.float64)
+    for direction in range(DIRECTIONS):
+        here = lines & (line_direction == direction)
+        if not here.any():
+            continue
+        parallel = np.abs(np.cos(ai_angle - direction * step)) >= np.cos(step)
+        reach = dilate(ai_edges & parallel, tolerance_px)
+        kept |= here & reach
+        covered = box_sum(reach & beside, radius)[here]
+        # Lines drawn too densely to leave anything beside them: use the whole image.
+        chance[here] = np.where(area[here] > 0, covered / np.maximum(area[here], 1), float(reach.mean()))
+    return kept, chance
+
+
+def compare(ai, control, tolerance_px: int, edge_percentile: float) -> tuple[dict, object, object, object]:
     from PIL import Image
 
     cw, ch = control.size
@@ -102,12 +174,15 @@ def compare(ai, control, tolerance_px: int, edge_percentile: float) -> tuple[dic
     if (aw, ah) != (cw, ch):
         ai = ai.resize((cw, ch), Image.LANCZOS)
     lines = control_lines(control)
-    ai_edges = edges(_grey(ai), edge_percentile)
-    near_ai = dilate(ai_edges, tolerance_px)
+    gx, gy = gradient(_blurred_grey(ai))
+    ai_edges = edges(gx, gy, edge_percentile)
+    kept, line_chance = match_lines(control, lines, gx, gy, ai_edges, tolerance_px)
     near_lines = dilate(lines, tolerance_px)
     n_lines, n_edges = int(lines.sum()), int(ai_edges.sum())
-    recall = float((lines & near_ai).sum() / n_lines) if n_lines else 0.0
+    recall = float(kept.sum() / n_lines) if n_lines else 0.0
     extra = float((ai_edges & ~near_lines).sum() / n_edges) if n_edges else 0.0
+    chance = float(line_chance[lines].mean()) if n_lines else 0.0
+    corrected = (recall - chance) / (1 - chance) if chance < 1 else 0.0
     info = {
         "size": [cw, ch],
         "resized_ai": (aw, ah) != (cw, ch),
@@ -115,9 +190,11 @@ def compare(ai, control, tolerance_px: int, edge_percentile: float) -> tuple[dic
         "ai_edge_pixels": n_edges,
         "tolerance_px": tolerance_px,
         "line_recall": round(recall, 4),
+        "chance_recall": round(chance, 4),
+        "corrected_recall": round(corrected, 4),
         "extra_edges": round(extra, 4),
     }
-    return info, ai, lines
+    return info, ai, lines, lines & ~kept
 
 
 def write_overlay(ai, lines, missed, path: Path) -> None:
@@ -147,7 +224,10 @@ def main(argv: list[str] | None = None) -> int:
         help="AI pixels above this gradient percentile count as edges (default 90)",
     )
     parser.add_argument(
-        "--min-recall", type=float, default=0.6, help="exit 1 below this line recall (default 0.6)"
+        "--min-recall",
+        type=float,
+        default=0.7,
+        help="exit 1 below this chance-corrected recall (default 0.7)",
     )
     parser.add_argument("--overlay", type=Path, metavar="PNG", help="write the overlay image here")
     parser.add_argument("--format", choices=["table", "json"], default="table")
@@ -175,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: cannot read image: {exc}", file=sys.stderr)
         return 2
     try:
-        info, ai_resized, lines = compare(ai, control, args.tolerance_px, args.edge_percentile)
+        info, ai_resized, lines, missed = compare(ai, control, args.tolerance_px, args.edge_percentile)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -183,18 +263,26 @@ def main(argv: list[str] | None = None) -> int:
         print("warning: the control image has no line pixels; nothing to compare", file=sys.stderr)
         return 1
     info["min_recall"] = args.min_recall
-    info["passed"] = info["line_recall"] >= args.min_recall
+    unproven = info["chance_recall"] > MAX_CHANCE
+    info["passed"] = info["corrected_recall"] >= args.min_recall and not unproven
     if args.overlay:
-        near_ai = dilate(edges(_grey(ai_resized), args.edge_percentile), args.tolerance_px)
-        write_overlay(ai_resized, lines, lines & ~near_ai, args.overlay)
+        write_overlay(ai_resized, lines, missed, args.overlay)
         info["overlay"] = str(args.overlay)
     if args.format == "json":
         print(json.dumps(info, indent=2))
     else:
         print(f"Size {info['size'][0]}x{info['size'][1]}, tolerance {args.tolerance_px} px")
-        print(f"Line recall {info['line_recall']:.1%} (minimum {args.min_recall:.0%})")
+        print(
+            f"Corrected recall {info['corrected_recall']:.1%} (minimum {args.min_recall:.0%}); "
+            f"line recall {info['line_recall']:.1%}, by chance {info['chance_recall']:.1%}"
+        )
         print(f"Extra edges {info['extra_edges']:.1%} of AI edges have no design line near them")
-        print("PASS" if info["passed"] else "FAIL: design lines lost or moved; check the overlay")
+        if info["passed"]:
+            print("PASS")
+        elif unproven:
+            print("FAIL: AI edges cover nearly the whole image; lower --tolerance-px or check by eye")
+        else:
+            print("FAIL: design lines lost or moved; check the overlay")
     return 0 if info["passed"] else 1
 
 

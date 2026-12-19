@@ -1,2 +1,2 @@
-image,date,model,model_file_sha256,seed,sampler,scheduler,steps,cfg,denoise,width,height,controlnets,prompt,negative_prompt,workflow_json,line_recall,reviewer,approved
+image,date,model,model_file_sha256,seed,sampler,scheduler,steps,cfg,denoise,width,height,controlnets,prompt,negative_prompt,workflow_json,corrected_recall,reviewer,approved
 P03_view02_v01.png,2026-12-17,FLUX.2 [klein] 4B,(sha256 of the weights file),123456,euler,simple,28,3.5,0.35,2048,1152,depth 0.9 end 1.0; lineart 0.85 end 1.0,"eye-level street view of a four-storey timber housing block, ...","extra floors, distorted windows, text, watermark",P03_view02_v01.json,0.82,(initials),yes

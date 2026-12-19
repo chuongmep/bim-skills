@@ -103,8 +103,8 @@ Decision rules:
 **Rhino.Compute licensing (last verified: 2026-12-17):** on a Windows Server OS with a
 service account, Rhino.Compute is billed at $0.10 per core per hour of Rhino uptime,
 pro-rated per minute (developer.rhino3d.com, core-hour billing). Rhino 9 adds Compute on
-Linux servers; the Linux billing terms were not on that page: check with McNeel before
-you deploy.
+Linux servers, which also needs a Core-Hour Billing token; no separate Linux rate is
+published (last verified: 2026-12-19): check with McNeel before you deploy.
 
 ## Units
 

@@ -63,8 +63,8 @@ permission-denied states. Long names, many items and no items must not break the
 
 Target **WCAG 2.2 AA** (W3C Recommendation, October 2023; also approved as the
 international standard ISO/IEC 40500:2025, announced by W3C on 2025-10-21; last verified:
-2026-12-17). WCAG 3.0 is still a W3C Working Draft (not re-checked 2026-12-17): do not
-target it for compliance. Contrast at least 4.5:1 body
+2026-12-17). WCAG 3.0 is still a W3C Working Draft (10 September 2026; last verified:
+2026-12-19): do not target it for compliance. Contrast at least 4.5:1 body
 text, 3:1 large text and UI parts; full keyboard use with visible focus; labels on every
 input and icon button; no meaning by colour alone; respect reduced motion; text
 resizable to 200 %. New in 2.2 and easy to miss in add-in dialogs and canvas tools:
