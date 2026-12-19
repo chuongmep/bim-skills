@@ -17,12 +17,19 @@ python-pptx and other tools can open.
   font-not-in-theme           a run set to a font that is not one of the theme fonts
   colour-not-in-theme         a run coloured with an RGB value that is not a theme colour
   sample-slide-left           a slide whose title matches a sample slide of the template
+  placeholder-left            text still to fill in ([CLIENT NAME], {{...}}, TBD, lorem ipsum)
+  no-title                    a slide without a title (navigation, accessibility)
   duplicate-title             two slides with the same title (navigation, accessibility)
   missing-alt-text            a picture, chart or other graphic without alt text
-  text-overflow               text that probably does not fit its box (estimate)
+  text-overflow               text that probably does not fit its box, or a table that probably
+                              grows past the bottom of the slide (estimate)
+Text in table cells is checked like text in shapes.
 With ``--external`` (before sending outside the company) also:
   hidden-slide                a slide hidden from the show
   notes-present               speaker notes that the reader of the file will see
+  comments                    review comments on a slide
+  personal-metadata           author, last modified by, company, manager, custom properties
+                              (skip with --allow-metadata)
 
 The overflow estimate uses the size the text inherits (run, paragraph, the layout and
 master placeholders, the master text styles; 18 pt otherwise), 0.5 em per character and
@@ -57,6 +64,15 @@ P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 TEMPLATE_TYPE = b"presentationml.template.main+xml"
 PRESENTATION_TYPE = b"presentationml.presentation.main+xml"
 EMU_PER_CM = 360000
+PLACEHOLDER = re.compile(
+    r"\[[^\W\d_][^\]\n]{1,60}\]|\{\{[^}\n]{1,60}\}\}|<<[^>\n]{1,60}>>|\bTB[CD]\b|\bXXX+\b|\b[Ll]orem ipsum\b"
+)
+# [ISO 9001] or [Note] is a citation; [CLIENT NAME] or [Insert date] is a placeholder.
+FILL_WORDS = re.compile(
+    r"\b(name|date|insert|enter|add|tbc|tbd|todo|client|company|project|title|number|no\.|ref|"
+    r"address|amount|value|author|version|rev|description|details|text|here|x+)\b",
+    re.IGNORECASE,
+)
 FILE_NAME = re.compile(r"[^\s/\\]+\.(?:png|jpe?g|gif|bmp|tiff?|svg|emf|wmf|webp)", re.IGNORECASE)
 
 
@@ -217,6 +233,22 @@ def char_em(ch: str) -> float:
     return 1.0 if unicodedata.east_asian_width(ch) in ("W", "F") else 0.5
 
 
+def text_height(paragraphs, usable_w: float, default: float, scale: float = 1.0) -> float:
+    """Estimated height in points of wrapped paragraphs."""
+    needed = 0.0
+    for paragraph in paragraphs:
+        sizes = [r.font.size.pt for r in paragraph.runs if r.font.size is not None]
+        if not sizes and paragraph.font.size is not None:
+            sizes = [paragraph.font.size.pt]
+        size = (max(sizes) if sizes else default) * scale
+        text_w = sum(char_em(ch) for ch in paragraph.text) * size
+        lines = max(1, -(-int(text_w) // max(1, int(usable_w))))
+        spacing = paragraph.line_spacing
+        line_h = spacing.pt if hasattr(spacing, "pt") else size * 1.2 * (spacing or 1.0)
+        needed += lines * line_h
+    return needed
+
+
 def estimated_overflow(shape, slide=None) -> bool:
     """Estimate: inherited size, 0.5 em per character (1 em for wide CJK), line spacing, autofit scale."""
     width, height = shape.width, shape.height
@@ -230,18 +262,79 @@ def estimated_overflow(shape, slide=None) -> bool:
     default = inherited_size(shape, slide) if slide is not None else 18.0
     autofit = frame._txBody.find(f"{A}bodyPr/{A}normAutofit")
     scale = int(autofit.get("fontScale", "100000")) / 100000 if autofit is not None else 1.0
-    needed = 0.0
-    for paragraph in frame.paragraphs:
-        sizes = [r.font.size.pt for r in paragraph.runs if r.font.size is not None]
-        if not sizes and paragraph.font.size is not None:
-            sizes = [paragraph.font.size.pt]
-        size = (max(sizes) if sizes else default) * scale
-        text_w = sum(char_em(ch) for ch in paragraph.text) * size
-        lines = max(1, -(-int(text_w) // max(1, int(usable_w))))
-        spacing = paragraph.line_spacing
-        line_h = spacing.pt if hasattr(spacing, "pt") else size * 1.2 * (spacing or 1.0)
-        needed += lines * line_h
-    return needed > usable_h * 1.15
+    return text_height(frame.paragraphs, usable_w, default, scale) > usable_h * 1.15
+
+
+def table_overflow(shape, slide_height: int) -> bool:
+    """Estimate: table rows grow with their text; does the table end below the slide?"""
+    table = shape.table
+    widths = [column.width for column in table.columns]
+    total = 0.0
+    for row in table.rows:
+        needed = row.height / 12700
+        for i, cell in enumerate(row.cells):
+            if cell.is_spanned or (cell.is_merge_origin and cell.span_height > 1):
+                continue
+            span = cell.span_width if cell.is_merge_origin else 1
+            usable_w = (sum(widths[i : i + span]) - cell.margin_left - cell.margin_right) / 12700
+            if usable_w > 0 and cell.text_frame.text.strip():
+                margins = (cell.margin_top + cell.margin_bottom) / 12700
+                needed = max(needed, text_height(cell.text_frame.paragraphs, usable_w, 18.0) + margins)
+        total += needed
+    grown = total > sum(row.height for row in table.rows) / 12700 * 1.15
+    return grown and (shape.top or 0) / 12700 + total > slide_height / 12700
+
+
+def text_frames(shape):
+    """The text frames of a shape: its own, or one per table cell."""
+    if getattr(shape, "has_table", False):
+        for row in shape.table.rows:
+            for cell in row.cells:
+                if not cell.is_spanned:
+                    yield cell.text_frame
+    elif shape.has_text_frame:
+        yield shape.text_frame
+
+
+def placeholders(text: str) -> list[str]:
+    """Template text still to fill in."""
+    found = []
+    for match in PLACEHOLDER.findall(text):
+        inner = match[1:-1]
+        if match.startswith("["):
+            in_capitals = inner.isupper() and all(ch.isalpha() or ch in " _/-" for ch in inner)
+            if inner[0].islower() or not (in_capitals or FILL_WORDS.search(inner)):
+                continue
+        found.append(match)
+    return found
+
+
+def personal_metadata(prs, path: Path) -> list[str]:
+    """Names and custom properties stored in the file."""
+    core = prs.core_properties
+    found = [("Author", core.author), ("Last modified by", core.last_modified_by)]
+    with zipfile.ZipFile(path) as zf:
+        names = set(zf.namelist())
+        if "docProps/app.xml" in names:
+            for el in ET.fromstring(zf.read("docProps/app.xml")):
+                tag = el.tag.rsplit("}", 1)[-1]
+                if tag in ("Company", "Manager"):
+                    found.append((tag, el.text))
+        if "docProps/custom.xml" in names:
+            for prop in ET.fromstring(zf.read("docProps/custom.xml")):
+                value = "".join(prop.itertext()).strip()[:80] or "(empty)"
+                found.append((f"custom property '{prop.get('name', '?')}'", value))
+    return [f"{label}: {value.strip()}" for label, value in found if (value or "").strip()]
+
+
+def comment_count(slide) -> int:
+    """Comments on a slide, in the classic and the threaded (modern) format."""
+    total = 0
+    for rel in slide.part.rels.values():
+        if rel.reltype.endswith("/comments") and not rel.is_external:
+            root = ET.fromstring(rel.target_part.blob)
+            total += sum(1 for el in root.iter() if el.tag.rsplit("}", 1)[-1] == "cm")
+    return total
 
 
 def iter_shapes(shapes):
@@ -272,7 +365,9 @@ def alt_text_missing(shape) -> bool:
     return not descr or bool(FILE_NAME.fullmatch(descr))
 
 
-def check_deck(path: Path, template: Path | None, external: bool = False) -> list[dict]:
+def check_deck(
+    path: Path, template: Path | None, external: bool = False, allow_metadata: bool = False
+) -> list[dict]:
     with tempfile.TemporaryDirectory() as tmp:
         prs, readable = open_presentation(path, tmp)
         deck_theme = theme(readable)
@@ -308,14 +403,23 @@ def check_deck(path: Path, template: Path | None, external: bool = False) -> lis
         def add(rule: str, number: int, detail: str) -> None:
             findings.append({"rule": rule, "slide": number, "detail": detail})
 
+        if external and not allow_metadata:
+            for detail in personal_metadata(prs, readable):
+                findings.append({"rule": "personal-metadata", "slide": None, "detail": detail})
         titles: dict[str, int] = {}
         for number, slide in enumerate(prs.slides, start=1):
             layout = slide.slide_layout.name
             if external and slide._element.get("show") in ("0", "false"):
                 add("hidden-slide", number, "hidden slide: delete it or confirm it may be sent")
-            if external and slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip():
-                add("notes-present", number, slide.notes_slide.notes_text_frame.text.strip()[:60])
+            if external and slide.has_notes_slide:
+                notes = slide.notes_slide.notes_text_frame  # None when the notes box was deleted
+                if notes is not None and notes.text.strip():
+                    add("notes-present", number, notes.text.strip()[:60])
+            if external and (comments := comment_count(slide)):
+                add("comments", number, f"{comments} comment(s): delete them before sending")
             heading = slide.shapes.title
+            if heading is None:
+                add("no-title", number, "no title placeholder: use a layout with a title, hidden if needed")
             if heading is not None and heading.has_text_frame and heading.text_frame.text.strip():
                 text = heading.text_frame.text.strip()
                 if text in titles:
@@ -332,9 +436,10 @@ def check_deck(path: Path, template: Path | None, external: bool = False) -> lis
             for shape in iter_shapes(slide.shapes):
                 if alt_text_missing(shape):
                     add("missing-alt-text", number, f"{shape.name}: add alt text or mark it decorative")
-                if not shape.has_text_frame:
-                    continue
-                for paragraph in shape.text_frame.paragraphs:
+                frames = list(text_frames(shape))
+                for text in (t for frame in frames for t in placeholders(frame.text)):
+                    add("placeholder-left", number, f"{shape.name}: {text}")
+                for paragraph in (p for frame in frames for p in frame.paragraphs):
                     for run in paragraph.runs:
                         name = run.font.name
                         if name and not name.startswith("+") and fonts and name not in fonts:
@@ -342,7 +447,15 @@ def check_deck(path: Path, template: Path | None, external: bool = False) -> lis
                         rgb = run._r.find(f"{A}rPr/{A}solidFill/{A}srgbClr")
                         if rgb is not None and colours and "#" + rgb.get("val", "").upper() not in colours:
                             add("colour-not-in-theme", number, f"{shape.name}: #{rgb.get('val', '').upper()}")
-                if shape.text_frame.text.strip() and estimated_overflow(shape, slide):
+                if getattr(shape, "has_table", False):
+                    if table_overflow(shape, prs.slide_height):
+                        add("text-overflow", number, f"{shape.name}: table grows past the slide")
+                    continue
+                if (
+                    shape.has_text_frame
+                    and shape.text_frame.text.strip()
+                    and estimated_overflow(shape, slide)
+                ):
                     add("text-overflow", number, f"{shape.name}: {shape.text_frame.text.strip()[:40]}")
     unique = []
     for f in findings:
@@ -356,14 +469,21 @@ def main_check(argv: list[str]) -> int:
     parser.add_argument("deck", type=Path, help=".pptx deck to check")
     parser.add_argument("--template", type=Path, help=".pptx or .potx template the deck must follow")
     parser.add_argument("--format", choices=["table", "json"], default="table")
-    parser.add_argument("--external", action="store_true", help="also report hidden slides and speaker notes")
+    parser.add_argument(
+        "--external",
+        action="store_true",
+        help="also report hidden slides, speaker notes, comments and personal metadata",
+    )
+    parser.add_argument(
+        "--allow-metadata", action="store_true", help="with --external: skip personal metadata"
+    )
     args = parser.parse_args(argv)
     for path in [args.deck] + ([args.template] if args.template else []):
         if not path.is_file() or path.suffix.lower() not in (".pptx", ".potx"):
             print(f"error: {path} is not an existing .pptx or .potx file", file=sys.stderr)
             return 2
     try:
-        findings = check_deck(args.deck, args.template, args.external)
+        findings = check_deck(args.deck, args.template, args.external, args.allow_metadata)
     except Exception as exc:  # BadZipFile, python-pptx package errors, malformed XML
         print(f"error: cannot read {args.deck}: {exc}", file=sys.stderr)
         return 2
