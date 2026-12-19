@@ -52,9 +52,15 @@ text carry the message.
 | Characters per line | at most 42 |
 | On screen | 5/6 s to 7 s |
 | Reading speed | ≤ 17 characters per second for marketing; Netflix's English guide allows 20 (adult) and 17 (children's) |
-| Gap between captions | 0 or at least 2 frames; never across a shot cut by a few frames |
+| Gap between captions | At least 2 frames (Netflix, which also closes gaps under half a second to 2); this skill also accepts 0 for back-to-back captions. Never across a shot cut by a few frames |
 
-Netflix English Timed Text Style Guide and timing guidelines, last verified 2026-12-17.
+Netflix English Timed Text Style Guide, last verified 2026-12-17; timing guidelines 2026-12-19.
+
+The line and speed limits are for Latin script. For Chinese, Japanese and Korean use the
+language's own guide, for example Netflix Simplified Chinese (adult programmes): 16 characters
+per line, 9 per second: `--max-cpl 16 --max-cps 9`. Last verified: 2026-12-19
+(partnerhelp.netflixstudios.com, article 215986007).
+
 Split at phrase boundaries; burnt-in for feeds, SRT/VTT sidecar for YouTube and websites
 (searchable, toggleable). Generate with `ai-voice-audio`; proofread against the glossary
 (`translation-glossary`). Check every file before delivery:
@@ -65,7 +71,8 @@ uv run scripts/subtitle_check.py talk.srt --fps 25 --glossary terms.csv   # --fo
 
 [scripts/subtitle_check.py](scripts/subtitle_check.py) reads SRT and WebVTT (UTF-8,
 UTF-16, cp1252) and flags lines, characters per line, duration, reading speed, overlaps,
-short gaps and glossary terms (CSV with `term` and optional `variants`); exit 1 on issues.
+short gaps, unreadable timing lines, text outside a cue and glossary terms (CSV
+with `term` and optional `variants`); exit 1 on issues.
 Whisper output usually fails reading speed and line length: re-split before burning in.
 
 ## 6. Loudness and export

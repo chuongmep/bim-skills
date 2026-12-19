@@ -59,10 +59,13 @@ Last verified: 2026-12-17 (support.google.com/a/answer/14229414;
 techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/strengthening-email-ecosystem/4399730).
 
 * [ ] SPF and DKIM pass and align with the From domain; DMARC record with a policy.
-  DMARC is looked up at `_dmarc.<From domain>` and, when absent, at the organizational
-  domain (`_dmarc.example.com` for `news.example.com`). `p=none` meets the minimum, but
-  Google gives bulk senders with `p=none` no delivery support or mitigation: move to
-  `quarantine` once reports are clean.
+  DMARC is now RFC 9989 (May 2026, replaces RFC 7489): receivers look at
+  `_dmarc.<From domain>`, then walk up the DNS tree. For a subdomain that inherits a record,
+  `sp=` (or `np=` if the subdomain does not exist in DNS) is the policy that applies, and
+  `p=` only without them. Do not add `pct=` to new records: it was removed; `t=y` marks a
+  test. Last verified: 2026-12-19 (rfc-editor.org/rfc/rfc9989). A policy
+  of `none` meets the minimum, but Google gives bulk senders with `p=none` no delivery
+  support or mitigation: move to `quarantine` once reports are clean.
 * [ ] One-click unsubscribe (`List-Unsubscribe` and `List-Unsubscribe-Post`, RFC 8058)
   on marketing mail, honoured within 48 hours.
 * [ ] Spam rate in Google Postmaster Tools under 0.1%; at 0.3% or more you lose
@@ -99,7 +102,7 @@ uv run scripts/page_seo_check.py dist/          # title, description, H1, alt, c
 ```
 
 [scripts/page_seo_check.py](scripts/page_seo_check.py) checks local HTML only (no
-JavaScript rendering, no live fetch, no speed).
+JavaScript rendering, no live fetch, no `X-Robots-Tag` header, no speed).
 
 ## 6. Repurposing
 
@@ -131,8 +134,8 @@ per channel; keep facts and numbers identical to the approved source.
 
 * **Newsletter to spam after a platform switch.** The new platform's DKIM selector is not
   published: run `email_auth_check.py` with its selector.
-* **SPF permerror.** More than 10 DNS lookups after adding another sender: flatten or
-  remove unused includes.
+* **SPF permerror.** More than 10 DNS lookups after adding another sender, or an include
+  whose domain no longer has an SPF record: remove unused includes.
 * **Case study pulled after publishing.** Approval covered the text but not the photo or
   logo: log each item separately.
 * **Thin AI pages lose traffic.** Edit for first-hand evidence before publishing.

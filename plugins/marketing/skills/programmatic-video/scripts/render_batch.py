@@ -9,13 +9,17 @@ validates each row (id, required fields, maximum text lengths, numbers, booleans
 ``<data-dir>/<id>.json`` and runs ``npx remotion render <composition> <out-dir>/<id>.mp4
 --props=<json>`` in the Remotion project for each valid row. Every row gets a line in the
 log CSV (id, status, output, seconds, error, run time); a failed render also keeps its full
-output in ``<out-dir>/<id>.log``. ``--only-failed <log>`` re-runs only the rows that failed
-or were invalid in that log and keeps the other entries.
+output in ``<out-dir>/<id>.log``. ``--timeout`` stops the render and every process it
+started. Ids that differ only in letter case are duplicates (Windows and macOS would write
+the same file). ``--dry-run`` and ``--emit-node-script`` log to ``validate-log.csv``, so they
+do not erase the failures in ``render-log.csv``. ``--only-failed <log>`` re-runs only the rows
+that failed or were invalid in that log and keeps the other entries.
 
 The CLI bundles the project again for every row. For more than a few dozen rows use
 ``--emit-node-script render-dataset.mjs``: it validates the rows, writes
 ``<data-dir>/manifest.json`` and a Node script that bundles once and renders each row
-with ``selectComposition()`` + ``renderMedia()`` (run it with ``node`` in the project).
+with ``selectComposition()`` + ``renderMedia()``. Put the script in the Remotion project and
+run it there: Node looks for ``@remotion/*`` from the folder of the script.
 
 Exit codes: 0 all rows rendered (or validated), 1 one or more rows failed validation or
 rendering, 2 usage or input error (bad CSV, not a Remotion project, npx missing).
@@ -26,7 +30,8 @@ Examples:
     uv run scripts/render_batch.py rows.csv --composition Update --project ../video \
         --required title --timeout 300 --render-arg=--crf=18
     uv run scripts/render_batch.py rows.csv --composition Update --only-failed render-log.csv
-    uv run scripts/render_batch.py rows.csv --composition Update --emit-node-script render-dataset.mjs
+    uv run scripts/render_batch.py rows.csv --composition Update \
+        --emit-node-script ../video/render-dataset.mjs
 """
 
 from __future__ import annotations
@@ -37,8 +42,10 @@ import csv
 import io
 import json
 import math
+import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -132,15 +139,20 @@ def validate_row(
     seen: set[str],
     boolean: list[str] | None = None,
 ) -> tuple[dict[str, object] | None, list[str]]:
-    """Return (props, errors) for one row; props is None when the row is invalid."""
+    """Return (props, errors) for one row; props is None when the row is invalid.
+
+    ``seen`` holds the case-folded ids already used.
+    """
     errors: list[str] = []
     row_id = (row.get(id_column) or "").strip()
     if not row_id:
         errors.append(f"empty {id_column}")
     elif not SAFE_ID.match(row_id):
         errors.append(f"{id_column} {row_id!r} must use letters, digits, '-' or '_'")
-    elif row_id in seen:
-        errors.append(f"duplicate {id_column} {row_id!r}")
+    elif row_id.casefold() in seen:
+        errors.append(f"duplicate {id_column} {row_id!r} (upper and lower case count as the same file)")
+    if None in row:
+        errors.append("more cells than the header: quote values that contain the delimiter")
     for column in required:
         if not (row.get(column) or "").strip():
             errors.append(f"missing {column}")
@@ -182,6 +194,53 @@ def is_remotion_project(project: Path) -> bool:
     return "remotion" in deps
 
 
+def stop_tree(process: subprocess.Popen) -> None:
+    """Stop a process started by run_command and everything it started, nothing else."""
+    if os.name == "nt":
+        # npx.cmd runs node below cmd.exe. The open handle in ``process`` keeps the pid ours.
+        if process.poll() is None:
+            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)  # group of its own: start_new_session
+        except ProcessLookupError:
+            pass
+    if process.poll() is None:
+        process.kill()
+
+
+def run_command(
+    command: list[str], cwd: str, timeout: float | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Like subprocess.run with captured text, but a timeout ends the whole process tree.
+
+    subprocess.run would stop only npx, then wait for the node child that still holds the pipes.
+    """
+    process = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=cwd,
+        start_new_session=os.name != "nt",
+    )
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        stop_tree(process)
+        try:
+            stdout, stderr = process.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            stdout, stderr = "", "a child process outlived the timeout and may still be running\n"
+        raise subprocess.TimeoutExpired(command, timeout or 0, stdout, stderr) from None
+    except BaseException:  # Ctrl+C: do not leave a render behind
+        stop_tree(process)
+        raise
+    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+
+
 def error_line(output: str, returncode: int) -> str:
     """The line that names the cause: the first one mentioning an error, else the last line."""
     lines = [line.strip() for line in output.splitlines() if line.strip()]
@@ -193,7 +252,7 @@ def error_line(output: str, returncode: int) -> str:
 
 
 NODE_SCRIPT = """// Generated by render_batch.py: bundle once, then render every row of the manifest.
-// Run from the Remotion project: node {name}
+// Keep this file in the Remotion project and run it there: node {name}
 // Needs @remotion/bundler and @remotion/renderer (same version as remotion).
 import {{bundle}} from '@remotion/bundler';
 import {{renderMedia, selectComposition}} from '@remotion/renderer';
@@ -265,8 +324,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--log",
         type=Path,
-        default=Path("render-log.csv"),
-        help="status log CSV (default: render-log.csv)",
+        help="status log CSV (default: render-log.csv; validate-log.csv with --dry-run or "
+        "--emit-node-script)",
     )
     parser.add_argument("--extension", default="mp4", help="output file extension (default: mp4)")
     parser.add_argument("--timeout", type=int, help="seconds before one render is stopped and marked failed")
@@ -323,6 +382,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.timeout is not None and args.timeout <= 0:
         print("error: --timeout must be a positive number of seconds", file=sys.stderr)
         return 2
+    if args.log is None:
+        args.log = Path("validate-log.csv" if args.dry_run or args.emit_node_script else "render-log.csv")
     previous: list[dict[str, str]] = []
     if args.only_failed:
         try:
@@ -349,6 +410,9 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    if any(c and header.count(c) > 1 for c in header):
+        print("error: the CSV header has duplicate column names", file=sys.stderr)
+        return 2
     if not rows:
         print(f"error: {args.csv} has no data rows", file=sys.stderr)
         return 2
@@ -366,6 +430,13 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 1 if retry else 0
+        gone = retry - {(r.get(args.id_column) or "").strip() or f"line-{n}" for n, r in numbered}
+        if gone:
+            print(
+                f"warning: failed or invalid in {args.only_failed} but not in {args.csv}: "
+                + ", ".join(sorted(gone)),
+                file=sys.stderr,
+            )
     else:
         numbered = list(enumerate(rows, start=2))  # line 1 is the header
     run_at = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -397,7 +468,11 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as exc:
         print(f"error: cannot create output folder: {exc}", file=sys.stderr)
         return 2
-    seen: set[str] = set()
+    # With --only-failed, the rows left out keep their files: their ids stay taken.
+    redo = {n for n, _ in numbered}
+    seen = {
+        (r.get(args.id_column) or "").strip().casefold() for n, r in enumerate(rows, start=2) if n not in redo
+    }
     log_rows: list[dict[str, str]] = []
     manifest: list[dict[str, str]] = []
     failed = 0
@@ -406,6 +481,8 @@ def main(argv: list[str] | None = None) -> int:
             row, args.id_column, args.required, limits, args.numeric, seen, args.boolean
         )
         row_id = (row.get(args.id_column) or "").strip() or f"line-{number}"
+        if args.emit_node_script and row_id.casefold() == "manifest":
+            props, errors = None, [*errors, "id 'manifest' is taken by <data-dir>/manifest.json"]
         if props is None:
             failed += 1
             log_rows.append(
@@ -419,7 +496,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(f"line {number} ({row_id}): {'; '.join(errors)}", file=sys.stderr)
             continue
-        seen.add(row_id)
+        seen.add(row_id.casefold())
         props_path = data_dir / f"{row_id}.json"
         props_path.write_text(
             json.dumps(props, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8"
@@ -438,22 +515,16 @@ def main(argv: list[str] | None = None) -> int:
             )
             continue
         start = time.monotonic()
+        timed_out = ""
         command = [npx, "remotion", "render", args.composition, str(output), f"--props={props_path}"]
         command += args.render_arg
         print(f"rendering {row_id} ...", file=sys.stderr)
         try:
-            result = subprocess.run(
-                command,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                cwd=str(project),
-                timeout=args.timeout,
-            )
+            result = run_command(command, cwd=str(project), timeout=args.timeout)
             returncode, stdout, stderr = result.returncode, result.stdout or "", result.stderr or ""
-        except subprocess.TimeoutExpired:
-            returncode, stdout, stderr = -1, "", f"timed out after {args.timeout} s\n"
+        except subprocess.TimeoutExpired as exc:
+            timed_out = f"timed out after {args.timeout} s"
+            returncode, stdout, stderr = -1, exc.stdout or "", f"{exc.stderr or ''}{timed_out}\n"
         seconds = f"{time.monotonic() - start:.1f}"
         if returncode == 0:
             log_rows.append(
@@ -479,7 +550,7 @@ def main(argv: list[str] | None = None) -> int:
                     "status": "failed",
                     "output": str(out_dir / f"{row_id}.log"),
                     "seconds": seconds,
-                    "error": error_line(full, returncode),
+                    "error": timed_out or error_line(full, returncode),
                 }
             )
 
@@ -501,9 +572,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: cannot write {args.emit_node_script}: {exc}", file=sys.stderr)
             return 2
         print(
-            f"wrote {args.emit_node_script} and {manifest_path}; run: node {args.emit_node_script}",
+            f"wrote {args.emit_node_script} and {manifest_path}; run in the Remotion project: "
+            f"node {args.emit_node_script.name}",
             file=sys.stderr,
         )
+        if not any(is_remotion_project(p) for p in args.emit_node_script.resolve().parents):
+            print(
+                f"warning: {args.emit_node_script} is not inside a Remotion project: Node will not find "
+                "@remotion/bundler from there",
+                file=sys.stderr,
+            )
 
     for entry in log_rows:
         entry["run"] = run_at
