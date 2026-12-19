@@ -280,10 +280,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.csv:
         extra = list(dict.fromkeys([*args.require, *args.unique]))
         fields = ["GlobalId", "Tag", "Name", "Class", "Type", "Storey", "Space", "Systems", *extra]
-        with args.csv.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=fields)
-            writer.writeheader()
-            writer.writerows(result["assets"])
+        try:
+            with args.csv.open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(result["assets"])
+        except OSError as exc:
+            print(f"error: cannot write {args.csv}: {exc}", file=sys.stderr)
+            return 2
     if args.format == "issues":
         print(json.dumps(to_issues(result), indent=2, ensure_ascii=False))
     elif args.format == "json":

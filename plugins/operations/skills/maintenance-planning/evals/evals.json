@@ -23,6 +23,17 @@
         "Lists statutory tasks without a reference as findings to fix",
         "Does not invent statutory frequencies"
       ]
+    },
+    {
+      "id": "statutory-dates",
+      "prompt": "Plan 2027 for our lifts: 6-monthly examination and a load test every 2 years. The last dates are on the certificates.",
+      "expected_output": "Puts the certificate dates in a last-done CSV and runs ppm_schedule.py with --last-done and --start, reporting overdue and missing dates.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/ppm_schedule.py with --last-done and --start",
+        "Reports overdue and no-last-done findings",
+        "Does not let the script's asset order decide which lift gets the load test"
+      ]
     }
   ]
 }

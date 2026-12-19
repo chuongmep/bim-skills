@@ -27,6 +27,11 @@ name). By default a space without NetFloorArea falls back to GrossFloorArea; whe
 bases are mixed the script warns, because a total of net and gross areas means nothing.
 ``--basis net`` or ``--basis gross`` takes only that quantity (the others are missing-area).
 
+Two kinds of space are listed but left out of every total, because their area is already in
+it: gross-area boundaries (PredefinedType GFA) and a space inside another counted space that has
+an area. The ``Counted`` column says ``yes``, ``no: GFA`` or ``no: inside <number>``. A zone
+total leaves out an inner space only when the outer one is in the same zone.
+
 Totals are given per storey, classification, zone and department. A space in several zones
 (fire, HVAC, security) counts in each, so zone totals never add up to the total area.
 ``--format issues`` writes bim-skills/issues@1 (category ``data``, stable ``data.key``).
@@ -148,6 +153,24 @@ def storey_of(space):
     return parent
 
 
+def is_gfa(space) -> bool:
+    """Gross-area boundary: PredefinedType GFA on the space or its type, or a user-defined "GFA"."""
+    import ifcopenshell.util.element as ue
+
+    return str(ue.get_predefined_type(space) or "").strip().upper() == "GFA"
+
+
+def outer_spaces(space) -> list[str]:
+    """GlobalIds of the spaces that aggregate this one, innermost first."""
+    import ifcopenshell.util.element as ue
+
+    out, parent = [], ue.get_aggregate(space)
+    while parent is not None and parent.is_a("IfcSpace"):
+        out.append(parent.GlobalId)
+        parent = ue.get_aggregate(parent)
+    return out
+
+
 def classification(space) -> str:
     import ifcopenshell.util.classification as uc
     import ifcopenshell.util.element as ue
@@ -177,9 +200,15 @@ def inventory(path: Path, department: str | None, area_prop: str | None, basis: 
                 if obj.is_a("IfcSpace"):
                     zones[obj.id()].append(zone.Name or zone.GlobalId)
     rows, findings = [], []
+    outer: dict[str, list[str]] = {}
     for space in model.by_type("IfcSpace"):
         storey = storey_of(space)
         area, area_basis = space_area(space, model, scale, area_prop, basis)
+        unread = ""
+        if area is None and area_prop:
+            pset, prop = area_prop.split(".", 1)
+            raw = ue.get_psets(space).get(pset, {}).get(prop)
+            unread = "" if raw in (None, "") else f"{area_prop} = {raw!r} is not a number"
         dept = ""
         if department:
             pset, prop = department.split(".", 1)
@@ -194,13 +223,15 @@ def inventory(path: Path, department: str | None, area_prop: str | None, basis: 
             "Department": dept,
             "Area_m2": None if area is None else round(area, 3),
             "AreaBasis": area_basis,
+            "Counted": "no: GFA" if is_gfa(space) else "yes",
         }
+        outer[space.GlobalId] = outer_spaces(space)
         label = row["Number"] or row["GlobalId"]
         ids = [space.GlobalId]
         if not row["Number"]:
             findings.append({"rule": "no-number", "space": label, "detail": row["Name"], "guids": ids})
         if area is None:
-            findings.append({"rule": "missing-area", "space": label, "detail": "", "guids": ids})
+            findings.append({"rule": "missing-area", "space": label, "detail": unread, "guids": ids})
         elif area <= 0:
             findings.append({"rule": "zero-area", "space": label, "detail": "", "guids": ids})
         if storey is None:
@@ -223,22 +254,54 @@ def inventory(path: Path, department: str | None, area_prop: str | None, basis: 
                 }
             )
 
+    by_guid = {r["GlobalId"]: r for r in rows}
+
+    def enclosing(r: dict, zone: str | None = None) -> dict | None:
+        """The space around ``r`` whose area already contains it (in ``zone`` if given)."""
+        around = (by_guid[g] for g in outer[r["GlobalId"]])
+        return next(
+            (
+                o
+                for o in around
+                if o["Area_m2"]
+                and o["Counted"] != "no: GFA"
+                and (zone is None or zone in o["Zones"].split("; "))
+            ),
+            None,
+        )
+
+    for r in rows:
+        around = enclosing(r) if r["Counted"] == "yes" else None
+        if around is not None:
+            r["Counted"] = f"no: inside {around['Number'] or around['GlobalId']}"
+    counted = [r for r in rows if r["Counted"] == "yes"]
+
     def totals(key: str) -> dict[str, float]:
         out: dict[str, float] = defaultdict(float)
-        for r in rows:
-            for k in r[key].split("; ") if key == "Zones" else [r[key]]:
-                out[k or "(none)"] += r["Area_m2"] or 0.0
+        for r in rows if key == "Zones" else counted:
+            if key != "Zones":
+                out[r[key] or "(none)"] += r["Area_m2"] or 0.0
+                continue
+            for k in r[key].split("; "):
+                if k and r["Counted"] != "no: GFA" and enclosing(r, k) is None:
+                    out[k] += r["Area_m2"] or 0.0
+                elif not k and r["Counted"] == "yes":
+                    out["(none)"] += r["Area_m2"] or 0.0
         return {k: round(v, 3) for k, v in sorted(out.items()) if v or k != "(none)"}
 
     return {
         "file": str(path),
         "spaces": sorted(rows, key=lambda r: (r["Storey"], r["Number"])),
-        "total_area_m2": round(sum(r["Area_m2"] or 0.0 for r in rows), 3),
+        "total_area_m2": round(sum(r["Area_m2"] or 0.0 for r in counted), 3),
+        "not_counted": {
+            "GFA": sum(1 for r in rows if r["Counted"] == "no: GFA"),
+            "nested": sum(1 for r in rows if r["Counted"].startswith("no: inside")),
+        },
         "by_storey": totals("Storey"),
         "by_classification": totals("Classification"),
         "by_zone": totals("Zones"),
         "by_department": totals("Department") if department else {},
-        "area_bases": dict(Counter(r["AreaBasis"] for r in rows if r["AreaBasis"])),
+        "area_bases": dict(Counter(r["AreaBasis"] for r in counted if r["AreaBasis"])),
         "findings": findings,
     }
 
@@ -321,18 +384,24 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
     if args.csv:
-        with args.csv.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(
-                fh, fieldnames=list(result["spaces"][0]) if result["spaces"] else ["GlobalId"]
-            )
-            writer.writeheader()
-            writer.writerows(result["spaces"])
+        fields = list(result["spaces"][0]) if result["spaces"] else ["GlobalId"]
+        try:
+            with args.csv.open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(result["spaces"])
+        except OSError as exc:
+            print(f"error: cannot write {args.csv}: {exc}", file=sys.stderr)
+            return 2
     if args.format == "issues":
         print(json.dumps(to_issues(result), indent=2, ensure_ascii=False))
     elif args.format == "json":
         print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
         print(f"{result['file']}: {len(result['spaces'])} space(s), {result['total_area_m2']:.2f} m2")
+        left_out = result["not_counted"]
+        if any(left_out.values()):
+            print(f"  not in the totals: {left_out['GFA']} GFA, {left_out['nested']} inside another space")
         for title in ("by_storey", "by_classification", "by_zone", "by_department"):
             if result[title]:
                 print(f"  {title.replace('_', ' ')}:")

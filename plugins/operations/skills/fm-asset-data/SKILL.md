@@ -31,8 +31,8 @@ and `cobie_extract.py` in `cobie-handover` use it:
 
 Walls, slabs and structure are not assets unless the AIR names them. Two common
 additions: **fire doors, shutters and dampers** have periodic statutory inspections, so
-add `IfcDoor` (filtered by fire rating) and `IfcDamper` when the operator inspects them;
-and **proxies**: equipment from Revit families with no IFC class mapping exports as
+add `IfcDoor` (filtered by fire rating) when the operator inspects them (`IfcDamper` is
+already in the list as an `IfcFlowController`); and **proxies**: equipment from Revit families with no IFC class mapping exports as
 `IfcBuildingElementProxy` and is invisible to any class filter. The script counts proxies
 on stderr: fix the mapping in the exporter, not the register.
 
@@ -71,7 +71,8 @@ referenced in. Findings (exit code 1): `missing-value`, `duplicate-tag`,
 `duplicate-value` (a `--unique` property repeated), `no-tag`, `no-location`; a run that
 matches no asset also exits 1. The output gives the percentage complete per field;
 `--format issues` writes bim-skills/issues@1 with a stable key per finding for
-`bcf-workflow`. `--class` sets the classes from your AIR (default: the list in §2). The
+`bcf-workflow`. `--class` sets the classes from your AIR and **replaces** the list in §2: to add
+`IfcDoor`, repeat the default classes you still need. The
 script warns when most tags are plain integers (a Revit ElementId).
 
 Run it at each exchange (design stages, construction, handover) and on each

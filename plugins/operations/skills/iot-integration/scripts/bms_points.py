@@ -19,7 +19,9 @@ Output: the input rows plus ``equip``, ``space``, ``point``, ``point_type``, ``a
   unparsed        the name does not match the pattern
   unknown-point   the point code is not in ``--point-map``
   unknown-equip   the equipment code is not in ``--equip-map``
-  duplicate-name  the same point name on more than one row (two objects, one name)
+  duplicate-name  the same point name on more than one row (two objects, one name); with
+                  ``--ede`` on more than one row of the same device. BACnet object names are
+                  unique within a device only, so a name shared by devices is a warning
 
 ``--ede`` reads a BACnet EDE (Engineering Data Exchange) point list: semicolon separated,
 header on the ``# keyname;...`` comment line (EDE 2.x layout), point names in
@@ -103,7 +105,12 @@ def read_map(path: Path | None, key: str, value: str, fold: bool = False) -> dic
     if path is None:
         return {}
     reader = csv.DictReader(io.StringIO(read_text_any(path), newline=""))
-    rows = {r[key].strip(): r[value].strip() for r in reader}
+    rows: dict[str, str] = {}
+    for r in reader:
+        code, target = (r[key] or "").strip(), (r[value] or "").strip()
+        if rows.get(code, target) != target:
+            raise ValueError(f"{path}: code {code!r} is mapped to {rows[code]!r} and to {target!r}")
+        rows[code] = target
     if fold:
         folded: dict[str, str] = {}
         for code, target in rows.items():
@@ -114,8 +121,19 @@ def read_map(path: Path | None, key: str, value: str, fold: bool = False) -> dic
     return rows
 
 
+def device_column(columns: list[str]) -> str | None:
+    """EDE column with the device instance (``device obj.-instance`` in EDE 2.x)."""
+    return next((c for c in columns if c.lower().startswith("device") and "instance" in c.lower()), None)
+
+
 def parse(
-    rows: list[dict], name_col: str, pattern: re.Pattern, points: dict, equips: dict, fold: bool = False
+    rows: list[dict],
+    name_col: str,
+    pattern: re.Pattern,
+    points: dict,
+    equips: dict,
+    fold: bool = False,
+    device_col: str | None = None,
 ) -> list[dict]:
     def key(text: str) -> str:
         return text.casefold() if fold else text
@@ -142,10 +160,13 @@ def parse(
         else:
             rec["status"] = "ok" if points else "parsed"
         out.append(rec)
-    names = Counter((r.get(name_col) or "").strip() for r in out)
+
+    def identity(rec: dict) -> tuple[str, str]:
+        return (rec.get(device_col) or "") if device_col else "", (rec.get(name_col) or "").strip()
+
+    names = Counter(identity(r) for r in out)
     for rec in out:
-        name = (rec.get(name_col) or "").strip()
-        if name and names[name] > 1 and rec["status"] in GOOD:
+        if identity(rec)[1] and names[identity(rec)] > 1 and rec["status"] in GOOD:
             rec["status"] = "duplicate-name"
     return out
 
@@ -194,9 +215,16 @@ def main(argv: list[str] | None = None) -> int:
     if name_column not in columns:
         print(f"error: no column {name_column!r} in {args.points}", file=sys.stderr)
         return 2
-    result = parse(rows, name_column, pattern, points, equips, args.ignore_case)
+    device = device_column(columns) if args.ede else None
+    if args.ede and device is None:
+        print("warning: no device instance column: names are compared over the whole file", file=sys.stderr)
+    result = parse(rows, name_column, pattern, points, equips, args.ignore_case, device)
     fields = [*columns, "equip", "space", "point", "point_type", "asset", "status"]
-    handle = args.output.open("w", newline="", encoding="utf-8") if args.output else sys.stdout
+    try:
+        handle = args.output.open("w", newline="", encoding="utf-8") if args.output else sys.stdout
+    except OSError as exc:
+        print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+        return 2
     try:
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
@@ -214,6 +242,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {r['status']}: {r[name_column]}", file=sys.stderr)
     if len(bad) > 20:
         print(f"  ... and {len(bad) - 20} more (see the status column)", file=sys.stderr)
+    if device:
+        devices: dict[str, set] = {}
+        for r in result:
+            devices.setdefault((r.get(name_column) or "").strip(), set()).add(r.get(device) or "")
+        shared = sorted(n for n, d in devices.items() if n and len(d) > 1)
+        if shared:
+            print(
+                f"warning: {len(shared)} name(s) on more than one device, such as {shared[0]}: "
+                "use device instance + name as the point key",
+                file=sys.stderr,
+            )
     if counts.get("parsed"):
         print("note: no --point-map: point types are not checked (status parsed)", file=sys.stderr)
     if not result:

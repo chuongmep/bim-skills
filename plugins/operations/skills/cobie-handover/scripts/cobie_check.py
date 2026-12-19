@@ -10,20 +10,30 @@ detected from the sheets (``Floor``: COBie 2.4; ``Level``: COBie V3) or set with
 COBie 2.4 checks (rule names):
 
   missing-sheet       Contact, Facility, Floor, Space, Type or Component is absent
-  missing-column      a key column (Name, CreatedBy, CreatedOn, references) is absent
+  missing-column      a key column (Name, CreatedBy, CreatedOn, references) or a required
+                      column (below) is absent
   facility-count      the Facility sheet does not have exactly one row
-  missing-value       an empty Name, Email, Category, Space.FloorName, Component.TypeName
-                      or Component.Space
+  missing-value       an empty key (Name, Email, Attribute.SheetName, Attribute.RowName) or
+                      required field: Contact Category, Company, Phone; Space Category,
+                      FloorName, GrossArea, NetArea; Type Category, AssetType, Manufacturer,
+                      ModelNumber; Component TypeName, Space, SerialNumber
   duplicate-name      the same Name twice in a sheet (Email on Contact)
   duplicate-attribute the same Attribute key Name + SheetName + RowName twice
   broken-reference    a value that must name a row of another sheet does not
                       (Space.FloorName, Component.TypeName, Component.Space, Zone.SpaceNames,
                       System.ComponentNames, every CreatedBy and warranty guarantor e-mail,
-                      Attribute.RowName)
+                      Attribute.SheetName and RowName)
+  comma-name          a Space or Component name with a comma: other sheets list those names
+                      comma separated, so an importer splits it
   date-format         CreatedOn (and Component dates) not ISO 8601 yyyy-mm-ddThh:mm:ss
   placeholder         count of "n/a", "tbc", "-" per sheet and column (info: allowed only
                       where the responsibility matrix says so)
   picklist            a value outside ``--picklist`` (CSV ``sheet,column,value``)
+
+An early drop has no manufacturer or serial number yet: ``--stage design`` does not require
+Type.Manufacturer, Type.ModelNumber and Component.SerialNumber. ``--not-required Sheet.Column``
+(repeatable) switches off any required field the responsibility matrix leaves out. The fields
+not checked are printed on stderr and in the JSON output.
 
 COBie V3 (NBIMS-US V4) renames Floor to Level and Contact to Company; for V3 only the
 generic checks run (sheets present, unique Name, dates, placeholders, picklist), not the
@@ -35,6 +45,7 @@ stable ``data.key``).
 Examples::
 
     uv run scripts/cobie_check.py handover.xlsx
+    uv run scripts/cobie_check.py stage3.xlsx --stage design --not-required Contact.Phone
     uv run scripts/cobie_check.py cobie_csv/ --picklist picklists.csv --format issues > cobie.issues.json
 
 Exit codes: 0 no findings (placeholders are info and do not count), 1 findings,
@@ -71,15 +82,31 @@ KEY_COLUMNS = {
     "System": ["Name", "CreatedBy", "CreatedOn", "ComponentNames"],
     "Attribute": ["Name", "CreatedBy", "CreatedOn", "SheetName", "RowName", "Value"],
 }
+# Key fields that can never be empty.
 NOT_EMPTY = {
     "Contact": ["Email"],
     "Facility": ["Name"],
     "Floor": ["Name"],
-    "Space": ["Name", "Category", "FloorName"],
+    "Space": ["Name"],
     "Zone": ["Name"],
-    "Type": ["Name", "Category"],
-    "Component": ["Name", "TypeName", "Space"],
+    "Type": ["Name"],
+    "Component": ["Name"],
     "System": ["Name"],
+    "Attribute": ["Name", "SheetName", "RowName"],
+}
+# Required unless switched off; same table as cobie_extract.py (a test compares them).
+REQUIRED = {
+    "Contact": ["Category", "Company", "Phone"],
+    "Space": ["Category", "FloorName", "GrossArea", "NetArea"],
+    "Type": ["Category", "AssetType", "Manufacturer", "ModelNumber"],
+    "Component": ["TypeName", "Space", "SerialNumber"],
+}
+# Known only once the product is bought: not required in a design-stage drop.
+DESIGN_STAGE = ["Component.SerialNumber", "Type.Manufacturer", "Type.ModelNumber"]
+# COBie 2.4 sheets an Attribute row can point at.
+COBIE_SHEETS = {
+    *("Contact", "Facility", "Floor", "Space", "Zone", "Type", "Component", "System", "Assembly"),
+    *("Connection", "Spare", "Resource", "Job", "Impact", "Document", "Attribute", "Coordinate", "Issue"),
 }
 UNIQUE_SHEETS = ["Floor", "Level", "Space", "Zone", "Type", "Component", "System", "Company"]
 # (sheet, column, target sheet, target column, comma-separated list?)
@@ -103,6 +130,7 @@ SEVERITY = {
     "duplicate-name": "major",
     "duplicate-attribute": "major",
     "broken-reference": "major",
+    "comma-name": "minor",
     "date-format": "minor",
     "picklist": "minor",
     "placeholder": "info",
@@ -168,7 +196,28 @@ def detect_version(sheets: dict) -> str:
     return "3" if "Level" in sheets and "Floor" not in sheets else "2.4"
 
 
-def check(sheets: dict[str, list[dict]], version: str, picklist: dict | None = None) -> list[dict]:
+def split_names(raw: str, known: set) -> list[str]:
+    """Names in a comma-separated COBie list; a known name that contains a comma stays whole."""
+    parts = raw.split(",")
+    longest = 1 + max((str(n).count(",") for n in known if n), default=0)
+    out, i = [], 0
+    while i < len(parts):
+        for size in range(min(longest, len(parts) - i), 0, -1):
+            name = ",".join(parts[i : i + size]).strip()
+            if size == 1 or name in known:
+                break
+        if name:
+            out.append(name)
+        i += size
+    return out
+
+
+def check(
+    sheets: dict[str, list[dict]],
+    version: str,
+    picklist: dict | None = None,
+    not_required: list[str] | None = None,
+) -> list[dict]:
     findings: list[dict] = []
 
     def add(rule: str, sheet: str, row: str, column: str, detail: str) -> None:
@@ -193,10 +242,11 @@ def check(sheets: dict[str, list[dict]], version: str, picklist: dict | None = N
     for sheet in sorted(present):
         columns = set(sheets[sheet + "#columns"][0])
         if version == "2.4":
-            for column in KEY_COLUMNS.get(sheet, []):
+            required = [c for c in REQUIRED.get(sheet, []) if f"{sheet}.{c}" not in (not_required or [])]
+            for column in dict.fromkeys([*KEY_COLUMNS.get(sheet, []), *required]):
                 if column not in columns:
                     add("missing-column", sheet, "", column, "key column absent")
-            for column in NOT_EMPTY.get(sheet, []):
+            for column in [*NOT_EMPTY.get(sheet, []), *required]:
                 for r in sheets[sheet]:
                     if column in columns and not r.get(column):
                         add("missing-value", sheet, name_of(sheet, r), column, "empty")
@@ -205,6 +255,10 @@ def check(sheets: dict[str, list[dict]], version: str, picklist: dict | None = N
             for value, n in Counter(r.get(key, "") for r in sheets[sheet] if r.get(key)).items():
                 if n > 1:
                     add("duplicate-name", sheet, value, key, f"{n} rows")
+        if sheet in ("Space", "Component"):
+            for name in dict.fromkeys(r.get("Name", "") for r in sheets[sheet]):
+                if "," in name:
+                    add("comma-name", sheet, name, "Name", "comma in a name that other sheets list")
         for column in DATE_COLUMNS:
             for r in sheets[sheet]:
                 value = r.get(column, "")
@@ -230,12 +284,13 @@ def check(sheets: dict[str, list[dict]], version: str, picklist: dict | None = N
         for (name, sheet, row), n in keys.items():
             if n > 1:
                 add("duplicate-attribute", "Attribute", f"{sheet} {row}", name or "", f"{n} rows")
-        targets: dict[str, set] = {
-            s: {name_of(s, r) for r in sheets[s]} for s in present if s in KEY_COLUMNS or s == "Contact"
-        }
+        targets: dict[str, set] = {s: {name_of(s, r) for r in sheets[s]} for s in present & COBIE_SHEETS}
         for a in sheets["Attribute"]:
             sheet, row = a.get("SheetName", ""), a.get("RowName", "")
-            if sheet in targets and row not in targets[sheet]:
+            if sheet and sheet not in targets:
+                why = "is not in this workbook" if sheet in COBIE_SHEETS else "is not a COBie sheet"
+                add("broken-reference", "Attribute", a.get("Name", ""), "SheetName", f"{sheet!r} {why}")
+            elif sheet and row and row not in targets[sheet]:
                 add("broken-reference", "Attribute", a.get("Name", ""), "RowName", f"{row!r} not on {sheet}")
     for sheet, column, target, target_col, is_list in REFERENCES:
         if sheet not in present or target not in present:
@@ -243,7 +298,7 @@ def check(sheets: dict[str, list[dict]], version: str, picklist: dict | None = N
         known = {r.get(target_col, "") for r in sheets[target]}
         for r in sheets[sheet]:
             raw = r.get(column, "")
-            values = [v.strip() for v in raw.split(",")] if is_list else [raw]
+            values = split_names(raw, known) if is_list else [raw]
             for value in filter(None, values):
                 if value.casefold() not in PLACEHOLDERS and value not in known:
                     add("broken-reference", sheet, name_of(sheet, r), column, f"{value!r} not on {target}")
@@ -267,7 +322,8 @@ def read_picklist(path: Path) -> dict[str, dict[str, set]]:
     if not {"sheet", "column", "value"} <= set(reader.fieldnames or []):
         raise InputError(f"{path} needs the columns sheet,column,value")
     for r in reader:
-        out[r["sheet"].strip()][r["column"].strip()].add(unicodedata.normalize("NFC", r["value"].strip()))
+        sheet, column, value = ((r[k] or "").strip() for k in ("sheet", "column", "value"))
+        out[sheet][column].add(unicodedata.normalize("NFC", value))
     return out
 
 
@@ -304,11 +360,33 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("cobie", type=Path, help="COBie .xlsx, or a folder of one CSV per sheet")
     parser.add_argument("--version", choices=["auto", "2.4", "3"], default="auto")
     parser.add_argument("--picklist", type=Path, help="CSV sheet,column,value of allowed values")
+    parser.add_argument(
+        "--stage",
+        choices=["handover", "design"],
+        default="handover",
+        help=f"design: do not require {', '.join(DESIGN_STAGE)} (default handover)",
+    )
+    parser.add_argument(
+        "--not-required",
+        action="append",
+        default=[],
+        metavar="SHEET.COLUMN",
+        help="required field that the responsibility matrix leaves out (repeatable)",
+    )
     parser.add_argument("--format", choices=["table", "json", "issues"], default="table")
     parser.add_argument("--limit", type=int, default=30, help="findings listed in the table (default 30)")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    switchable = {f"{s}.{c}" for s, columns in REQUIRED.items() for c in columns}
+    unknown = sorted(set(args.not_required) - switchable)
+    if unknown:
+        print(
+            f"error: --not-required {', '.join(unknown)}: choose from {', '.join(sorted(switchable))}",
+            file=sys.stderr,
+        )
+        return 2
+    not_required = sorted({*args.not_required, *(DESIGN_STAGE if args.stage == "design" else [])})
     if not args.cobie.exists():
         print(f"error: {args.cobie} not found", file=sys.stderr)
         return 2
@@ -319,7 +397,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     version = detect_version(sheets) if args.version == "auto" else args.version
-    findings = check(sheets, version, picklist)
+    findings = check(sheets, version, picklist, not_required)
+    if not_required:
+        print(f"note: not checked for empty values: {', '.join(not_required)}", file=sys.stderr)
+    for sheet, columns in (picklist or {}).items():
+        for column in columns:
+            if column not in (sheets.get(sheet + "#columns") or [{}])[0]:
+                print(f"warning: picklist for {sheet}.{column}: no such column, not checked", file=sys.stderr)
     if version == "3":
         print("note: COBie V3: generic checks only (no cross-references)", file=sys.stderr)
     counted = [f for f in findings if f["rule"] != "placeholder"]
@@ -329,7 +413,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.format == "issues":
         print(json.dumps(to_issues(findings, args.cobie.name), indent=2, ensure_ascii=False))
     elif args.format == "json":
-        result = {"file": str(args.cobie), "version": version, "rows": rows, "findings": findings}
+        result = {
+            "file": str(args.cobie),
+            "version": version,
+            "rows": rows,
+            "not_required": not_required,
+            "findings": findings,
+        }
         print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
         print(f"{args.cobie}: COBie {version}, " + ", ".join(f"{k} {v}" for k, v in rows.items()))

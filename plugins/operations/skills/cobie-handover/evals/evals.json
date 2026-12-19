@@ -36,6 +36,17 @@
         "States cobie_extract.py writes COBie 2.4 only, not V3 or JSON",
         "Mentions V3 renames Floor to Level"
       ]
+    },
+    {
+      "id": "design-drop",
+      "prompt": "Check stage3.xlsx, our design-stage COBie drop. No products are chosen yet.",
+      "expected_output": "Runs cobie_check.py with --stage design and says manufacturer, model and serial number were not checked and must be at handover.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/cobie_check.py stage3.xlsx --stage design",
+        "States that Manufacturer, ModelNumber and SerialNumber were not checked",
+        "Says the handover drop must be checked without --stage design"
+      ]
     }
   ]
 }

@@ -288,7 +288,11 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # unreadable IFC or map
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    args.output.write_text(text, encoding="utf-8")
+    try:
+        args.output.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+        return 2
     print(
         f"{args.output}: {stats['spatial']} spatial, {stats['equipment']} equipment, "
         f"{stats['points']} sensor point(s), {stats['systems']} system(s); "
