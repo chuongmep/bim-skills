@@ -67,8 +67,11 @@ confirmed in the command reference; check the others named below for your releas
 
 1. Add **property sets** to classified elements, using IFC common sets where possible.
 2. Check classification, storey, composition and properties in the Properties panel.
-3. Export IFC with `IFCEXPORT` (IFC2x3 or IFC4, as agreed) with the spatial structure and
-   georeference.
+3. Export IFC with `IFCEXPORT`, with the spatial structure and georeference. Use IFC4
+   Reference View (default, certified) or IFC2x3 (certified, Coordination View) as agreed.
+   IFC4 Design Transfer View is marked unofficial. IFC4x3 (4.3.2.0) is for civil and
+   infrastructure data and is not certified; whether your release hides it behind
+   *Experimental mode* is unverified (last verified: 2026-12-19, `IFCEXPORT` help).
 4. Import received IFC as a reference or as solids depending on whether you must edit.
 5. Before sharing, check the file with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).
 

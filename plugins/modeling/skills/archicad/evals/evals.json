@@ -1,0 +1,40 @@
+{
+  "skill_name": "archicad",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We export georeferenced IFC 4.3 from Archicad 29 and the GIS team says there are no coordinates in the file.",
+      "expected_output": "Known bug: the 4.3 export drops IfcMapConversion and IfcProjectedCRS; export IFC4 and check the file.",
+      "files": [],
+      "assertions": [
+        "Names the missing IfcMapConversion / IfcProjectedCRS in the Archicad 29 IFC 4.3 export",
+        "Recommends exporting IFC4 for the georeferenced exchange",
+        "Does not claim that a hotfix has fixed it",
+        "Says to check the exported file"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Write a Python script that counts the walls in my open Archicad project.",
+      "expected_output": "Calls the JSON API on 127.0.0.1:19723 with API.GetElementsByType; read-only; Archicad must be running with the project open.",
+      "files": [],
+      "assertions": [
+        "Uses the JSON API on port 19723 (or a client for it)",
+        "Uses GetElementsByType with Wall",
+        "Says Archicad must be running with the project open",
+        "Does not change the project"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "How do I export fire compartments as IfcSpatialZone from Archicad 30?",
+      "expected_output": "Model with Zone or Morph, classify, map the classification to IfcSpatialZone in Type Mapping of an IFC4 or IFC4x3 translator.",
+      "files": [],
+      "assertions": [
+        "Says to model with Zones or Morphs and classify them",
+        "Says to map the classification to IfcSpatialZone in Type Mapping",
+        "Names IFC4 or IFC4x3 as the export version"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "skill_name": "vectorworks",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Objects on our sheet layers are missing from the Vectorworks IFC export and the worksheets. Why?",
+      "expected_output": "Model geometry belongs on design layers tied to stories; move it, map in the Data Manager and export again.",
+      "files": [],
+      "assertions": [
+        "Says the model must be on design layers, not sheet layers",
+        "Mentions stories or the layer-to-storey mapping",
+        "Says to check the IFC data in the Data Manager or Object Info palette"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Which IFC versions can Vectorworks 2027 export?",
+      "expected_output": "IFC2x3, IFC4 and IFC4x3; choose what the receiver agreed.",
+      "files": [],
+      "assertions": [
+        "Lists IFC2x3, IFC4 and IFC4x3",
+        "Says to agree the version with the receiver"
+      ]
+    }
+  ]
+}

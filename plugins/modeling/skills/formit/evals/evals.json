@@ -1,0 +1,28 @@
+{
+  "skill_name": "formit",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We are starting a concept design next month. Should we standardise on FormIt?",
+      "expected_output": "No: FormIt is in maintenance mode until 2027; use Forma or another supported concept tool.",
+      "files": [],
+      "assertions": [
+        "Says FormIt is in maintenance mode",
+        "Recommends Forma or another supported tool for new work",
+        "Does not give an exact end date as a fact"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "How do I get an old .axm massing model into Revit with its levels?",
+      "expected_output": "Use the FormIt Converter add-in for the same Revit year; needs closed solids with levels; remodel with native elements.",
+      "files": [],
+      "assertions": [
+        "Names the FormIt Converter add-in for the matching Revit year",
+        "Says to check that the masses are closed solids with levels",
+        "Says to replace the masses with native or by-face elements",
+        "Says to archive the .axm files or not to maintain the design in both tools"
+      ]
+    }
+  ]
+}

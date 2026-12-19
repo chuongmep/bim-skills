@@ -13,12 +13,14 @@ the `ifc` skill work inside Bonsai too.
 
 ## Install
 
-Install the Blender version the Bonsai release supports: Bonsai 0.8.5 (April 2026) needs
-Blender 5.1 or newer, and 0.9.x (alpha in December 2026) is current on the download page;
-current Blender is 5.3, with 5.2 as the LTS. Check the version table on the extension page,
-as an older Blender gets an older build or none (last verified: 2026-12-17). The `ifc`
-skill's scripts are tested with IfcOpenShell 0.8.x; check them before relying on them in
-a Bonsai 0.9 session. Then *Edit >
+Current stable release: Bonsai 0.9.0 (September 2026; 0.9.0post1 October 2026); 0.9.1 is in
+alpha. It ships two builds: `py311` for Blender 4.2 and later on Python 3.11, and `py313` for
+Blender 5.1 and later. It is tested on Blender 5.2 (the LTS), and 0.9 drops Intel Macs (last
+verified: 2026-12-19, GitHub releases and the OSArch announcement). The `ifc` skill's
+scripts are tested with IfcOpenShell 0.8.x; check them before relying on them in a Bonsai
+0.9 session.
+
+In Blender, *Edit >
 Preferences > Get Extensions*, search **Bonsai**, install (from the extensions.blender.org
 repository). For daily builds, add the repository
 `https://raw.githubusercontent.com/IfcOpenShell/bonsai_unstable_repo/main/index.json`
@@ -82,7 +84,7 @@ listens to them and keeps the Blender scene in sync.
   documentation for the installed version.
 * Undo covers the current session only. For history, use IfcGit (Git integration in the
   Project Overview tab; menu location unverified per version) or save numbered copies.
-* A 0.9 alpha can change the IfcOpenShell API under the `ifc` skill's 0.8 scripts.
+* Bonsai 0.9 bundles IfcOpenShell 0.9, whose API changes can break scripts written for 0.8.
 
 ## Units
 

@@ -1,0 +1,28 @@
+{
+  "skill_name": "tekla-structures",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We are on Tekla Structures 2025 SP7. Can we export our steel building as IFC 4.3, or must we upgrade to 2026?",
+      "expected_output": "No upgrade needed: 2025 SP7 has Reference view and Design transfer view for IFC 4.3 (IFC4X3_ADD2).",
+      "files": [],
+      "assertions": [
+        "Says 2025 SP7 can export a building as IFC 4.3",
+        "Names the Reference view (IFC4.3) or Design transfer view (IFC4.3) export type",
+        "Says to check that the receiver can read IFC 4.3"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The shop found two beams with the same mark but different hole patterns. What went wrong and what do we do before reissuing the NC files?",
+      "expected_output": "Numbering was run before the change or its settings ignore the difference; check the settings, renumber, regenerate drawings and NC files, revise issued ones.",
+      "files": [],
+      "assertions": [
+        "Says numbering was out of date or its settings did not compare holes",
+        "Says to run numbering again after the change",
+        "Says to regenerate the NC files and drawings",
+        "Requires a revision for parts already issued"
+      ]
+    }
+  ]
+}
