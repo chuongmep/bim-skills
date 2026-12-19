@@ -12,12 +12,18 @@ An RFI is *open* when its status is Open (or empty) and it has no ``date_answere
 *overdue* when today is past ``required_by`` or past ``date_raised`` + ``response_period_days``
 (the earlier of the two when both are set). Draft and Void rows are not counted.
 
+Reported as problems (exit 1): a status outside the table in SKILL.md (``Sent``, ``Awaiting
+response``; the RFI counts as open until it has an answer date), an answer dated before the
+RFI was raised (left out of the response times), a repeated id, and a row without id or
+``date_raised``. Reported as notes: answered or closed RFIs without ``date_answered``, open
+ones that have it, and open ones with no due date (they can never be overdue).
+
 Examples::
 
     uv run scripts/rfi_log_stats.py rfi-log.csv
     uv run scripts/rfi_log_stats.py rfi-log.csv --today 2026-12-17 --format json
 
-Exit codes: 0 no overdue RFI, 1 at least one overdue RFI, 2 usage or input error.
+Exit codes: 0 no overdue RFI, 1 an overdue RFI or a log problem, 2 usage or input error.
 """
 
 from __future__ import annotations
@@ -27,16 +33,19 @@ import csv
 import datetime as dt
 import io
 import json
+import re
 import statistics
 import sys
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
 REQUIRED = ("id", "date_raised", "status")
 NOT_COUNTED = {"draft", "void"}
 CHANGE = "closed - change"
+ANSWERED = {"answered", "closed", CHANGE}
+OPEN = {"", "open"}
 
 
 class InputError(Exception):
@@ -81,8 +90,8 @@ def read_log(path: Path) -> list[dict[str, str]]:
     rows = []
     for raw in reader:
         row = {k.strip().lower(): (v or "").strip() for k, v in raw.items() if k}
-        if row.get("id"):
-            rows.append(row)
+        if any(row.values()):
+            rows.append(row | {"_line": str(reader.line_num)})
     return rows
 
 
@@ -91,9 +100,19 @@ def analyse(rows: list[dict[str, str]], today: dt.date) -> dict[str, Any]:
     overdue: list[dict[str, Any]] = []
     response_days: dict[str, list[int]] = defaultdict(list)
     answered = changes = counted = 0
-    for n, row in enumerate(rows, start=2):  # line 1 is the header
-        where = f"line {n} ({row['id']})"
-        status = row.get("status", "").lower()
+    problems: list[str] = []
+    no_answer_date: list[str] = []
+    open_with_answer: list[str] = []
+    no_due: list[str] = []
+    for rid, n in Counter(r["id"] for r in rows if r["id"]).items():
+        if n > 1:
+            problems.append(f"id {rid} is used on {n} rows")
+    for row in rows:
+        where = f"line {row['_line']} ({row['id'] or 'no id'})"
+        if not row["id"]:
+            problems.append(f"{where}: row has no id")
+        # "Closed - change", with any dash and spacing
+        status = re.sub(r"\s*[-\u2010-\u2015]\s*", " - ", " ".join(row["status"].lower().split()))
         if status in NOT_COUNTED:
             continue
         counted += 1
@@ -107,15 +126,28 @@ def analyse(rows: list[dict[str, str]], today: dt.date) -> dict[str, Any]:
                 by_period = raised + dt.timedelta(days=int(period)) if raised else None
             except ValueError as exc:
                 raise InputError(f"{where}: response_period_days {period!r} is not a whole number") from exc
+            if int(period) < 0:
+                raise InputError(f"{where}: response_period_days {period!r} is negative")
             if by_period and (due is None or by_period < due):
                 due = by_period
         who = row.get("addressed_to") or "(not set)"
-        if answered_on and raised:
+        if raised is None:
+            problems.append(f"{where}: no date_raised")
+        if status not in ANSWERED | OPEN:
+            problems.append(
+                f"{where}: unknown status {row['status']!r}" + ("" if answered_on else ", counted as open")
+            )
+        if answered_on and raised and answered_on < raised:
+            problems.append(f"{where}: date_answered {answered_on} is before date_raised {raised}")
+        elif answered_on and raised:
             response_days[who].append((answered_on - raised).days)
             answered += 1
-        if status == CHANGE:
-            changes += 1
-        if answered_on is None and status in {"", "open"}:
+            changes += status == CHANGE
+        if answered_on is None and status in ANSWERED:
+            no_answer_date.append(row["id"])
+        if answered_on and status in OPEN:
+            open_with_answer.append(row["id"])
+        if answered_on is None and status not in ANSWERED:
             age = (today - raised).days if raised else None
             item = {
                 "id": row["id"],
@@ -124,6 +156,8 @@ def analyse(rows: list[dict[str, str]], today: dt.date) -> dict[str, Any]:
                 "due": due.isoformat() if due else None,
             }
             open_rfis.append(item)
+            if due is None:
+                no_due.append(row["id"])
             if due and today > due:
                 overdue.append(item | {"days_late": (today - due).days})
     per_addressee = {
@@ -135,6 +169,15 @@ def analyse(rows: list[dict[str, str]], today: dt.date) -> dict[str, Any]:
         }
         for who, days in sorted(response_days.items())
     }
+    notes = [
+        f"{text}: {', '.join(ids)}"
+        for ids, text in (
+            (no_answer_date, "answered or closed without date_answered, not in the response times"),
+            (open_with_answer, "status open but date_answered is set, not counted as open"),
+            (no_due, "open without required_by or response period, can never be overdue"),
+        )
+        if ids
+    ]
     return {
         "today": today.isoformat(),
         "rfis": counted,
@@ -144,6 +187,8 @@ def analyse(rows: list[dict[str, str]], today: dt.date) -> dict[str, Any]:
         "open_rfis": open_rfis,
         "change_rate_percent": round(100 * changes / answered, 1) if answered else None,
         "response_by_addressee": per_addressee,
+        "problems": problems,
+        "notes": notes,
     }
 
 
@@ -166,6 +211,10 @@ def to_table(result: dict[str, Any]) -> str:
             lines.append(
                 f"  {who:<28} {s['answered']:>8} {s['mean_days']:>7} {s['median_days']:>9} {s['max_days']:>6}"
             )
+    if result["problems"]:
+        lines += ["", "Log problems (correct the log):", *(f"  {p}" for p in result["problems"])]
+    if result["notes"]:
+        lines += ["", "Notes:", *(f"  {n}" for n in result["notes"])]
     return "\n".join(lines)
 
 
@@ -191,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, indent=2, ensure_ascii=False) if args.format == "json" else to_table(result))
-    return 1 if result["overdue"] else 0
+    return 1 if result["overdue"] or result["problems"] else 0
 
 
 if __name__ == "__main__":

@@ -6,13 +6,17 @@
 
 Finds register lines without a file, files not on the register, two files (two
 revisions) of one document, a revision in the file name that differs from the register,
-formats on the register that are missing from the folder, empty (0-byte) files, Windows
+formats on the register that are missing from the folder, one document on several register
+lines that disagree or repeat, register lines without a number, empty (0-byte) files, Windows
 copies (``name (1).pdf``), and register lines with suitability ``S0`` (work in progress,
 never issued) or, with ``--allowed-status``, any code outside the project list.
 
 File names are matched by document number: ``<document_number>`` optionally followed by
 a separator and the revision (``PRJ01-ABC-ZZ-01-DR-A-0001.pdf``,
-``PRJ01-ABC-ZZ-01-DR-A-0001-P02.pdf``, ``..._P02.pdf``, ``... [P02].pdf``). The register is a
+``PRJ01-ABC-ZZ-01-DR-A-0001-P02.pdf``, ``..._P02.pdf``, ``... [P02].pdf``). A name without a
+revision is valid (ISO 19650 names keep it as metadata): those files are counted in a note on
+stderr, because their revision was not compared. Use ``--require-revision`` when the project
+puts the revision in the file name. The register is a
 CSV with at least ``document_number`` and ``revision``; an optional ``format`` column
 lists the expected extensions (``pdf``, ``pdf;dwg``) and an optional ``status_code`` column
 the suitability code (checked against ``--allowed-status``). See
@@ -83,8 +87,8 @@ def read_register(path: Path) -> list[dict[str, str]]:
     rows = []
     for raw in reader:
         row = {k.strip().lower(): (v or "").strip() for k, v in raw.items() if k}
-        if row.get("document_number"):
-            rows.append(row)
+        if any(row.values()):
+            rows.append(row | {"_line": str(reader.line_num)})
     return rows
 
 
@@ -98,7 +102,7 @@ def sha256(path: Path) -> str:
 
 def write_manifest(folder: Path, register: list[dict[str, str]], out: Path) -> int:
     """File, size and SHA-256 of every file in the folder; returns the number of files."""
-    numbers = sorted({r["document_number"] for r in register}, key=len, reverse=True)
+    numbers = sorted({r["document_number"] for r in register} - {""}, key=len, reverse=True)
     files = sorted(p for p in folder.rglob("*") if p.is_file() and p.name.lower() not in IGNORED)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", newline="", encoding="utf-8") as fh:
@@ -114,6 +118,7 @@ def write_manifest(folder: Path, register: list[dict[str, str]], out: Path) -> i
 
 def match(stem: str, numbers: list[str]) -> tuple[str | None, str]:
     """(document number, revision suffix) for a file stem; longest number wins."""
+    stem = unicodedata.normalize("NFC", stem)
     for number in numbers:  # sorted longest first
         if stem.upper().startswith(number.upper()):
             rest = stem[len(number) :]
@@ -123,16 +128,56 @@ def match(stem: str, numbers: list[str]) -> tuple[str | None, str]:
     return None, ""
 
 
+def formats(row: dict[str, str]) -> list[str]:
+    return [e.strip().lower().lstrip(".") for e in re.split(r"[;,/ ]+", row.get("format", "")) if e.strip()]
+
+
+def merge_register(register: list[dict[str, str]]) -> tuple[dict[str, dict[str, str]], list[dict[str, str]]]:
+    """One row per document number, and the problems of the register itself.
+
+    Lines that split one document by format (same revision) are one document. When lines
+    disagree or repeat they are reported, and the last revision is used.
+    """
+    merged: dict[str, dict[str, str]] = {}
+    spelling: dict[str, str] = {}
+    problems = []
+    for row in register:
+        number = row["document_number"]
+        if not number:
+            text = f"register line {row['_line']} has no document_number"
+            problems.append({"problem": text, "document": "", "file": ""})
+            continue
+        number = spelling.setdefault(number.upper(), number)
+        before = merged.get(number)
+        merged[number] = dict(row)
+        if before is None:
+            continue
+        old, new = formats(before), formats(row)
+        revisions = [before["revision"], row["revision"]]
+        if revisions[0].upper() != revisions[1].upper() or not (old and new) or set(old) & set(new):
+            text = f"several register lines (revisions {', '.join(r or '-' for r in revisions)})"
+            problems.append({"problem": text, "document": number, "file": ""})
+        merged[number]["format"] = ";".join(old + new)
+    return merged, problems
+
+
 def check(
-    folder: Path, register: list[dict[str, str]], allowed_status: list[str] | None = None
+    folder: Path,
+    register: list[dict[str, str]],
+    allowed_status: list[str] | None = None,
+    require_revision: bool = False,
+    notes: list[str] | None = None,
 ) -> list[dict[str, str]]:
-    by_number = {r["document_number"]: r for r in register}
+    """The problems; what could not be compared is appended to ``notes``."""
+    by_number, problems = merge_register(register)
     numbers = sorted(by_number, key=len, reverse=True)
     files = sorted(p for p in folder.rglob("*") if p.is_file() and p.name.lower() not in IGNORED)
-    problems: list[dict[str, str]] = []
+    no_revision = 0
     found: dict[str, list[tuple[Path, str]]] = defaultdict(list)
     allowed = {s.upper() for s in allowed_status or []}
     for row in register:
+        if not row["document_number"]:
+            continue
         code = row.get("status_code", "").upper()
         if code in NEVER_ISSUED:
             problems.append(
@@ -199,6 +244,9 @@ def check(
                         }
                     )
             elif not rev:
+                no_revision += 1
+                if not require_revision:
+                    continue
                 problems.append(
                     {
                         "problem": f"revision missing in file name, register says {register_rev}",
@@ -214,11 +262,8 @@ def check(
                         "file": rel(path),
                     }
                 )
-        extensions = [
-            e.strip().lower().lstrip(".") for e in re.split(r"[;,/ ]+", row.get("format", "")) if e.strip()
-        ]
         present = {p.suffix.lower().lstrip(".") for p, _ in hits}
-        for ext in extensions:
+        for ext in dict.fromkeys(formats(row)):
             if ext not in present:
                 problems.append({"problem": f"no .{ext} file", "document": number, "file": ""})
         per_ext: dict[str, list[Path]] = defaultdict(list)
@@ -233,6 +278,15 @@ def check(
                         "file": "; ".join(rel(p) for p in paths),
                     }
                 )
+    blank = [number for number, row in by_number.items() if not row["revision"]]
+    if notes is not None:
+        if no_revision and not require_revision:
+            notes.append(
+                f"{no_revision} file name(s) carry no revision, so it was not compared with the register "
+                "(check the CDE metadata or title block; --require-revision makes this a problem)"
+            )
+        if blank:
+            notes.append(f"{len(blank)} register line(s) have no revision: {', '.join(blank)}")
     return problems
 
 
@@ -252,6 +306,11 @@ def main(argv: list[str] | None = None) -> int:
         metavar="CODE",
         help="suitability codes allowed in this issue (register column status_code); S0 is always flagged",
     )
+    parser.add_argument(
+        "--require-revision",
+        action="store_true",
+        help="a file name without the revision is a problem (default: a note, the revision is metadata)",
+    )
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -267,7 +326,10 @@ def main(argv: list[str] | None = None) -> int:
     if not register:
         print(f"error: {args.register} has no document rows", file=sys.stderr)
         return 2
-    problems = check(args.folder, register, args.allowed_status)
+    notes: list[str] = []
+    problems = check(args.folder, register, args.allowed_status, args.require_revision, notes)
+    for note in notes:
+        print(f"note: {note}", file=sys.stderr)
     if args.manifest:
         count = write_manifest(args.folder, register, args.manifest)
         print(f"wrote {args.manifest} ({count} file(s) with SHA-256)", file=sys.stderr)

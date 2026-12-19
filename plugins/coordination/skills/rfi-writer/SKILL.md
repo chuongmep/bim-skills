@@ -77,13 +77,15 @@ Before each coordination meeting, run the log statistics (overdue list, response
 per addressee, share of RFIs that led to a change):
 
 ```bash
-uv run scripts/rfi_log_stats.py rfi-log.csv                   # table; exit 1 if any RFI is overdue
+uv run scripts/rfi_log_stats.py rfi-log.csv                   # table; exit 1: overdue RFI or log problem
 uv run scripts/rfi_log_stats.py rfi-log.csv --today 2026-12-17 --format json
 ```
 
 An open RFI is overdue when today is past `required_by`, or past `date_raised` +
-`response_period_days`. A high "closed - change" share on one package usually means the
-design was issued too early, which is worth raising with the lead designer.
+`response_period_days`. A status outside the table above (`Sent`, `Awaiting response`)
+counts as open and is listed as a log problem, as are an answer dated before the RFI, a
+repeated id and a missing `date_raised`. A high "closed - change"
+share on one package usually means the design was issued too early, which is worth raising with the lead designer.
 
 ## 5. Closing
 
@@ -114,6 +116,11 @@ contract and its particular conditions, which often change periods):
   or cost; information the Client does not provide by the date in the Accepted Programme
   is a compensation event (clause 60.1(3)), notified within eight weeks of becoming
   aware (clause 61.3; Z clauses often shorten it).
+* NEC4 ECC: a reply the Project Manager or Supervisor does not give within the period the
+  contract requires is its own compensation event (clause 60.1(6)). Record the period for
+  reply from the Contract Data in `response_period_days`. Commentary describes this for
+  any communication that needs a reply; applying it to an RFI is our reading (checked
+  against NEC and law-firm commentary, not the contract text; last verified: 2026-12-19).
 
 Late answers that delay work feed `delay-analysis` (planning); keep dates exact.
 

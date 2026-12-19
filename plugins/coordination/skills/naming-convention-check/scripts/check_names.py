@@ -24,8 +24,9 @@ The first rule whose ``ifc_class`` matches an entity (subclasses included, unles
 ``IfcSpace.LongName``. The rules file may be UTF-8 (with or without BOM), UTF-16 with BOM
 or cp1252; names are compared after Unicode NFC normalisation.
 Entities with no matching rule are not checked; use ``--report-unmatched`` to list them.
-A rule whose ``ifc_class`` is not an IFC class (typo) is an input error; a rule that matches
-nothing in the model is warned about on stderr, and a run that checks no name exits 1.
+A rule whose ``ifc_class`` is not an IFC class (typo) or that has an unknown key is an input
+error; a rule that matches nothing in the model is warned about on stderr, and a run that
+checks no name exits 1.
 Every issue carries a stable ``data.key`` (hash of check kind, rule class and GlobalIds).
 
 Usage::
@@ -94,9 +95,27 @@ def finding_key(*parts: Any) -> str:
     return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
 
 
+def check_keys(obj: Any, known: set[str], where: str) -> None:
+    """An unknown key is a typo that would silently drop a rule; ``_`` and note keys are free."""
+    if not isinstance(obj, dict):
+        raise ValueError(f"{where} must be an object")
+    extra = [
+        k for k in obj if k not in known | {"description", "comment", "note"} and k[:1] not in ("_", "$")
+    ]
+    if extra:
+        raise ValueError(f"{where}: unknown key(s) {', '.join(map(repr, extra))} (typo?)")
+
+
 def load_rules(path: Path) -> dict[str, Any]:
     data = json.loads(read_text(path))
+    check_keys(data, {"name", "file_name", "rules"}, "rules file")
+    if data.get("file_name") is not None:
+        check_keys(data["file_name"], {"pattern", "severity"}, "file_name")
+        if not data["file_name"].get("pattern"):
+            raise ValueError("file_name needs a 'pattern'")
+    rule_keys = {"name", "ifc_class", "pattern", "severity", "unique", "attribute", "include_subtypes"}
     for rule in data.get("rules", []):
+        check_keys(rule, rule_keys, "rule")
         if "ifc_class" not in rule or "pattern" not in rule:
             raise ValueError(f"rule needs 'ifc_class' and 'pattern': {rule}")
         if rule.setdefault("attribute", "Name") not in ATTRIBUTES:
@@ -106,7 +125,7 @@ def load_rules(path: Path) -> dict[str, Any]:
         if not known_in(rule["ifc_class"]):
             raise ValueError(f"{rule['ifc_class']!r} is not an IFC class (typo?)")
         rule["_regex"] = re.compile(rule["pattern"])
-    if data.get("file_name", {}).get("pattern"):
+    if data.get("file_name"):
         if data["file_name"].setdefault("severity", "minor") not in SEVERITIES:
             raise ValueError(
                 f"file_name severity {data['file_name']['severity']!r} "
@@ -160,10 +179,14 @@ def check(model_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
+    skipped = []
     for rule in rules.get("rules", []):
         try:
             wrapper.schema_by_name(model.schema).declaration_by_name(rule["ifc_class"])
         except Exception:  # not declared in this model's schema
+            skipped.append(
+                {"check": rule["ifc_class"], "title": "naming", "reason": f"not in {model.schema}"}
+            )
             print(
                 f"warning: {rule['ifc_class']} does not exist in {model.schema}; rule skipped",
                 file=sys.stderr,
@@ -239,6 +262,7 @@ def check(model_path: Path, rules: dict[str, Any]) -> dict[str, Any]:
         "checked": checked,
         "violations": violations,
         "unmatched_classes": dict(sorted(unmatched.items())),
+        "skipped": skipped,
     }
 
 
@@ -264,6 +288,7 @@ def to_issues(result: dict[str, Any]) -> dict[str, Any]:
         "source": SOURCE,
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "models": [result["model"]],
+        "skipped_checks": result["skipped"],
         "issues": issues,
     }
 

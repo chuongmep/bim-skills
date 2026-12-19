@@ -13,13 +13,16 @@ For every IfcProduct (or the classes given with ``--class``) the script reports:
 * changed, added or removed property and quantity values (``--no-psets`` to skip);
 * moved elements: placement origin shifted by more than ``--tolerance`` metres;
 * rotated elements: placement axes turned by more than ``--angle-tolerance`` rad;
+* elements that lost or gained their representation (a beam exported without geometry);
 * with ``--geometry``: shape changes in place, as a change of the world bounding-box size
-  (a thicker wall, a longer beam) by more than ``--tolerance``.
+  (a thicker wall, a longer beam) by more than ``--tolerance``,
+  and elements that produce a shape in one version only.
 
 Shape changes that keep the bounding box (a new opening) are not detected; check them
 visually. GlobalIds must be stable between exports (see the skill). Issues carry a stable
 ``data.key`` (hash of the change kind and the GlobalId). A ``--class`` that is not an IFC
-class of the models' schema is an input error.
+class of the models' schema is an input error. Elements that share a GlobalId inside one file
+cannot be compared one to one: they are named on stderr and the run exits 1.
 
 When fewer than half of the GlobalIds match, the export probably regenerated them and a
 GUID diff is meaningless: the script warns. ``--match-by tag`` (class + Tag, the Revit
@@ -35,7 +38,8 @@ Usage::
     uv run scripts/ifc_diff.py old.ifc new.ifc --class IfcWall --geometry
     uv run scripts/ifc_diff.py old.ifc new.ifc --match-by tag
 
-Exit codes: 0 no differences, 1 differences found, 2 usage or input error.
+Exit codes: 0 no differences, 1 differences found (or a GlobalId used twice in one file),
+2 usage or input error.
 """
 
 from __future__ import annotations
@@ -173,6 +177,7 @@ def snapshot(
         if not getattr(e, "GlobalId", None):
             continue
         rec: dict[str, Any] = {"class": e.is_a(), "guid": e.GlobalId}
+        rec["representation"] = "present" if getattr(e, "Representation", None) else "missing"
         for a in ATTRS:
             if hasattr(e, a):
                 rec[a] = getattr(e, a)
@@ -200,6 +205,12 @@ def snapshot(
             rec["bbox_size"] = sizes.get(e.id())
         out[e.GlobalId] = rec
     return out
+
+
+def repeated_guids(model: ifcopenshell.file, classes: list[str]) -> list[str]:
+    """GlobalIds that more than one compared element uses (a snapshot keeps only the last)."""
+    elements = {e.id(): e.GlobalId for c in classes for e in model.by_type(c)}
+    return [g for g, n in Counter(elements.values()).items() if g and n > 1]
 
 
 def _plain(value: Any) -> Any:
@@ -281,7 +292,14 @@ def diff(old: dict, new: dict, tolerance: float, angle_tolerance: float = 0.001)
                 changes.append(
                     {"field": "rotation", "old": a["axes"], "new": b["axes"], "rotated_rad": round(turn, 4)}
                 )
-        if a.get("bbox_size") and b.get("bbox_size"):
+        size_a, size_b = a.get("bbox_size"), b.get("bbox_size")
+        if a.get("representation") != b.get("representation"):
+            changes.append(
+                {"field": "representation", "old": a.get("representation"), "new": b.get("representation")}
+            )
+        elif bool(size_a) != bool(size_b):  # the shape fails in one version only
+            changes.append({"field": "bbox_size", "old": size_a, "new": size_b})
+        if size_a and size_b:
             grow = max(abs(p - q) for p, q in zip(a["bbox_size"], b["bbox_size"], strict=True))
             if grow > tolerance:
                 changes.append({"field": "bbox_size", "old": a["bbox_size"], "new": b["bbox_size"]})
@@ -423,6 +441,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"warning: schemas differ ({old_m.schema} vs {new_m.schema})", file=sys.stderr)
         check_classes(new_m, classes)
         check_classes(old_m, classes)
+        repeated = [(args.old, repeated_guids(old_m, classes)), (args.new, repeated_guids(new_m, classes))]
         old = snapshot(old_m, classes, not args.no_psets, args.geometry)
         new = snapshot(new_m, classes, not args.no_psets, args.geometry)
     except UnknownClass as exc:
@@ -432,6 +451,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: cannot read models: {exc}", file=sys.stderr)
         return 2
 
+    for path, guids in repeated:
+        if guids:
+            print(
+                f"warning: {path}: {len(guids)} GlobalId(s) used by more than one element, only one of "
+                f"each was compared: {', '.join(guids[:10])}",
+                file=sys.stderr,
+            )
+    if not old and not new:
+        print(f"warning: neither model has any {', '.join(classes)}; nothing was compared", file=sys.stderr)
+    no_origin = sum(
+        1 for g in set(old) & set(new) if (old[g]["origin"] is None) != (new[g]["origin"] is None)
+    )
+    if no_origin:
+        print(
+            f"warning: {no_origin} element(s) have a readable placement in one version only; "
+            "their position was not compared",
+            file=sys.stderr,
+        )
     common = len(set(old) & set(new))
     guid_match = round(100 * common / min(len(old), len(new)), 1) if old and new else 100.0
     if guid_match < 50 and args.match_by == "guid":
@@ -477,7 +514,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(text)
     s = result["summary"]
-    return 1 if s["added"] or s["removed"] or s["changed"] else 0
+    return 1 if s["added"] or s["removed"] or s["changed"] or any(guids for _, guids in repeated) else 0
 
 
 if __name__ == "__main__":
