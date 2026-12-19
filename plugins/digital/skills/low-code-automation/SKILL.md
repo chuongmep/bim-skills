@@ -86,8 +86,10 @@ uv run scripts/flow_register_check.py register.csv --format issues --strict  # i
 ```
 
 It flags missing owner or deputy, personal run-as accounts, no off switch, overdue
-reviews, tests older than 12 months and Restricted data on external SaaS (Zapier, Make,
-n8n cloud). Exit 1 on findings. The account check is a name heuristic: confirm by hand.
+reviews, tests older than 12 months, data classes outside the `ai-security` table and
+Restricted data on external SaaS (Zapier, Make, n8n cloud; write `n8n cloud` or
+`n8n self-hosted`). Several classes: `Restricted; Internal`. "TBD" or "none" counts as
+empty. Exit 1 on findings. The account check is a name heuristic: confirm by hand.
 
 | Topic | Rule |
 |---|---|
@@ -118,8 +120,12 @@ hits limits that cost more than development.
   ownership in the leaver checklist.
 * **Licence surprises.** Premium connectors, Make credits for AI modules, n8n hosted for
   clients to edit.
-* **Revit 2025+ on .NET 8.** Packages and add-ins built for 2024 and earlier often do
-  not load; test each graph and add-in on every Revit version in use (porting: `revit-api`).
+* **Revit runtime changes.** Revit 2025 and 2026 started on .NET 8; 2026.5 and 2027 run
+  on .NET 10 (2025.5 was planned to follow: check the build). Packages built for 2024 and
+  earlier (.NET Framework) often do not load, and a package with an old dependency can
+  break on a point update. Test each graph and add-in on the exact build in use, including
+  the cloud Automation engine, whose Revit 2026 version was scheduled to move to 2026.5 on
+  2026-09-21 (Autodesk and APS blogs, last verified: 2026-12-19; porting: `revit-api`).
 
 ## Resources
 

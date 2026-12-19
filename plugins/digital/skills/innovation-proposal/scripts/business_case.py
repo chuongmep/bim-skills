@@ -19,16 +19,17 @@ cost driver has its larger figure under "low".
   licence_per_year     running cost per year (licences, support, hosting)
   one_off              setup, integration, data preparation, training
   discount_rate        firm hurdle rate per year (default 0.08)
-  life_years           expected life of the tool (default 3)
+  life_years           expected life of the tool (default 3); a part year counts pro rata
   currency             label only (default "")
+  notes, _anything     ignored; any other key is an error (a typo would fall back to a default)
 
 Output: per case the gross and net hours, value, net per year, simple and discounted
 payback, NPV over life_years; then a sensitivity table (each driver swung from low to high
 with the others at expected), largest NPV swing first.
 
-Exit codes: 0 the expected case pays back within life_years, 1 it does not,
-2 bad input. Standard library only; the figures are inputs for a decision, not
-financial advice.
+Exit codes: 0 the expected case pays back within life_years with NPV zero or more,
+1 it does not (the reason is on stderr), 2 bad input. Standard library only; the figures
+are inputs for a decision, not financial advice.
 
 Examples::
 
@@ -95,6 +96,10 @@ def load(path: Path) -> tuple[dict[str, dict[str, float]], dict, list[str]]:
         raise InputError(f"{path}: not valid JSON ({exc})") from exc
     if not isinstance(data, dict):
         raise InputError(f"{path}: expected a JSON object")
+    known = {*DRIVERS, *DEFAULTS, "currency", "notes"}
+    unknown = [k for k in data if k not in known and not k.startswith("_")]
+    if unknown:
+        raise InputError(f"unknown key(s): {', '.join(unknown)} (put remarks under notes or a _key)")
     warnings = []
     if "redeploy_share" not in data:
         warnings.append(
@@ -108,9 +113,11 @@ def load(path: Path) -> tuple[dict[str, dict[str, float]], dict, list[str]]:
     params = {}
     for key in ("weeks_per_year", "discount_rate", "life_years"):
         value = data.get(key, DEFAULTS[key])
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value < math.inf:
             raise InputError(f"{key}: must be a number, zero or more")
         params[key] = float(value)
+    if params["discount_rate"] > 1:
+        raise InputError(f"discount_rate {params['discount_rate']:g}: write 8% as 0.08")
     if params["life_years"] < 1:
         raise InputError("life_years: at least 1")
     params["currency"] = str(data.get("currency", ""))
@@ -122,12 +129,15 @@ def compute(v: dict[str, float], p: dict) -> dict:
     net_hours = (gross - v["review_hours_per_week"]) * p["weeks_per_year"]
     value = net_hours * v["redeploy_share"] * v["rate"]
     net = value - v["licence_per_year"]
-    years = int(p["life_years"])
+    life = p["life_years"]
+    years = int(life)
     r = p["discount_rate"]
     npv = -v["one_off"] + sum(net / (1 + r) ** t for t in range(1, years + 1))
+    npv += (life - years) * net / (1 + r) ** life  # part of a last year
     simple = v["one_off"] / net if net > 0 else None
     discounted, cumulative = None, -v["one_off"]
     if net > 0:
+        discounted = None if v["one_off"] else 0.0
         t = 0
         while cumulative < 0 and t < 100:
             t += 1
@@ -189,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"Discounted payback ({params['discount_rate']:.0%})",
                 lambda r: fmt_years(r["discounted_payback_years"]),
             ),
-            (f"NPV over {params['life_years']:.0f} years {cur}".strip(), lambda r: f"{r['npv']:,.0f}"),
+            (f"NPV over {params['life_years']:g} years {cur}".strip(), lambda r: f"{r['npv']:,.0f}"),
         ]
         print(f"{'Line':<34}{'Low':>14}{'Expected':>14}{'High':>14}")
         for label, f in rows:
@@ -201,8 +211,15 @@ def main(argv: list[str] | None = None) -> int:
                     f"  {s['driver']:<24}{s['npv_at_low']:>14,.0f}{s['npv_at_high']:>14,.0f}"
                     f"  swing {s['swing']:,.0f}"
                 )
-    payback = results["expected"]["payback_years"]
-    return 0 if payback is not None and payback <= params["life_years"] else 1
+    payback, npv = results["expected"]["payback_years"], results["expected"]["npv"]
+    reasons = []
+    if payback is None or payback > params["life_years"]:
+        reasons.append(f"simple payback {fmt_years(payback)}, tool life {params['life_years']:g} years")
+    if npv < 0:
+        reasons.append(f"NPV {npv:,.0f} is negative")
+    if reasons:
+        print(f"expected case does not pay back: {'; '.join(reasons)}", file=sys.stderr)
+    return 1 if reasons else 0
 
 
 if __name__ == "__main__":

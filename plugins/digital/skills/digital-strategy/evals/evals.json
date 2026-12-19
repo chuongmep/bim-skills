@@ -1,0 +1,30 @@
+{
+  "skill_name": "digital-strategy",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We are a 120-person engineering firm with three offices. Write our digital strategy for the next three years. The board wants AI in every project next year.",
+      "expected_output": "Starts from a maturity assessment with evidence, sequences data and standards before AI, gives 3-6 goals tied to business outcomes and a roadmap by horizon.",
+      "files": [],
+      "assertions": [
+        "Asks for or plans a maturity assessment scored 1-5 per area with evidence",
+        "Places naming, classification or templates before AI in the roadmap",
+        "Gives between 3 and 6 goals, each with a date, a measurable change and a business outcome",
+        "States a platform stance (openBIM, one vendor platform, or a mix with a boundary)",
+        "Does not quote an industry cost benchmark as fact"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review these goals: 1) roll out a new CDE, 2) train everyone in BIM, 3) use AI. Make them usable for our KPI report.",
+      "expected_output": "Says the three are activities, rewrites each as a goal with baseline, target and outcome, and pairs leading with lagging KPIs.",
+      "files": [],
+      "assertions": [
+        "Says that the goals are activities, not outcomes",
+        "Each rewritten goal has a date and a measurable target or a marked gap for one",
+        "Each KPI has a definition, a baseline or a step to measure it, a source and an owner",
+        "Gives at least one leading and one lagging KPI"
+      ]
+    }
+  ]
+}

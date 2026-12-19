@@ -1,0 +1,29 @@
+{
+  "skill_name": "knowledge-management",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Our BIM wiki has 600 pages, half of them out of date, and we are about to switch on an AI assistant that searches it. What do we do first?",
+      "expected_output": "Fix permissions, retire or label stale pages and exclude archives before enabling the assistant; then owners and review dates on every page.",
+      "files": [],
+      "assertions": [
+        "Puts retiring or labelling stale pages before enabling the AI search",
+        "Puts checking or fixing permissions before enabling the AI search",
+        "Requires an owner and a review date on each page",
+        "Archives or redirects old pages instead of keeping copies"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We run projects in Revit 2024, 2025 and 2026. How should we organise the family library?",
+      "expected_output": "One branch per Revit version, because families saved in a newer release cannot be opened in an older one; approval, owner, change log, archive.",
+      "files": [],
+      "assertions": [
+        "Recommends one library branch per Revit version in use",
+        "Says a family saved in a newer Revit cannot be opened in an older one",
+        "Keeps work-in-progress content out of the approved library",
+        "Archives superseded content instead of deleting it"
+      ]
+    }
+  ]
+}
