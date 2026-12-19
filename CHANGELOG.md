@@ -30,6 +30,10 @@ so a file that passed before can exit 1 or 2: the changes to check are listed fi
 * `cost_from_qto.py` has `--decimal-comma-in` per file; `cobie_check.py` fails on empty
   Manufacturer, ModelNumber and SerialNumber (`--stage design` for early drops).
 * `control_overlay.py`: `--min-recall` applies to `corrected_recall`, default 0.7.
+* `scan_injection.py`: new rule PI12 "Not scanned". A file it could not read gives verdict
+  REVIEW and exit 1, never OK. It now reads agent rule files such as `.cursorrules` and
+  `.mdc`. It still misses most attacks that avoid stock phrases (5 of 56 caught in the
+  held-out set), so a clean scan is only a first filter; `SKILL.md` says so.
 * `render_batch.py` logs dry runs to `validate-log.csv`, not to the real log.
 * `update_tracker.py` reopens an accepted group when new clashes join it, and stores the
   members in a `member_keys` column.
