@@ -10,7 +10,7 @@ Run the summary ([query.md](query.md)) on the exported file and look for:
 | Symptom | Likely cause |
 |---|---|
 | Many `IfcBuildingElementProxy` | category or family not mapped to an IFC class |
-| Psets named "Dimensions", "Identity Data", "Other" | "Export Revit property sets" on, no mapping file |
+| Psets named "Dimensions", "Identity Data", "Other" | "Export Revit property sets" on, no mapping file. Revit 2027 with IFC exporter 27.4 or later writes extended properties to a set named after the element that contains them, no longer to "Other": update IDS rules, mappings and queries that look for "Other" ([release 27.4.0.30](https://github.com/Autodesk/revit-ifc/releases/tag/IFC_v27.4.0.30), last verified: 2026-12-19) |
 | No `Pset_*Common` | "Export IFC common property sets" off |
 | No `Qto_*` | "Export base quantities" off |
 | Elements in the wrong storey | Revit: level not marked *Building Story*; Archicad: home story |

@@ -32,7 +32,8 @@ uv run scripts/bim_charts.py v1.sqlite diff --against v2.sqlite --out change.svg
 The data behind every chart goes to stdout (`--format table|csv|json`), so quote numbers
 from there, not from reading the picture. `--model` limits a federated database to one
 file stem. The chart is written before the table is printed, and output is UTF-8 on every
-console. Exit codes: 0 done, 2 bad input or no matching data.
+console. `completeness` warns on stderr when a `--property` or `--class` is on no element: check
+the spelling before reporting 0 %. Exit codes: 0 done, 2 bad input or no matching data.
 
 ## 2. Custom analysis
 

@@ -19,6 +19,7 @@ uv run scripts/ifc_from_spec.py assets/building-spec.json -o building.ifc
 * Beams: `start`/`end` centreline, `size` `[width, depth]`, `top` = height of the top of
   the beam above the storey elevation.
 * Spaces: `outline` and `height`; `name` is the room number, `long_name` the room name.
+* Unknown keys (`doors`, a typo) are an error; keys starting with `_` are comments.
 * Any element may have `name`, `type` (creates/reuses an `Ifc<Class>Type` of that name),
   `predefined_type` and `psets` (`{"Pset_WallCommon": {"IsExternal": true}}`).
 

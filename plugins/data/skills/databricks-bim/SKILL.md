@@ -32,12 +32,13 @@ databricks schemas create bronze bim --profile bim-dev         # also silver, go
 databricks volumes create bim raw models MANAGED --profile bim-dev
 databricks volumes create bim raw exports MANAGED --profile bim-dev
 databricks tables list bim gold --profile bim-dev
+# repeat for the catalog bim_dev, which the dev target writes to (section 4)
 ```
 
-* Upload models and exports into the volume:
+* Upload each delivery into its own folder in the volume, named with its date and revision:
 
 ```bash
-databricks fs cp -r ./P001/2026-12-16 dbfs:/Volumes/bim/raw/models/P001/2026-12-16 --profile bim-dev
+databricks fs cp -r ./P001/C03 dbfs:/Volumes/bim/raw/models/P001/2026-12-16_C03 --profile bim-dev
 databricks fs ls dbfs:/Volumes/bim/raw/models/P001 --profile bim-dev
 ```
 
@@ -47,18 +48,19 @@ databricks fs ls dbfs:/Volumes/bim/raw/models/P001 --profile bim-dev
 ## 2. Data layer (Unity Catalog)
 
 ```text
-catalog  bim
-schema   bim.raw      volume /Volumes/bim/raw/models/<project>/<yyyy-mm-dd>/*.ifc
+catalog  bim          (bim_dev for development, same schemas)
+schema   bim.raw      volume /Volumes/bim/raw/models/<project>/<yyyy-mm-dd>_<revision>/*.ifc
                       volume /Volumes/bim/raw/exports/<table>/   parsed rows as Parquet
 schema   bim.bronze   streaming tables: rows as parsed, append only (source of truth)
-schema   bim.silver   elements, properties, quantities, materials (same columns as sqlite-bim)
+schema   bim.silver   elements, properties, quantities (same core columns as sqlite-bim)
 schema   bim.gold     completeness, counts, quantities, clash and issue trends per project and date
 ```
 
 * Every table carries `project`, `model`, `revision` and `export_date`. The key of an element
   is `(project, model, revision, guid)`.
-* Keep the columns of `sqlite-bim` in silver, so `powerbi-bim` and local analysis
-  (`bim-data-analysis`) read the same shape.
+* Silver uses the names of `sqlite-bim` but leaves out `storey_elevation`, `materials`, `kind` of
+  quantities and `num`, `num_si`, `measure_type`, `source` of properties: extend the parse task
+  when a report needs them.
 * Never overwrite history. Bronze is append-only; gold keeps a `latest` view per project
   next to the history.
 * Normalise length, area and volume to SI in silver, and keep the source unit and factor
@@ -81,37 +83,40 @@ with each kind's own unit and keeping `unit`, `raw_value` and `factor`, to
 * Alternative without a parse task: run `ifc_to_sqlite.py --csv` from `sqlite-bim` where
   the models are, and upload the CSVs to `/Volumes/bim/raw/exports/`.
 
-**Pipeline (SQL files in the bundle):**
+**Pipeline (SQL files in the bundle).** Write `schema.table` without a catalog: it resolves to the
+pipeline's catalog, so `dev` never writes to production. The bundle sets `${bim.exports}`.
 
 ```sql
-CREATE OR REFRESH STREAMING TABLE bim.bronze.elements (
+CREATE OR REFRESH STREAMING TABLE bronze.elements (
   CONSTRAINT has_guid EXPECT (guid IS NOT NULL) ON VIOLATION DROP ROW
-) AS SELECT * FROM STREAM read_files('/Volumes/bim/raw/exports/elements/', format => 'parquet');
+) AS SELECT * FROM STREAM read_files('${bim.exports}/elements/', format => 'parquet');
 
-CREATE OR REFRESH MATERIALIZED VIEW bim.silver.elements AS
-SELECT project, model, revision, export_date, guid, ifc_class, name, type_name, storey
-FROM bim.bronze.elements;
+CREATE OR REFRESH MATERIALIZED VIEW silver.elements AS
+SELECT project, model, revision, export_date, guid, ifc_class, name, object_type, predefined_type,
+       type_name, storey, container
+FROM bronze.elements;
 
 -- split at the first dot only: property names may contain dots
-CREATE OR REFRESH MATERIALIZED VIEW bim.silver.properties AS
+CREATE OR REFRESH MATERIALIZED VIEW silver.properties AS
 SELECT project, model, revision, export_date, guid, ifc_class,
        substring(kv.key, 1, instr(kv.key, '.') - 1) AS pset,
        substring(kv.key, instr(kv.key, '.') + 1) AS name, kv.value
-FROM bim.bronze.elements LATERAL VIEW explode(props) kv AS key, value;
+FROM bronze.elements LATERAL VIEW explode(props) kv AS key, value;
 
-CREATE OR REFRESH MATERIALIZED VIEW bim.gold.completeness AS
+CREATE OR REFRESH MATERIALIZED VIEW gold.completeness AS
 WITH totals AS (
   SELECT project, model, revision, export_date, ifc_class, count(DISTINCT guid) AS elements
-  FROM bim.silver.elements GROUP BY ALL),
+  FROM silver.elements GROUP BY ALL),
 filled AS (
   SELECT project, model, revision, export_date, ifc_class, pset, name AS property,
-         count(DISTINCT guid) AS filled
-  FROM bim.silver.properties WHERE value IS NOT NULL AND trim(value) <> '' GROUP BY ALL)
+         count(DISTINCT CASE WHEN trim(value) <> '' THEN guid END) AS filled  -- keeps 0 % rows
+  FROM silver.properties GROUP BY ALL)
 SELECT f.*, t.elements, round(100.0 * f.filled / t.elements, 1) AS pct
 FROM filled f JOIN totals t USING (project, model, revision, export_date, ifc_class);
 ```
 
-Quantities land in `raw/exports/quantities/` and become `bronze.quantities` and
+A property that no element of a class carries has no row: join a list of required properties to
+show it as 0 %. Quantities land in `raw/exports/quantities/` and become `bronze.quantities` and
 `silver.quantities` the same way (already SI, with `unit`).
 
 * Expectations are the data checks: `guid` not null, one row per `(project, model,
@@ -135,8 +140,9 @@ volume. A complete `databricks.yml` with the job, the pipeline, the environment 
 `ifcopenshell` and the dev and prod targets:
 [references/bundle-example.md](references/bundle-example.md).
 
-* Develop in the `dev` target (resources are prefixed per user); only `prod` has active
-  schedules.
+* Develop in the `dev` target. Development mode prefixes job and pipeline names and pauses
+  triggers, but does not rename tables or volumes, so the example gives `dev` its own catalog
+  ([docs](https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes), last verified: 2026-12-19).
 * Pin the `ifcopenshell` version in the job environment, the same version the team uses
   locally.
 
@@ -152,7 +158,8 @@ databricks api post /api/2.0/sql/statements --profile bim-dev --json '{
   "warehouse_id": "<id>", "wait_timeout": "30s",
   "statement": "SELECT * FROM bim.gold.completeness LIMIT 10"}'
 ```
-* Cross-check one gold number per release against the same model in `sqlite-bim`.
+* Cross-check one gold number per release against the same model in `sqlite-bim`: the parse
+  task leaves out the same openings and virtual elements, so element counts must match.
 
 ## Units
 
