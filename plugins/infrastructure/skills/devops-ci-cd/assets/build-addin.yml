@@ -26,10 +26,10 @@ jobs:
         include:
           - revit: "2024"            # net48
             configuration: Release.R24
-          # Revit 2026.5 (Aug 2026) and 2025.5 (planned Sep 2026) run on .NET 10; the API
+          # Revit 2026.5 (Aug 2026) and 2025.5 (release unconfirmed) run on .NET 10; the API
           # did not change. Keep net8.0-windows while users are on pre-.5 updates and test
           # on the .5 build; switch to net10.0-windows once every machine is on .5.
-          # .NET 8 reached end of support on 2026-11-10. (Checked 2026-12-17.)
+          # .NET 8 reached end of support on 2026-11-10. (Checked 2026-12-19.)
           - revit: "2025"            # net8.0-windows until all on 2025.5, then net10.0-windows
             configuration: Release.R25
           - revit: "2026"            # net8.0-windows until all on 2026.5, then net10.0-windows
@@ -43,8 +43,9 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
+      # The configuration sets the target framework, so restore needs it too (else NETSDK1005).
       - name: Restore
-        run: dotnet restore
+        run: dotnet restore -p:Configuration=${{ matrix.configuration }}
       # MSBuild rejects "v1.2.3": strip the leading v of the tag. Other builds get a
       # unique pre-release version so PR artefacts are told apart.
       - name: Version
