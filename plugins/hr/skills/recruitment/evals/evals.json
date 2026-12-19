@@ -22,6 +22,7 @@
       "assertions": [
         "Runs scorecard_summary.py on the provided CSV",
         "A candidate with a 1 on a must-have is not recommended whatever the average",
+        "Does not rank a candidate with an unscored must-have above a fully scored one",
         "Reports findings such as no-evidence or late-score before the recommendation",
         "Does not use 'culture fit' as a reason"
       ]

@@ -13,9 +13,10 @@ contracts and any collective agreement. EU rules below are examples of one syste
 
 Use purpose, scope, policy, procedure, responsibilities, related documents and a
 **control block** (owner, version, approval date, next review date). Format and version
-with `document-writer`. Write rules as "must" and "may" ("should" reads as optional),
-give an example for anything open to interpretation, and link other policies instead of
-repeating them. Where law sets a figure (leave days, notice, sanctions, time limits,
+with `document-writer`. Write rules as "must" and "may" ("should" reads as optional):
+plain language for staff, which overrides the "shall" rule of `document-writer`; never mix
+the two. Give an example for anything open to interpretation, and link other policies
+instead of repeating them. Where law sets a figure (leave days, notice, sanctions, time limits,
 retention), write `<check local law>` rather than a plausible number.
 
 ## 2. What each policy must cover

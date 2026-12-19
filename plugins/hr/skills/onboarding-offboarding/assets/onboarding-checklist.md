@@ -52,6 +52,7 @@ Last working day or move date: <yyyy-mm-dd>   Reason: <resignation / end of cont
 |---|---|---|---|---|---|
 | [ ] | Exit or move recorded and acknowledged in writing | HR | | | |
 | [ ] | Involuntary exit: access removal, letter, handover and equipment collection planned before the meeting | HR, IT, manager | | | |
+| [ ] | Data hold check: open grievance, investigation or claim? If yes, deletion of mailbox, files, chat and device suspended and IT told, before any account is removed or wiped | HR, legal | | | |
 | [ ] | Handover plan: open work, contacts, files, shared-vault entries | Manager | | | |
 | [ ] | Ownership of personal cloud files, mailbox content and automations transferred | Manager, IT | | | |
 | [ ] | Clients and team told who takes over what | Manager | | | |
@@ -61,4 +62,4 @@ Last working day or move date: <yyyy-mm-dd>   Reason: <resignation / end of cont
 | [ ] | Exit interview held; anonymous survey sent 2-4 weeks after leaving | HR | | | |
 | [ ] | Final pay items settled within the legal deadline (check local law) | HR, payroll | | | |
 | [ ] | Documents given to the employee as local law requires | HR | | | |
-| [ ] | File archived; retention rule applied | HR | | | |
+| [ ] | File archived; retention rule applied unless a data hold is open | HR | | | |

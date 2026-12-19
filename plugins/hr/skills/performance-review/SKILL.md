@@ -77,8 +77,8 @@ consistent with the rating and with what was said in 1-to-1s. Then run
 `employee,rating,comment`, or one paragraph per comment; Markdown headings are ignored;
 `--format json`). It flags an empty comment row, personality labels, comments with no
 number or date, stock phrases, a low rating with no development point (or a top rating
-with only gaps) and comments far shorter than others with the same rating. Exit 1 means
-findings: rewrite and run again.
+with only gaps), ratings it cannot read (use 1-5 or the section 3 words) and comments far
+shorter than others with the same rating. Exit 1 means findings: rewrite and run again.
 
 ## 7. Development plan
 
