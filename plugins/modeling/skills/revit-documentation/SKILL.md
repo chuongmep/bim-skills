@@ -83,7 +83,8 @@ compatibility: "Needs Autodesk Revit. The issue check script needs uv and Python
   images that did not export.
 
 **Before issue, check the set.** Export the sheet list schedule (*Sheet Number*,
-*Sheet Name*, *Current Revision*) to CSV as the register, then run:
+*Sheet Name*, *Current Revision*) to CSV as the register, with group headers, footers and
+blank lines off (a schedule title above the header row is skipped), then run:
 
 ```bash
 uv run scripts/issue_set_check.py issue/ --register register.csv --ext pdf,dwg
@@ -91,8 +92,12 @@ uv run scripts/issue_set_check.py issue/ --register register.csv --ext pdf,dwg
 
 It matches each file to the register by sheet number with `--pattern` (default
 `{number}_{rev}_{name}`) and reports `missing`, `extra`, `duplicate`, `rev-mismatch` and
-`name-mismatch` (names compared without case, spaces and punctuation). `--format issues`
-writes issues@1. Then check by eye what it cannot see:
+`name-mismatch` (names compared without case, spaces and punctuation). A register without
+the revision or name column is a finding (`not-checked`); pass `--rev-col ""` to leave it
+out on purpose. A number on two rows is `duplicate-number`: with Sheet Collections add the
+collection field to the schedule and pass `--collection-col "Sheet Collection"` (use your
+column's header), and put `{collection}` in `--pattern` when file names carry it.
+`--format issues` writes issues@1. Then check by eye what it cannot see:
 
 * [ ] The revision on each title block equals the revision in the issue register (the
       script reads file names, not PDF content).

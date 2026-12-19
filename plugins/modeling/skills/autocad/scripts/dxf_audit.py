@@ -14,8 +14,8 @@ Reports version, units, extents, layers, blocks, xrefs and entity counts, and fl
   proxy-objects      proxy entities from vertical products or plug-ins
   far-from-origin    geometry more than 10 km from 0,0; for a unitless drawing, raw
                      coordinates above 10 000 000 (10 km even if the unit were mm)
-  bylayer-overrides  model-space objects whose colour, linetype or lineweight is not
-                     ByLayer (SETBYLAYER fixes them)
+  bylayer-overrides  model-space objects whose colour (index or true colour), linetype or
+                     lineweight is not ByLayer (SETBYLAYER fixes them)
   regapps            more registered applications than --max-regapps (default 100):
                      bloat from copied content; -PURGE > Regapps
   scale-list         more annotation scales than --max-scales (default 50): bloat;
@@ -247,6 +247,7 @@ def audit(
         1
         for e in msp
         if e.dxf.get("color", 256) != 256
+        or e.dxf.hasattr("true_color")
         or e.dxf.get("linetype", "BYLAYER").upper() != "BYLAYER"
         or e.dxf.get("lineweight", -1) != -1
     )

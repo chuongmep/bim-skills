@@ -57,7 +57,7 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
   It flags bad headers, unknown units for length/area/volume/angle, duplicate
   parameter or type names, rows with the wrong number of columns (text with a comma needs
   double quotes), semicolon delimiters, decimal commas, non-numeric values in numeric
-  columns and a missing `.rfa` next to the file. Exit code 1 means findings;
+  columns, a file without type rows and a missing `.rfa` next to the file. Exit code 1 means findings;
   `--format issues` writes issues@1 for `qaqc-report`.
 * **IFC class:** set the built-in *Export Type to IFC As* and *Type IFC Predefined Type*
   on the type (instance overrides: *Export to IFC As*, *IFC Predefined Type*). Older
@@ -106,8 +106,9 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
   to named reference planes.
 * **Formulas at their limits** fail at zero or at the extremes (division, negative
   lengths); flex each parameter to its minimum, maximum and zero.
-* **Project parameters for data that tags:** only shared parameters can be tagged and
-  scheduled across families.
+* **Project parameters for data that tags:** a project parameter can be scheduled but not
+  tagged; a tag, or one column over several families, needs a shared parameter (last
+  verified: 2026-12-19, Revit help).
 * **Garbled or missing types after loading a catalogue:** encoding, `;` delimiter or a
   decimal comma; run `catalog_check.py`.
 * **Catalogue values that do nothing:** the column name or type does not match a family

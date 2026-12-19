@@ -8,7 +8,10 @@ the point count per classification code.
 Flags:
   no-crs              no GeoTIFF keys or WKT record: the cloud cannot be georeferenced
   non-metre-units     the CRS linear unit is not the metre (feet or US survey feet)
-  unit-unknown        an EPSG code but no unit key or WKT unit: check the unit of the code
+  unit-unknown        a CRS (EPSG code, user-defined or WKT) without a linear unit: check it
+  geographic-crs      longitude/latitude in degrees, not a projected CRS: size and density
+                      are null; reproject before use
+  truncated           an uncompressed file shorter than its header says: points are missing
   large-coordinates   coordinates more than 10 000 units from the origin: link with a
                       stated offset or by shared coordinates, never at the origin
   no-points           the header says the file has no points
@@ -21,7 +24,8 @@ Flags:
                       for these formats and some readers ignore the GeoTIFF keys
 
 Density is points_per_m2: the point count over the bounding-box plan area in m² (CRS unit
-converted; metres assumed when the unit is unknown). It is a mean over the bbox, not the
+converted; metres assumed when the CRS gives no unit, null when the CRS is in degrees or its
+unit has no known size). It is a mean over the bbox, not the
 point spacing on a surface.
 
 Standard library only: it reads the header, the variable length records and (LAS 1.4) the
@@ -43,6 +47,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import struct
 import sys
 from collections import Counter
@@ -51,8 +56,23 @@ from pathlib import Path
 
 FAR = 10_000.0
 INT32 = 2**31 - 1
-LINEAR_UNITS = {9001: "metre", 9002: "foot", 9003: "US survey foot"}
-UNIT_METRES = {"metre": 1.0, "foot": 0.3048, "US survey foot": 1200 / 3937}
+LINEAR_UNITS = {
+    9001: "metre",
+    9002: "foot",
+    9003: "US survey foot",
+    1025: "millimetre",
+    1033: "centimetre",
+    9036: "kilometre",
+}
+UNIT_METRES = {
+    "metre": 1.0,
+    "foot": 0.3048,
+    "US survey foot": 1200 / 3937,
+    "millimetre": 0.001,
+    "centimetre": 0.01,
+    "kilometre": 1000.0,
+}
+DEGREE_M = 111_320.0  # one degree of latitude, for the scale check of a geographic cloud
 # ASPRS standard classes, LAS 1.4 R15 (8 and 12 are reserved since LAS 1.4)
 CLASS_NAMES = {
     0: "never classified",
@@ -86,7 +106,17 @@ METRE_EPSG = (
     range(25828, 25839),  # ETRS89 / UTM
     range(26901, 26924),  # NAD83 / UTM
 )
-UNIT_WORDS = ("UNIT[", "LENGTHUNIT[")
+# UNIT["name",factor (WKT1) or LENGTHUNIT["name",factor (WKT2); not ANGLEUNIT or SCALEUNIT
+WKT_UNIT = re.compile(r'(?<![A-Z])(?:LENGTH)?UNIT\[\s*"([^"]*)"\s*(?:,\s*([-+.\dE]+))?')
+ANGULAR = ("DEGREE", "RADIAN", "GRAD", "GON", "ARC-")
+
+
+def unit_metres(label: str) -> float | None:
+    """Metres per unit; None when the size of the unit is not known."""
+    if label in UNIT_METRES:
+        return UNIT_METRES[label]
+    m = re.search(r"\(([-+.\de]+) m\)$", label)  # written by wkt_linear_unit
+    return float(m[1]) if m else None
 
 
 def _geokeys(data: bytes) -> dict[int, int]:
@@ -125,24 +155,42 @@ def wkt_linear_unit(wkt: str) -> str | None:
     else:  # no projected part: ignore any vertical CRS
         ends = [i for i in (upper.find("VERT_CS["), upper.find("VERTCRS[")) if i >= 0]
         part = upper[: min(ends)] if ends else upper
-    at = max(part.rfind(word) for word in UNIT_WORDS)
-    if at < 0:
+    units = [(n, f) for n, f in WKT_UNIT.findall(part) if not any(word in n for word in ANGULAR)]
+    if not units:
         return None
-    tail = _block(part, at)
-    if "US SURVEY FOOT" in tail or "FOOT_US" in tail or "SURVEY FOOT" in tail:
-        return "US survey foot"
-    if "FOOT" in tail or "FEET" in tail:
-        return "foot"
-    if "METRE" in tail or "METER" in tail:
-        return "metre"
-    return None
+    name, factor = units[-1]
+    try:
+        metres = float(factor)
+    except ValueError:  # no conversion factor: only the name is left
+        if "SURVEY FOOT" in name or "FOOT_US" in name:
+            return "US survey foot"
+        return {"FOOT": "foot", "FEET": "foot", "METRE": "metre", "METER": "metre"}.get(name)
+    # the factor decides, not the name: "Millimetre" contains "metre"
+    for label, size in UNIT_METRES.items():
+        if abs(metres - size) <= 1e-7 * size:  # foot and US survey foot differ by 2e-6
+            return label
+    return f"{name.lower()} ({metres:g} m)"
+
+
+def wkt_is_geographic(wkt: str) -> bool:
+    """Longitude/latitude without a projected part (a vertical part may follow)."""
+    upper = wkt.upper()
+    if "PROJCS[" in upper or "PROJCRS[" in upper:
+        return False
+    return any(word in upper for word in ("GEOGCS[", "GEOGCRS[")) or (
+        "GEODCRS[" in upper and "CS[ELLIPSOIDAL" in upper
+    )
 
 
 def _projection_record(crs: dict, record: int, data: bytes) -> None:
     if record == 34735:
         crs["geotiff_keys"] = True
         keys = _geokeys(data)
-        code = keys.get(3072, keys.get(2048))
+        # GTModelTypeGeoKey 1024: 1 projected, 2 geographic
+        geographic = keys.get(1024) == 2 or (3072 not in keys and 2048 in keys and keys.get(1024) != 1)
+        if "wkt" not in crs:
+            crs["geographic"] = geographic
+        code = keys.get(2048) if geographic else keys.get(3072)
         if code and code != 32767:  # 32767 = user-defined, no EPSG code
             crs["epsg"] = code
         else:
@@ -152,6 +200,7 @@ def _projection_record(crs: dict, record: int, data: bytes) -> None:
     elif record == 2112:
         wkt = data.split(b"\0", 1)[0].decode("utf-8", "replace")
         crs["wkt"] = wkt
+        crs["geographic"] = wkt_is_geographic(wkt)  # the WKT wins over GeoTIFF keys
         crs["name"] = wkt.split('"', 2)[1] if wkt.count('"') >= 2 else ""
         unit = wkt_linear_unit(wkt)
         if unit:
@@ -242,12 +291,34 @@ def summarise(path: Path, classes: bool, max_scale: float = 0.001) -> dict:
     if classes and not info["compressed"] and info["points"]:
         info["classes"] = count_classes(path, info)
     findings = []
+    crs = info["crs"] or {}
+    geographic = crs.pop("geographic", False)
+    if geographic:
+        crs["geographic"] = True  # only written when true
+        crs.pop("linear_unit", None)  # at most the unit of the heights
     if not info["crs"]:
         findings.append({"rule": "no-crs", "detail": "no CRS record; ask the surveyor for the EPSG code"})
-    elif info["crs"].get("linear_unit") not in (None, "metre"):
-        findings.append({"rule": "non-metre-units", "detail": f"coordinates in {info['crs']['linear_unit']}"})
-    elif info["crs"].get("linear_unit") is None and "epsg" in info["crs"]:
-        code = info["crs"]["epsg"]
+    elif geographic:
+        findings.append(
+            {
+                "rule": "geographic-crs",
+                "detail": f"{crs.get('name') or 'EPSG:' + str(crs.get('epsg', '?'))} is in degrees: "
+                "size and density not computed; reproject to the project CRS",
+            }
+        )
+    elif crs.get("linear_unit") not in (None, "metre"):
+        unit = crs["linear_unit"]
+        unknown = "" if unit_metres(unit) else " (size unknown: size and density not computed)"
+        findings.append({"rule": "non-metre-units", "detail": f"coordinates in {unit}{unknown}"})
+    elif crs.get("linear_unit") is None and "epsg" not in crs:
+        findings.append(
+            {
+                "rule": "unit-unknown",
+                "detail": "the CRS has no EPSG code and no linear unit: metres assumed, ask the surveyor",
+            }
+        )
+    elif crs.get("linear_unit") is None:
+        code = crs["epsg"]
         if any(code in r for r in METRE_EPSG):
             info["crs"]["linear_unit"] = "metre"
         else:
@@ -258,6 +329,14 @@ def summarise(path: Path, classes: bool, max_scale: float = 0.001) -> dict:
                     "(State Plane and other national grids are often in feet)",
                 }
             )
+    need = info["point_offset"] + info["points"] * info["record_length"]
+    if not info["compressed"] and path.stat().st_size < need:
+        findings.append(
+            {
+                "rule": "truncated",
+                "detail": f"{path.stat().st_size:,} bytes, but {info['points']:,} points need {need:,}",
+            }
+        )
     if not info["points"]:
         findings.append({"rule": "no-points", "detail": "the header point count is 0"})
     else:
@@ -266,14 +345,17 @@ def summarise(path: Path, classes: bool, max_scale: float = 0.001) -> dict:
             findings.append(
                 {"rule": "large-coordinates", "detail": f"extents reach {reach:,.0f} units from the origin"}
             )
-    crs = info["crs"] or {}
-    to_m = UNIT_METRES.get(crs.get("linear_unit") or "metre", 1.0)
-    scale_m = max(info["scale"]) * to_m
+    to_m = None if geographic else unit_metres(crs.get("linear_unit") or "metre")
+    if geographic:
+        scale_m = max(max(info["scale"][:2]) * DEGREE_M, info["scale"][2])
+    else:
+        scale_m = max(info["scale"]) * to_m if to_m else 0.0
     if scale_m > max_scale * (1 + 1e-9):
         findings.append(
             {
                 "rule": "coarse-scale",
-                "detail": f"scale {max(info['scale'])} ({scale_m * 1000:g} mm) > {max_scale * 1000:g} mm: "
+                "detail": f"scale {info['scale'] if geographic else max(info['scale'])} "
+                f"({scale_m * 1000:g} mm) > {max_scale * 1000:g} mm: "
                 "every point is quantised to it; ask for 0.001 m for building scans",
             }
         )
@@ -302,9 +384,9 @@ def summarise(path: Path, classes: bool, max_scale: float = 0.001) -> dict:
             }
         )
     size = [hi - lo for hi, lo in zip(info["bbox"]["max"], info["bbox"]["min"], strict=True)]
-    area_m2 = size[0] * size[1] * to_m**2
+    area_m2 = size[0] * size[1] * to_m**2 if to_m else 0.0
     info["size"] = size
-    info["size_m"] = [v * to_m for v in size]
+    info["size_m"] = [v * to_m for v in size] if to_m else None
     info["points_per_m2"] = float(f"{info['points'] / area_m2:.4g}") if area_m2 > 0 else None
     info["file"] = str(path)
     info["findings"] = findings
@@ -378,10 +460,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"  CRS: EPSG {crs.get('epsg', '-')} {crs.get('name', '')}, unit {crs.get('linear_unit', '-')}")
         print(f"  bbox min {info['bbox']['min']}, max {info['bbox']['max']}")
-        print(
-            f"  size {[round(s, 3) for s in info['size_m']]} m, {info['points_per_m2']} points per m² "
-            "(mean over the bbox)"
-        )
+        if info["size_m"] is None:
+            print("  size and density in metres: not computed (see findings)")
+        else:
+            print(
+                f"  size {[round(s, 3) for s in info['size_m']]} m, {info['points_per_m2']} points per m² "
+                "(mean over the bbox)"
+            )
         for name, n in info.get("classes", {}).items():
             print(f"  class {name}: {n:,}")
         for f in info["findings"]:

@@ -1,0 +1,28 @@
+{
+  "skill_name": "freecad",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Our nightly job runs freecadcmd with a script that calls importers.exportIFC.export(). The log says success but there is no IFC file. Why, and how do we fix the job?",
+      "expected_output": "The exporter prints a message and returns without raising when IfcOpenShell is missing, so the script must check the output file and exit non-zero; points to assets/export_ifc.py and to testing import ifcopenshell.",
+      "files": [],
+      "assertions": [
+        "Says exportIFC.export() can return without writing a file or raising an error",
+        "Names a missing IfcOpenShell as a likely cause and gives import ifcopenshell as the test",
+        "Makes the script check that the output file exists and exit non-zero",
+        "Mentions assets/export_ifc.py"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I received an IFC from the architect and need to change a few property values in FreeCAD, then send it back. Which way do I open it?",
+      "expected_output": "Open it as NativeIFC so GUIDs and data stay; a classic import and re-export loses them; compare the result before sending.",
+      "files": [],
+      "assertions": [
+        "Recommends NativeIFC",
+        "Says importing into a classic document and re-exporting loses GUIDs or data",
+        "Recommends checking or comparing the file before sending it"
+      ]
+    }
+  ]
+}

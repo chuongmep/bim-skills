@@ -63,9 +63,10 @@ uv run scripts/loin_matrix_check.py loin-matrix.csv --ids-dir ids/
 It flags missing required columns, rows without element, stage, purpose, supplier or
 receiver, properties not written as `PropertySet.Property`, rows with properties but no
 IDS file (or, with `--ids-dir`, an IDS file that does not exist), duplicate
-element/classification/stage rows and LOD cells without a VDCForum value (100, 200, 250,
-300, 350, 400 or 500). Exit code 1
-means findings.
+element/classification/stage rows, rows with more values than the header, and LOD cells
+without a VDCForum value (100, 200, 250, 300, 350, 400 or 500). Exit code 1 means findings.
+Without a property, IDS or LOD column it cannot check them: it warns and lists them as not
+checked.
 
 1. List elements by classification (rows) and stages or milestones (columns).
 2. Per cell: LOD (geometry), required properties (by property set), required documents, responsible party.
@@ -74,6 +75,8 @@ means findings.
 5. Turn the alphanumeric part into IDS files (`ids-authoring`) and check deliveries with `ids-validation`.
 
 ## 5. Example rows
+
+Short names for reading; in the matrix write `PropertySet.Property`.
 
 | Element | Stage | LOD | Properties (examples) | Documents | Purpose |
 |---|---|---|---|---|---|

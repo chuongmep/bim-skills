@@ -16,11 +16,12 @@ Flags:
 
 Without a threshold or a baseline, any warning is a finding. Each message gets a severity
 (critical, major, minor): built-in defaults rate duplicate instances, overlapping walls,
-unenclosed rooms and duplicate marks as major, the rest minor; --severity-map overrides
-them with a JSON object {"message substring": "severity"}. Standard library only. The
-parser looks for the table row whose first cell is "Error message" (set another text with
---header-text for a localized Revit), then reads one warning per row: the message in the
-first cell, element ids ("id 123456") in the other cells.
+unenclosed rooms, several rooms in one region and duplicate marks as major, the rest
+minor; --severity-map overrides them with a JSON object
+{"message substring": "severity"}. Standard library only. The parser looks for the table
+row whose first cell is "Error message" (set another text with --header-text for a localized
+Revit), then reads one warning per row: the message in the first cell, element ids
+("id 123456") in the other cells.
 
 Examples::
 
@@ -50,9 +51,10 @@ ID = re.compile(r"\bid\s+(\d+)", re.IGNORECASE)
 SEVERITIES = ("critical", "major", "minor", "info")
 # Warnings that distort quantities, rooms or tags: fix these first. Substring, casefolded.
 DEFAULT_SEVERITY = {
-    "identical instances are in the same place": "major",
+    "identical instances in the same place": "major",
     "highlighted walls overlap": "major",
     "room is not in a properly enclosed region": "major",
+    "multiple rooms are in the same enclosed region": "major",
     "elements have duplicate": "major",  # "... duplicate 'Mark' values" / "Number" values
 }
 
@@ -243,7 +245,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {path} not found", file=sys.stderr)
             return 2
     try:
-        rules = {**DEFAULT_SEVERITY, **(load_severity_map(args.severity_map) if args.severity_map else {})}
+        # the first match wins, so the user's rules come before the defaults
+        custom = load_severity_map(args.severity_map) if args.severity_map else {}
+        rules = {**custom, **{k: v for k, v in DEFAULT_SEVERITY.items() if k not in custom}}
         current = parse(args.export, args.header_text)
         baseline = parse(args.baseline, args.header_text) if args.baseline else None
     except (OSError, ValueError, UnicodeDecodeError) as exc:
