@@ -680,6 +680,7 @@ def triage(
         # tests that ran (from clash-detection): update_tracker.py closes rows of these only.
         # Keep a present-but-empty coverage list: it means no test ran, not "no coverage".
         **({"coverage": doc["coverage"]} if doc.get("coverage") is not None else {}),
+        **({"skipped_checks": doc["skipped_checks"]} if doc.get("skipped_checks") else {}),
         "issues": out,
     }
 

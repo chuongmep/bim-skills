@@ -486,3 +486,13 @@ def test_ids_that_applies_to_nothing_does_not_pass(ids_validate, sample_ifc, tmp
     assert [s["title"] for s in skipped] == ["Walls declare IsExternal and a fire rating"]
     assert set(skipped[0]) == {"check", "title", "reason"}
     assert "NOT CHECKED: 1 of 3" in capsys.readouterr().out
+
+
+def test_triage_passes_skipped_checks_through(triage, tmp_path):
+    src = _issues(tmp_path / "in.json", ("IfcBeam", "IfcDuctSegment"))
+    doc = json.loads(src.read_text(encoding="utf-8"))
+    doc["skipped_checks"] = [{"check": "F05", "title": "Grids", "reason": "no grid in MEP.ifc"}]
+    src.write_text(json.dumps(doc), encoding="utf-8")
+    out = tmp_path / "out.json"
+    triage.main([str(src), "--output", str(out)])
+    assert json.loads(out.read_text(encoding="utf-8"))["skipped_checks"] == doc["skipped_checks"]
