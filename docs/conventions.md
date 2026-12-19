@@ -138,6 +138,15 @@ scales) live once, in `ifc`.
   element GUIDs or other stable ids), so BCF rounds update topics instead of duplicating them.
 * Expose a `main(argv: list[str] | None = None) -> int` function so tests can call it.
 
+* **Never treat bad input as empty.** A cell that has text but cannot be parsed (a date, a
+  number, a unit), a label the script does not know, an unknown key in a spec, a duplicate id
+  or file name that would overwrite something, and a file that cannot be read are each a
+  finding (exit 1) or bad input (exit 2), named in the output. A check that skipped
+  something never prints a clean result: say what was not checked. Test with messy data:
+  duplicates, missing rows, other date orders, IFC2X3, values with their own unit, zeros.
+* **Edit only what was selected.** An IFC property set or type can serve many elements:
+  unshare it before editing one of them.
+
 ## 4. Issues JSON (shared exchange format)
 
 QA/QC checks, clash runs and the BCF tool all speak one JSON format, so outputs can be
