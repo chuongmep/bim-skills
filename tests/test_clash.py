@@ -144,7 +144,7 @@ def test_bad_inputs(clash, tmp_path):
 
 def test_matrix_template_is_valid_config(clash):
     tests = clash.load_config(MATRIX)
-    assert len(tests) == 11
+    assert len(tests) == 13
     assert {t.mode for t in tests} == {"intersection", "clearance", "duplicates"}
 
 

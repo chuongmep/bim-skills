@@ -33,11 +33,12 @@ A good matrix keeps reports small enough that teams actually fix the clashes.
 
 ## Config template
 
-`assets/clash-matrix.json` holds sixteen tests: STR x HVAC/PLU/ELE, ARC x STR, ARC x
+`assets/clash-matrix.json` holds eighteen tests: STR x HVAC/PLU/ELE, ARC x STR, ARC x
 MEP (ceilings only, so duct and pipe insulation does not clash with its host), MEP x MEP
 pairs, a clearance test under slabs and beams, a duplicate check, four more clearance
 tests (11-14, disabled until the BEP asks for them), **15 MEP x fire-rated walls** and
-**16 MEP x zones** (disabled). Its `description` says what each test is for. Every test
+**16 MEP x zones** (disabled), and **17-18 for IFC2X3 models** (STR and fire-rated walls x
+`IfcFlowSegment` and its siblings; skipped when no model is IFC2X3). Its `description` says what each test is for. Every test
 runs on every loaded file until you restrict it. To adapt it:
 
 * add `"models": ["*STR*"]` style globs to `a`/`b` when models are split by discipline
@@ -63,9 +64,10 @@ uv run "<plugin>/skills/clash-detection/scripts/ifc_clash.py" ARC.ifc STR.ifc ME
 ## Tests a clash-free model still needs
 
 * **Services through walls (test 15).** Every duct, pipe or tray crossing a wall with a
-  `Pset_WallCommon.FireRating` is either a coordinated opening with a firestop detail or
-  a clash. These hits are the builder's work / provision-for-voids list, so keep the
-  test on even when the openings are agreed: the list is the deliverable.
+  `Pset_WallCommon.FireRating` needs a coordinated opening with a firestop detail.
+  Openings already modelled are cut from the wall, so those services no longer clash. The
+  builder's-work list is therefore test 15 plus a schedule of the `IfcOpeningElement` voids
+  in fire-rated walls; check both for a firestop detail.
 * **Zones (test 16).** Hard-clash-free MEP can still be impossible to install or
   maintain. Model the ceiling void (ceiling top plus hanger allowance), the headroom
   over escape routes and the manufacturer access zones as solids, export them as proxies
@@ -93,6 +95,9 @@ discipline and the test frequency (weekly, per milestone) in the BEP.
 * The matrix is per IFC class. Pipe systems (domestic water, drainage, sprinkler) share
   `IfcPipeSegment`; the template cannot separate them unless the export carries a system
   property or one model per system (test 02 mixes PLU and FP pipes).
+* IFC2X3 has one class for ducts, pipes and trays, so the template tests no service against
+  another, nor services against ceilings and doors, in IFC2X3 models. Add those pairs with
+  `models` globs (one file per service) or a property filter, or ask for IFC4.
 * Test 15 relies on `Pset_WallCommon.FireRating` being exported; walls without it are
   not tested, fire-rated or not.
 * A matrix cannot see design intent: agreed openings and sleeves still clash until they

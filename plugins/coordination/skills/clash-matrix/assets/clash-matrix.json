@@ -1,6 +1,6 @@
 {
   "schema": "bim-skills/clash-config@1",
-  "description": "Starter clash matrix for a building project. Runs as-is with ifc_clash.py --config, and then every test runs on every loaded file. With one file per discipline, restrict each set to its model, e.g. \"a\": {\"query\": \"IfcBeam, IfcColumn\", \"models\": [\"*STR*\"]}, and set the tolerances from your BEP. A test whose 'models' globs match no loaded file is skipped (logged on stderr). Run test 10 (duplicates) per model, not on a large federation. 'severity' is a starting value; clash-triage recomputes it. Tests 11-14 are the clearance cells of the discipline matrix, shipped with enabled false: switch them on from developed design (they report many results until hard clashes are fixed). Test 15 finds every service crossing a wall with a FireRating: each hit is a coordinated opening with a firestop detail, or a clash. Test 16 (disabled) needs zone solids modelled as proxies named ZONE-... (ceiling void, headroom over escape routes, equipment access); switch it on when they exist.",
+  "description": "Starter clash matrix for a building project. Runs as-is with ifc_clash.py --config, and then every test runs on every loaded file. With one file per discipline, restrict each set to its model, e.g. \"a\": {\"query\": \"IfcBeam, IfcColumn\", \"models\": [\"*STR*\"]}, and set the tolerances from your BEP. A test whose 'models' globs match no loaded file is skipped (logged on stderr). Run test 10 (duplicates) per model, not on a large federation. 'severity' is a starting value; clash-triage recomputes it. Tests 11-14 are the clearance cells of the discipline matrix, shipped with enabled false: switch them on from developed design (they report many results until hard clashes are fixed). Test 15 finds every service crossing a wall with a FireRating: each hit needs an opening with a firestop detail, or is a clash (openings already modelled are cut from the wall and do not show). Test 16 (disabled) needs zone solids modelled as proxies named ZONE-... (ceiling void, headroom over escape routes, equipment access); switch it on when they exist. Tests 17 and 18 repeat 01-03 and 15 for IFC2X3 models, which have no IfcDuctSegment, IfcPipeSegment or IfcCableCarrierSegment; they are skipped when no loaded model is IFC2X3.",
   "defaults": {
     "tolerance": 0.01,
     "clearance": 0.05
@@ -145,6 +145,24 @@
       "tolerance": 0.0,
       "severity": "major",
       "labels": ["MEP", "zone", "clearance"]
+    },
+    {
+      "name": "17 STR x MEP in IFC2X3 models (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcBeam, IfcColumn, IfcSlab, IfcFooting, IfcMember"},
+      "b": {"query": "IfcFlowSegment, IfcFlowFitting, IfcFlowTerminal", "schemas": ["IFC2X3"]},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["STR", "MEP"]
+    },
+    {
+      "name": "18 MEP in IFC2X3 models x fire-rated walls (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcWall, Pset_WallCommon.FireRating != NULL"},
+      "b": {"query": "IfcFlowSegment, IfcFlowFitting", "schemas": ["IFC2X3"]},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["ARC", "MEP", "firestopping"]
     },
     {
       "name": "10 Duplicates (all disciplines)",

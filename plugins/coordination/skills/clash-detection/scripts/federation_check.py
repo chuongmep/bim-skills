@@ -8,18 +8,24 @@ Reads each model's header and spatial structure (no geometry, so it is fast on l
 files) and compares the models with the first one (the reference):
 
   F01 schema          all models use the same IFC schema
-  F02 map-conversion  IfcMapConversion is the same in every model that has one, and present
+  F02 map-conversion  IfcMapConversion (IFC2X3: ePSet_MapConversion on IfcProject or
+                      IfcSite) is the same in every model that has one, and present
                       in all or none: eastings/northings/height in metres, rotation, CRS
                       name, and the effective scale Scale x map unit / project unit (so a
                       mm project with Scale 0.001 and a metre project with Scale 1.0 pass)
   F03 extents         the placement extents of the elements overlap, allowing --gap m
                       (default 50); two models that do not overlap use different origins
   F04 storeys         storeys with the same name have the same elevation within
-                      --storey-tolerance m (default 0.01)
+                      --storey-tolerance m (default 0.01); a model that shares no storey
+                      name with the first one is compared by elevation only
+  F05 grid            intersections of straight grid axes with the same tags (A/1) are at
+                      the same x, y within --grid-tolerance m (default 0.01)
 
 The table also lists each model's originating application, exporter (preprocessor), model
 view definition (MVD), length unit and storeys, which tells you which exporter setting to
-fix. Extents come from element placement origins, not from the triangulated shapes.
+fix. Extents come from element placement origins, not from the triangulated shapes. What
+could not be compared (no common grid axes, no map conversion) is listed as "Not compared":
+without a common grid, a horizontal shift smaller than --gap does not show.
 
 Examples::
 
@@ -47,7 +53,23 @@ CHECKS = {
     "F02": ("map-conversion", "critical"),
     "F03": ("extents", "critical"),
     "F04": ("storeys", "major"),
+    "F05": ("grid", "critical"),
 }
+
+
+def model_labels(paths: list[Path]) -> list[str]:
+    """File names, with as many parent folders as needed to tell two models apart."""
+    parts = [p.resolve().parts for p in paths]
+    if len(set(parts)) != len(parts):
+        twice = next(p for i, p in enumerate(paths) if parts[i] in parts[:i])
+        raise ValueError(f"model given twice: {twice}")
+    labels = []
+    for i, own in enumerate(parts):
+        n = 1
+        while any(own[-n:] == other[-n:] for j, other in enumerate(parts) if j != i):
+            n += 1
+        labels.append("/".join(own[-n:]))
+    return labels
 
 
 def finding_key(*parts: Any) -> str:
@@ -85,9 +107,72 @@ def _length_unit_metres(unit) -> float | None:
     return scale * uu.get_prefix_multiplier(unit.Prefix)
 
 
+def _unit_name_metres(text: Any) -> float | None:
+    """Metres per unit for an ePSet_ProjectedCRS.MapUnit label such as MILLIMETRE."""
+    import ifcopenshell.util.unit as uu
+
+    if not text:
+        return None
+    label = str(text).upper().replace("METER", "METRE").replace("_", " ").strip()
+    if label.endswith("METRE"):
+        prefix = label[: -len("METRE")].strip()
+        scale = uu.prefixes.get(prefix) if prefix else 1.0
+    else:
+        scale = uu.si_conversions.get(label.lower())
+    if scale is None:
+        raise ValueError(f"ePSet_ProjectedCRS.MapUnit {text!r} is not a length unit this script knows")
+    return scale
+
+
+def _ifc2x3_map_conversion(model: Any, project_scale: float) -> dict[str, Any] | None:
+    """The IFC2X3 georeferencing convention: property sets on IfcProject or IfcSite."""
+    import ifcopenshell.util.element as uel
+
+    found: dict[str, dict[str, Any]] = {}
+    for owner in [*model.by_type("IfcProject"), *model.by_type("IfcSite")]:
+        for name, props in uel.get_psets(owner).items():
+            if name.lower() in ("epset_mapconversion", "epset_projectedcrs"):
+                found.setdefault(name.lower(), props)
+    mc, crs = found.get("epset_mapconversion"), found.get("epset_projectedcrs", {})
+    if not mc:
+        return None
+
+    def number(key: str, default: float | None = None) -> float:
+        value = mc.get(key)
+        if value in (None, "") and default is not None:
+            return default
+        try:
+            return float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"ePSet_MapConversion.{key} is {value!r}, not a number") from exc
+
+    abscissa, ordinate = number("XAxisAbscissa", 0.0), number("XAxisOrdinate", 0.0)
+    if not abscissa and not ordinate:
+        abscissa = 1.0
+    map_unit = _unit_name_metres(crs.get("MapUnit")) or project_scale
+    raw_scale = number("Scale", 1.0) or 1.0
+    e, n, h = number("Eastings"), number("Northings"), number("OrthogonalHeight", 0.0)
+    effective = round(raw_scale * map_unit / project_scale, 9)
+    return {
+        "eastings": e,
+        "northings": n,
+        "height": h,
+        "eastings_m": e * map_unit,
+        "northings_m": n * map_unit,
+        "height_m": h * map_unit,
+        "rotation_rad": round(math.atan2(ordinate, abscissa), 9),
+        "scale": raw_scale,
+        "map_unit_m": map_unit,
+        "project_unit_m": project_scale,
+        "effective_scale": effective,
+        "effective_scale_xyz": [effective] * 3,
+        "crs": crs.get("Name"),
+    }
+
+
 def map_conversion(model: Any, project_scale: float = 1.0) -> dict[str, Any] | None:
     if model.schema == "IFC2X3":
-        return None
+        return _ifc2x3_map_conversion(model, project_scale)
     for conv in model.by_type("IfcMapConversion"):
         abscissa = conv.XAxisAbscissa if conv.XAxisAbscissa is not None else 1.0
         ordinate = conv.XAxisOrdinate if conv.XAxisOrdinate is not None else 0.0
@@ -119,7 +204,64 @@ def map_conversion(model: Any, project_scale: float = 1.0) -> dict[str, Any] | N
     return None
 
 
-def describe(path: Path) -> dict[str, Any]:
+def _axis_line(curve: Any) -> list[tuple[float, float]] | None:
+    """Two points on a straight grid axis (file units), None for other curves."""
+    if curve.is_a("IfcTrimmedCurve"):
+        curve = curve.BasisCurve
+    if curve.is_a("IfcPolyline"):
+        pts = [tuple(p.Coordinates[:2]) for p in curve.Points]
+    elif curve.is_a("IfcIndexedPolyCurve"):
+        pts = [tuple(p[:2]) for p in curve.Points.CoordList]
+    elif curve.is_a("IfcLine"):
+        p, d = curve.Pnt.Coordinates, curve.Dir.Orientation.DirectionRatios
+        pts = [(p[0], p[1]), (p[0] + d[0] * curve.Dir.Magnitude, p[1] + d[1] * curve.Dir.Magnitude)]
+    else:
+        return None
+    return pts if len(pts) == 2 else None
+
+
+def grid_points(model: Any, scale: float) -> dict[str, list[float]]:
+    """x, y in metres of every grid intersection, by axis tags ("1/A").
+
+    Axes are extended to infinite lines: one model may draw them shorter than another. Tags
+    that mean different points within one model (a grid per building) are left out.
+    """
+    import ifcopenshell.util.placement as upl
+
+    points: dict[str, list[float]] = {}
+    ambiguous: set[str] = set()
+    for grid in model.by_type("IfcGrid"):
+        try:
+            m = upl.get_local_placement(grid.ObjectPlacement)
+        except Exception:
+            continue
+        groups = []
+        for axes in (grid.UAxes, grid.VAxes, grid.WAxes):
+            lines = []
+            for axis in axes or ():
+                line = _axis_line(axis.AxisCurve)
+                if line and axis.AxisTag:
+                    world = [
+                        [float(m[i][0] * x + m[i][1] * y + m[i][3]) * scale for i in (0, 1)] for x, y in line
+                    ]
+                    lines.append((axis.AxisTag.strip(), world))
+            groups.append(lines)
+        for i, j in ((0, 1), (0, 2), (1, 2)):
+            for tag_a, ((x1, y1), (x2, y2)) in groups[i]:
+                for tag_b, ((x3, y3), (x4, y4)) in groups[j]:
+                    ux, uy, vx, vy = x2 - x1, y2 - y1, x4 - x3, y4 - y3
+                    den = ux * vy - uy * vx
+                    if abs(den) <= 1e-6 * math.hypot(ux, uy) * math.hypot(vx, vy):
+                        continue  # parallel axes
+                    t = ((x3 - x1) * vy - (y3 - y1) * vx) / den
+                    hit = [x1 + t * ux, y1 + t * uy]
+                    tag = "/".join(sorted((tag_a, tag_b)))
+                    if math.dist(points.setdefault(tag, hit), hit) > 1e-3:
+                        ambiguous.add(tag)
+    return {t: [round(v, 6) for v in p] for t, p in points.items() if t not in ambiguous}
+
+
+def describe(path: Path, label: str | None = None) -> dict[str, Any]:
     import ifcopenshell
     import ifcopenshell.util.placement as upl
     import ifcopenshell.util.unit as uun
@@ -165,7 +307,7 @@ def describe(path: Path) -> dict[str, Any]:
         storeys.append({"name": s.Name, "elevation": None if elevation is None else round(elevation, 4)})
     storeys.sort(key=lambda s: (s["elevation"] is None, s["elevation"] or 0.0))
     return {
-        "model": path.name,
+        "model": label or path.name,
         "schema": model.schema,
         **header_info(model),
         "length_unit": unit_name,
@@ -173,6 +315,7 @@ def describe(path: Path) -> dict[str, Any]:
         "elements": len(points),
         "extent": [[round(v, 3) for v in corner] for corner in extent] if extent else None,
         "storeys": storeys,
+        "grid": grid_points(model, scale),
     }
 
 
@@ -190,7 +333,36 @@ def _same_conversion(a: dict[str, Any], b: dict[str, Any]) -> bool:
     return offsets and effective and crs and math.isclose(a["rotation_rad"], b["rotation_rad"], abs_tol=1e-6)
 
 
-def compare(infos: list[dict[str, Any]], gap: float, storey_tolerance: float) -> list[dict[str, Any]]:
+def _levels(info: dict[str, Any]) -> list[tuple[str, float]]:
+    return [(s["name"] or "(no name)", s["elevation"]) for s in info["storeys"] if s["elevation"] is not None]
+
+
+def _shared_names(a: dict[str, Any], b: dict[str, Any]) -> set[str]:
+    names = [{n.strip().lower() for n, _ in _levels(i) if n != "(no name)"} for i in (a, b)]
+    return names[0] & names[1]
+
+
+def not_compared(infos: list[dict[str, Any]], gap: float) -> list[str]:
+    """What the comparison could not look at, so that "OK" does not claim it."""
+    ref, notes = infos[0], []
+    if not any(i["map_conversion"] for i in infos):
+        notes.append("map conversion: no model has one")
+    for info in infos[1:]:
+        if not ref["extent"] or not info["extent"]:
+            notes.append(f"extents of {info['model']}: a model without placed elements")
+        if not set(ref["grid"]) & set(info["grid"]):
+            notes.append(
+                f"grid of {info['model']}: no straight axes in common with {ref['model']}; a horizontal "
+                f"shift under {gap:g} m would not show, compare one grid intersection by hand"
+            )
+        if _levels(ref) and _levels(info) and not _shared_names(ref, info):
+            notes.append(f"storey names of {info['model']}: none in common, compared by elevation only")
+    return notes
+
+
+def compare(
+    infos: list[dict[str, Any]], gap: float, storey_tolerance: float, grid_tolerance: float = 0.01
+) -> list[dict[str, Any]]:
     ref = infos[0]
     findings: list[dict[str, Any]] = []
 
@@ -235,6 +407,33 @@ def compare(infos: list[dict[str, Any]], gap: float, storey_tolerance: float) ->
                 "different origins or coordinate base",
                 [ref["model"], info["model"]],
             )
+    for info in infos[1:]:
+        levels, ref_levels = _levels(info), _levels(ref)
+        if not levels or not ref_levels:
+            empty = info["model"] if not levels else ref["model"]
+            add("F04", f"Storeys not compared: {empty} has no storey with an elevation", [empty], "none")
+        elif not _shared_names(ref, info):
+            few, many = sorted((levels, ref_levels), key=len)
+            off = [f"{n} {z:+.3f}" for n, z in few if min(abs(z - y) for _, y in many) > storey_tolerance]
+            if off:
+                add(
+                    "F04",
+                    f"{info['model']} and {ref['model']} share no storey name, and these elevations "
+                    f"have no counterpart: {', '.join(off)} m",
+                    [ref["model"], info["model"]],
+                    "names",
+                )
+        shared = set(ref["grid"]) & set(info["grid"])
+        if shared:
+            tag = max(sorted(shared), key=lambda t: math.dist(ref["grid"][t], info["grid"][t]))
+            (x0, y0), (x1, y1) = ref["grid"][tag], info["grid"][tag]
+            if math.hypot(x1 - x0, y1 - y0) > grid_tolerance:
+                add(
+                    "F05",
+                    f"Grid intersection {tag} of {info['model']} is off by dx {x1 - x0:+.3f}, "
+                    f"dy {y1 - y0:+.3f} m from {ref['model']}",
+                    [ref["model"], info["model"]],
+                )
     by_name: dict[str, list[tuple[str, float]]] = {}
     for info in infos:
         for s in info["storeys"]:
@@ -248,12 +447,18 @@ def compare(infos: list[dict[str, Any]], gap: float, storey_tolerance: float) ->
     return findings
 
 
-def to_issues(infos: list[dict[str, Any]], findings: list[dict[str, Any]]) -> dict[str, Any]:
+def to_issues(
+    infos: list[dict[str, Any]], findings: list[dict[str, Any]], notes: list[str] | None = None
+) -> dict[str, Any]:
     return {
         "schema": "bim-skills/issues@1",
         "source": SOURCE,
         "generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "models": [i["model"] for i in infos],
+        "skipped_checks": [
+            {"check": "federation", "title": title, "reason": reason}
+            for title, _, reason in (n.partition(": ") for n in notes or [])
+        ],
         "issues": [
             {
                 "id": f"FED-{n:04d}",
@@ -273,7 +478,9 @@ def to_issues(infos: list[dict[str, Any]], findings: list[dict[str, Any]]) -> di
     }
 
 
-def to_table(infos: list[dict[str, Any]], findings: list[dict[str, Any]]) -> str:
+def to_table(
+    infos: list[dict[str, Any]], findings: list[dict[str, Any]], notes: list[str] | None = None
+) -> str:
     lines = []
     for i in infos:
         conv = i["map_conversion"]
@@ -295,13 +502,22 @@ def to_table(infos: list[dict[str, Any]], findings: list[dict[str, Any]]) -> str
                 )
                 or "-"
             ),
+            f"  grid: {len(i['grid'])} intersection(s) of straight axes",
             "",
         ]
     if findings:
         lines.append(f"{len(findings)} finding(s):")
         lines += [f"  {f['check']} {f['severity']:<8} {f['title']}" for f in findings]
     else:
-        lines.append("OK: schema, map conversion, extents and storeys line up.")
+        compared = {
+            "schema": True,
+            "map conversion": any(i["map_conversion"] for i in infos),
+            "extents": all(i["extent"] for i in infos),
+            "storeys": True,
+            "grid": all(set(infos[0]["grid"]) & set(i["grid"]) for i in infos[1:]),
+        }
+        lines.append(f"OK: {', '.join(name for name, ok in compared.items() if ok)} line up.")
+    lines += [f"Not compared: {n}" for n in notes or []]
     return "\n".join(lines)
 
 
@@ -321,6 +537,12 @@ def main(argv: list[str] | None = None) -> int:
         default=0.01,
         help="F04: storey elevation tolerance in m (default 0.01)",
     )
+    parser.add_argument(
+        "--grid-tolerance",
+        type=float,
+        default=0.01,
+        help="F05: distance allowed between the same grid intersection in m (default 0.01)",
+    )
     parser.add_argument("--format", choices=("table", "json", "issues"), default="table")
     parser.add_argument("-o", "--output", type=Path, help="write the result to this file")
     args = parser.parse_args(argv)
@@ -329,23 +551,32 @@ def main(argv: list[str] | None = None) -> int:
     if len(args.models) < 2:
         print("error: give at least two models to compare", file=sys.stderr)
         return 2
-    infos = []
     for path in args.models:
         if not path.is_file():
             print(f"error: model not found: {path}", file=sys.stderr)
             return 2
+    try:
+        labels = model_labels(args.models)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    infos = []
+    for path, label in zip(args.models, labels, strict=True):
         try:
-            infos.append(describe(path))
+            infos.append(describe(path, label))
         except Exception as exc:
             print(f"error: cannot read {path}: {exc}", file=sys.stderr)
             return 2
-    findings = compare(infos, args.gap, args.storey_tolerance)
+    findings = compare(infos, args.gap, args.storey_tolerance, args.grid_tolerance)
+    notes = not_compared(infos, args.gap)
     if args.format == "table":
-        text = to_table(infos, findings)
+        text = to_table(infos, findings, notes)
     elif args.format == "json":
-        text = json.dumps({"models": infos, "findings": findings}, indent=2, ensure_ascii=False)
+        text = json.dumps(
+            {"models": infos, "findings": findings, "not_compared": notes}, indent=2, ensure_ascii=False
+        )
     else:
-        text = json.dumps(to_issues(infos, findings), indent=2, ensure_ascii=False)
+        text = json.dumps(to_issues(infos, findings, notes), indent=2, ensure_ascii=False)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(text + "\n", encoding="utf-8")

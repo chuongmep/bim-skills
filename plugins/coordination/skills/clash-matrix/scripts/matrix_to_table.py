@@ -7,7 +7,7 @@
 The config stays the source of truth: generate the BEP table from it instead of keeping
 two copies in sync by hand. One row per test: number and name, type (H = hard with its
 tolerance, C = clearance with its gap, S = duplicates self-check), set A, set B, model
-globs, severity and whether it is enabled.
+globs and IFC schemas, severity and whether it is enabled.
 
 Examples::
 
@@ -41,8 +41,11 @@ def side(raw: Any) -> tuple[str, str]:
         return "(A against itself)", ""
     if isinstance(raw, str):
         return raw, ""
-    models = raw.get("models") or []
-    return str(raw.get("query") or "IfcElement"), ", ".join([models] if isinstance(models, str) else models)
+    limits = []
+    for key in ("models", "schemas"):
+        value = raw.get(key) or []
+        limits += [value] if isinstance(value, str) else [str(v) for v in value]
+    return str(raw.get("query") or "IfcElement"), ", ".join(limits)
 
 
 def to_markdown(config: dict[str, Any], enabled_only: bool) -> str:
@@ -84,14 +87,19 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
-        config = json.loads(args.config.read_text(encoding="utf-8-sig"))
-    except (OSError, json.JSONDecodeError) as exc:
+        config = json.loads(args.config.read_bytes())
+    except (OSError, ValueError) as exc:
         print(f"error: cannot read {args.config}: {exc}", file=sys.stderr)
         return 2
     if not isinstance(config, dict) or not isinstance(config.get("tests"), list) or not config["tests"]:
         print(f"error: {args.config}: expected an object with a non-empty 'tests' list", file=sys.stderr)
         return 2
-    print(to_markdown(config, args.enabled_only))
+    try:
+        text = to_markdown(config, args.enabled_only)
+    except (AttributeError, TypeError, ValueError) as exc:
+        print(f"error: {args.config}: malformed test ({exc})", file=sys.stderr)
+        return 2
+    print(text)
     return 0
 
 

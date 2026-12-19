@@ -15,7 +15,9 @@ The parser is deliberately tolerant: Autodesk does not publish the XML schema an
 exact element set depends on the Navisworks version and on the report options. It reads
 ``exchange > batchtest > clashtests > clashtest > clashresults > clashresult`` (also
 results nested inside ``clashgroup``) and looks up each value by tag name, so missing
-optional elements simply leave fields empty.
+optional elements simply leave fields empty. A number that is there but cannot be read and a
+status the converter does not know are named in a warning (the status is read as open);
+a ``--test`` or ``--status`` that does not exist is an input error.
 
 Units: the report's ``units`` attribute (m, mm, cm, ft, in and their long names) scales
 clash points and distances to metres. An unknown unit is an input error (exit 2) unless
@@ -108,10 +110,12 @@ def _text(el: ET.Element | None, name: str) -> str | None:
     return c.text.strip() or None
 
 
-def _float(value: str | None) -> float | None:
+def _float(value: str | None, unread: list[str] | None = None) -> float | None:
     try:
         return float(value) if value not in (None, "") else None
     except ValueError:
+        if unread is not None:
+            unread.append(str(value))
         return None
 
 
@@ -161,12 +165,12 @@ def parse_object(obj: ET.Element) -> dict[str, Any]:
     }
 
 
-def _clash_point(result: ET.Element) -> list[float] | None:
+def _clash_point(result: ET.Element, unread: list[str] | None = None) -> list[float] | None:
     cp = _child(result, "clashpoint")
     pos = _child(cp, "pos3f") if cp is not None else None
     if pos is None:
         return None
-    xyz = [_float(_attr(pos, k)) for k in ("x", "y", "z")]
+    xyz = [_float(_attr(pos, k), unread) for k in ("x", "y", "z")]
     return None if any(v is None for v in xyz) else [float(v) for v in xyz]  # type: ignore[arg-type]
 
 
@@ -202,14 +206,22 @@ def parse_report(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         raise ValueError(f"cannot parse {path}: {exc}") from exc
     if _local(root.tag) != "exchange":
         raise ValueError(f"{path}: root element is <{_local(root.tag)}>, expected <exchange>")
-    meta = {"file": _attr(root, "filename"), "units": _attr(root, "units")}
+    unread: list[str] = []
+    tests: list[str] = []
+    meta = {
+        "file": _attr(root, "filename"),
+        "units": _attr(root, "units"),
+        "tests": tests,
+        "unread": unread,
+    }
     rows: list[dict[str, Any]] = []
     for batch in root.iter():
         if _local(batch.tag) != "clashtest":
             continue
         test_name = _attr(batch, "name") or "clash test"
+        tests.append(test_name)
         test_type = (_attr(batch, "test_type") or "").lower()
-        tolerance = _float(_attr(batch, "tolerance"))
+        tolerance = _float(_attr(batch, "tolerance"), unread)
         for res, group in iter_results(batch):
             status_raw = (_attr(res, "status") or _text(res, "resultstatus") or "new").lower()
             rows.append(
@@ -220,7 +232,7 @@ def parse_report(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
                     "name": _attr(res, "name"),
                     "guid": _attr(res, "guid"),
                     "status": status_raw,
-                    "distance": _float(_attr(res, "distance")),
+                    "distance": _float(_attr(res, "distance"), unread),
                     "description": _text(res, "description"),
                     "grid": _text(res, "gridlocation"),
                     "assigned_to": _text(res, "assignedto"),
@@ -228,12 +240,14 @@ def parse_report(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
                     "image": _attr(res, "href"),
                     "created": _created(res),
                     "group": group,
-                    "point": _clash_point(res),
+                    "point": _clash_point(res, unread),
                     "objects": [
                         parse_object(o) for o in _children(_child(res, "clashobjects"), "clashobject")
                     ],
                 }
             )
+    if not tests:
+        raise ValueError(f"{path}: no <clashtest> in it; export the report from Clash Detective as XML")
     return meta, rows
 
 
@@ -360,6 +374,24 @@ def main(argv: list[str] | None = None) -> int:
         scale = unit_scale(args.units or meta["units"] or "m")
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
+        return 2
+    odd = sorted({r["status"] for r in rows} - set(STATUS_MAP))
+    if odd:
+        print(f"warning: unknown status {', '.join(odd)}: read as open", file=sys.stderr)
+    if meta["unread"]:
+        print(
+            f"warning: {len(meta['unread'])} number(s) could not be read and were left empty: "
+            + ", ".join(meta["unread"][:5]),
+            file=sys.stderr,
+        )
+    wrong = sorted({s for s in args.status or [] if s.lower() not in {*STATUS_MAP, *odd}})
+    wrong += sorted(set(args.test or []) - set(meta["tests"]))
+    if wrong:
+        print(
+            f"error: not in this report: {', '.join(wrong)} (tests: {', '.join(meta['tests'])}; "
+            f"statuses: {', '.join([*STATUS_MAP, *odd])})",
+            file=sys.stderr,
+        )
         return 2
     if args.status:
         keep = {s.lower() for s in args.status}
