@@ -55,9 +55,9 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
   It reports the units, coordinate system, surfaces (points, faces, Z range),
   alignments (length, geometry elements, profiles) and pipe networks, with lengths and
   elevations also in metres (`length_m`, `z_range_m`). If an alignment omits the optional
-  `length` attribute, it sums the `CoordGeom` element lengths instead of calling it
-  zero-length. It flags a missing or empty coordinate system, empty surfaces, alignments
-  without a design profile (`ProfAlign`), zero length, a missing length, an unknown unit,
+  `length` attribute, it sums the `CoordGeom` element lengths, but only when every element
+  has one; otherwise the length is null (`length-missing`, `length-incomplete`). It flags a missing or empty coordinate system, empty surfaces, alignments
+  without a design profile (`ProfAlign`), zero length, a length that is not a number, an unknown unit,
   and `linearUnit="foot"` (`ambiguous-foot`: LandXML has `USSurveyFoot` for survey feet).
   It streams the file and keeps only counts and the Z range, so memory does not grow with
   the surface. Exit code 1 means there are findings; `--format issues` writes issues@1.

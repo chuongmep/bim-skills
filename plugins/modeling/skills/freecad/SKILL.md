@@ -10,6 +10,8 @@ compatibility: "Needs FreeCAD with the BIM workbench."
 FreeCAD changes quickly: the Arch and BIM workbenches were merged, and NativeIFC moved
 from an add-on into the BIM workbench. Menu names and Python modules below differ
 between releases - **check your FreeCAD version** and its wiki page before relying on them.
+Current release: 26.3 (3 December 2026; calendar versioning, it follows 1.1; last verified:
+2026-12-19).
 
 ## Set-up
 
@@ -72,11 +74,13 @@ Choose one per file and say which in the project notes.
   for batch IFC export or conversion. GUI-only modules (TechDraw page export, view
   providers) may not work headless.
 * Pattern: open document, `doc.recompute()`, then call the IFC exporter on the Site
-  object. A ready script written for FreeCAD 1.0 (`importers.exportIFC`; untested on 1.1,
-  released March 2026, current 1.1.1) is in [assets/export_ifc.py](assets/export_ifc.py): copy it
+  object. A ready script is in [assets/export_ifc.py](assets/export_ifc.py): copy it
   and run `FC_IN=house.FCStd FC_OUT=house.ifc freecadcmd export_ifc.py` (Windows forms
-  are in the file). Older releases used the
+  are in the file). It exits 1 when no IFC was written: `exportIFC.export()` itself only
+  prints a message when IfcOpenShell is missing. Older releases used the
   module `exportIFC`.
+* Headless exports carry material colours but not object colours; for those pass the
+  `colors` dictionary (`{object name: (r, g, b)}`) to `exportIFC.export()`.
 
 ## Units
 
@@ -102,7 +106,8 @@ Choose one per file and say which in the project notes.
   geometry, not as parametric walls or extrusions.
 * TechDraw output needs more set-up than Revit or Archicad for a full drawing set; no
   sheet collections or revision schedules of the same depth.
-* `assets/export_ifc.py` was written for 1.0 and is not tested on 1.1; run it on a copy.
+* `assets/export_ifc.py` was checked against the 26.3 source, not run on a real FreeCAD; try
+  it on a copy.
 * Large models (tens of thousands of objects) recompute slowly; split by building or level.
 
 ## Resources
