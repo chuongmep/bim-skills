@@ -25,14 +25,18 @@ Findings (exit code 1), with the buildingSMART validation rule each mirrors
   no-zero-length-end   a layout does not end with a segment of length 0 (ALB015)
   vertical-radius      vertical RadiusOfCurvature missing or not HorizontalLength /
                        (EndGradient - StartGradient) on PARABOLICARC, or set on a segment that
-                       is not an arc (ALB012; absolute tolerance 1e-3 m)
+                       is not an arc (ALB012). Reported above 1 mm; the service compares with
+                       1e-3 in the model's length unit, see vertical-radius-service below
   tangency             a horizontal segment does not start in the direction the previous one
                        ends (after LINE, CIRCULARARC and CLOTHOID)
   gap                  a horizontal segment does not start where the previous one ends
                        (after LINE, CIRCULARARC and CLOTHOID; the clothoid is integrated)
   vertical-continuity  a vertical segment does not start where the previous one ends
   length-mismatch      horizontal and vertical layouts differ in length
-  representation-type  the Axis curve type does not fit the layouts (ALB021)
+  representation-type  the curve type does not fit the layouts (ALB021), or identifier, type
+                       and items of a shape representation do not fit together (ALS005)
+  no-axis              a shape without an Axis curve: no geometry to check (IFC 4.3 concept
+                       templates "Alignment Geometry")
   segment-count        representation and layout have different numbers of segments (ALB022)
   segment-type         a representation segment has another curve type than its layout
                        segment (ALB023; horizontal and vertical only)
@@ -43,7 +47,11 @@ Findings (exit code 1), with the buildingSMART validation rule each mirrors
 Information (exit code unchanged): schema-version (IFC4X3 other than IFC4X3_ADD2), no-vertical
 (allowed by ALB031, but there is no 3D alignment), no-referents (ALB010, industry practice),
 referent-station (a STATION referent without Pset_Stationing.Station), no-representation
-(business logic without geometry: viewers draw nothing and the ALS rules do not apply).
+(business logic without geometry: viewers draw nothing and the ALS rules do not apply),
+representation-template (the IFC 4.3 concept templates want Axis Curve2D for horizontal only,
+else Axis Curve3D plus FootPrint Curve2D; ALB021 and ALS005 do not test this) and
+vertical-radius-service (the radius is within 1 mm but off by more than 1e-3 model units, so
+the validation service fails ALB012; or both gradients are equal and the rule divides by 0).
 
 Not checked: the geometric continuity of the representation curves (ALS016, ALS017), cant
 values, and joints after transition types other than CLOTHOID (CUBIC, BLOSSCURVE, ...),
@@ -79,6 +87,7 @@ RULE_IDS = {
     "no-zero-length-end": "ALB015",
     "vertical-radius": "ALB012",
     "representation-type": "ALB021",
+    "no-axis": "IFC 4.3 concept template",
     "segment-count": "ALB022",
     "segment-type": "ALB023",
     "representation-end": "ALS015",
@@ -95,6 +104,12 @@ HORIZONTAL_CURVES = {
     "COSINECURVE": ["IfcCosineSpiral"],
     "SINECURVE": ["IfcSineSpiral"],
     "VIENNESEBEND": ["IfcSeventhOrderPolynomialSpiral"],
+}
+# ALS005: items allowed per RepresentationType of an Axis representation
+FREE_CURVES = {"IfcIndexedPolyCurve", "IfcPolyline", "IfcOffsetCurveByDistances"}
+AXIS_ITEMS = {
+    "Curve2D": {"IfcCompositeCurve", *FREE_CURVES},
+    "Curve3D": {"IfcGradientCurve", "IfcSegmentedReferenceCurve", *FREE_CURVES},
 }
 VERTICAL_CURVES = {
     "CONSTANTGRADIENT": ["IfcLine"],
@@ -245,7 +260,7 @@ def vertical_rise(kind: str, length: float, g1: float, g2: float) -> float | Non
     return None  # CLOTHOID and others: the end height is not checked
 
 
-def check_vertical(name: str, segs: list, scale: dict, tol: dict, findings: list, guid) -> dict:
+def check_vertical(name: str, segs: list, scale: dict, tol: dict, findings: list, guid, info: list) -> dict:
     ls = scale["length"]
     params = [s.DesignParameters for s in segs if s.DesignParameters]
     end = None
@@ -276,8 +291,8 @@ def check_vertical(name: str, segs: list, scale: dict, tol: dict, findings: list
                 [guid, "v", i],
             )
         elif p.PredefinedType == "PARABOLICARC" and p.HorizontalLength and p.EndGradient != p.StartGradient:
-            # Compare in metres: an absolute tolerance in raw file units would be 0.001 mm
-            # on a millimetre export and 1 mm on a metre export.
+            # More than 1 mm is an error in any unit; the service's 1e-3 model units (0.001 mm in
+            # a millimetre file) is reported as information.
             expected_m = p.HorizontalLength * ls / (p.EndGradient - p.StartGradient)
             radius_m = None if radius is None else radius * ls
             if radius_m is None or abs(radius_m - expected_m) > 1e-3:
@@ -289,6 +304,25 @@ def check_vertical(name: str, segs: list, scale: dict, tol: dict, findings: list
                     "(negative on a crest)",
                     [guid, "v", i],
                 )
+            elif abs(radius - expected_m / ls) > 1e-3:
+                info.append(
+                    {
+                        "rule": "vertical-radius-service",
+                        "detail": f"{name}: vertical segment {i + 1} RadiusOfCurvature {radius} is within "
+                        f"1 mm of {expected_m / ls:.6f} but off by more than 1e-3 model units: the "
+                        "validation service fails it; write the radius with more decimals",
+                        "rule_id": "ALB012",
+                    }
+                )
+        elif p.PredefinedType == "PARABOLICARC" and p.HorizontalLength:
+            info.append(
+                {
+                    "rule": "vertical-radius-service",
+                    "detail": f"{name}: vertical segment {i + 1} PARABOLICARC has equal gradients: no "
+                    "radius exists and ALB012 cannot be evaluated; use CONSTANTGRADIENT",
+                    "rule_id": "ALB012",
+                }
+            )
     zero_length_end(name, "vertical", lengths, tol["length"], findings, guid)
     grades = [g for p in params for g in (p.StartGradient, p.EndGradient)]
     return {
@@ -304,7 +338,7 @@ def measure(value) -> float:
 
 
 def check_representation(al, name: str, layouts: dict, tol: float, findings: list, info: list) -> None:
-    """ALB021-023 and ALS015 on the alignment's shape representations."""
+    """ALB021-023, ALS005 and ALS015 on the alignment's shape representations."""
     shape = al.Representation
     if shape is None:
         if any(layouts.values()):
@@ -313,12 +347,12 @@ def check_representation(al, name: str, layouts: dict, tol: float, findings: lis
     guid = al.GlobalId
     reps = list(shape.Representations or [])
     if any(layouts.values()) and not any(r.RepresentationIdentifier == "Axis" for r in reps):
-        # ALB021: the 3D Axis representation is what viewers draw; a empty or FootPrint-only
-        # shape must not pass as a checked alignment.
+        # ALB021 passes it, but viewers draw the Axis curve: an empty or FootPrint-only shape
+        # must not pass as a checked alignment.
         add(
             findings,
-            "representation-type",
-            f"{name}: no Axis representation ({len(reps)} representation(s)); ALB021 needs an Axis curve",
+            "no-axis",
+            f"{name}: no Axis representation ({len(reps)} representation(s)); its geometry is not checked",
             [guid, "Axis"],
         )
     curves = {"horizontal": None, "vertical": None, "cant": None}
@@ -352,8 +386,6 @@ def check_representation(al, name: str, layouts: dict, tol: float, findings: lis
                 rep.RepresentationIdentifier == "Axis" or curves["horizontal"] is None
             ):
                 curves["horizontal"] = item
-            if rep.RepresentationIdentifier != "Axis":
-                continue
             need = {
                 "IfcSegmentedReferenceCurve": ("cant", True, "an IfcAlignmentCant"),
                 "IfcGradientCurve": ("vertical", True, "an IfcAlignmentVertical"),
@@ -362,50 +394,56 @@ def check_representation(al, name: str, layouts: dict, tol: float, findings: lis
                 add(
                     findings,
                     "representation-type",
-                    f"{name}: Axis {kind} without {need[kind][2]} in the business logic",
+                    f"{name}: {rep.RepresentationIdentifier} {kind} without "
+                    f"{need[kind][2]} in the business logic",
                     [guid, kind],
                 )
             if kind == "IfcGradientCurve" and layouts["cant"]:
                 add(
                     findings,
                     "representation-type",
-                    f"{name}: the alignment has cant, so its Axis must be an IfcSegmentedReferenceCurve",
+                    f"{name}: the alignment has cant, so the curve must be an IfcSegmentedReferenceCurve",
                     [guid, kind],
                 )
-            if kind == "IfcCompositeCurve" and (layouts["vertical"] or layouts["cant"]):
+            if (
+                kind == "IfcCompositeCurve"
+                and rep.RepresentationIdentifier == "Axis"
+                and (layouts["vertical"] or layouts["cant"])
+            ):
                 add(
                     findings,
                     "representation-type",
                     f"{name}: Axis IfcCompositeCurve while the business logic has a vertical or cant layout",
                     [guid, kind],
                 )
-    if any(layouts.values()):
-        expected_type = "Curve2D" if not (layouts["vertical"] or layouts["cant"]) else "Curve3D"
-        axis_reps = [r for r in reps if r.RepresentationIdentifier == "Axis"]
-        for rep in axis_reps:
-            if not (rep.Items or []):
-                add(
-                    findings,
-                    "representation-type",
-                    f"{name}: Axis representation has no items",
-                    [guid, "Axis"],
-                )
-            if rep.RepresentationType and rep.RepresentationType != expected_type:
-                add(
-                    findings,
-                    "representation-type",
-                    f"{name}: Axis RepresentationType is {rep.RepresentationType}, expected {expected_type}",
-                    [guid, "Axis"],
-                )
-        if (layouts["vertical"] or layouts["cant"]) and not any(
-            r.RepresentationIdentifier == "FootPrint" for r in reps
-        ):
-            add(
-                findings,
-                "representation-type",
-                f"{name}: vertical/cant layout needs a FootPrint representation as well as Axis",
-                [guid, "FootPrint"],
-            )
+    for rep in reps:
+        identifier, rep_type = rep.RepresentationIdentifier, rep.RepresentationType
+        kinds = {item.is_a() for item in rep.Items or []}
+        problem = None
+        if identifier not in ("Axis", "FootPrint"):
+            problem = f"RepresentationIdentifier {identifier!r} is neither 'Axis' nor 'FootPrint'"
+        elif identifier == "FootPrint" and rep_type != "Curve2D":
+            problem = f"FootPrint RepresentationType is {rep_type}, expected Curve2D"
+        elif identifier == "Axis" and not kinds <= AXIS_ITEMS.get(rep_type, kinds):
+            problem = f"Axis RepresentationType {rep_type} does not fit {', '.join(sorted(kinds))}"
+        if problem:
+            add(findings, "representation-type", f"{name}: {problem}", [guid, identifier, "type"])
+            findings[-1]["rule_id"] = "ALS005"
+    axes = [r for r in reps if r.RepresentationIdentifier == "Axis"]
+    if any(layouts.values()) and axes:
+        spatial = bool(layouts["vertical"] or layouts["cant"])
+        expected_type = "Curve3D" if spatial else "Curve2D"
+        template = [
+            f"Axis RepresentationType is {r.RepresentationType}, expected {expected_type}"
+            for r in axes
+            if r.RepresentationType != expected_type
+        ]
+        if spatial and not any(r.RepresentationIdentifier == "FootPrint" for r in reps):
+            template.append("no FootPrint (horizontal) representation next to the Axis")
+        info.extend(
+            {"rule": "representation-template", "detail": f"{name}: {t} (IFC 4.3 concept template)"}
+            for t in template
+        )
     for layout, mapping in (("horizontal", HORIZONTAL_CURVES), ("vertical", VERTICAL_CURVES), ("cant", None)):
         types, curve = layouts[layout], curves[layout]
         if not types or curve is None:
@@ -544,7 +582,7 @@ def inspect(path: Path, tol: dict) -> dict:
             horizontal_lengths[al.id()] = info["horizontal"]["length"]
         if vs:
             info["vertical"] = check_vertical(
-                name, nested(vs[0], "IfcAlignmentSegment"), scale, tol, findings, guid
+                name, nested(vs[0], "IfcAlignmentSegment"), scale, tol, findings, guid, info_list
             )
             types["vertical"] = info["vertical"]["types"]
         if cs:

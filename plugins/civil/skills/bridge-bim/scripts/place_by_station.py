@@ -30,7 +30,10 @@ that does not close (wrong rot, radii or a non-clothoid spiType) makes its stati
 rows. Stations outside the alignment are errors too. Stations are internal stations
 (staStart + distance along) unless ``--station-equations`` is given: then they are read as
 displayed stations (as on drawings) and converted with the alignment's StaEquation elements;
-a station that falls in a gap or an overlap of the stationing is an error row. The
+a station that falls in a gap or an overlap of the stationing is an error row
+(staIncrement="decreasing" is followed). A Line or Curve whose length attribute disagrees
+with its points, an IrregularLine or Chain, two PVIs at one station and a vertical curve
+without length are input errors (exit code 2): stations or levels would be wrong. The
 coordinates are in the LandXML units and grid (not ground); georeferencing and grid-to-ground
 rules are owned by the ``gis-bim`` skill. Standard library only.
 
@@ -71,6 +74,65 @@ def point(node: ET.Element, name: str) -> tuple[float, float] | None:
     return e, n
 
 
+def arc_geometry(start, end, center, pi, ccw: bool) -> tuple[tuple[float, float], float, float]:
+    """Center, radius and length of a LandXML Curve from Center, or else from PI (LandXML 1.2)."""
+    if center is None:
+        if pi is None:
+            raise ValueError(f"Curve at {start} has no Center or PI")
+        d1 = math.atan2(pi[1] - start[1], pi[0] - start[0])
+        d2 = math.atan2(end[1] - pi[1], end[0] - pi[0])
+        turn = abs((d2 - d1 + math.pi) % (2 * math.pi) - math.pi)
+        if turn < 1e-12:
+            raise ValueError(f"Curve at {start} has a PI but no deflection")
+        r = math.dist(start, pi) / math.tan(turn / 2) * (1 if ccw else -1)
+        center = (start[0] - r * math.sin(d1), start[1] + r * math.cos(d1))
+    radius = math.dist(center, start)
+    if radius <= 0:
+        raise ValueError(f"Curve at {start} has no radius")
+    a1 = math.atan2(start[1] - center[1], start[0] - center[0])
+    a2 = math.atan2(end[1] - center[1], end[0] - center[0])
+    sweep = (a2 - a1) % (2 * math.pi) if ccw else (a1 - a2) % (2 * math.pi)
+    return center, radius, radius * sweep
+
+
+def check_length(el, kind: str, start, length: float) -> None:
+    """A declared length that disagrees with the points makes every later station wrong."""
+    declared = float(el.get("length") or length)
+    if abs(declared - length) > max(0.01, 1e-4 * length):
+        raise ValueError(
+            f"{kind} at {start}: length attribute {declared:g}, its points give {length:.4f}; "
+            "correct the LandXML first"
+        )
+
+
+def vertical_lengths(el, kind: str) -> tuple[float, float]:
+    """Lengths before and after the PVI; a curve without its length attribute is an error."""
+    if kind == "PVI":
+        return 0.0, 0.0
+    names = ("lengthIn", "lengthOut") if kind == "UnsymParaCurve" else ("length",)
+    if not all(el.get(n) for n in names):
+        raise ValueError(f"{kind} at {' '.join(el.text.split())} has no {' or '.join(names)}")
+    values = [float(el.get(n)) for n in names]
+    return (values[0], values[1]) if len(values) == 2 else (values[0] / 2, values[0] / 2)
+
+
+def check_pvis(pvis: list[dict]) -> None:
+    for a, b in zip(pvis, pvis[1:], strict=False):
+        if b["station"] <= a["station"]:
+            raise ValueError(
+                f"profile: PVI stations must increase ({a['station']} then {b['station']}); there is no "
+                "grade between two PVIs at one station"
+            )
+
+
+def number(text: str | None, default: float | None = 0.0) -> float | None:
+    """A CSV cell as a finite number; a blank cell takes the default."""
+    value = float(text) if (text or "").strip() else default
+    if value is not None and not math.isfinite(value):
+        raise ValueError(f"{text!r} is not a finite number")
+    return value
+
+
 def spiral_xy(seg: dict, s: float) -> tuple[float, float, float]:
     """Point and direction (rad) at distance s along a clothoid segment (Simpson's rule)."""
     k0, k1, length, sign = seg["k0"], seg["k1"], seg["length"], seg["sign"]
@@ -103,8 +165,8 @@ def curvature(value: str | None) -> float:
     return 1.0 / radius
 
 
-def station_equations(path: Path, name: str | None) -> list[tuple[float, float]]:
-    """(staInternal, staAhead) of the alignment's StaEquation elements, sorted."""
+def station_equations(path: Path, name: str | None) -> list[tuple[float, float, int]]:
+    """(staInternal, staAhead, 1 or -1 for decreasing) of the StaEquation elements, sorted."""
     root = ET.parse(path).getroot()
     al = next(
         a for a in root.iter() if local(a.tag) == "Alignment" and (name is None or a.get("name") == name)
@@ -113,21 +175,31 @@ def station_equations(path: Path, name: str | None) -> list[tuple[float, float]]
     for eq in (c for c in al if local(c.tag) == "StaEquation"):
         if eq.get("staInternal") is None or eq.get("staAhead") is None:
             raise ValueError("a StaEquation without staInternal or staAhead cannot be applied")
-        eqs.append((float(eq.get("staInternal")), float(eq.get("staAhead"))))
+        sign = {"increasing": 1, "decreasing": -1}.get(eq.get("staIncrement") or "increasing")
+        if sign is None:
+            raise ValueError(f"StaEquation staIncrement {eq.get('staIncrement')!r} is not known")
+        eqs.append((float(eq.get("staInternal")), float(eq.get("staAhead")), sign))
     return sorted(eqs)
 
 
-def to_internal(display: float, eqs: list[tuple[float, float]], start: float) -> float:
-    """Internal station of a displayed station; error when it is in a gap or an overlap."""
-    bounds = [start] + [at for at, _ in eqs] + [math.inf]
-    offsets = [0.0] + [ahead - at for at, ahead in eqs]  # display = internal + offset per region
-    found = [
-        display - off
-        for off, lo, hi in zip(offsets, bounds, bounds[1:], strict=False)
-        if lo - 1e-9 <= display - off < hi
-    ]
+def to_internal(
+    display: float, eqs: list[tuple[float, float, int]], start: float, last: float = math.inf
+) -> float:
+    """Internal station of a displayed station; error when it is in a gap or an overlap.
+
+    ``last`` is the end of the alignment: a second match beyond it does not count.
+    """
+    regions = [(start, start, 1), *eqs]  # from internal station `at`, displayed = ahead +- distance
+    ends = [at for at, _, _ in eqs] + [math.inf]
+    found = []
+    for (at, ahead, sign), end in zip(regions, ends, strict=True):
+        internal = at + sign * (display - ahead)
+        if at - 1e-9 <= internal < end:
+            found.append(internal)
     if not found:
         raise ValueError(f"display station {display} is in a gap of the station equations")
+    if len(found) > 1:
+        found = [s for s in found if s <= last + 1e-9] or found
     if len(found) > 1:
         raise ValueError(f"display station {display} is ambiguous (overlapping stationing): {found}")
     return found[0]
@@ -149,6 +221,8 @@ def elements(path: Path, name: str | None) -> tuple[str, float, list[dict]]:
     prev_dir = None
     for el in list(geom) if geom is not None else []:
         kind = local(el.tag)
+        if kind in ("IrregularLine", "Chain"):
+            raise ValueError(f"{kind} at sta {station:.3f} is not supported: later stations would be wrong")
         if kind not in ("Line", "Curve", "Spiral"):
             continue
         start, end = point(el, "Start"), point(el, "End")
@@ -157,37 +231,22 @@ def elements(path: Path, name: str | None) -> tuple[str, float, list[dict]]:
         seg = {"type": kind, "station": station, "start": start, "end": end}
         if kind == "Line":
             length = math.dist(start, end)
+            check_length(el, kind, start, length)
             seg["dir"] = math.atan2(end[1] - start[1], end[0] - start[0])
             prev_dir = seg["dir"]
         elif kind == "Curve":
-            center = point(el, "Center")
-            pi = point(el, "PI")
             ccw = (el.get("rot") or "ccw").lower() == "ccw"
             sign = 1 if ccw else -1
-            if center is None and pi is not None:
-                # LandXML 1.2 allows Start + PI + End without Center.
-                d1 = math.atan2(pi[1] - start[1], pi[0] - start[0])
-                d2 = math.atan2(end[1] - pi[1], end[0] - pi[0])
-                turn = abs((d2 - d1 + math.pi) % (2 * math.pi) - math.pi)
-                if turn < 1e-12:
-                    raise ValueError(f"Curve at sta {station:.3f} has a PI but no deflection")
-                tangent = math.dist(start, pi)
-                radius = float(el.get("radius") or tangent / math.tan(turn / 2))
-                if radius <= 0:
-                    raise ValueError(f"Curve at sta {station:.3f} needs a positive radius")
-                left = (-math.sin(d1), math.cos(d1))
-                center = (start[0] + sign * radius * left[0], start[1] + sign * radius * left[1])
-            if center is None:
-                raise ValueError(f"Curve at sta {station:.3f} has no Center or PI")
-            radius = math.dist(center, start)
+            center, radius, arc = arc_geometry(start, end, point(el, "Center"), point(el, "PI"), ccw)
+            check_length(el, kind, start, arc)
             a1 = math.atan2(start[1] - center[1], start[0] - center[0])
-            a2 = math.atan2(end[1] - center[1], end[0] - center[0])
-            sweep = (a2 - a1) % (2 * math.pi) if ccw else (a1 - a2) % (2 * math.pi)
-            length = float(el.get("length") or radius * sweep)
+            length = float(el.get("length") or arc)
             seg.update(center=center, radius=radius, a1=a1, ccw=ccw)
             prev_dir = a1 + sign * length / radius + sign * math.pi / 2
         else:
-            length = float(el.get("length") or 0)
+            if not el.get("length"):
+                raise ValueError(f"Spiral at sta {station:.3f} has no length: later stations would be wrong")
+            length = float(el.get("length"))
             pi = point(el, "PI")
             dir0 = math.atan2(pi[1] - start[1], pi[0] - start[0]) if pi is not None else prev_dir
             spi_type = (el.get("spiType") or "clothoid").lower()
@@ -261,14 +320,14 @@ def profile(path: Path, name: str | None, profile_name: str | None) -> list[dict
     pvis = []
     for el in profs[0] if profs else []:
         kind = local(el.tag)
-        if kind not in ("PVI", "ParaCurve", "UnsymParaCurve", "CircCurve") or not (el.text or "").split():
+        if kind not in ("PVI", "ParaCurve", "UnsymParaCurve", "CircCurve"):
             continue
+        if len((el.text or "").split()) < 2:
+            raise ValueError(f"{kind} without station and elevation")
         sta, z = (float(v) for v in el.text.split()[:2])
-        if kind == "UnsymParaCurve":
-            l_in, l_out = float(el.get("lengthIn") or 0), float(el.get("lengthOut") or 0)
-        else:
-            l_in = l_out = float(el.get("length") or 0) / 2 if kind != "PVI" else 0.0
+        l_in, l_out = vertical_lengths(el, kind)
         pvis.append({"station": sta, "z": z, "l_in": l_in, "l_out": l_out})
+    check_pvis(pvis)
     return pvis
 
 
@@ -337,15 +396,15 @@ def main(argv: list[str] | None = None) -> int:
         rec = {"id": row["id"], "station": row["station"], "offset": row["offset"], "design_z": ""}
         try:
             station = float(row["station"])
-            internal = to_internal(station, eqs, segs[0]["station"]) if eqs else station
-            offset = float(row["offset"] or 0)
+            internal = to_internal(station, eqs, segs[0]["station"], end_station) if eqs else station
+            offset = number(row["offset"])
             x, y, b = locate(segs, internal, offset)
             rec.update(easting=f"{x:.4f}", northing=f"{y:.4f}", bearing_deg=f"{b:.6f}", error="")
             if eqs:
                 rec["internal_station"] = f"{internal:.4f}"
             if lines:
-                skew = float(row.get("skew_deg") or 0)
-                width = float(row.get("width") or args.width or 0)
+                skew = number(row.get("skew_deg"))
+                width = number(row.get("width"), args.width or 0.0)
                 # normal to the right is bearing + 90 (clockwise from north); skew turns it clockwise
                 az = math.radians(b + 90 + skew)
                 dx, dy = width / 2 * math.sin(az), width / 2 * math.cos(az)
@@ -359,9 +418,9 @@ def main(argv: list[str] | None = None) -> int:
             z = design_z(pvis, internal)
             if z is not None:
                 rec["design_z"] = f"{z:.4f}"
-                crossfall = row.get("crossfall_pct") or args.crossfall
-                if deck and crossfall not in (None, ""):
-                    rec["deck_z"] = f"{z + abs(offset) * float(crossfall) / 100:.4f}"
+                crossfall = number(row.get("crossfall_pct"), args.crossfall)
+                if deck and crossfall is not None:
+                    rec["deck_z"] = f"{z + abs(offset) * crossfall / 100:.4f}"
             elif pvis:
                 no_z += 1
         except ValueError as exc:

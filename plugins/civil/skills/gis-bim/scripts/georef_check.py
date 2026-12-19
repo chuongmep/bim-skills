@@ -28,11 +28,17 @@ Findings (exit code 1), with the buildingSMART validation rule they mirror
                      the map unit (GRF005): a mm model on a metre CRS needs 0.001. The
                      effective scale Scale x map unit / project unit must be 1 within
                      --unit-scale-tolerance (default 0.01)
-  context-operations several model contexts that do not share one coordinate operation
-                     (GRF001, IFC 4.3 implementer agreement)
+  context-operations several model contexts whose coordinate operations differ in their values
+                     (SourceCRS aside), or only some have one (GRF001, IFC 4.3)
   north-mismatch     the context TrueNorth and the map rotation disagree by more than
                      --north-tolerance degrees (default 5; grid and true north differ by
                      the meridian convergence, so small differences are normal)
+  rotation-undefined XAxisAbscissa and XAxisOrdinate are both 0: no direction
+  missing-offset     an ePSet_MapConversion without Eastings or Northings
+  map-unit-unknown   the map unit cannot be converted to metres, so scales are not checked
+  vertical-datum-mismatch / geodetic-datum-mismatch
+                     files with different datums: the same horizontal code can still hide a
+                     height difference. Compared as text, so write one EPSG code in all files
   crs-mismatch / offset-mismatch / rotation-mismatch / scale-mismatch
                      files whose coordinate operations differ by more than the tolerances
                      (offsets in metres with each file's map unit; scales compared as
@@ -41,8 +47,9 @@ Findings (exit code 1), with the buildingSMART validation rule they mirror
 
 Warnings (listed under "warnings", exit code unchanged): a schema other than IFC4X3_ADD2
 for an IFC 4.3 file, a CRS name accepted only by --allow-crs-name, a geographic target CRS
-(unit and scale checks skipped), and an IfcRigidOperation whose project unit differs from
-the map unit (a rigid operation cannot scale).
+(unit and scale checks skipped), an IfcRigidOperation whose project unit differs from
+the map unit (a rigid operation cannot scale), a VerticalDatum given in one file and not in
+another, and GeodeticDatum texts that differ without two EPSG codes to compare.
 
 Not checked here: whether an EPSG code exists and what its datums are (GRF004, GRF007:
 run crs_probe.py), and the transformation of coordinates.
@@ -78,7 +85,12 @@ RULE_IDS = {
     "unit-scale": "GRF005",
     "context-operations": "GRF001",
 }
-SEVERITY = {"no-georef": "critical", "unit-scale": "critical", "offset-mismatch": "major"}
+SEVERITY = {
+    "no-georef": "critical",
+    "unit-scale": "critical",
+    "offset-mismatch": "major",
+    "vertical-datum-mismatch": "major",
+}
 
 
 def dms(value) -> float | None:
@@ -88,6 +100,20 @@ def dms(value) -> float | None:
     sign = -1 if any(p < 0 for p in parts) else 1
     d, m, s, micro = (abs(p) for p in parts[:4])
     return round(sign * (d + m / 60 + (s + micro / 1e6) / 3600), 8)
+
+
+def axis_rotation_deg(abscissa: float | None, ordinate: float | None) -> float | None:
+    """Rotation of the x axis; a missing part takes the IFC default (1, 0), but 0 stays 0."""
+    x = 1.0 if abscissa is None else abscissa
+    y = 0.0 if ordinate is None else ordinate
+    return round(math.degrees(math.atan2(y, x)), 8) if x or y else None
+
+
+def number(value, default: float | None = None) -> float | None:
+    """A property set value as a number; text that is not one raises ValueError."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return default
+    return float(value)
 
 
 def named_unit_scale(unit) -> float | None:
@@ -245,6 +271,10 @@ def read(path: Path) -> dict:
                 "id": c.id(),
                 "type": c.ContextType,
                 "operations": sorted(op.id() for op in getattr(c, "HasCoordinateOperation", None) or []),
+                "_values": tuple(
+                    repr(op.get_info(recursive=True, include_identifier=False, ignore=("SourceCRS",)))
+                    for op in getattr(c, "HasCoordinateOperation", None) or []
+                ),
             }
             for c in contexts
         ]
@@ -266,9 +296,7 @@ def read(path: Path) -> dict:
                     "eastings": op.Eastings,
                     "northings": op.Northings,
                     "height": op.OrthogonalHeight,
-                    "rotation_deg": round(
-                        math.degrees(math.atan2(op.XAxisOrdinate or 0.0, op.XAxisAbscissa or 1.0)), 8
-                    ),
+                    "rotation_deg": axis_rotation_deg(op.XAxisAbscissa, op.XAxisOrdinate),
                     "scale": scale,
                     "scale_xyz": [scale * f for f in factors],
                 }
@@ -292,17 +320,17 @@ def read(path: Path) -> dict:
             mc = _get_pset(owner, "ePSet_MapConversion", "ePset_MapConversion")
             crs = _get_pset(owner, "ePSet_ProjectedCRS", "ePset_ProjectedCRS")
             if mc and info["map_conversion"] is None:
+                scale = number(mc.get("Scale"), 1.0)
                 info["map_conversion"] = {
                     "kind": "ePSet_MapConversion",
-                    "eastings": mc.get("Eastings"),
-                    "northings": mc.get("Northings"),
-                    "height": mc.get("OrthogonalHeight"),
-                    "rotation_deg": round(
-                        math.degrees(math.atan2(mc.get("XAxisOrdinate", 0.0), mc.get("XAxisAbscissa", 1.0))),
-                        8,
+                    "eastings": number(mc.get("Eastings")),
+                    "northings": number(mc.get("Northings")),
+                    "height": number(mc.get("OrthogonalHeight")),
+                    "rotation_deg": axis_rotation_deg(
+                        number(mc.get("XAxisAbscissa")), number(mc.get("XAxisOrdinate"))
                     ),
-                    "scale": mc.get("Scale", 1.0),
-                    "scale_xyz": [mc.get("Scale", 1.0)] * 3,
+                    "scale": scale,
+                    "scale_xyz": [scale] * 3,
                 }
             if crs and info["crs"] is None:
                 info["crs"] = {
@@ -331,8 +359,8 @@ def read(path: Path) -> dict:
     if mc is not None and unit and mc["kind"] != "IfcRigidOperation":
         # Scale x map unit / project unit: 1.0 when Scale converts project units to map units.
         ratio = unit / project_scale
-        mc["effective_scale"] = round(float(mc["scale"] or 1.0) * ratio, 9)
-        mc["effective_scale_xyz"] = [round(float(s) * ratio, 9) for s in mc["scale_xyz"]]
+        mc["effective_scale"] = round(mc["scale"] * ratio, 9)
+        mc["effective_scale_xyz"] = [round(s * ratio, 9) for s in mc["scale_xyz"]]
         mc["expected_scale"] = round(project_scale / unit, 9)
     return info
 
@@ -350,6 +378,26 @@ def finding(rule: str, file: str, detail: str, files: list[str] | None = None) -
         out["rule_id"] = RULE_IDS[rule]
     out["files"] = files or [file]
     return out
+
+
+def compare_datums(ref: dict, other: dict, pair: list[str], findings: list, warnings: list) -> None:
+    for kind in ("vertical", "geodetic"):
+        a, b = (str((i["crs"] or {}).get(f"{kind}_datum") or "").strip() for i in (ref, other))
+        if a.upper() == b.upper():
+            continue
+        if not a or not b:
+            # The horizontal CRS code implies the geodetic datum, but not the height datum.
+            if kind == "vertical":
+                detail = f"VerticalDatum {b or 'not given'} vs {a or 'not given'}: heights cannot be compared"
+                warnings.append(finding("vertical-datum-missing", other["file"], detail, pair))
+            continue
+        detail = f"{kind} datum {b} vs {a}"
+        if kind == "vertical" or (EPSG.match(a.upper()) and EPSG.match(b.upper())):
+            findings.append(finding(f"{kind}-datum-mismatch", other["file"], detail, pair))
+        else:
+            warnings.append(
+                finding("geodetic-datum-text", other["file"], f"{detail} (written differently)", pair)
+            )
 
 
 def compare(
@@ -370,7 +418,8 @@ def compare(
             warnings.append(
                 finding("schema-version", f, f"{i['schema']} predates ISO 16739-1:2024; ask for IFC4X3_ADD2")
             )
-        ops = {tuple(c["operations"]) for c in i.get("contexts", [])}
+        # An operation has one SourceCRS, so every context has its own: compare the values (GRF001).
+        ops = {c.pop("_values") for c in i.get("contexts", [])}
         is_4x3 = i["schema"].upper().startswith("IFC4X3")
         if is_4x3 and len(i.get("contexts", [])) > 1 and (len(ops) > 1 or any(len(o) > 1 for o in ops)):
             findings.append(
@@ -378,7 +427,7 @@ def compare(
                     "context-operations",
                     f,
                     f"{len(i['contexts'])} model contexts with different coordinate operations "
-                    f"{sorted(ops)}; all must share one (or all have none)",
+                    f"{[c['operations'] for c in i['contexts']]}; all need the same values (or none)",
                 )
             )
         mc = i["map_conversion"]
@@ -407,6 +456,19 @@ def compare(
                         f"{i['project_unit_in_metres']} m and the map unit {unit} m",
                     )
                 )
+        if mc["eastings"] is None or mc["northings"] is None:
+            findings.append(finding("missing-offset", f, f"{mc['kind']} without Eastings or Northings"))
+        if mc["rotation_deg"] is None:
+            findings.append(finding("rotation-undefined", f, "XAxisAbscissa and XAxisOrdinate are both 0"))
+        crs = i["crs"] or {}
+        if crs.get("map_unit") and crs["map_unit_in_metres"] is None and crs["class"] != "IfcGeographicCRS":
+            findings.append(
+                finding(
+                    "map-unit-unknown",
+                    f,
+                    f"map unit {crs['map_unit']!r} cannot be converted to metres: scale not checked",
+                )
+            )
         effective = mc.get("effective_scale")
         if effective is not None and abs(effective - 1.0) > unit_scale_tol:
             findings.append(
@@ -419,7 +481,11 @@ def compare(
                 )
             )
         north = i.get("true_north_deg")
-        if north is not None and abs((north - mc["rotation_deg"] + 180) % 360 - 180) > north_tol:
+        if (
+            north is not None
+            and mc["rotation_deg"] is not None
+            and abs((north - mc["rotation_deg"] + 180) % 360 - 180) > north_tol
+        ):
             findings.append(
                 finding(
                     "north-mismatch",
@@ -444,6 +510,7 @@ def compare(
                     pair,
                 )
             )
+        compare_datums(ref, i, pair, findings, warnings)
         geographic = all((info.get("crs") or {}).get("class") == "IfcGeographicCRS" for info in (ref, i))
         if geographic:
             # Coordinates are degrees; convert to metres with the reference latitude so
@@ -471,7 +538,8 @@ def compare(
             findings.append(
                 finding("offset-mismatch", i["file"], f"differs by up to {max(deltas):.4f}{unit}", pair)
             )
-        if abs((a["rotation_deg"] - b["rotation_deg"] + 180) % 360 - 180) > angle_tol:
+        rotations = a["rotation_deg"], b["rotation_deg"]
+        if None not in rotations and abs((rotations[0] - rotations[1] + 180) % 360 - 180) > angle_tol:
             findings.append(
                 finding(
                     "rotation-mismatch", i["file"], f"{b['rotation_deg']} vs {a['rotation_deg']} deg", pair

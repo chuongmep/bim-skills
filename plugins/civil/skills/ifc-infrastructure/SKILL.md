@@ -50,15 +50,21 @@ report names a rule).
   distance, horizontal length, start height and start/end gradient as ratios (0.02, not
   2 %). PARABOLICARC carries RadiusOfCurvature = HorizontalLength / (EndGradient -
   StartGradient), negative on a crest; other non-arc types leave it empty (ALB012).
-  The radius comparison is made in metres with a 1 mm tolerance, so mm exports are not
-  rejected for 0.001 mm rounding.
+  The service compares with 1e-3 in the model's length unit, which is 0.001 mm in a mm
+  file. The script reports a finding above 1 mm and information
+  (`vertical-radius-service`) below it: such a file still fails ALB012 on the service.
 * **End segment.** Every layout ends with a segment of length 0 (ALB015), and every
   representation curve with a zero-length DISCONTINUOUS segment (ALS015).
-* **Business logic and geometry agree.** An Axis representation exists (an empty or
-  FootPrint-only shape fails), its type fits the layouts, its `RepresentationType` is
-  Curve2D/Curve3D, and vertical/cant layouts also have a FootPrint (ALB021),
-  has as many segments (ALB022) of the matching curve types (ALB023), and is continuous
-  (ALS016, ALS017). Viewers draw the geometry, not the business logic.
+* **Business logic and geometry agree.** IfcGradientCurve needs a vertical layout and no
+  cant, IfcSegmentedReferenceCurve needs cant, an Axis IfcCompositeCurve means horizontal
+  only (ALB021). `RepresentationIdentifier`, `RepresentationType` and item types fit together
+  (ALS005). The curve has as many segments as the layout (ALB022), of the matching curve
+  types (ALB023), and is continuous (ALS016, ALS017). Viewers draw the geometry, not the
+  business logic.
+* **Axis and FootPrint.** The IFC 4.3 concept templates want an Axis Curve2D for a horizontal
+  only alignment, and an Axis Curve3D plus a FootPrint Curve2D when there is a vertical or
+  cant layout. ALB021 does not test this: the script gives information
+  (`representation-template`), and a finding only when there is no Axis at all (`no-axis`).
 * **Stations.** IfcReferent with PredefinedType STATION nested to the alignment, with
   `Pset_Stationing.Station`; at a station equation also `IncomingStation`, and
   `HasIncreasingStation` for the direction. Each alignment with a horizontal layout
@@ -78,10 +84,12 @@ referents, segment types, lengths (m), minimum radius, grades and unchecked join
 finding carries the rule id it mirrors: `not-in-project` (ALB004), `alignment-depth`
 (ALB032), `placement` (ALB030), `no-horizontal` / `layouts` (ALB031, ALB032),
 `no-zero-length-end` (ALB015), `vertical-radius` (ALB012), `representation-type`
-(ALB021), `segment-count` (ALB022), `segment-type` (ALB023), `representation-end`
+(ALB021, ALS005), `no-axis` (concept template), `segment-count` (ALB022),
+`segment-type` (ALB023), `representation-end`
 (ALS015), plus `tangency`, `gap`, `vertical-continuity` and `length-mismatch` on the
 business logic, `schema` and `no-alignment` (exit code 1). Information: `schema-version`,
-`no-vertical`, `no-referents`, `referent-station`, `no-representation`. Tolerances:
+`no-vertical`, `no-referents`, `referent-station`, `no-representation`,
+`representation-template`, `vertical-radius-service`. Tolerances:
 `--tolerance` in metres and `--angle-tolerance` in radians, whatever the file units.
 
 Run it before uploading to the validation service: many projects may not upload models

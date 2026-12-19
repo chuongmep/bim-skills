@@ -3,7 +3,7 @@
 Summarised from the IFC 4.3 documentation (buildingSMART/IFC4.x-development, entities
 IfcCoordinateReferenceSystem, IfcMapConversion, IfcMapConversionScaled, IfcRigidOperation)
 and the buildingSMART validation rules (github.com/buildingSMART/ifc-gherkin-rules,
-`features/rules/GRF`). Last verified: 2026-12-17.
+`features/rules/GRF`). Last verified: 2026-12-19 (rules), 2026-12-17 (entities).
 
 ## Entities
 
@@ -33,10 +33,10 @@ practice rules are warnings.
 
 | Rule | Kind | What it requires | Script |
 |---|---|---|---|
-| GRF001 | implementer agreement | All IfcGeometricRepresentationContext (not sub-contexts) of an IFC 4.3 file share one coordinate operation, or none has one | `georef_check.py` (`context-operations`) |
+| GRF001 | implementer agreement | All IfcGeometricRepresentationContext (not sub-contexts) of an IFC 4.3 file have coordinate operations with the same values (SourceCRS aside), or none has one | `georef_check.py` (`context-operations`) |
 | GRF002 | disabled | Name refers to a valid EPSG code | - |
 | GRF003 | industry practice, not active | IFC4 with IfcBuilding has an IfcProjectedCRS; IFC 4.3 with IfcFacility has a CRS | `georef_check.py` (`no-georef`) |
-| GRF004 | implementer agreement | A Name starting `EPSG:` is a valid CRS code; GeodeticDatum and VerticalDatum given as `EPSG:` codes identify a datum (or CRS) of the right kind | `crs_probe.py` (code, `--vertical`) |
+| GRF004 | implementer agreement | A Name starting `EPSG:` is a valid CRS code; GeodeticDatum and VerticalDatum given as `EPSG:` codes identify a datum (or CRS) of the right kind; a datum name of the other kind fails, unknown names are not checked | `crs_probe.py` (code, `--vertical`) |
 | GRF005 | industry practice | Scale = project length unit / map unit | `georef_check.py` (`unit-scale`) |
 | GRF006 | implementer agreement | IFC 4.3: a Name not starting `EPSG:` must be `WKT` with an IfcWellKnownText; Name `WKT` needs the text; an attached text needs Name `WKT` | `georef_check.py` (`no-crs-code`, `no-crs-wkt`, `crs-name-form`) |
 | GRF007 | implementer agreement | IfcProjectedCRS.VerticalDatum identifies a vertical datum or vertical CRS | `crs_probe.py --vertical` |

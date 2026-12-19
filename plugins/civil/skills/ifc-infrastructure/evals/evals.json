@@ -26,7 +26,7 @@
     {
       "id": 3,
       "prompt": "The validation service reports ALB012 on our PARABOLICARC segments with RadiusOfCurvature 1250 on a crest. What should it be?",
-      "expected_output": "R = HorizontalLength / (EndGradient - StartGradient), negative on a crest, gradients as ratios; tolerance 1e-3 in file units.",
+      "expected_output": "R = HorizontalLength / (EndGradient - StartGradient), negative on a crest, gradients as ratios; the service's tolerance is 1e-3 in the model's length unit (0.001 mm in a mm file), the script reports a finding above 1 mm and information below.",
       "files": [],
       "assertions": [
         "Gives the formula HorizontalLength / (EndGradient - StartGradient)",
