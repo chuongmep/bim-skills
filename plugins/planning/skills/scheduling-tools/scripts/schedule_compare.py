@@ -11,7 +11,9 @@ activities that joined or left the critical set (incomplete, total float <= 0), 
 activities whose start, finish or total float differ by more than --tolerance-days.
 
 Activities are matched by --match:
-  code  P6 Activity ID (task_code) / Microsoft Project ID; use when IDs survived the move
+  code  P6 Activity ID (task_code) / Microsoft Project ID; use when IDs survived the move.
+        Two MSPDI files are matched by Unique ID (UID): the ID is a row number and moves
+        when a row is inserted
   name  activity name; use when IDs were renumbered. Names used more than once on a side
         are not paired: they are warned about and listed as unmatched
 
@@ -79,21 +81,24 @@ DATES = ("start", "finish", "data_date")
 
 
 def num(value: str | None) -> float | None:
-    try:
-        return float(value) if value not in (None, "") else None
-    except ValueError:
+    if value is None or not value.strip():
         return None
+    try:
+        return float(value)
+    except ValueError as exc:
+        raise ValueError(f"cannot read the number {value!r} (decimal point expected)") from exc
 
 
 def date(value: str | None) -> datetime | None:
+    value = (value or "").strip()
     if not value:
         return None
-    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M"):
         try:
             return datetime.strptime(value[:19] if "T" in value else value, fmt)
         except ValueError:
             continue
-    return None
+    raise ValueError(f"cannot read the date {value!r} (YYYY-MM-DD HH:MM expected)")
 
 
 def read_text(path: Path) -> str:
@@ -404,12 +409,16 @@ def main(argv: list[str] | None = None) -> int:
                 "warning: the target's data date is earlier than the source's; arguments swapped?",
                 file=sys.stderr,
             )
-    result = compare(*schedules, args.match, args.tolerance_days, args.mode)
+    key = args.match
+    if key == "code" and all(s["format"] == "MSPDI" for s in schedules):
+        key = "id"  # the Unique ID; the ID is a row number
+    result = compare(*schedules, key, args.tolerance_days, args.mode)
+    result["matched_by"] = "unique id" if key == "id" else key
     if args.format == "json":
         print(json.dumps(result, indent=2, default=str))
     else:
         sa, sb = result["source"], result["target"]
-        print(f"mode: {args.mode}")
+        print(f"mode: {args.mode}, matched by {result['matched_by']}")
         print(f"{'':<20} {'source':<34} target")
         for field in sa:
             mark = "  *" if field in result["totals_differ"] else ""

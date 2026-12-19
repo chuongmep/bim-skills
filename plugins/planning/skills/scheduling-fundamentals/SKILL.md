@@ -80,12 +80,14 @@ levels up into higher ones through the WBS and codes, never by keeping two sched
 ```
 uv run scripts/cpm_calc.py update07.xer                       # driving path, zero-float, open ends, dangling
 uv run scripts/cpm_calc.py update07.xer --delay A1040=10      # critical path test
-uv run scripts/cpm_calc.py project.xml --finish 120 --format json
+uv run scripts/cpm_calc.py project.xml --finish 120 --format json  # MSPDI: Unique ID
 ```
 
 `scripts/cpm_calc.py` redoes the forward and backward pass in working days and reports the
 driving path to the finish (the latest open-end activity unless `--finish` names a
-milestone; a dangling SS/FF-only activity does not drive that finish). The **critical path test** delays an activity by N days and
+milestone; a dangling SS/FF-only activity does not drive that finish). With `--finish`,
+float counts only for the activities that lead to the milestone. For MSPDI, codes are Unique
+IDs, not row numbers. The **critical path test** delays an activity by N days and
 checks that the finish moves by N less its float; a critical activity that does not move
 the finish has broken logic (dangling SS/FF, open end). Exit code 1 when a test fails.
 Run it before issue and after any big logic change; confirm the result in the native tool.
@@ -119,7 +121,9 @@ Run it before issue and after any big logic change; confirm the result in the na
   durations with the people who will do the work.
 * `cpm_calc.py` approximates the scheduler: working days with no holidays, constraints
   ignored, no resource levelling, in-progress work restarts at the data date (progress
-  override) and lags use the predecessor's hours per day. When it disagrees with P6 or MS
+  override) and lags use the predecessor's hours per day. A lag after a completed activity
+  keeps running from its actual date, in `--workweek` days: a curing lag on a 7-day
+  calendar comes out too long on a 5-day week. When it disagrees with P6 or MS
   Project, find out why; do not overrule the tool.
 
 ## Pitfalls
