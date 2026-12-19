@@ -27,6 +27,8 @@ with hard constraints removed and report that you did.
   impact range, mapped to the activity they hit (ground conditions, late design, permit).
   Do not double count: a range covers normal variability, a risk event something that
   may or may not happen.
+* One risk that hits several activities is **one event**: give its rows the same `id` and
+  probability, and it occurs for all of them or for none in an iteration.
 * **Correlation:** related work (all concrete, all one subcontractor) does not vary
   independently. Independent sampling cancels out and makes the spread too narrow;
   model correlation in a full tool or widen the ranges of related work together.
@@ -50,7 +52,8 @@ no successor) unless `--finish` names a milestone; a dangling SS/FF-only activit
 not drive it. A finish on the `--target` date counts as meeting it; `--target` needs a
 data date in the schedule. `ranges.csv`: `code,min,most_likely,max` in working days (or
 `min_factor,ml_factor,max_factor`); `risks.csv`:
-`id,code,probability,min,most_likely,max`. Use 1,000-5,000 iterations; fix `--seed` so a
+`id,code,probability,min,most_likely,max`. `code` is the P6 Activity ID, or the Unique ID
+(not the row number) for MSPDI. Use 1,000-5,000 iterations; fix `--seed` so a
 reviewer can reproduce the run.
 
 ## 4. Read and report
@@ -67,7 +70,8 @@ reviewer can reproduce the run.
 ## Limits
 
 * `qsra.py` uses the same approximation as `cpm_calc.py`: working days, no holidays,
-  constraints ignored, no resource levelling, in-progress work starts at the data date.
+  constraints ignored, no resource levelling, in-progress work starts at the data date, and
+  the rest of a lag after a completed activity runs in `--workweek` days from its actual date.
 * Durations are sampled independently (no correlation): the spread is too narrow and P80
   is optimistic. No probabilistic branching, conditional logic, weather calendars or
   sensitivity (tornado) ranking. For those use a full tool (for example Primavera Cloud

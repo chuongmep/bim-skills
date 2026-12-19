@@ -98,8 +98,9 @@ Last verified: 2026-12.
   publish to it. Recover schedules from your own .mpp or MSPDI copies (Microsoft Learn,
   last verified: 2026-12-17).
 * Project for the web is now Planner (premium plans). It has fewer scheduling features
-  (calendars, constraint types; baselines cannot be imported). No documented MSPDI export
-  was found (unverified): check before relying on Planner for a contract schedule.
+  (calendars, constraint types). Microsoft's comparison table lists .mpp import as supported,
+  .mpp export and baselines as not (Microsoft Support, last verified: 2026-12-19); it does not
+  mention MSPDI. Do not keep a contract schedule there.
 * Project desktop and Project Server Subscription Edition continue.
 
 Use the desktop .mpp or MSPDI XML for contract schedules.

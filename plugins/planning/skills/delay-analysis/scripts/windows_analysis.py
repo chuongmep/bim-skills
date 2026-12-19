@@ -7,7 +7,8 @@ analysis over consecutive schedule updates (Primavera P6 XER or Microsoft Projec
 For each window between two consecutive data dates it reports: forecast completion at the
 start and end of the window and the delay (or recovery) in calendar days; the critical path
 at the start of the window (P6 driving path flags when present, else the open activities
-with the lowest total float) and which of those activities slipped most during the window;
+with the lowest total float; with --milestone only activities that lead to it) and which of
+those activities slipped most during the window;
 activities that joined or left the critical path; and a reconciliation that the window
 delays add up to the total movement of completion.
 
@@ -38,21 +39,24 @@ MSP_LINK = {"0": "FF", "1": "FS", "2": "SF", "3": "SS"}
 
 
 def num(value: str | None) -> float | None:
-    try:
-        return float(value) if value not in (None, "") else None
-    except ValueError:
+    if value is None or not value.strip():
         return None
+    try:
+        return float(value)
+    except ValueError as exc:
+        raise ValueError(f"cannot read the number {value!r} (decimal point expected)") from exc
 
 
 def date(value: str | None) -> datetime | None:
+    value = (value or "").strip()
     if not value:
         return None
-    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M"):
         try:
             return datetime.strptime(value[:19] if "T" in value else value, fmt)
         except ValueError:
             continue
-    return None
+    raise ValueError(f"cannot read the date {value!r} (YYYY-MM-DD HH:MM expected)")
 
 
 def read_text(path: Path) -> str:
@@ -212,11 +216,32 @@ def completion(s: dict, milestone: str | None) -> datetime | None:
     return max(finishes) if finishes else None
 
 
-def critical_codes(s: dict) -> set:
-    """Driving path flags when the XER has them, else open activities with the lowest total float."""
+def leading_to(s: dict, milestone: str) -> set:
+    """The milestone and every activity with a path of relationships to it."""
+    preds: dict[str, list[str]] = {}
+    for pred, succ, _ in s["relationships"]:
+        preds.setdefault(succ, []).append(pred)
+    seen, stack = set(), [milestone]
+    while stack:
+        code = stack.pop()
+        if code not in seen:
+            seen.add(code)
+            stack.extend(preds.get(code, []))
+    return seen
+
+
+def critical_codes(s: dict, milestone: str | None = None) -> set:
+    """Driving path flags when the XER has them, else open activities with the lowest total float.
+
+    With a milestone, only activities that lead to it. P6 flags the path to the project
+    finish, so the flags are used only when the milestone itself is on that path.
+    """
     open_acts = [a for a in s["activities"] if not a["complete"]]
+    if milestone:
+        scope = leading_to(s, milestone)
+        open_acts = [a for a in open_acts if a["code"] in scope]
     flagged = {a["code"] for a in open_acts if a["driving"]}
-    if flagged:
+    if flagged and (not milestone or milestone in flagged):
         return flagged
     floats = [a["float_days"] for a in open_acts if a["float_days"] is not None]
     if not floats:
@@ -233,7 +258,7 @@ def windows(updates: list[dict], milestone: str | None, top: int) -> dict:
     out = []
     for before, after in zip(updates, updates[1:], strict=False):
         f0, f1 = completion(before, milestone), completion(after, milestone)
-        crit0, crit1 = critical_codes(before), critical_codes(after)
+        crit0, crit1 = critical_codes(before, milestone), critical_codes(after, milestone)
         by0 = {a["code"]: a for a in before["activities"]}
         by1 = {a["code"]: a for a in after["activities"]}
         slips = []
@@ -289,7 +314,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=" ".join(__doc__.split("\n\n")[0].split()))
     parser.add_argument("updates", type=Path, nargs="+", help="two or more updates (.xer or MSPDI .xml)")
     parser.add_argument(
-        "--milestone", metavar="CODE", help="activity ID of the completion or key-date milestone"
+        "--milestone",
+        metavar="CODE",
+        help="activity ID (MSPDI: Unique ID) of the completion or key-date milestone",
     )
     parser.add_argument(
         "--top", type=int, default=5, help="critical activities to list per window (default 5)"
@@ -311,6 +338,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if missing:
         print(f"warning: milestone {args.milestone!r} missing in {', '.join(missing)}", file=sys.stderr)
+    if args.milestone:
+        loose = [s["path"].name for s in updates[:-1] if leading_to(s, args.milestone) == {args.milestone}]
+        if loose:
+            print(
+                f"warning: {args.milestone!r} has no predecessors in {', '.join(loose)}; "
+                "the path to it cannot be traced there",
+                file=sys.stderr,
+            )
     result = windows(updates, args.milestone, args.top)
     if args.format == "json":
         print(json.dumps(result, indent=2))

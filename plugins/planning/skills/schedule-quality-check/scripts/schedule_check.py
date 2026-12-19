@@ -36,16 +36,22 @@ dangling metrics; a milestone may lack a predecessor (project start) or a succes
 Float and duration thresholds use each XER activity's own calendar hours per day
 (CALENDAR.day_hr_cnt); MSPDI has one project value (MinutesPerDay), not one per task
 calendar. --hours-per-day overrides both. MSPDI TotalSlack and LinkLag are in tenths of a
-minute; LinkLag follows LagFormat (elapsed lags converted to working hours, percent lags to
-that share of the predecessor's duration).
+minute; LinkLag follows LagFormat (elapsed lags converted to one working day per elapsed
+day, percent lags, stored as the plain percentage, to that share of the predecessor's
+duration).
 
 Missed tasks and BEI need a baseline finish per activity:
   * MSPDI: the Baseline 0 finish stored in the file.
   * XER: an XER does not carry the baseline, and P6 resets the Planned Finish of every
     not-started activity to its early finish at each reschedule, so Planned Finish is never
     "due". Pass --baseline baseline.xer (or .xml); activities are matched by Activity ID
-    (task_code; MSPDI: ID). Without --baseline, missed-tasks and BEI are skipped for an XER
-    with a warning.
+    (task_code), two MSPDI files by Unique ID. Without --baseline, missed-tasks and BEI are
+    skipped for an XER with a warning.
+
+BEI = completed activities that are in the baseline / baseline activities due by the data
+date. New work without a baseline is in neither figure (a warning counts it). With
+--baseline, due activities that are missing from the update stay due and count as missed.
+A baseline stored inside an MSPDI file cannot show deleted tasks.
 
 The script reads stored dates and float; it does not reschedule and cannot run the
 critical path test (see cpm_calc.py in scheduling-fundamentals).
@@ -89,21 +95,24 @@ MAJOR = {"missing-logic", "leads", "negative-float", "invalid-dates", "out-of-se
 
 
 def num(value: str | None) -> float | None:
-    try:
-        return float(value) if value not in (None, "") else None
-    except ValueError:
+    if value is None or not value.strip():
         return None
+    try:
+        return float(value)
+    except ValueError as exc:
+        raise ValueError(f"cannot read the number {value!r} (decimal point expected)") from exc
 
 
 def date(value: str | None) -> datetime | None:
+    value = (value or "").strip()
     if not value:
         return None
-    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M"):
         try:
             return datetime.strptime(value[:19] if "T" in value else value, fmt)
         except ValueError:
             continue
-    return None
+    raise ValueError(f"cannot read the date {value!r} (YYYY-MM-DD HH:MM expected)")
 
 
 def read_text(path: Path) -> str:
@@ -205,11 +214,15 @@ def read_xer(path: Path, project: str | None = None, default_hpd: float = 8.0) -
 
 
 def iso_hours(value: str | None) -> float | None:
-    m = re.fullmatch(r"-?PT(\d+(?:\.\d+)?)H(\d+(?:\.\d+)?)M(\d+(?:\.\d+)?)S", value or "")
-    if not m:
+    if value is None or not value.strip():
         return None
-    hours = float(m[1]) + float(m[2]) / 60 + float(m[3]) / 3600
-    return -hours if (value or "").startswith("-") else hours
+    part = r"(\d+(?:\.\d+)?)"
+    m = re.fullmatch(rf"(-?)P(?:{part}D)?(?:T(?:{part}H)?(?:{part}M)?(?:{part}S)?)?", value.strip())
+    if not m or not any(m.groups()[1:]):
+        raise ValueError(f"cannot read the duration {value!r} (PT8H0M0S expected)")
+    days, hours, minutes, seconds = (float(x or 0) for x in m.groups()[1:])
+    total = days * 24 + hours + minutes / 60 + seconds / 3600
+    return -total if m[1] else total
 
 
 def read_msp(path: Path, default_hpd: float | None = None) -> dict:
@@ -262,7 +275,7 @@ def read_msp(path: Path, default_hpd: float | None = None) -> dict:
             }
         )
         for link in t.findall(q("PredecessorLink")):
-            lag = num(text(link, "LinkLag")) or 0.0  # tenths of minutes, or tenths of a percent
+            lag = num(text(link, "LinkLag")) or 0.0  # tenths of minutes, or a plain percentage
             lag_format = int(num(text(link, "LagFormat")) or 7)
             if lag_format >= 35:
                 lag_format -= 32  # estimated
@@ -273,7 +286,7 @@ def read_msp(path: Path, default_hpd: float | None = None) -> dict:
                 "lag_h": lag / 600,
             }
             if lag_format in MSP_PERCENT:
-                rel["lag_pct"] = lag / 10
+                rel["lag_pct"] = lag
             elif lag_format in MSP_ELAPSED:
                 rel["lag_h"] = lag / 600 * hpd / 24  # elapsed hours -> working hours
             rels.append(rel)
@@ -304,19 +317,26 @@ def read(path: Path, project: str | None, hpd: float | None) -> dict:
 
 
 def apply_baseline(s: dict, base: dict) -> int:
-    """Set each activity's baseline finish from a baseline schedule, matched by Activity ID."""
-    finishes = {}
+    """Set each activity's baseline finish from a baseline schedule, matched by Activity ID.
+
+    Two MSPDI files are matched by Unique ID: the ID is a row number and moves when a row is
+    inserted. Baseline activities that are not in the update go to s["baseline_missing"].
+    """
+    key = "id" if s["format"] == base["format"] == "MSPDI" else "code"
+    planned = {}
     for a in base["activities"]:
         end = a["act_end"] or a["early_end"] or a.get("_planned_end") or a["planned_end"]
-        if a["code"]:
-            finishes[a["code"]] = end
-    matched = 0
+        if a[key]:
+            planned[a[key]] = {**a, "planned_end": end}
+    matched, s["baseline_undated"] = 0, []
     for a in s["activities"]:
-        if a["code"] in finishes:
-            a["planned_end"] = finishes[a["code"]]
+        match = planned.pop(a[key], None)
+        a["planned_end"] = match["planned_end"] if match else None
+        if match:
             matched += 1
-        else:
-            a["planned_end"] = None
+            if not match["planned_end"]:
+                s["baseline_undated"].append(a["code"])
+    s["baseline_missing"] = list(planned.values())
     return matched
 
 
@@ -423,18 +443,29 @@ def evaluate(
             )
         else:
             due = [a for a in acts if a["planned_end"] and a["planned_end"] <= dd]
-            if due:
+            gone = [a for a in s.get("baseline_missing", []) if a["planned_end"] and a["planned_end"] <= dd]
+            if due or gone:
                 missed = [a for a in due if not a["act_end"] or a["act_end"] > a["planned_end"]]
-                done = [a for a in acts if a["complete"] or (a["act_end"] and a["act_end"] <= dd)]
+                # only baseline work counts as done, else new activities hide late ones
+                done = [
+                    a
+                    for a in acts
+                    if a["planned_end"] and (a["complete"] or (a["act_end"] and a["act_end"] <= dd))
+                ]
+                total = len(due) + len(gone)
                 out.append(
                     metric(
                         "missed-tasks",
-                        [item(a, f"baseline finish {a['planned_end']:%Y-%m-%d}") for a in missed],
-                        len(due),
+                        [item(a, f"baseline finish {a['planned_end']:%Y-%m-%d}") for a in missed]
+                        + [
+                            item(a, f"baseline finish {a['planned_end']:%Y-%m-%d}, missing from the update")
+                            for a in gone
+                        ],
+                        total,
                         5,
                     )
                 )
-                bei = metric("bei", [], len(due), 0.95, at_least=True, value=round(len(done) / len(due), 2))
+                bei = metric("bei", [], total, 0.95, at_least=True, value=round(len(done) / total, 2))
                 bei.update(count=len(done), unit="ratio")
                 out.append(bei)
             else:
@@ -577,7 +608,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--baseline",
         type=Path,
-        help="baseline schedule (.xer or .xml) for missed-tasks and BEI; matched by Activity ID",
+        help="baseline schedule (.xer or .xml) for missed-tasks and BEI; matched by Activity ID "
+        "(two MSPDI files: Unique ID)",
     )
     parser.add_argument(
         "--hours-per-day",
@@ -621,8 +653,21 @@ def main(argv: list[str] | None = None) -> int:
             matched = apply_baseline(s, base)
             s["baseline_source"] = str(args.baseline)
             if not matched:
-                print(f"warning: no activity ID of {args.baseline} matches the schedule", file=sys.stderr)
-            elif matched < len(s["activities"]):
+                raise ValueError("no activity ID matches the schedule: is it the baseline of this project?")
+            if s["baseline_missing"]:
+                gone = [f"{a['code']} {a['name']}" for a in s["baseline_missing"]]
+                print(
+                    f"warning: {len(gone)} baseline activities are missing from the schedule (those due "
+                    f"count as missed): {'; '.join(gone[: None if args.all_examples else 10])}",
+                    file=sys.stderr,
+                )
+            if s["baseline_undated"]:
+                print(
+                    f"warning: {len(s['baseline_undated'])} activities have no finish date in the baseline, "
+                    f"so never fall due: {', '.join(s['baseline_undated'][:10])}",
+                    file=sys.stderr,
+                )
+            if matched < len(s["activities"]):
                 print(
                     f"warning: {len(s['activities']) - matched} activities have no baseline match "
                     "(new work); left out of missed-tasks and BEI",

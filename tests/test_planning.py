@@ -439,12 +439,12 @@ def test_msp_reads_total_slack_dates_and_baseline(tmp_path: Path, capsys: pytest
 
 def test_msp_lag_formats_and_baseline_duration(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     # Build lags: -24000 tenths of a minute at LagFormat 8 (elapsed days) = 40 elapsed h
-    # = 13.3 working h; Finish lag: 500 at LagFormat 19 = 50 % of Build's duration.
+    # = 13.3 working h; Finish lag: 50 at LagFormat 51 (19 + 32) = 50 % of Build's duration.
     text = (
         MSP.replace("<LinkLag>4800</LinkLag>", "<LinkLag>-24000</LinkLag><LagFormat>8</LagFormat>")
         .replace(
             "<PredecessorUID>3</PredecessorUID><Type>1</Type><LinkLag>0</LinkLag>",
-            "<PredecessorUID>3</PredecessorUID><Type>1</Type><LinkLag>500</LinkLag><LagFormat>51</LagFormat>",
+            "<PredecessorUID>3</PredecessorUID><Type>1</Type><LinkLag>50</LinkLag><LagFormat>51</LagFormat>",
         )
         .replace(
             "<Name>Design</Name><Duration>PT480H0M0S</Duration>",
@@ -785,7 +785,7 @@ def test_cpm_driving_path_and_float(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert r["finish_workdays"] == 15 and r["finish_activity"] == "M"
     assert [p["code"] for p in r["driving_path"]] == ["A", "B", "M"]
     assert r["zero_float"] == ["A", "B", "M"]
-    assert r["finish_date_approx"] == "2027-03-22"  # 15 working days after Mon 1 Mar
+    assert r["finish_date_approx"] == "2027-03-19"  # three weeks of work from Mon 1 Mar 08:00
 
 
 def test_cpm_critical_path_test(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -1007,10 +1007,10 @@ def test_cpm_reports_dangling_ss_ff_links(tmp_path: Path, capsys) -> None:
 
 def test_qsra_target_same_day_counts_and_rejects_missing_data_date(tmp_path: Path, capsys) -> None:
     f = cpm_xer(tmp_path, CPM_PREDS)
-    r = run_qsra([str(f), "--target", "2027-03-22", "--iterations", "100"], capsys)
-    # Data date 2027-03-01 08:00 + 15 working days = 2027-03-22 08:00. A finish on the
+    r = run_qsra([str(f), "--target", "2027-03-19", "--iterations", "100"], capsys)
+    # 15 working days from Mon 2027-03-01 08:00 end on Fri 2027-03-19. A finish on the
     # target date counts as meeting it, even though the target parses as midnight.
-    assert r["deterministic_date"] == "2027-03-22"
+    assert r["deterministic_date"] == "2027-03-19"
     assert r["probability_of_target_pct"] == 100.0
 
     no_dd = tmp_path / "no-dd.xer"

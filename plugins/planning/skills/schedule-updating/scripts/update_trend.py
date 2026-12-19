@@ -13,8 +13,12 @@ Columns per update (sorted by data date):
   added, removed                 activities new or gone since the previous update (by Activity ID;
                                  MSPDI by Unique ID)
   links_added, links_removed     relationships (pair and type) new or gone since the previous update
-  path_joined, path_left         activities that joined or left the critical set
-  bei                            with --baseline: completed / due by the data date per the baseline
+  path_joined, path_left         activities that joined or left the critical set (with --milestone:
+                                 of the activities that lead to it)
+  bei                            with --baseline: completed baseline activities / baseline
+                                 activities due by the data date (new work counts in neither)
+  baseline_missing               with --baseline: baseline activities not in the update; those due
+                                 stay in the BEI denominator
 
 Reads stored dates and float; it does not reschedule. A steady fall in min_float_days or a
 rising near_critical count is the earliest warning of a finish slip.
@@ -42,21 +46,24 @@ MSP_LINK = {"0": "FF", "1": "FS", "2": "SF", "3": "SS"}
 
 
 def num(value: str | None) -> float | None:
-    try:
-        return float(value) if value not in (None, "") else None
-    except ValueError:
+    if value is None or not value.strip():
         return None
+    try:
+        return float(value)
+    except ValueError as exc:
+        raise ValueError(f"cannot read the number {value!r} (decimal point expected)") from exc
 
 
 def date(value: str | None) -> datetime | None:
+    value = (value or "").strip()
     if not value:
         return None
-    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M"):
         try:
             return datetime.strptime(value[:19] if "T" in value else value, fmt)
         except ValueError:
             continue
-    return None
+    raise ValueError(f"cannot read the date {value!r} (YYYY-MM-DD HH:MM expected)")
 
 
 def read_text(path: Path) -> str:
@@ -216,11 +223,32 @@ def completion(s: dict, milestone: str | None) -> datetime | None:
     return max(finishes) if finishes else None
 
 
-def critical_codes(s: dict) -> set:
-    """Driving path flags when the XER has them, else open activities with the lowest total float."""
+def leading_to(s: dict, milestone: str) -> set:
+    """The milestone and every activity with a path of relationships to it."""
+    preds: dict[str, list[str]] = {}
+    for pred, succ, _ in s["relationships"]:
+        preds.setdefault(succ, []).append(pred)
+    seen, stack = set(), [milestone]
+    while stack:
+        code = stack.pop()
+        if code not in seen:
+            seen.add(code)
+            stack.extend(preds.get(code, []))
+    return seen
+
+
+def critical_codes(s: dict, milestone: str | None = None) -> set:
+    """Driving path flags when the XER has them, else open activities with the lowest total float.
+
+    With a milestone, only activities that lead to it. P6 flags the path to the project
+    finish, so the flags are used only when the milestone itself is on that path.
+    """
     open_acts = [a for a in s["activities"] if not a["complete"]]
+    if milestone:
+        scope = leading_to(s, milestone)
+        open_acts = [a for a in open_acts if a["code"] in scope]
     flagged = {a["code"] for a in open_acts if a["driving"]}
-    if flagged:
+    if flagged and (not milestone or milestone in flagged):
         return flagged
     floats = [a["float_days"] for a in open_acts if a["float_days"] is not None]
     if not floats:
@@ -246,7 +274,7 @@ def trend(updates: list[dict], milestone: str | None, near: float, baseline: dic
             # there is no base to measure from: leave slip_total_days empty, do not rebase.
             first_finish = finish
         codes = {a["code"] for a in acts}
-        crit = critical_codes(s)
+        crit = critical_codes(s, milestone)
         row = {
             "update": s["path"].name,
             "data_date": s["data_date"].date().isoformat(),
@@ -267,9 +295,14 @@ def trend(updates: list[dict], milestone: str | None, near: float, baseline: dic
         }
         if baseline:
             dd = s["data_date"]
-            due = [a for a in acts if base_finish.get(a["code"]) and base_finish[a["code"]] <= dd]
-            done = [a for a in acts if a["complete"] or (a["act_end"] and a["act_end"] <= dd)]
+            due = [end for end in base_finish.values() if end and end <= dd]
+            done = [
+                a
+                for a in acts
+                if base_finish.get(a["code"]) and (a["complete"] or (a["act_end"] and a["act_end"] <= dd))
+            ]
             row["bei"] = round(len(done) / len(due), 2) if due else None
+            row["baseline_missing"] = len(base_finish.keys() - codes)
         rows.append(row)
         prev = {"finish": finish, "codes": codes, "rels": s["relationships"], "crit": crit}
     return rows
@@ -280,7 +313,9 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=" ".join(__doc__.split("\n\n")[0].split()))
     parser.add_argument("updates", type=Path, nargs="+", help="two or more updates (.xer or MSPDI .xml)")
-    parser.add_argument("--milestone", metavar="CODE", help="activity ID of the completion milestone")
+    parser.add_argument(
+        "--milestone", metavar="CODE", help="activity ID (MSPDI: Unique ID) of the completion milestone"
+    )
     parser.add_argument(
         "--near", type=float, default=10.0, help="near-critical float limit in days (default 10)"
     )
@@ -296,6 +331,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.baseline and not args.baseline.is_file():
             raise FileNotFoundError(f"{args.baseline} not found")
         baseline = read(args.baseline, args.project) if args.baseline else None
+        if baseline:
+            known = {a["code"] for a in baseline["activities"]}
+            strangers = [s["path"].name for s in updates if not known & {a["code"] for a in s["activities"]}]
+            if strangers:
+                raise ValueError(f"no activity ID of {args.baseline} matches {', '.join(strangers)}")
     except (OSError, ET.ParseError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
