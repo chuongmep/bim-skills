@@ -9,6 +9,7 @@
       "assertions": [
         "Access is removed the same day as the meeting",
         "Does not ask the person to hand over passwords",
+        "Checks for an open grievance, investigation or claim before any account or device is wiped",
         "Includes transfer of file ownership before the account is deleted",
         "Final pay deadlines are left to local law"
       ]
