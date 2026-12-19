@@ -7,18 +7,22 @@
 Counts analysis models, curve and surface members, point, curve and surface connections
 (supports and joints), load groups by type (load cases, combinations), load cases and
 actions. With two files (before and after an exchange) it reports every count that
-changed, and the member names found in only one file (members without a name are only
-counted). ``IfcStructuralLoadCase`` appears twice on purpose: once as its own entity and
-once as ``IfcStructuralLoadGroup.LOAD_CASE`` (a load case is a load group subtype).
+changed, and the member names found in only one file.
+``IfcStructuralLoadCase`` appears twice on purpose: once as its own entity and once as
+``IfcStructuralLoadGroup.LOAD_CASE`` (a load case is a load group subtype).
 
-``--deep`` (two files) also compares each curve member found by name in both files:
+``--deep`` (two files) also compares the curve members. A name used once in both files is
+matched by name. Members that share a name, or have none, are matched by GlobalId, then by
+equal data; those left without an equal are reported together (before and after). Compared:
 profile names and material names (from the material profile set), length and end-node
 coordinates in metres (``--tol``, default 0.01 m, ends in either order), and the names of
 the boundary conditions on its member connections (releases). It sums the point forces
 (IfcStructuralLoadSingleForce ForceX/Y/Z, kN when the file uses N) of the point actions
 in each load group and compares the totals (``--load-tol``, relative, default 0.001).
 Curve and surface actions are only counted, not summed: check their totals in the
-analysis tool. ``--format issues`` writes bim-skills/issues@1 (stable ``data.key``).
+analysis tool. Every ``--deep`` run says what it did not compare; a curve member with no
+profile, material or length has nothing to compare and gives exit 1.
+``--format issues`` writes bim-skills/issues@1 (stable ``data.key``).
 
 Examples::
 
@@ -26,8 +30,9 @@ Examples::
     uv run scripts/structural_counts.py sent.ifc returned.ifc --format json
     uv run scripts/structural_counts.py sent.ifc returned.ifc --deep --format issues
 
-Exit codes: 0 counts match (or one file with analysis entities), 1 counts differ or the
-file has no structural analysis entities, 2 usage or read error.
+Exit codes: 0 counts match (or one file with analysis entities), 1 counts or ``--deep`` data
+differ, a curve member could not be compared, or a file has no
+structural analysis entities, 2 usage or read error.
 """
 
 from __future__ import annotations
@@ -53,6 +58,9 @@ ENTITIES = (
     "IfcStructuralSurfaceAction",
 )
 MEMBERS = ("IfcStructuralCurveMember", "IfcStructuralSurfaceMember")
+UNNAMED = "(unnamed)"
+NO_EQUAL = "members without an equal"
+BARE = "curve members without section, material and length"
 
 
 def open_model(path: Path):
@@ -87,7 +95,7 @@ def node_xyz(connection, scale: float) -> tuple[float, float, float] | None:
 
 
 def member_details(model) -> dict[str, dict]:
-    """Profile, material, end nodes and release names of each named curve member.
+    """Profile, material, end nodes and release names of each curve member.
 
     Members with an identical Name are keyed by name plus their GlobalId instead of
     overwriting each other; names are not unique in real structural exports.
@@ -97,13 +105,13 @@ def member_details(model) -> dict[str, dict]:
 
     scale = uu.calculate_unit_scale(model)
     out: dict[str, dict] = {}
-    curve_members = [m for m in model.by_type("IfcStructuralCurveMember") if m.Name]
+    curve_members = model.by_type("IfcStructuralCurveMember")
     name_counts: dict[str, int] = {}
     for member in curve_members:
-        name_counts[member.Name] = name_counts.get(member.Name, 0) + 1
+        name = member.Name or UNNAMED
+        name_counts[name] = name_counts.get(name, 0) + 1
     for member in curve_members:
-        if not member.Name:
-            continue
+        name = member.Name or UNNAMED
         mat = ue.get_material(member, should_inherit=True)
         if mat is not None and mat.is_a("IfcMaterialProfileSetUsage"):
             mat = mat.ForProfileSet
@@ -125,11 +133,12 @@ def member_details(model) -> dict[str, dict]:
             releases.append(cond.Name if cond is not None and cond.Name else "-")
         length = math.dist(nodes[0], nodes[1]) if len(nodes) == 2 else None
         member_key = (
-            member.Name
-            if name_counts[member.Name] == 1
-            else f"{member.Name} [{member.GlobalId or member.id()}]"
+            name
+            if name_counts[name] == 1 and name != UNNAMED
+            else f"{name} [{member.GlobalId or member.id()}]"
         )
         out[member_key] = {
+            "name": name,
             "guid": member.GlobalId,
             "profile": sorted(profiles),
             "material": sorted(m or "" for m in materials),
@@ -172,37 +181,91 @@ def load_totals(model) -> dict[str, list[float]]:
     return totals
 
 
+def member_diffs(label: str, ma: dict, mb: dict, tol: float) -> list[dict]:
+    """Fields that differ between two curve members."""
+
+    def row(field: str) -> dict:
+        return {"member": label, "guid": mb["guid"], "field": field, "before": ma[field], "after": mb[field]}
+
+    diffs = [row(field) for field in ("profile", "material", "releases") if ma[field] != mb[field]]
+    la, lb = ma["length_m"], mb["length_m"]
+    if (la is None) != (lb is None) or (la is not None and abs(la - lb) > tol):
+        diffs.append(row("length_m"))
+    elif len(ma["nodes"]) == len(mb["nodes"]) == 2:
+        if any(math.dist(p, q) > tol for p, q in zip(ma["nodes"], mb["nodes"], strict=True)):
+            diffs.append(row("nodes"))
+    return diffs
+
+
+def compare_group(name: str, before: list[dict], after: list[dict], tol: float) -> list[dict]:
+    """Compare members that share a name (or have none): by GlobalId, then as a multiset."""
+    diffs = []
+    by_guid = {m["guid"]: m for m in after}
+    rest_before, rest_after = [], list(after)
+    for ma in before:
+        mb = by_guid.pop(ma["guid"], None)
+        if mb is None:
+            rest_before.append(ma)
+        else:
+            rest_after.remove(mb)
+            diffs.extend(member_diffs(f"{name} [{mb['guid']}]", ma, mb, tol))
+    left_before = []
+    for ma in rest_before:
+        twin = next((mb for mb in rest_after if not member_diffs(name, ma, mb, tol)), None)
+        if twin is None:
+            left_before.append(ma)
+        else:
+            rest_after.remove(twin)
+    if left_before or rest_after:
+        fields = ("guid", "profile", "material", "length_m", "nodes", "releases")
+        diffs.append(
+            {
+                "member": name,
+                "guid": None,
+                "guids": [m["guid"] for m in rest_after],
+                "field": NO_EQUAL,
+                "before": [{f: m[f] for f in fields} for m in left_before],
+                "after": [{f: m[f] for f in fields} for m in rest_after],
+            }
+        )
+    return diffs
+
+
+def group_by_name(members: dict[str, dict]) -> dict[str, list[dict]]:
+    groups: dict[str, list[dict]] = {}
+    for member in members.values():
+        groups.setdefault(member["name"], []).append(member)
+    return groups
+
+
+def not_compared(a: dict, b: dict) -> dict[str, int]:
+    """What --deep leaves out: the larger number of the two files, per kind."""
+
+    def larger(*entities: str) -> int:
+        return max(sum(r["counts"].get(e, 0) for e in entities) for r in (a, b))
+
+    bare = [
+        sum(not (m["profile"] or m["material"] or m["length_m"] is not None) for m in r["members"].values())
+        for r in (a, b)
+    ]
+    out = {
+        BARE: max(bare),
+        "surface members": larger("IfcStructuralSurfaceMember"),
+        "curve and surface actions": larger("IfcStructuralCurveAction", "IfcStructuralSurfaceAction"),
+    }
+    return {k: v for k, v in out.items() if v}
+
+
 def deep_compare(a: dict, b: dict, tol: float, load_tol: float) -> list[dict]:
     """Field-by-field differences of members found in both files, and of load totals."""
     diffs = []
-    for name in sorted(set(a["members"]) & set(b["members"])):
-        ma, mb = a["members"][name], b["members"][name]
-        for field in ("profile", "material", "releases"):
-            if ma[field] != mb[field]:
-                diffs.append(
-                    {
-                        "member": name,
-                        "guid": mb["guid"],
-                        "field": field,
-                        "before": ma[field],
-                        "after": mb[field],
-                    }
-                )
-        la, lb = ma["length_m"], mb["length_m"]
-        if (la is None) != (lb is None) or (la is not None and abs(la - lb) > tol):
-            diffs.append({"member": name, "guid": mb["guid"], "field": "length_m", "before": la, "after": lb})
-        elif len(ma["nodes"]) == len(mb["nodes"]) == 2:
-            moved = any(math.dist(p, q) > tol for p, q in zip(ma["nodes"], mb["nodes"], strict=True))
-            if moved:
-                diffs.append(
-                    {
-                        "member": name,
-                        "guid": mb["guid"],
-                        "field": "nodes",
-                        "before": ma["nodes"],
-                        "after": mb["nodes"],
-                    }
-                )
+    groups_a, groups_b = group_by_name(a["members"]), group_by_name(b["members"])
+    for name in sorted(set(groups_a) & set(groups_b)):
+        before, after = groups_a[name], groups_b[name]
+        if len(before) == len(after) == 1 and name != UNNAMED:
+            diffs.extend(member_diffs(name, before[0], after[0], tol))
+        else:
+            diffs.extend(compare_group(name, before, after, tol))
     for group in sorted(set(a["loads"]) | set(b["loads"])):
         ta, tb = a["loads"].get(group), b["loads"].get(group)
         if ta is None or tb is None:
@@ -242,6 +305,20 @@ def count(path: Path, deep: bool = False) -> dict:
     return result
 
 
+def describe(d: dict) -> str:
+    """One line per difference; members without an equal show section, material and length."""
+
+    def text(value):
+        if d["field"] != NO_EQUAL:
+            return value
+        return [
+            f"{'+'.join(m['profile']) or '-'} {'+'.join(m['material']) or '-'} {m['length_m'] or '-'}"
+            for m in value
+        ]
+
+    return f"{d['member'] or 'loads'}: {d['field']} {text(d['before'])} -> {text(d['after'])}"
+
+
 def as_issues(diff: dict, deep: list[dict]) -> dict:
     """bim-skills/issues@1 from a comparison: one issue per changed count, member or field."""
     items = []
@@ -254,14 +331,15 @@ def as_issues(diff: dict, deep: list[dict]) -> dict:
         items.append(
             (
                 f"deep|{d['member']}|{d['field']}",
-                f"{d['member'] or 'loads'}: {d['field']} {d['before']} -> {d['after']}",
-                d["guid"],
+                describe(d),
+                d.get("guids") or d["guid"],
                 "geometry" if d["field"] in ("length_m", "nodes") else "data",
             )
         )
     names = f"{Path(diff['before']).name} -> {Path(diff['after']).name}"
     issues = []
-    for key, title, guid, category in items:
+    for key, title, guids, category in items:
+        guids = [guids] if isinstance(guids, str) else guids or []
         issues.append(
             {
                 "id": f"STR-{len(issues) + 1:04d}",
@@ -270,7 +348,7 @@ def as_issues(diff: dict, deep: list[dict]) -> dict:
                 "category": category,
                 "severity": "major",
                 "status": "open",
-                "elements": [{"guid": guid, "model": Path(diff["after"]).name}] if guid else [],
+                "elements": [{"guid": g, "model": Path(diff["after"]).name} for g in guids],
                 "labels": ["STR", "exchange"],
                 "assigned_to": None,
                 "data": {"key": hashlib.sha1(f"structural_counts|{key}".encode()).hexdigest()[:12]},
@@ -344,12 +422,16 @@ def main(argv: list[str] | None = None) -> int:
 
     diff = compare(first, second)
     deep = deep_compare(first, second, args.tol, args.load_tol) if args.deep else []
+    skipped = not_compared(first, second) if args.deep else {}
     if args.format == "issues":
         print(json.dumps(as_issues(diff, deep), indent=2))
+        for what, n in skipped.items():
+            print(f"warning: not compared: {n} {what}", file=sys.stderr)
     elif args.format == "json":
         out = {**diff, "counts_before": first["counts"], "counts_after": second["counts"]}
         if args.deep:
             out["deep"] = deep
+            out["not_compared"] = skipped
         print(json.dumps(out, indent=2))
     else:
         print(f"{diff['before']} -> {diff['after']}")
@@ -361,9 +443,11 @@ def main(argv: list[str] | None = None) -> int:
             if diff[label]:
                 print(f"  {label.replace('_', ' ')}: {', '.join(diff[label][:20])}")
         for d in deep:
-            print(f"  {d['member'] or 'loads'}: {d['field']} {d['before']} -> {d['after']}")
+            print(f"  {describe(d)}")
+        for what, n in skipped.items():
+            print(f"  not compared: {n} {what}")
     differs = diff["changed"] or diff["members_only_before"] or diff["members_only_after"] or deep
-    return 1 if differs or empty else 0
+    return 1 if differs or empty or BARE in skipped else 0
 
 
 if __name__ == "__main__":

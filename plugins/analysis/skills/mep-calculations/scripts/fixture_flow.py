@@ -15,6 +15,8 @@ row with an empty fixture)::
 
 * ``du``: discharge unit of ONE fixture in l/s, from the system type table of the standard
   the project uses (the script carries no table: the values depend on the system type).
+* A row with a ``count`` or ``du`` needs a ``fixture`` name: without one it is an input error, not
+  a row to skip.
 * ``continuous_l_s`` (optional): continuous or pumped flow added to the section.
 
 Each section sums the units of its own rows and of every section upstream of it. The
@@ -70,6 +72,8 @@ def num(row: dict, key: str, line: int, default: float | None = None) -> float:
         x = float(value)
     except ValueError:
         raise ValueError(f"line {line}: {key} must be a number") from None
+    if not math.isfinite(x):
+        raise ValueError(f"line {line}: {key} must be a finite number")
     if x < 0:
         raise ValueError(f"line {line}: {key} must not be negative")
     return x
@@ -97,6 +101,8 @@ def load(path: Path) -> dict[str, dict]:
             sec["fixtures"] += int(count)
             if count > 0:
                 sec["max_du"] = max(sec["max_du"], du)
+        elif any((row.get(key) or "").strip() for key in ("count", "du")):
+            raise ValueError(f"line {n}: count or du given without a fixture name")
         sec["continuous"] += num(row, "continuous_l_s", n, 0.0)
     for name, sec in sections.items():
         if sec["parent"] is not None and sec["parent"] not in sections:

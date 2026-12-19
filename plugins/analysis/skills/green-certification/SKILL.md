@@ -12,11 +12,11 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 | System | Owner | Current version and notes |
 |---|---|---|
 | LEED | USGBC / GBCI | **v5** (BD+C, ID+C, O+M; launched April 2025, reference guide November 2025): 110 points; Certified 40, Silver 50, Gold 60, Platinum 80, and Platinum also needs decarbonisation credit minimums (for example an embodied carbon reduction under MRc2). Prerequisites that need BIM data: EAp1 Operational Carbon Projection and Decarbonization Plan, EAp2 Minimum Energy Efficiency (ASHRAE 90.1-2019 with addendum cr, or 90.1-2022; 2022 only from 1 January 2028), MRp2 Quantify and Assess Embodied Carbon (A1-A3 of structure, enclosure and hardscape, top three hotspots). **v4/v4.1** commercial registration stays open until 30 June 2027 (extended in June 2026); USGBC recommends v5 |
-| BREEAM | BRE | **New Construction V7** (UK and International) opened for registration on 30 September 2025; older New Construction versions closed to new registrations on 27 January 2026. V7.1 has been released (its scope and dates by region: check breeam.com) |
+| BREEAM | BRE | **New Construction V7** (UK and International) opened for registration on 30 September 2025; older New Construction versions closed to new registrations on 27 January 2026. **V7.1** is the registration version for all New Construction assessments since 26 August 2026; projects registered under V7.0 or earlier may upgrade free or stay. The largest changes are in Man 01 and Man 04 |
 | EDGE | IFC (World Bank Group), certified by approved bodies | At least 20 % predicted savings in energy, water and materials against a local baseline, in the EDGE app; since version 3 the materials indicator is embodied carbon. EDGE v4 was presented in August 2026: check which version the project registers under (go-live date unverified) |
 | Green Mark, WELL, national systems | Their own bodies | Choose by market, client and investor requirements; read the current version's criteria before planning |
 
-Last verified: 2026-12-17 (LEEDuser credit pages for LEED v5 NC; CaGBC and NRCA on the v4/v4.1
+Last verified: 2026-12-19 for BREEAM V7.1 (BRE news), 2026-12-17 for the rest (LEEDuser credit pages for LEED v5 NC; CaGBC and NRCA on the v4/v4.1
 extension; BRE and breeam.com V7 FAQ; EDGE v4 webinar page). The Platinum decarbonisation
 minimums are from secondary summaries: read them in the guide. This skill is the one home
 for rating-system versions; other skills point here.
@@ -45,7 +45,8 @@ uv run scripts/credit_tracker_check.py tracker.csv --target-level gold --evidenc
 
 It totals Yes and Maybe points per system and version, and flags prerequisites not at
 Yes, Yes credits without owner, evidence or due date, overdue items, entries not checked
-for 12 months, missing evidence folders and a Yes total under the target (exit 1).
+for 12 months, missing evidence folders, points targeted above the points available (only the
+available points count) and a Yes total under the target (exit 1).
 
 ## 3. Where BIM helps
 

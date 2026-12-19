@@ -1,6 +1,6 @@
 ---
 name: embodied-carbon
-description: "Estimates embodied (upfront and whole-life) carbon of buildings from BIM models - scope and life-cycle modules (EN 15978, A1-A3 to C and D), EPDs (EN 15804+A2, ISO 21930) and which GWP indicator to use, generic databases (ICE, EC3), mapping model materials to factors, a script that calculates kgCO2e from IFC materials and quantities and a factor-table checker, hotspots, uncertainty and design comparisons, and reporting. Use when the user calculates or compares embodied carbon, GWP or a WLCA, maps BIM materials to EPDs, checks a factor table, prepares carbon input for LEED, BREEAM or EDGE, or reviews a carbon number from One Click LCA, Tally or similar tools. Not for operational energy (energy-modeling) or certification scoring and credit rules (green-certification)."
+description: "Estimates embodied (upfront and whole-life) carbon of buildings from BIM models - scope and life-cycle modules (EN 15978, A1-A3 to C and D), EPDs (EN 15804+A2, ISO 21930) and which GWP indicator to use, generic databases (IC+, EC3) and their licences, mapping model materials to factors, a script that calculates kgCO2e from IFC materials and quantities and a factor-table checker, hotspots, uncertainty and design comparisons, and reporting. Use when the user calculates or compares embodied carbon, GWP or a WLCA, maps BIM materials to EPDs, checks a factor table, prepares carbon input for LEED, BREEAM or EDGE, or reviews a carbon number from One Click LCA, Tally or similar tools. Not for operational energy (energy-modeling) or certification scoring and credit rules (green-certification)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -11,10 +11,10 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 
 | Decision | Options |
 |---|---|
-| Life-cycle modules (EN 15978) | A1-A3 product, A4 transport, A5 construction (site energy and material waste), B use and replacement (B4 from service lives), C end of life, D beyond the boundary (reported separately) |
+| Life-cycle modules (EN 15978) | A1-A3 product, A4 transport, A5 construction (site energy and material waste), B use and replacement (B4 from service lives), C end of life, D beyond the boundary (D1 reuse, recycling and recovery, D2 exported utilities; reported separately). EN 15978:2026 adds B8 (users' activities, optional), D1 and D2, and A5.1 for deconstruction of existing works in a refurbishment |
 | Result type | **Upfront** (A1-A5; most targets; LEED v5 MRp2 asks A1-A3 only) or **whole life** (A-C, plus D apart). Say which one every number is |
 | Building parts | Substructure, frame, envelope, internal finishes, services; state what is excluded |
-| Method | EN 15978 (the 2026 edition replaces 2011 and aligns with EN 15804+A2; many methods and regulations still cite 2011: state the edition), applied through a method such as the RICS whole life carbon assessment (2nd edition), or the certification's own rules (LEED, BREEAM, EDGE: `green-certification`) |
+| Method | EN 15978 (the 2026 edition supersedes 2011 and aligns with EN 15804+A2; conflicting national standards go by March 2028, and many methods still cite 2011: state the edition. Foreword read, last verified: 2026-12-19), applied through a method such as the RICS whole life carbon assessment (2nd edition), or the certification's own rules (LEED, BREEAM, EDGE: `green-certification`) |
 | Reference unit | Total kgCO2e and kgCO2e per m² gross floor area (state which area standard) |
 
 Results are only comparable with the same scope, method, factors and area definition.
@@ -33,25 +33,28 @@ page, BSI listing).
   Never put GWP-total in `factor` and biogenic again in `biogenic`: that counts the uptake
   twice. Do not mix EN 15804+A1 and +A2 EPDs in one comparison without saying so (A1 has
   no fossil/biogenic split).
-* **Generic data** at early stages: ICE database (Circular Ecology), EC3 (Building
-  Transparency), national databases. ICE moved to v4.0 (December 2024) and v4.1; the free
-  ICE *Educational* release (v5.0, June 2026) is for teaching, and project or software use
-  needs the paid licence (IC+). Record the database and version on every row. Last
-  verified: 2026-12-17 (circularecology.com).
+* **Generic data** at early stages: EC3 (Building Transparency), national databases, IC+
+  (Circular Ecology, paid). Record the database, version and licence on every row.
+* **Do not use ICE v4.1 or older in project work:** Circular Ecology permits no use of the
+  v4.1 data after 30 September 2026, and v4.0 licences ended on their own dates. ICE
+  Educational v5.0 is for teaching and reference only. Professional use needs an IC+
+  licence, EPDs or another licensed database; IC+ factors must not be published, so keep
+  them out of shared CSV files. Last verified: 2026-12-19 (circularecology.com).
 * **Without a product EPD**, take the generic value for the region with the database's
   own uplift or a stated contingency; never the lowest value found.
 * Keep one factors CSV per project:
 
   ```csv
   material,unit,factor,density,source,module,biogenic
-  Concrete C30*,m3,300,,EPD xxx (2025) GWP-fossil,A1-A3,
+  Concrete C30*,m3,300,,EPD EXAMPLE-01 (fictional) GWP-fossil,A1-A3,
   Concrete C30*,m3,12,,transport estimate 50 km,A4,
-  Reinforcement steel,kg,1.99,7850,ICE v4.1 (licence checked),A1-A3,
-  Glulam*,m3,150,470,EPD yyy GWP-fossil,A1-A3,-700
-  Glulam*,m3,30,470,EPD yyy GWP-fossil,C3-C4,700
+  Reinforcement steel,kg,1,7850,EPD EXAMPLE-02 (fictional) GWP-fossil,A1-A3,
+  Reinforcement steel,kg,-0.5,7850,EPD EXAMPLE-02 (fictional) GWP-fossil,D1,
+  Glulam*,m3,150,470,EPD EXAMPLE-03 (fictional) GWP-fossil,A1-A3,-700
+  Glulam*,m3,30,470,EPD EXAMPLE-03 (fictional) GWP-fossil,C3-C4,700
   ```
 
-  The numbers are placeholders for the format, not values to use. With `module`, a
+  The numbers and EPDs are invented to show the format, not values to use. With `module`, a
   material has one row per module; `biogenic` (kgCO2e per unit: uptake negative in A1-A3,
   release positive in C3-C4) is reported on its own line and never added to the total.
 * **A5 waste:** multiply the A1-A3 factor by the material's waste rate as an A5 row
@@ -91,7 +94,10 @@ converts quantities to m³, m² and kg with the quantity's own unit or the file'
 and reports totals by module, material (with the source of each module) and IFC class,
 plus kgCO2e/m² with `--floor-area`. Only leaf elements are counted: an aggregate (curtain
 wall, stair, roof, assembly) with parts is skipped and its parts counted. Findings (exit 1):
-no material, no factor, no quantity for the factor's unit. Warning `module-gap`: a material
+no material, no factor, no quantity for the factor's unit, `assumed-split` and
+`fraction-sum` (constituent fractions that do not add up to 1). Constituent sets without
+fractions, material lists and profile sets are split equally (`assumed-split`): replace
+that guess with real shares, above all for windows, doors and curtain wall parts. Warning `module-gap`: a material
 lacks a module other materials have, so that module's total is short. MEP, furnishing and
 transport gaps are `not_assessed` (info) unless `--strict`. `--elements-csv` writes one
 row per element, material and module for tracing hotspots. Fix or explain every finding.
@@ -138,8 +144,9 @@ uncertainty. A carbon number without its scope and sources cannot be used.
   biogenic uptake as -1 in A1-A3 and its release as +1 in C3/C4. Compare bio-based
   options over A-C.
 * Module D (reuse, recycling, energy recovery credits) is never subtracted from A-C.
-  D rows are valid in the factors table; `factors_check.py` allows them and accepts
-  negative factors for module D (a D credit), while negative A-C factors remain findings.
+  `D`, `D1` and `D2` rows are valid in the factors table, negative factors included, and
+  are totalled apart; a label that mixes D with A-C is refused, and `factors_check.py`
+  reports negative A-C factors.
 * A factor in the wrong declared unit is off by the density or the thickness: check each
   EPD's declared unit (m³, tonne, m² at a stated thickness) before writing it in the CSV.
 * Adding the architectural and the structural model's totals counts shared slabs, walls

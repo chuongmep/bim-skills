@@ -44,7 +44,7 @@ meters before predicting savings in an existing building (section 5).
 
   It reports missing units, spaces without surfaces, dangling space, construction and
   window-type references, interior surfaces with fewer than two spaces, zero areas,
-  openings larger than their surface, duplicate ids, a missing site location, and the
+  openings larger than their surface, duplicate ids, a file without spaces or surfaces, a missing site location, and the
   window-to-wall ratio per orientation (from the azimuth, else the polygon normal). Then
   check visually: closed spaces, no overlaps, shading surfaces, glazing on the right
   walls, and north (`shared-coordinates`).
@@ -90,12 +90,13 @@ errors, not software errors.
 
 | Check | Criterion (check the edition the project uses) |
 |---|---|
-| Unmet load hours, ASHRAE 90.1 Appendix G (2016 and later) | at most 300 h per year for baseline and proposed; proposed no more than 50 h above baseline. Check 90.1-2025 before citing it for a project on that edition |
+| Unmet load hours, ASHRAE 90.1 Appendix G | at most 300 h per year for baseline and for proposed (more only with the rating authority's approval). The extra rule that the proposed design stays within 50 h of the baseline is in 90.1-2007; it is not in the 2016 and 2025 texts checked (editions between: check). Last verified: 2026-12-19 (PNNL-26917; a state's published 90.1-2025 Appendix G; ASHRAE interpretation IC 90.1-2007-03) |
 | Calibration to monthly bills, ASHRAE Guideline 14 | CV(RMSE) at most 15 %, NMBE within ±5 % |
 | Calibration to hourly data, ASHRAE Guideline 14 | CV(RMSE) at most 30 %, NMBE within ±10 % |
 
 The calibration thresholds are from Guideline 14-2014; that the 2023 edition keeps them
-is unverified, so check the 2023 text before citing it. Compute them with:
+is unverified, so check the 2023 text before citing it. Calibrate on at least 12
+consecutive months; limits met on fewer periods are not evidence (the script warns). Compute them with:
 
 ```bash
 uv run scripts/calibration_stats.py bills.csv --interval monthly          # period,measured,simulated

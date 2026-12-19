@@ -12,7 +12,11 @@ the terminals::
     T1,S2,0.3,8,315,2.0,60,
 
 * ``flow`` in ``--flow-unit`` (default l/s); ``length`` in m; ``diameter_mm`` internal
-  diameter (round) or the equivalent diameter of a rectangular duct.
+  diameter of a round section.
+* ``width_mm,height_mm`` (optional columns): internal sides of a rectangular duct. Friction uses
+  its Huebscher equivalent diameter; fittings and the reported velocity use the real area
+  (an equivalent diameter alone overstates the fitting losses, by 20 % for 500x250). When both
+  are given, the diameter must be the equivalent one (within 5 %).
 * ``sum_zeta``: sum of the fitting loss coefficients of the section (from ASHRAE, CIBSE or
   manufacturer tables, referred to the section velocity).
 * ``equip_pa``: losses of coils, filters (at the design dirt state), valves, terminals.
@@ -79,6 +83,25 @@ def friction_pa_m(q_m3s: float, d_m: float, fluid: dict) -> tuple[float, float]:
     return f / d_m * fluid["rho"] * v**2 / 2, v
 
 
+def section_size(row: dict, line: int) -> tuple[float, float | None]:
+    """(diameter for friction in m, real area in m2 of a rectangular duct or None)."""
+    if not any((row.get(key) or "").strip() for key in ("width_mm", "height_mm")):
+        d = num(row, "diameter_mm", line) / 1000
+        if d <= 0:
+            raise ValueError(f"line {line}: diameter_mm must be positive")
+        return d, None
+    a, b = num(row, "width_mm", line), num(row, "height_mm", line)
+    if a <= 0 or b <= 0:
+        raise ValueError(f"line {line}: width_mm and height_mm must be positive")
+    de = 1.30 * (a * b) ** 0.625 / (a + b) ** 0.25
+    given = num(row, "diameter_mm", line, de)
+    if abs(given - de) > 0.05 * de:
+        raise ValueError(
+            f"line {line}: diameter_mm {given:g} is not the equivalent diameter of {a:g}x{b:g} ({de:.0f})"
+        )
+    return de / 1000, a * b / 1e6
+
+
 def num(row: dict, key: str, line: int, default: float | None = None) -> float:
     value = (row.get(key) or "").strip()
     if not value:
@@ -89,6 +112,8 @@ def num(row: dict, key: str, line: int, default: float | None = None) -> float:
         x = float(value)
     except ValueError:
         raise ValueError(f"line {line}: {key} must be a number") from None
+    if not math.isfinite(x):
+        raise ValueError(f"line {line}: {key} must be a finite number")
     if x < 0:
         raise ValueError(f"line {line}: {key} must not be negative")
     return x
@@ -96,10 +121,12 @@ def num(row: dict, key: str, line: int, default: float | None = None) -> float:
 
 def load(path: Path, fluid: dict, flow_scale: float) -> dict[str, dict]:
     rows = list(csv.DictReader(io.StringIO(read_text(path))))
-    need = {"id", "parent", "flow", "length", "diameter_mm"}
-    if not rows or not need <= set(rows[0]):
+    need = {"id", "parent", "flow", "length"}
+    sizes = ({"diameter_mm"}, {"width_mm", "height_mm"})
+    if not rows or not need <= set(rows[0]) or not any(s <= set(rows[0]) for s in sizes):
         raise ValueError(
-            "CSV needs the columns id,parent,flow,length,diameter_mm[,sum_zeta,equip_pa,dp_pa_m]"
+            "CSV needs the columns id,parent,flow,length,diameter_mm (or width_mm,height_mm)"
+            "[,sum_zeta,equip_pa,dp_pa_m]"
         )
     sections: dict[str, dict] = {}
     for n, row in enumerate(rows, start=2):
@@ -107,11 +134,11 @@ def load(path: Path, fluid: dict, flow_scale: float) -> dict[str, dict]:
         if not sid or sid in sections:
             raise ValueError(f"line {n}: id is empty or repeated")
         q = num(row, "flow", n) * flow_scale
-        d = num(row, "diameter_mm", n) / 1000
-        if d <= 0:
-            raise ValueError(f"line {n}: diameter_mm must be positive")
+        d, area = section_size(row, n)
         given = (row.get("dp_pa_m") or "").strip()
         r, v = friction_pa_m(q, d, fluid)
+        if area is not None:
+            v = q / area
         if given:
             r = num(row, "dp_pa_m", n)
         length = num(row, "length", n)
