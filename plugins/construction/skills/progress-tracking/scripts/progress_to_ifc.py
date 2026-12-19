@@ -9,16 +9,21 @@ The CSV has a ``GlobalId`` column and one column per property, for example
 written as a property of ``--pset`` (default ``CPset_Progress``; the ``Pset_`` prefix is
 reserved for buildingSMART sets): ActualStart, ActualFinish and UpdatedOn as IfcDate or
 IfcDateTime (IFC4 and later; text in IFC2X3), everything else as IfcLabel. Empty cells
-are skipped. ``--status-values`` lists the
-allowed Status values; anything else is reported.
+are skipped, with one exception: a status outside ``--finished-statuses`` without an
+ActualFinish removes the ActualFinish already on the element (``finish-cleared``).
+``--status-values`` lists the allowed Status values; anything else is reported.
+
+Only the listed element changes: a property set (or IfcTaskTime) shared with other elements
+is copied first, and one that sits on the type stays as it is (the element gets its own set).
 
 Findings: unknown-guid (a CSV row whose GlobalId is not in the model), bad-status,
 duplicate-guid, bad-date, finish-before-start and future-date (after ``--data-date``; both
 rows are not written: they are data errors, not progress), status-without-date (a status
 from ``--finished-statuses``, default Installed, Inspected, Accepted, without
 ActualFinish; written, but reported). When a GlobalId appears in several rows, the newest
-row is kept: the one with the latest ``UpdatedOn`` (ISO date or date-time), else the last
-row of the file. ``--history`` treats repeated GlobalIds as a normal append-only log (no
+row is kept: the one with the latest ``UpdatedOn`` (ISO date or date-time; a time without
+a zone counts as UTC when compared with one that has a zone), else the last row of the file.
+``--history`` treats repeated GlobalIds as a normal append-only log (no
 duplicate-guid finding). Text input may be UTF-8, UTF-16 with BOM or cp1252.
 
 ``--tasks`` also writes actual dates to the 4D schedule: for every IfcTask assigned to the
@@ -49,10 +54,11 @@ import io
 import json
 import sys
 import unicodedata
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 DATE_COLUMNS = ("ActualStart", "ActualFinish", "UpdatedOn")
+NEVER = datetime.min.replace(tzinfo=timezone.utc)
 
 
 def read_text(path: Path) -> str:
@@ -78,14 +84,26 @@ def iso(text: str | None) -> datetime | None:
         return None
     if len(text) == 10:
         return datetime.combine(date.fromisoformat(text), datetime.min.time())
-    return datetime.fromisoformat(text)
+    return datetime.fromisoformat(text[:-1] + "+00:00" if text[-1] in "Zz" else text)  # Z: Python 3.11+
+
+
+def order(value: datetime | None) -> datetime:
+    """Sort key: times with and without a zone compare (no zone counts as UTC); None is first."""
+    if value is None:
+        return NEVER
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
 def newest_rows(rows: list[dict], findings: list[dict], history: bool = False) -> list[dict]:
     """One row per GlobalId: the latest UpdatedOn, else the last one in the file."""
     chosen: dict[str, tuple[int, dict]] = {}
+    unreadable: list[tuple[str, int, str]] = []
     for n, row in enumerate(rows, start=2):
         gid = (row.get("GlobalId") or "").strip()
+        try:
+            iso(row.get("UpdatedOn"))
+        except ValueError:
+            unreadable.append((gid, n, row["UpdatedOn"]))
         if gid not in chosen:
             chosen[gid] = (n, row)
             continue
@@ -98,7 +116,7 @@ def newest_rows(rows: list[dict], findings: list[dict], history: bool = False) -
             old_dt = iso(old.get("UpdatedOn"))
         except ValueError:
             old_dt = None
-        newer = (new_dt or datetime.min) >= (old_dt or datetime.min)
+        newer = order(new_dt) >= order(old_dt)
         if newer:
             chosen[gid] = (n, row)
         kept = chosen[gid][0]
@@ -107,6 +125,12 @@ def newest_rows(rows: list[dict], findings: list[dict], history: bool = False) -
         findings.append(
             {"rule": "duplicate-guid", "detail": f"{gid}: lines {old_n} and {n}, kept line {kept}"}
         )
+    # The kept rows are checked when they are written; a dropped row must not vanish silently.
+    for gid, n, text in unreadable:
+        if chosen[gid][0] != n:
+            findings.append(
+                {"rule": "bad-date", "detail": f"{gid}: line {n}, UpdatedOn {text!r} is not ISO; row ignored"}
+            )
     return [row for _, row in sorted(chosen.values(), key=lambda item: item[0])]
 
 
@@ -135,7 +159,7 @@ def write_task_times(
         for product in products:
             start, finish = dates.get(product.GlobalId, (None, None))
             if start is None or finish is None:
-                props = ue.get_pset(product, pset_name) or {}
+                props = ue.get_pset(product, pset_name, should_inherit=False) or {}
                 start = start or (iso(props.get("ActualStart")) if props.get("ActualStart") else None)
                 finish = finish or (iso(props.get("ActualFinish")) if props.get("ActualFinish") else None)
             if start:
@@ -144,10 +168,12 @@ def write_task_times(
         if not starts:
             continue
         time = task.TaskTime or model.createIfcTaskTime()
+        if model.get_total_inverses(time) > 1:  # shared with another task: edit a copy
+            time = ue.copy(model, time)
         task.TaskTime = time
-        time.ActualStart = min(starts).isoformat(timespec="seconds")
+        time.ActualStart = min(starts, key=order).isoformat(timespec="seconds")
         if finishes and all(finishes):
-            time.ActualFinish = max(finishes).isoformat(timespec="seconds")
+            time.ActualFinish = max(finishes, key=order).isoformat(timespec="seconds")
         else:
             time.ActualFinish = None
             still_open.append(task.Identification or task.Name or task.GlobalId)
@@ -161,13 +187,13 @@ def date_logic(
     """Findings on the dates of one row, and whether the row is an error (not written)."""
     found, error = [], False
     start, finish = iso(row.get("ActualStart")), iso(row.get("ActualFinish"))
-    if start and finish and finish < start:
+    if start and finish and order(finish) < order(start):
         found.append(
             {"rule": "finish-before-start", "detail": f"{gid}: {finish.date()} before {start.date()}"}
         )
         error = True
     if data_date is not None:
-        late = [c for c in DATE_COLUMNS if (iso(row.get(c)) or datetime.min) > data_date]
+        late = [c for c in DATE_COLUMNS if order(iso(row.get(c))) > order(data_date)]
         if late:
             found.append(
                 {
@@ -247,13 +273,24 @@ def apply(
         }
         if not props:
             continue
-        existing = ue.get_pset(element, pset_name)
-        pset = (
-            model.by_id(existing["id"])
-            if existing
-            else ifcopenshell.api.pset.add_pset(model, product=element, name=pset_name)
-        )
-        ifcopenshell.api.pset.edit_pset(model, pset=pset, properties=props)
+        # The element's own set only: editing an inherited or shared one changes other elements.
+        existing = ue.get_pset(element, pset_name, should_inherit=False)
+        if existing:
+            pset = model.by_id(existing["id"])
+            if len(ue.get_elements_by_pset(pset)) > 1:
+                (pset,) = ifcopenshell.api.pset.unshare_pset(model, [element], pset)
+        else:
+            pset = ifcopenshell.api.pset.add_pset(model, product=element, name=pset_name)
+        if status and status not in finished and not finish and (existing or {}).get("ActualFinish"):
+            findings.append(
+                {
+                    "rule": "finish-cleared",
+                    "detail": f"{gid}: ActualFinish {existing['ActualFinish']} removed, status is now "
+                    f"{status!r} (add it to --finished-statuses if it means finished)",
+                }
+            )
+            props["ActualFinish"] = None
+        ifcopenshell.api.pset.edit_pset(model, pset=pset, properties=props, should_purge=True)
         updated += 1
     result = {"rows": total, "updated": updated, "pset": pset_name, "findings": findings}
     if tasks:

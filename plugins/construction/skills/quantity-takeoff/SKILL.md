@@ -58,7 +58,9 @@ uv run scripts/qto_compare.py qto-rev1.csv qto-rev2.csv --key class,type,storey 
 ```
 
 It lists per item and quantity the old and new value and the percent change, flags
-changes above the tolerance and items that are new or removed (exit 1), largest first.
+changes above the tolerance and items that are new or removed (exit 1), largest first. A
+quantity cell that is not a decimal-point number (`12,5`, `n/a`) stops it with exit 2, and
+elements counted as missing in either file are warned about: both totals are short by them.
 
 ## 4. What the model does not measure
 

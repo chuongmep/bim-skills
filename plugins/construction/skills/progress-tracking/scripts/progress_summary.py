@@ -85,7 +85,10 @@ def parse_credit(text: str) -> dict[str, float]:
             share = -1.0
         if not sep or not status.strip() or not 0 <= share <= 1:
             raise ValueError(f"--credit: expected Status=share with share 0..1, not {item!r}")
-        credit[unicodedata.normalize("NFC", status.strip())] = share
+        status = unicodedata.normalize("NFC", status.strip())
+        if status in credit:
+            raise ValueError(f"--credit: {status!r} is given twice")
+        credit[status] = share
     if not credit:
         raise ValueError("--credit is empty")
     return credit

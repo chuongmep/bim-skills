@@ -50,7 +50,8 @@ uv run scripts/progress_to_ifc.py model.ifc progress.csv -o model-progress.ifc \
 becomes a text property of `CPset_Progress` (`--pset` to change). The script reports
 unknown GlobalIds, duplicate rows (it keeps the newest: latest `UpdatedOn`, else the last
 row), status values outside the agreed list and dates that are not ISO, and never
-overwrites the input. With `--tasks` it also writes `IfcTaskTime.ActualStart` and
+overwrites the input. Only the listed elements change: a property set shared with other
+elements is copied first, and one on the type is left alone. With `--tasks` it also writes `IfcTaskTime.ActualStart` and
 `ActualFinish` of the IfcTasks assigned to the elements (a 4D model from
 `link_schedule.py --write-ifc`): the earliest element start, and the latest finish once
 every element of the task has one. Dates are written as `IfcDate` (IFC4 and later).
@@ -58,7 +59,9 @@ every element of the task has one. Dates are written as `IfcDate` (IFC4 and late
 Date checks: `--data-date 2027-01-31` rejects rows with dates after the data date
 (`future-date`) and rows whose finish is before their start (`finish-before-start`); both
 are data errors and are not written. `status-without-date` flags Installed, Inspected or
-Accepted without ActualFinish (`--finished-statuses`). `--history` reads an append-only
+Accepted without ActualFinish (`--finished-statuses`). Empty cells keep the old value, except
+that a status outside that list with no ActualFinish removes the old one (`finish-cleared`):
+set `--finished-statuses` when your own status names mean finished. `--history` reads an append-only
 log, where repeated GlobalIds are normal. For one-off edits by selector use
 `ifc_bulk_edit.py` of the `ifc` skill.
 

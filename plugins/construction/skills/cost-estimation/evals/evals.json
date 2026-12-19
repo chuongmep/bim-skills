@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Price qto.csv with rates.csv. The rates come from a supplier in another country and some cells read 1,234.",
-      "expected_output": "Refuses to guess the 1,234 values, asks whether the comma is a decimal or thousands separator (or runs with --decimal-comma/--thousands-comma after confirming), checks currency and rate dates, and reports zero, stale or unmapped rates before giving a total.",
+      "expected_output": "Refuses to guess the 1,234 values, asks whether the comma is a decimal or thousands separator (or runs with --decimal-comma-in rates or --thousands-comma after confirming), checks currency and rate dates, and reports zero, stale or unmapped rates before giving a total.",
       "files": [],
       "assertions": [
         "Does not silently read 1,234 as 1234 or 1.234: asks or states the chosen separator",

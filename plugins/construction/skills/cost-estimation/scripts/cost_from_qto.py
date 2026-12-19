@@ -21,7 +21,10 @@ more than one currency are reported (amounts in different currencies are never a
 silently, but the total is still their plain sum: convert first).
 
 Findings: unmapped (a takeoff row with no rate), unit-mismatch, no-quantity (the rate names
-a column that is empty or missing), no-source (a rate without source or date), unused-rate,
+a column that is empty or missing), incomplete-quantity (the takeoff says some elements lack
+the priced quantity: ``missing_<quantity>``, ``count_missing`` or an empty cell; the line is
+priced but short), duplicate-rate (the same key, quantity and code twice: both are priced),
+no-source (a rate without source or date), unused-rate,
 zero-rate (a rate of 0 is a placeholder, not a price: the line is left unpriced),
 mixed-currency, stale-rate (with ``--base-date YYYY-MM``: a rate dated more than
 ``--max-age`` months, default 12, before the estimate's base date; escalate it with a named
@@ -39,7 +42,12 @@ key ``(adjustment)``, the base amount as quantity, unit ``%`` and the percent as
 Numbers: a comma is read as a thousands separator only when nothing else makes sense
 (``1,234,567`` or ``1,234.5``). A value such as ``1,5`` or ``1,234`` is refused: ``1,234``
 is 1.234 in a decimal-comma file and 1234 in a thousands-comma file, a factor of 1000.
-Give ``--decimal-comma`` (``1.234,5``) or ``--thousands-comma`` (``1,234``) to say which.
+Name each decimal-comma file (``1.234,5``) with ``--decimal-comma-in rates`` (or ``qto``,
+``adjustments``, ``compare``; repeatable): ``qto_from_ifc.py`` and ``--out`` always write
+decimal points, so a decimal-comma rates file is usually the only one. ``--decimal-comma`` is
+short for qto, rates and adjustments, and refuses a file that looks like it uses points.
+``--thousands-comma`` (``1,234``) is for files with a thousands comma. A priced cell that has
+text but is not a number stops the run (exit 2).
 Text files may be UTF-8 (with or without BOM), UTF-16 with BOM, or cp1252.
 
 Examples::
@@ -57,6 +65,7 @@ import argparse
 import csv
 import io
 import json
+import math
 import re
 import sys
 import unicodedata
@@ -81,7 +90,9 @@ OUT_FIELDS = [
 SUFFIX_UNITS = {"_m": {"m"}, "_m2": {"m2"}, "_m3": {"m3"}, "_kg": {"kg", "t"}}
 THOUSANDS = re.compile(r"^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$")
 ONE_GROUP = re.compile(r"^[-+]?\d{1,3},\d{3}$")  # 1,234: thousands or decimal? cannot tell
-COMMA_MODE = ""  # "", "decimal" or "thousands"; set by --decimal-comma / --thousands-comma
+DECIMAL_COMMA = re.compile(r"^[-+]?(\d+|\d{1,3}(\.\d{3})+)?(,\d+)?$")
+ONE_POINT_GROUP = re.compile(r"^[-+]?\d{1,3}\.\d{3}$")  # 12.375: 12375 with a decimal comma
+FILES = ("qto", "rates", "adjustments", "compare")
 
 
 def read_text(path: Path) -> str:
@@ -104,31 +115,56 @@ def read_csv(path: Path) -> list[dict]:
     return list(csv.DictReader(io.StringIO(read_text(path), newline="")))
 
 
-def number(text) -> float | None:
-    """A float, None for empty or non-numeric text; ValueError for an ambiguous comma."""
-    s = str(text if text is not None else "").strip().replace(" ", "")
+def number(text, mode: str = "", name: str = "") -> float | None:
+    """A finite float, None for an empty cell; ValueError for text that is not a clear number.
+
+    ``mode`` is "" (decimal point), "decimal" (comma), "decimal?" (comma, but the file never
+    shows one, so 12.375 is refused) or "thousands"; ``name`` is the file for the message.
+    """
+    s = re.sub(r"\s", "", str(text if text is not None else ""))
     if not s:
         return None
-    if COMMA_MODE == "decimal":
-        s = s.replace(".", "").replace(",", ".")
-    elif COMMA_MODE == "thousands":
-        s = s.replace(",", "")
-    elif "," in s:
-        if ONE_GROUP.match(s):
+    flag = f"--decimal-comma-in {name}" if name else "--decimal-comma-in FILE"
+    if mode.startswith("decimal"):
+        if not DECIMAL_COMMA.match(s) or (mode == "decimal?" and ONE_POINT_GROUP.match(s)):
             raise ValueError(
-                f"ambiguous number {text!r}: 1000x apart in decimal-comma and thousands-comma files; "
-                "give --decimal-comma or --thousands-comma"
+                f"{text!r} in the {name or 'input'} file is not clearly a decimal-comma number: "
+                "give --decimal-comma-in only for the files that use a decimal comma"
             )
-        if THOUSANDS.match(s):
+        s = s.replace(".", "").replace(",", ".")
+    elif "," in s:
+        if THOUSANDS.match(s) and (mode == "thousands" or not ONE_GROUP.match(s)):
             s = s.replace(",", "")
         elif re.fullmatch(r"[-+]?[\d.,]+", s):
             raise ValueError(
-                f"ambiguous number {text!r}: use --decimal-comma if the comma is the decimal mark"
+                f"ambiguous number {text!r}: give {flag} if the comma is the decimal mark, "
+                "or --thousands-comma for 1,234 = 1234"
             )
     try:
-        return float(s)
+        value = float(s)
     except ValueError:
-        return None
+        value = math.nan
+    if not math.isfinite(value):
+        raise ValueError(f"{text!r} is not a number")
+    return value
+
+
+def comma_mode(name: str, rows: list[dict], args) -> str:
+    """How ``number`` reads the cells of one input file."""
+    if name in args.decimal_comma_in:
+        return "decimal"
+    if args.decimal_comma and name != "compare":  # compare is an --out file: decimal points
+        cells = (str(v or "").strip() for row in rows for v in row.values())
+        shown = any("," in c and DECIMAL_COMMA.match(c) for c in cells)
+        return "decimal" if shown else "decimal?"
+    return "thousands" if args.thousands_comma else ""
+
+
+def cell(row: dict, column: str, where: str, mode: str, name: str) -> float | None:
+    try:
+        return number(row.get(column), mode, name)
+    except ValueError as exc:
+        raise ValueError(f"{where}, column {column}: {exc}") from exc
 
 
 def column_units(column: str) -> set[str]:
@@ -140,25 +176,46 @@ def column_units(column: str) -> set[str]:
     return set()
 
 
-def price(qto: list[dict], rates: list[dict], key: str) -> tuple[list[dict], list[dict]]:
+def price(
+    qto: list[dict], rates: list[dict], key: str, qto_mode: str = "", rates_mode: str = ""
+) -> tuple[list[dict], list[dict]]:
     if qto and key not in qto[0]:
         raise ValueError(f"takeoff CSV has no column {key!r} (columns: {', '.join(qto[0])})")
     by_key: dict[str, list[dict]] = defaultdict(list)
     for rate in rates:
-        by_key[rate["key"].strip()].append(rate)
+        by_key[(rate["key"] or "").strip()].append(rate)
     quantities: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
-    for row in qto:
-        for column, value in row.items():
-            v = number(value)
-            if column != key and v is not None:
-                quantities[row[key].strip()][column] += v
+    lacking: dict[tuple[str, str], int] = defaultdict(int)  # elements without the priced quantity
+    empty: dict[tuple[str, str], int] = defaultdict(int)  # takeoff rows with an empty priced cell
+    for n, row in enumerate(qto, start=2):
+        k, where = (row[key] or "").strip(), f"takeoff line {n}"
+        values = quantities[k]  # a key with nothing priced is still mapped or unmapped
+        for column in {(rate["quantity"] or "").strip() for rate in by_key.get(k, [])}:
+            v = cell(row, column, where, qto_mode, "qto")
+            if v is not None:
+                values[column] += v
+            if column == "count":
+                continue
+            name = re.sub(r"_(m|m2|m3|kg)$", "", column)
+            counter = f"missing_{name}" if f"missing_{name}" in row else "count_missing"
+            missing = cell(row, counter, where, qto_mode, "qto") or 0
+            lacking[k, column] += int(missing)
+            if v is None and not missing:
+                empty[k, column] += 1
     lines, findings = [], []
     for k in sorted(quantities):
         if k not in by_key:
             findings.append({"rule": "unmapped", "detail": f"{key}={k}"})
             continue
+        seen: set[tuple[str, str]] = set()
         for rate in by_key[k]:
+            rate = {name: value or "" for name, value in rate.items()}
             column, unit = rate["quantity"].strip(), rate["unit"].strip()
+            if (column, rate["code"].strip()) in seen:
+                findings.append(
+                    {"rule": "duplicate-rate", "detail": f"{k} {rate['code']}: {column} is priced twice"}
+                )
+            seen.add((column, rate["code"].strip()))
             allowed = column_units(column)
             if allowed and unit.lower() not in allowed:
                 findings.append(
@@ -170,7 +227,7 @@ def price(qto: list[dict], rates: list[dict], key: str) -> tuple[list[dict], lis
                     {"rule": "no-source", "detail": f"{k} {rate['code']}: rate without source or date"}
                 )
             qty = quantities[k].get(column)
-            rate_value = number(rate["rate"])
+            rate_value = cell(rate, "rate", f"rate for {k} {rate['code']}", rates_mode, "rates")
             if qty is None:
                 findings.append(
                     {"rule": "no-quantity", "detail": f"{k} {rate['code']}: no {column} in the takeoff"}
@@ -186,6 +243,18 @@ def price(qto: list[dict], rates: list[dict], key: str) -> tuple[list[dict], lis
                     }
                 )
                 continue
+            gaps = []
+            if lacking[k, column]:
+                gaps.append(f"{lacking[k, column]} element(s) without it")
+            if empty[k, column]:
+                gaps.append(f"{empty[k, column]} takeoff row(s) with an empty cell")
+            if gaps:
+                findings.append(
+                    {
+                        "rule": "incomplete-quantity",
+                        "detail": f"{k} {rate['code']}: {column} is short, {' and '.join(gaps)}",
+                    }
+                )
             if unit.lower() == "t" and column.endswith("_kg"):
                 qty /= 1000.0
             lines.append(
@@ -208,7 +277,7 @@ def price(qto: list[dict], rates: list[dict], key: str) -> tuple[list[dict], lis
     return lines, findings
 
 
-def adjustments(lines: list[dict], rows: list[dict]) -> list[dict]:
+def adjustments(lines: list[dict], rows: list[dict], mode: str = "") -> list[dict]:
     """Percentage lines on the measured total (base measured) or the running total."""
     if rows and not {"code", "percent"} <= set(rows[0]):
         raise ValueError("adjustments CSV needs the columns code,description,percent[,base]")
@@ -216,7 +285,7 @@ def adjustments(lines: list[dict], rows: list[dict]) -> list[dict]:
     running = measured
     out = []
     for n, row in enumerate(rows, start=2):
-        percent = number(row.get("percent"))
+        percent = cell(row, "percent", f"adjustments line {n}", mode, "adjustments")
         base_kind = (row.get("base") or "measured").strip().lower()
         if percent is None or base_kind not in ("measured", "running"):
             raise ValueError(f"adjustments line {n}: percent must be a number and base measured or running")
@@ -282,14 +351,19 @@ def rate_findings(lines: list[dict], rates: list[dict], base_date: str | None, m
     return findings
 
 
-def compare(lines: list[dict], previous: list[dict]) -> list[dict]:
-    def index(rows):
+def compare(lines: list[dict], previous: list[dict], mode: str = "") -> list[dict]:
+    if previous and not {"key", "code", "quantity", "amount"} <= set(previous[0]):
+        raise ValueError("--compare needs an --out CSV of this script (key, code, quantity, amount)")
+
+    def index(rows, where, mode):
         out = {}
-        for r in rows:
-            out[(r["key"], r["code"])] = (number(r["quantity"]) or 0.0, number(r["amount"]) or 0.0)
+        for n, r in enumerate(rows, start=2):
+            q, a = (cell(r, c, f"{where} line {n}", mode, "compare") or 0.0 for c in ("quantity", "amount"))
+            q0, a0 = out.get((r["key"], r["code"]), (0.0, 0.0))
+            out[(r["key"], r["code"])] = (q0 + q, a0 + a)
         return out
 
-    now, before = index(lines), index(previous)
+    now, before = index(lines, "estimate", ""), index(previous, "--compare", mode)
     deltas = []
     for item in sorted(set(now) | set(before)):
         q1, a1 = now.get(item, (0.0, 0.0))
@@ -324,9 +398,20 @@ def main(argv: list[str] | None = None) -> int:
         "--adjustments", type=Path, help="CSV of percentage lines: code,description,percent[,base]"
     )
     commas = parser.add_mutually_exclusive_group()
-    commas.add_argument("--decimal-comma", action="store_true", help="numbers use a decimal comma (1.234,5)")
+    commas.add_argument(
+        "--decimal-comma",
+        action="store_true",
+        help="takeoff, rates and adjustments all use a decimal comma (1.234,5)",
+    )
     commas.add_argument(
         "--thousands-comma", action="store_true", help="a comma is a thousands separator (1,234 = 1234)"
+    )
+    parser.add_argument(
+        "--decimal-comma-in",
+        choices=FILES,
+        action="append",
+        default=[],
+        help="only this file uses a decimal comma (repeatable), e.g. rates with a takeoff in points",
     )
     parser.add_argument("--base-date", help="price base date of the estimate, YYYY-MM (enables stale-rate)")
     parser.add_argument(
@@ -339,8 +424,6 @@ def main(argv: list[str] | None = None) -> int:
         return int(exc.code or 0)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    global COMMA_MODE
-    COMMA_MODE = "decimal" if args.decimal_comma else "thousands" if args.thousands_comma else ""
     if args.base_date:
         try:
             month(args.base_date)
@@ -358,15 +441,21 @@ def main(argv: list[str] | None = None) -> int:
         rates = read_csv(args.rates)
         if not rates or not RATE_COLUMNS <= set(rates[0]):
             raise ValueError(f"rates CSV needs the columns {', '.join(sorted(RATE_COLUMNS))}")
-        lines, findings = price(read_csv(args.qto), rates, args.key)
+        takeoff = read_csv(args.qto)
+        modes = comma_mode("qto", takeoff, args), comma_mode("rates", rates, args)
+        lines, findings = price(takeoff, rates, args.key, *modes)
         findings += rate_findings(lines, rates, args.base_date, args.max_age)
         subtotals: dict[str, float] = defaultdict(float)
         for line in lines:
             subtotals[line["key"]] += line["amount"]
         measured_total = round(sum(line["amount"] for line in lines), 2)
         if args.adjustments:
-            lines += adjustments(lines, read_csv(args.adjustments))
-        deltas = compare(lines, read_csv(args.compare)) if args.compare else None
+            rows = read_csv(args.adjustments)
+            lines += adjustments(lines, rows, comma_mode("adjustments", rows, args))
+        deltas = None
+        if args.compare:
+            previous = read_csv(args.compare)
+            deltas = compare(lines, previous, comma_mode("compare", previous, args))
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

@@ -12,7 +12,10 @@ compared: old value, new value, change and percent change. A change above
 are ``new`` or ``removed``. The output is sorted by the size of the percent change, so the
 items a quantity surveyor must explain come first.
 
-Numbers use a decimal point (the format ``qto_from_ifc.py`` writes). Text files may be
+Numbers use a decimal point (the format ``qto_from_ifc.py`` writes). A cell in a quantity
+column that has text but is not a number (``12,5``, ``n/a``) stops the run and is named;
+columns without any number are left out, with a warning. Elements counted in
+``count_missing`` / ``missing_*`` are warned about: both totals are short by them. Text files may be
 UTF-8 (with or without BOM), UTF-16 with BOM, or cp1252.
 
 Examples::
@@ -30,6 +33,7 @@ import csv
 import io
 import json
 import math
+import re
 import sys
 import unicodedata
 from pathlib import Path
@@ -51,12 +55,27 @@ def read_text(path: Path) -> str:
     return unicodedata.normalize("NFC", text)
 
 
+GROUP_COLUMNS = {"class", "type", "storey", "qto"}  # text columns of qto_from_ifc.py
+
+
 def number(text: str | None) -> float | None:
-    try:
-        value = float((text or "").strip())
-    except ValueError:
+    """A finite float or None for an empty cell; ValueError for any other text."""
+    text = (text or "").strip()
+    if not text:
         return None
-    return None if math.isnan(value) else value
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(text)
+    return value
+
+
+def is_quantity(column: str, rows: list[dict]) -> bool:
+    """A column with an SI suffix, or with at least one cell made of digits (12,5 included)."""
+    return (
+        column == "count"
+        or re.search(r"_(m|m2|m3|kg)$", column) is not None
+        or any(re.fullmatch(r"[-+]?\d[\d.,\s]*([eE][-+]?\d+)?", (r.get(column) or "").strip()) for r in rows)
+    )
 
 
 def load(path: Path, key: list[str]) -> tuple[dict[tuple, dict[str, float]], list[str]]:
@@ -69,12 +88,27 @@ def load(path: Path, key: list[str]) -> tuple[dict[tuple, dict[str, float]], lis
     columns = [
         c for c in rows[0] if c and c not in key and c != "count_missing" and not c.startswith("missing_")
     ]
+    columns = [c for c in columns if c not in GROUP_COLUMNS]
+    text = [c for c in columns if not is_quantity(c, rows)]
+    if text:
+        print(f"warning: {path}: no numbers in {', '.join(text)}: not compared", file=sys.stderr)
+        columns = [c for c in columns if c not in text]
+    for c in (c for c in rows[0] if c and (c == "count_missing" or c.startswith("missing_"))):
+        short = sum(number(row.get(c)) or 0 for row in rows)
+        if short:
+            print(
+                f"warning: {path}: {c}: {short:g} element(s) without quantities, totals are short",
+                file=sys.stderr,
+            )
     table: dict[tuple, dict[str, float]] = {}
-    for row in rows:
+    for n, row in enumerate(rows, start=2):
         item = tuple((row.get(k) or "").strip() for k in key)
         values = table.setdefault(item, {})
         for c in columns:
-            v = number(row.get(c))
+            try:
+                v = number(row.get(c))
+            except ValueError as exc:
+                raise ValueError(f"{path} line {n}, column {c}: {row[c]!r} is not a number") from exc
             if v is not None:
                 values[c] = values.get(c, 0.0) + v
     return table, columns
