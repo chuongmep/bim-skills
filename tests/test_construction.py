@@ -1202,6 +1202,22 @@ def _ifc2x3_georef_model(path: Path, *, owner_site: bool = False) -> Path:
 
 
 @pytest.mark.parametrize("owner_site", [False, True])
+@pytest.mark.parametrize("prop, value", [("Scale", 0.0), ("XAxisAbscissa", None), ("Eastings", None)])
+def test_setting_out_refuses_incomplete_ifc2x3_map_conversion(
+    prop: str, value: float | None, owner_site: bool, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = _ifc2x3_georef_model(tmp_path / "s.ifc", owner_site=owner_site)
+    m = ifcopenshell.open(str(path))
+    (p,) = [p for p in m.by_type("IfcPropertySingleValue") if p.Name == prop]
+    p.NominalValue = None if value is None else m.createIfcReal(value)
+    m.write(str(path))
+    argv = [str(path), "--no-grids", "--class", "IfcColumn", "--out", str(tmp_path / "p.csv")]
+    assert setting_out.main(argv) == 2
+    assert not (tmp_path / "p.csv").exists()
+    assert "cale" in capsys.readouterr().err or prop != "Scale"
+
+
+@pytest.mark.parametrize("owner_site", [False, True])
 def test_setting_out_reads_ifc2x3_epset_georeference(
     owner_site: bool, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

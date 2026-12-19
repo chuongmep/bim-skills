@@ -150,7 +150,9 @@ def _ifc2x3_map_conversion(model: Any, project_scale: float) -> dict[str, Any] |
     if not abscissa and not ordinate:
         abscissa = 1.0
     map_unit = _unit_name_metres(crs.get("MapUnit")) or project_scale
-    raw_scale = number("Scale", 1.0) or 1.0
+    raw_scale = number("Scale", 1.0)
+    if not raw_scale:
+        raise ValueError("ePSet_MapConversion.Scale is 0")
     e, n, h = number("Eastings"), number("Northings"), number("OrthogonalHeight", 0.0)
     effective = round(raw_scale * map_unit / project_scale, 9)
     return {
