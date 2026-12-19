@@ -12,7 +12,8 @@ Nice3point SDK README, and the pyRevit Revit API catalog (`revit_api_catalog.jso
 | 2025-2026 | .NET 8 | `net8.0-windows7.0` |
 | 2027 | .NET 10 (install SDK 10.0.100 or later) | `net10.0-windows7.0` |
 
-Revit 2026.5 and 2025.5 updates move the runtime to .NET 10 as well (APS blog "Autodesk
+Revit 2026.5 moves the runtime to .NET 10 as well, and 2025.5 was announced to follow
+(release not confirmed on 2026-12-19) (APS blog "Autodesk
 desktop products 2025 / 2026 .NET 10 updates", 2026). Add-ins built for .NET 8 keep working
 unless a .NET 10 breaking change hits them; those must be retargeted and rebuilt.
 

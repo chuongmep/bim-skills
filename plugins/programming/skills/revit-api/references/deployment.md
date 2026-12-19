@@ -30,7 +30,7 @@ hard-coding it.
 
 ## One build per runtime (.NET 8 and .NET 10)
 
-Revit 2025.5 and 2026.5 run on .NET 10; the base 2025 and 2026 releases run on .NET 8
+Revit 2026.5 runs on .NET 10, as will 2025.5 (announced, release not confirmed on 2026-12-19); the base 2025 and 2026 releases run on .NET 8
 (runtime table in [porting.md](porting.md)). Compatibility goes one way: a .NET 8 build
 loads on .NET 10 unless it hits a .NET 10 breaking change, but a .NET 10 build does not
 load on .NET 8. Recommendation: ship the .NET 8 build for every 2025 and 2026 release,

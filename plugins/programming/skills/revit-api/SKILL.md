@@ -133,9 +133,9 @@ and lock it in with a test from [references/testing.md](references/testing.md).
 - [ ] `ElementId.Value` (`long`, Revit 2024+) instead of `IntegerValue`, which is removed
       in Revit 2026; ids stored as `long`, never as `int`.
 - [ ] Target frameworks: .NET Framework 4.8 up to Revit 2024, .NET 8 for 2025-2026,
-      .NET 10 for 2027 (Autodesk "Migrating Revit to .NET 10"). The 2025.5 and 2026.5
-      updates run on .NET 10 too, so test a .NET 8 build on the updated release as well
-      (Last verified: 2026-12-17). Compatibility is one way: a .NET 10 build does not
+      .NET 10 for 2027 (Autodesk "Migrating Revit to .NET 10"). The 2026.5 update
+      runs on .NET 10 too, and 2025.5 was announced to follow (release not confirmed,
+      2026-12-19), so test a .NET 8 build on the updated release as well. Compatibility is one way: a .NET 10 build does not
       load on base 2025/2026, so ship the .NET 8 build there ([references/deployment.md](references/deployment.md)).
       No packages that conflict with the assemblies Revit ships. Porting steps and removed APIs by year:
       [references/porting.md](references/porting.md).

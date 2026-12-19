@@ -11,7 +11,7 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 
 | Decision | Options |
 |---|---|
-| Life-cycle modules (EN 15978) | A1-A3 product, A4 transport, A5 construction (site energy and material waste), B use and replacement (B4 from service lives), C end of life, D beyond the boundary (D1 reuse, recycling and recovery, D2 exported utilities; reported separately). EN 15978:2026 adds B8 (users' activities, optional), D1 and D2, and A5.1 for deconstruction of existing works in a refurbishment |
+| Life-cycle modules (EN 15978) | A1-A3 product, A4 transport, A5 construction (site energy and material waste), B use and replacement (B4 from service lives), C end of life, D beyond the boundary (D1 reuse, recycling and recovery, D2 exported utilities; reported separately). EN 15978:2026 adds B8 (users' activities, optional), D1 and D2, and A5.1 for deconstruction of existing works in a refurbishment. The D1/D2 wording here is a summary that was not checked against the standard: use its definitions |
 | Result type | **Upfront** (A1-A5; most targets; LEED v5 MRp2 asks A1-A3 only) or **whole life** (A-C, plus D apart). Say which one every number is |
 | Building parts | Substructure, frame, envelope, internal finishes, services; state what is excluded |
 | Method | EN 15978 (the 2026 edition supersedes 2011 and aligns with EN 15804+A2; conflicting national standards go by March 2028, and many methods still cite 2011: state the edition. Foreword read, last verified: 2026-12-19), applied through a method such as the RICS whole life carbon assessment (2nd edition), or the certification's own rules (LEED, BREEAM, EDGE: `green-certification`) |

@@ -189,6 +189,14 @@ locations that map to BCF.
 | `data` | free-form details from the producing check |
 | `data.key` | stable identity of the finding across runs (for a clash: a hash of the test name and the element GUIDs). `id` is only a sequence number of one run. Tools that merge, triage or export issues keep `key`; `bcf_tool.py` derives the topic GUID from project and key, so a re-run updates the same BCF topic instead of creating a new one |
 
+Two optional top-level fields say what was *not* checked, so a short issue list is never
+read as a clean model. Reports print them; consumers ignore them if absent.
+
+| Field | Values |
+|---|---|
+| `skipped_checks` | list of `{"check", "title", "reason"}`, one per check or rule that did not run or applied to nothing |
+| `coverage` | per clash test, how many elements were tested and how many had no usable geometry |
+
 ## 5. Plugin manifest
 
 `plugins/<plugin>/.claude-plugin/plugin.json`:
