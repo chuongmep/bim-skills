@@ -9,14 +9,15 @@ Input CSV columns: ``url``, ``source``, ``medium``, ``campaign`` and optional ``
 trimmed, lower-cased and spaces become ``-``; every change is reported as a warning, so the
 naming sheet can be fixed at the source.
 
-Errors (exit 1): missing url/source/medium/campaign, a URL that is not http(s), a link whose
+Errors (exit 1): missing url/source/medium/campaign, a row with more cells than the header, a
+URL that is not http(s), a link whose
 predicted GA4 channel is "Unassigned", a predicted channel different from ``channel``, or a
 source that is one of your own domains (``--own-domain``: UTM tags on links placed on your
 own site start a new session and overwrite the real source). Existing query strings and
 #fragments are kept; existing utm_* parameters are replaced (warning).
 
 The channel prediction uses the manual-traffic rules of GA4's default channel group (help
-page 9756891, last verified 2026-12-17) with short source lists (major search engines,
+page 9756891, last verified 2026-12-19) with short source lists (major search engines,
 social and video sites). Source host names are matched on a label, so multi-part public
 suffixes such as ``google.co.uk`` or ``www.google.com.au`` predict Paid Search correctly.
 Own-domain errors compare full host names (a source is yours when its host equals, or is a
@@ -58,6 +59,7 @@ SOCIAL = {
 }  # fmt: skip
 VIDEO = {"youtube", "vimeo", "dailymotion", "twitch", "wistia", "youku", "bilibili"}
 SOCIAL_MEDIUMS = {"social", "social-network", "social-media", "sm", "social network", "social media"}
+# GA4 writes "Source = email|e-mail|...", not "contains": email-blast is not Email.
 EMAIL = re.compile(r"email|e-mail|e_mail|e mail")
 FIELDS = ["url", "source", "medium", "campaign", "content", "term"]
 OUTPUT_FIELDS = ["tagged_url", "predicted_channel", "status", "messages"]
@@ -88,7 +90,10 @@ def normalize_host(value: str) -> str:
     """Host part of a source/domain: lower case, no scheme, path, credentials or www/m prefix."""
     text = (value or "").strip().lower()
     if "://" in text:
-        host = urlsplit(text).hostname or ""
+        try:
+            host = urlsplit(text).hostname or ""
+        except ValueError:  # for example an unclosed [ in the host
+            host = ""
     else:
         host = text.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
         if "@" in host:
@@ -153,7 +158,7 @@ def predict_channel(source: str, medium: str, campaign: str) -> str:
         return "Organic Search"
     if medium in {"referral", "app", "link"}:
         return "Referral"
-    if EMAIL.search(source) or EMAIL.search(medium):
+    if EMAIL.fullmatch(source) or EMAIL.fullmatch(medium):
         return "Email"
     if medium == "affiliate":
         return "Affiliates"
@@ -184,9 +189,17 @@ def build(row: dict[str, str], own: set[str]) -> dict[str, str]:
     for field in FIELDS[:4]:
         if not (url if field == "url" else values[field]):
             errors.append(f"missing {field}")
-    parts = urlsplit(url)
+    if None in row:
+        errors.append("more cells than the header: quote values that contain a comma")
+        row = {k: v for k, v in row.items() if k is not None}
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        parts = urlsplit("")
     if url and (parts.scheme not in {"http", "https"} or not parts.netloc):
         errors.append(f"not an http(s) URL: {url!r}")
+    if "://" in values["source"] and not normalize_host(values["source"]):
+        errors.append(f"cannot read the host in source {values['source']!r}")
     if values["source"] and is_own_source(values["source"], own):
         errors.append(
             f"source {values['source']!r} is your own site: do not tag internal links "
@@ -245,11 +258,16 @@ def main(argv: list[str] | None = None) -> int:
     if missing:
         print(f"error: column(s) not in the CSV header: {', '.join(missing)}", file=sys.stderr)
         return 2
+    if any(f and header.count(f) > 1 for f in header):
+        print("error: the CSV header has duplicate column names", file=sys.stderr)
+        return 2
     if not rows:
         print(f"error: {args.csv} has no data rows", file=sys.stderr)
         return 2
     own = {normalize_host(d) for d in args.own_domain}
-    own.discard("")
+    if "" in own:
+        print("error: --own-domain needs a domain such as example.com", file=sys.stderr)
+        return 2
     results = [build(row, own) for row in rows]
     for number, result in enumerate(results, start=2):
         if result["status"] != "ok":

@@ -8,8 +8,11 @@ Checks every cue: number of lines (default <= 2), characters per line (default <
 display time (default 5/6 s to 7 s), reading speed in characters per second (default
 <= 17, a conservative value for marketing video; Netflix's English guide allows 20 for
 adult and 17 for children's programmes), overlap with the next cue, gaps between 0 and
-2 frames (flicker; back-to-back cues with no gap are not flagged), empty cues, and
-optional glossary terms written the wrong way. Character counts ignore
+2 frames (flicker; back-to-back cues with no gap are not flagged, although Netflix asks for
+at least 2 frames everywhere), empty cues, timing lines that cannot be read, text outside any
+cue, and optional glossary terms written the wrong way. The line and speed defaults are for
+Latin script; Chinese, Japanese or Korean text checked with them gives a warning on stderr.
+Character counts ignore
 formatting tags (<i>, {\\an8}) and count user-perceived characters after Unicode NFC.
 
 Glossary CSV: columns ``term`` (the right spelling) and optional ``variants`` (wrong
@@ -39,8 +42,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 TIME = re.compile(
-    r"(?:(\d+):)?(\d{1,2}):(\d{2})[,.](\d{1,3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})[,.](\d{1,3})"
+    r"\s*(?:(\d+):)?([0-5]?\d):([0-5]\d)[,.](\d{1,3})\s*-->"
+    r"\s*(?:(\d+):)?([0-5]?\d):([0-5]\d)[,.](\d{1,3})(?!\d)"
 )
+TIME_LIKE = re.compile(r"\s*\d[\d:.,]*\s*-->")
+VTT_BLOCK = re.compile(r"(WEBVTT|NOTE|STYLE|REGION)(\s|$)")
+CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
 TAG = re.compile(r"<[^>]*>|\{\\[^}]*\}")
 
 
@@ -77,20 +84,42 @@ def seconds(h: str | None, m: str, s: str, ms: str) -> float:
 
 
 def parse(text: str) -> list[dict]:
-    """Cues as {index, start, end, lines}; works for SRT and WebVTT."""
+    """Cues as {index, start, end, lines, problems}; works for SRT and WebVTT.
+
+    A cue whose timing line cannot be read has start and end None. ``problems`` lists
+    (check, message) pairs for text that a player would drop or show in the wrong place.
+    """
     cues: list[dict] = []
     for block in re.split(r"\n\s*\n", text.strip()):
         lines = block.split("\n")
-        timing = next((i for i, line in enumerate(lines) if TIME.search(line)), None)
-        if timing is None:
-            continue  # WEBVTT header, NOTE, STYLE or a stray block
-        g = TIME.search(lines[timing]).groups()
+        timing = next((i for i, line in enumerate(lines) if TIME.match(line)), None)
+        problems: list[tuple[str, str]] = []
+        start = end = None
+        if timing is not None:
+            g = TIME.match(lines[timing]).groups()
+            start, end = seconds(*g[:4]), seconds(*g[4:])
+        elif VTT_BLOCK.match(block):
+            continue
+        else:
+            timing = next((i for i, line in enumerate(lines) if "-->" in line), None)
+            if timing is None:
+                if cues:
+                    message = f"text after a blank line belongs to no cue: {lines[0][:40]!r}"
+                    cues[-1]["problems"].append(("stray-text", message))
+                continue
+            problems.append(("bad-timing", f"cannot read the timing line {lines[timing].strip()[:60]!r}"))
+        rest = lines[timing + 1 :]
+        for line in rest:
+            if TIME_LIKE.match(line):
+                message = f"timing line inside the text (blank line missing): {line.strip()[:60]!r}"
+                problems.append(("bad-timing", message))
         cues.append(
             {
                 "index": len(cues) + 1,
-                "start": seconds(*g[:4]),
-                "end": seconds(*g[4:]),
-                "lines": [TAG.sub("", line).strip() for line in lines[timing + 1 :] if line.strip()],
+                "start": start,
+                "end": end,
+                "lines": [TAG.sub("", line).strip() for line in rest if line.strip()],
+                "problems": problems,
             }
         )
     return cues
@@ -106,10 +135,14 @@ def read_glossary(path: Path) -> list[tuple[str, list[str]]]:
         if term:
             variants = [v.strip() for v in (row.get("variants") or "").split("|") if v.strip()]
             terms.append((term, variants))
+    if not terms:
+        raise ValueError(f"{path} has no terms")
     return terms
 
 
-def stamp(value: float) -> str:
+def stamp(value: float | None) -> str:
+    if value is None:
+        return "--:--:--.---"
     h, rest = divmod(value, 3600)
     m, s = divmod(rest, 60)
     return f"{int(h):02d}:{int(m):02d}:{s:06.3f}"
@@ -132,7 +165,8 @@ def check(cues: list[dict], args: argparse.Namespace, glossary: list[tuple[str, 
     frame = 1 / args.fps
     for n, cue in enumerate(cues):
         text = " ".join(cue["lines"])
-        duration = cue["end"] - cue["start"]
+        for name, message in cue["problems"]:
+            add(cue, name, "major" if name == "bad-timing" else "minor", message)
         if not cue["lines"]:
             add(cue, "empty", "minor", "cue has no text")
         if len(cue["lines"]) > args.max_lines:
@@ -146,6 +180,16 @@ def check(cues: list[dict], args: argparse.Namespace, glossary: list[tuple[str, 
                     f"{visible_length(line)} characters in a line (max {args.max_cpl})",
                 )
                 break
+        for term, variants in glossary:
+            for wrong in [*variants, term]:
+                pattern = re.compile(rf"(?<!\w){re.escape(wrong)}(?!\w)", re.IGNORECASE)
+                hits = [m.group(0) for m in pattern.finditer(text) if m.group(0) != term]
+                if hits:
+                    add(cue, "glossary", "minor", f"{hits[0]!r} should be {term!r}")
+                    break
+        if cue["start"] is None:
+            continue
+        duration = cue["end"] - cue["start"]
         if duration <= 0:
             add(cue, "timing", "major", "end time is not after start time")
             continue
@@ -156,7 +200,7 @@ def check(cues: list[dict], args: argparse.Namespace, glossary: list[tuple[str, 
         cps = visible_length(text) / duration
         if cps > args.max_cps:
             add(cue, "cps", "major", f"reading speed {cps:.1f} characters/s (max {args.max_cps:g})")
-        if n + 1 < len(cues):
+        if n + 1 < len(cues) and cues[n + 1]["start"] is not None:
             gap = cues[n + 1]["start"] - cue["end"]
             if gap < -0.0005:
                 add(cue, "overlap", "major", f"overlaps the next cue by {-gap:.3f} s")
@@ -167,19 +211,13 @@ def check(cues: list[dict], args: argparse.Namespace, glossary: list[tuple[str, 
                     "minor",
                     f"gap of {gap:.3f} s to the next cue (< 2 frames at {args.fps:g} fps)",
                 )
-        for term, variants in glossary:
-            for wrong in [*variants, term]:
-                pattern = re.compile(rf"(?<!\w){re.escape(wrong)}(?!\w)", re.IGNORECASE)
-                hits = [m.group(0) for m in pattern.finditer(text) if m.group(0) != term]
-                if hits:
-                    add(cue, "glossary", "minor", f"{hits[0]!r} should be {term!r}")
-                    break
     return found
 
 
 def to_issues(findings: list[dict], source: str) -> dict:
     issues = []
     for number, item in enumerate(findings, start=1):
+        place = f"cue {item['cue']}" if item["start"] is None else f"{item['start']:.3f}"
         issues.append(
             {
                 "id": f"SUB-{number:04d}",
@@ -192,9 +230,7 @@ def to_issues(findings: list[dict], source: str) -> dict:
                 "labels": ["subtitles"],
                 "assigned_to": None,
                 "data": {
-                    "key": hashlib.sha1(f"{item['check']}|{source}|{item['start']:.3f}".encode()).hexdigest()[
-                        :12
-                    ],
+                    "key": hashlib.sha1(f"{item['check']}|{source}|{place}".encode()).hexdigest()[:12],
                     "file": source,
                     "cue": item["cue"],
                 },
@@ -236,6 +272,13 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, UnicodeDecodeError, csv.Error, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    latin = args.max_cpl == 42 or args.max_cps == 17
+    if latin and sum(bool(CJK.search(" ".join(cue["lines"]))) for cue in cues) * 2 > len(cues):
+        print(
+            "warning: the default limits are for Latin script; set --max-cpl and --max-cps for this "
+            "language (Netflix Simplified Chinese: 16 and 9)",
+            file=sys.stderr,
+        )
     if not cues:
         print(f"error: no subtitle cues found in {args.subtitles}", file=sys.stderr)
         return 2

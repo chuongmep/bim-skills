@@ -72,8 +72,8 @@ per RGBA frame, then `finish()`.
 3. Render the batch with [scripts/render_batch.py](scripts/render_batch.py): reads
    UTF-8/UTF-16/cp1252 CSV with comma, semicolon or tab, checks required columns, lengths
    in visible characters (after NFC), finite numbers and booleans, writes
-   `data/<id>.json`, logs every row, keeps the full render output of a failed row in
-   `out/<id>.log`, and exits 2 outside a Remotion project:
+   `data/<id>.json` (ids that differ only in case are duplicates), logs every row, keeps the
+   full render output of a failed row in `out/<id>.log`, and exits 2 outside a Remotion project:
 
    ```bash
    uv run scripts/render_batch.py rows.csv --composition Update --required title \
@@ -82,13 +82,15 @@ per RGBA frame, then `finish()`.
      --required title --timeout 300 --render-arg=--crf=18                 # CLI render per row
    uv run scripts/render_batch.py rows.csv --composition Update --only-failed render-log.csv
    uv run scripts/render_batch.py rows.csv --composition Update \
-     --emit-node-script render-dataset.mjs                                 # bundle once (Node API)
+     --emit-node-script ../video/render-dataset.mjs                        # bundle once (Node API)
    ```
 
    The CLI re-bundles the project for every row. Above a few dozen rows use
    `--emit-node-script`: it writes a script that calls `bundle()` once, then
-   `selectComposition()` and `renderMedia()` per row; run it with `node` in the project
-   (needs `@remotion/bundler` and `@remotion/renderer` at the same version as `remotion`).
+   `selectComposition()` and `renderMedia()` per row. Write it into the project and run it
+   there with `node`: imports resolve from the script's own folder (needs
+   `@remotion/bundler` and `@remotion/renderer` at the same version as `remotion`).
+   `--dry-run` and `--emit-node-script` log to `validate-log.csv`, renders to `render-log.csv`.
 4. Render **one video at a time per machine**: `renderMedia` already uses all cores
    (Remotion's dataset-render guide advises against parallel renders on one machine).
    Scale out across machines or Remotion Lambda.

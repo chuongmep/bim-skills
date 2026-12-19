@@ -69,13 +69,15 @@ as the team's naming sheet. GA4 default channel rules for tagged links (support.
 | Paid Social | social site source and paid medium matching `^(.*cp.*\|ppc\|retargeting\|paid.*)$` (`cpc`, `paid_social`) |
 | Organic Social | social site source, or medium `social`, `social-network`, `social-media`, `sm` |
 | Paid Search | search engine source and paid medium |
-| Email | `email` in source or medium |
+| Email | source or medium is `email`, `e-mail` or `e_mail` |
 | Referral | medium `referral`, `app` or `link` |
 | Display | medium `display`, `banner`, `expandable`, `interstitial` or `cpm` |
 | Unassigned | anything else, such as medium `post` from an unknown source |
 
-Last verified: 2026-12-17. GA4 also has an AI Assistant channel (medium `ai-assistant`,
-or referrals from listed assistants; AI Overviews are not included).
+Last verified: 2026-12-19. For Email the help page writes "=", not "contains", so do not rely
+on values such as `email-blast` (not tested in a live property). GA4 also has an
+AI Assistant channel (medium `ai-assistant`, or referrals from listed assistants; AI
+Overviews are not included).
 
 * Build links with [scripts/utm_build.py](scripts/utm_build.py): lower-cases values,
   keeps query strings and fragments, predicts the GA4 channel (including sources on
