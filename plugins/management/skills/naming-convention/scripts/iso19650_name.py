@@ -12,8 +12,9 @@ Annex (NA) to BS EN ISO 19650-2:
   the Type and Role code lists as widely published before 2021.
 * ``--edition 2021``: ``../assets/naming-config-2021.json``. Fields project, originator,
   functional (breakdown), spatial (breakdown), form, discipline, number. The 2021 annex
-  removed the recommended field lengths, so any length of A-Z/0-9 passes and no Form or
-  Discipline code list is bundled: load the project's lists into a copy.
+  removed the recommended field lengths, so any length of A-Z/0-9 passes. Form and
+  Discipline codes outside the bundled ``reference_codes`` (a published reproduction of the
+  annex lists) give a warning, not an error: load the project's lists into ``codes`` in a copy.
 
 Edit a copy to match your project information standard and pass it with ``--config``.
 ``next`` accepts both editions' field names (``--volume`` or ``--functional`` ...).
@@ -22,7 +23,7 @@ Examples::
 
     uv run scripts/iso19650_name.py validate PRJ1-ABC-ZZ-01-DR-A-0001
     uv run scripts/iso19650_name.py validate --file register.txt --format json
-    uv run scripts/iso19650_name.py --edition 2021 validate PRJ1-ABC-ZZ-Z1L02-M3-A-0001
+    uv run scripts/iso19650_name.py --edition 2021 validate PRJ1-ABC-ZZ-Z1L02-M-A-0001
     uv run scripts/iso19650_name.py validate --file names.txt --format issues > naming-issues.json
     uv run scripts/iso19650_name.py validate --register register.csv --name-col container_name \\
         --status-col status --revision-col revision
@@ -38,7 +39,12 @@ the pairing is checked when both columns are present.
 
 Container names must be unique: a name listed twice is flagged (in a ``--file`` list only
 when the extension repeats too, since ``.pdf`` and ``.dwg`` renditions share one ID; in a
-register unless ``--allow-history`` and the revisions differ).
+register unless ``--allow-history`` and the revisions differ). A register row that has data
+but no name is invalid.
+
+``next`` compares the prefix with ``--existing`` ignoring case, counts the number of a name
+with an unknown extension or suffix (``0007_rev2.pdf``) as used, and warns about names with
+that prefix it cannot read cleanly.
 
 Exit codes: 0 all names valid, 1 at least one invalid name, 2 usage or config error.
 """
@@ -236,12 +242,24 @@ def next_name(values: dict[str, str], existing: list[str], config: dict[str, Any
     prefix = delimiter.join(prefix_values) + delimiter
 
     used: list[str] = []
+    unclear: list[str] = []
+    # A prefix after a separator (path, CSV column) counts; one inside a longer code does not.
+    start = re.compile(rf"(?<![A-Z0-9{re.escape(delimiter)}]){re.escape(prefix)}([0-9]*)(.*)", re.IGNORECASE)
     for item in existing:
         base = strip_extension(unicodedata.normalize("NFC", item.strip()), config.get("extensions"))
-        if base.startswith(prefix):
-            tail = base[len(prefix) :]
-            if tail.isdigit():
-                used.append(tail)
+        found = start.search(base)
+        if found is None:
+            continue
+        if found.group(1):
+            used.append(found.group(1))
+        if found.start() or found.group(2) or not found.group(1):
+            unclear.append(item.strip())
+    if unclear:
+        print(
+            f"warning: {len(unclear)} existing name(s) with this prefix are not clean container names; "
+            f"check their numbers: {', '.join(unclear[:5])}" + (", ..." if len(unclear) > 5 else ""),
+            file=sys.stderr,
+        )
     match = re.search(r"\{(\d+)(?:,(\d+))?\}", number_field.get("pattern", ""))
     width = max([len(u) for u in used] + [int(match.group(1)) if match else 4])
     nxt = max([int(u) for u in used], default=0) + 1
@@ -328,12 +346,13 @@ def validate_register(
     """Validate every row of a CSV register: name, and status/revision when columns are given."""
     try:
         text = read_text_any(path)
-        dialect = csv.excel
+        delimiter = ","
         try:
-            dialect = csv.Sniffer().sniff(text.split("\n", 1)[0], delimiters=",;\t")
+            # Only the delimiter: a header without quotes makes the sniffed dialect misread "" in the rows.
+            delimiter = csv.Sniffer().sniff(text.split("\n", 1)[0], delimiters=",;\t").delimiter
         except csv.Error:
             pass
-        reader = csv.DictReader(io.StringIO(text, newline=""), dialect=dialect)
+        reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
         columns = reader.fieldnames or []
         for col in filter(None, (name_col, status_col, revision_col)):
             if col not in columns:
@@ -344,10 +363,16 @@ def validate_register(
     results = []
     seen: dict[tuple[str, str], int] = {}
     for line_no, row in enumerate(rows, start=2):
+        surplus = any(row.pop(None, None) or [])
         name = (row.get(name_col) or "").strip()
-        if not name:
+        if not name and not surplus and not any((v or "").strip() for v in row.values()):
             continue
-        result = validate_name(name, config)
+        if name:
+            result = validate_name(name, config)
+        else:
+            result = {"name": "", "fields": {}, "errors": [f"name: missing on line {line_no}"]}
+        if surplus:
+            result["errors"].append("row has more fields than the header (an unquoted delimiter?)")
         result["line"] = line_no
         if status_col or revision_col:
             extra = check_status_revision(
@@ -361,7 +386,7 @@ def validate_register(
             result["status"] = (row.get(status_col or "") or "").strip()
             result["revision"] = (row.get(revision_col or "") or "").strip()
         key = (result["name"], result.get("revision", "") if allow_history else "")
-        if key in seen:
+        if name and key in seen:
             result["errors"].append(f"duplicate: container already listed on line {seen[key]}")
         else:
             seen[key] = line_no
@@ -388,6 +413,22 @@ def flag_duplicate_files(results: list[dict[str, Any]]) -> None:
         seen.add(result["name"])
 
 
+def warn_reference_codes(results: list[dict[str, Any]], config: dict[str, Any]) -> None:
+    """Warn about codes outside a field's ``reference_codes`` (a list that is not enforced)."""
+    for field in config["fields"]:
+        known = field.get("reference_codes")
+        if not known:
+            continue
+        values = {r["fields"].get(field["name"], "") for r in results if r["valid"]}
+        unknown = sorted(v for v in values if v not in known)
+        if unknown:
+            print(
+                f"warning: {field['name']}: {', '.join(unknown)} not in the {config.get('edition', '')} "
+                f"annex list as reproduced here ({', '.join(known)}); check the project's code list",
+                file=sys.stderr,
+            )
+
+
 def issue_key(kind: str, subject: str) -> str:
     """Stable identity of a finding across runs (conventions section 4)."""
     return hashlib.sha1(f"{kind}|{subject}".encode()).hexdigest()[:12]
@@ -398,13 +439,14 @@ def to_issues(results: list[dict[str, Any]], sources: list[str]) -> str:
     for result in results:
         if result["valid"]:
             continue
+        label = result["name"] or f"(missing, line {result.get('line')})"
         duplicate = any(e.startswith("duplicate") for e in result["errors"])
         kind = "duplicate-name" if duplicate else "invalid-name"
-        subject = f"{result['name']}|{result.get('revision', '')}" if duplicate else result["name"]
+        subject = f"{result['name']}|{result.get('revision', '')}" if duplicate else label
         issues.append(
             {
                 "id": f"NAME-{len(issues) + 1:04d}",
-                "title": f"{'Duplicate' if duplicate else 'Invalid'} container name {result['name']}",
+                "title": f"{'Duplicate' if duplicate else 'Invalid'} container name {label}",
                 "description": "; ".join(result["errors"]),
                 "category": "naming",
                 "severity": "major",
@@ -443,7 +485,7 @@ def render(results: list[dict[str, Any]], fmt: str) -> str:
     lines = []
     for r in results:
         mark = "OK " if r["valid"] else "BAD"
-        lines.append(f"{mark} {r['name']}")
+        lines.append(f"{mark} {r['name'] or '(no name)'}")
         lines.extend(f"      - {e}" for e in r["errors"])
     valid = sum(r["valid"] for r in results)
     lines.append(f"\n{valid}/{len(results)} names valid")
@@ -494,9 +536,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    args = build_parser().parse_args(argv)
     try:
         config = load_config(args.config, args.edition)
         if args.command == "validate":
@@ -515,6 +557,7 @@ def main(argv: list[str] | None = None) -> int:
             if not results:
                 print("error: no names given", file=sys.stderr)
                 return 2
+            warn_reference_codes(results, config)
             if args.format == "issues":
                 sources = [str(p) for p in (args.file, args.register) if p]
                 print(to_issues(results, sources))
@@ -530,7 +573,11 @@ def main(argv: list[str] | None = None) -> int:
         existing = []
         if args.existing:
             existing = read_text_any(Path(args.existing)).splitlines()
-        print(next_name(values, existing, config))
+            if not any(line.strip() for line in existing):
+                print(f"warning: {args.existing} lists no names", file=sys.stderr)
+        name = next_name(values, existing, config)
+        warn_reference_codes([validate_name(name, config)], config)
+        print(name)
         return 0
     except (ConfigError, OSError, UnicodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)

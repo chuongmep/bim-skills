@@ -62,11 +62,14 @@ COBie `Category` is taken from these references; the COBie rules live in `cobie-
 ```bash
 uv run scripts/classify_ifc.py list model.ifc                 # table, exit 1 if any unclassified
 uv run scripts/classify_ifc.py list model.ifc --unclassified  # only the gaps
+uv run scripts/classify_ifc.py list model.ifc --system Uniclass  # ignore codes of other systems
 uv run scripts/classify_ifc.py list model.ifc --format csv > classification.csv
 uv run scripts/classify_ifc.py list model.ifc --format issues > classification-issues.json
 ```
 
-References inherited from the element's type are reported too. `--format issues` writes
+References inherited from the element's type are reported too. Give `--system` when the
+project requires one system: without it, an element with only an OmniClass code counts as
+classified. `--format issues` writes
 one issues@1 entry per unclassified element (category `classification`, stable key from
 the GUID) for BCF or triage.
 
@@ -101,7 +104,10 @@ the GUID) for BCF or triage.
    | `occurrences` | each occurrence | the occurrence name |
 
    Elements that already have a code in the same system are skipped unless you add
-   `--overwrite`. One `IfcClassification` per system and one shared
+   `--overwrite`. A code on an occurrence overrides the code on its type: without
+   `--overwrite` a warning counts the occurrences that keep their own code, with it those
+   codes are removed so the type's code applies. One `IfcClassification` per system and one
+   shared
    `IfcClassificationReference` per code are created. Give `--edition` (the release date
    of the tables you used) and optionally `--source`; an `edition` column in the mapping
    overrides it per system. IFC2X3 output stays valid: `Source` and `Edition` are filled
@@ -120,8 +126,8 @@ the GUID) for BCF or triage.
   occurrences separately.
 * Codes written only into the IFC are lost at the next export from the authoring tool
   (see Pitfalls).
-* OmniClass: current editions of the tables are not verified here (most date from
-  2012-2019); confirm with CSI before naming an edition. No format check is applied to
+* OmniClass: the newest edition list found is from June 2018 (see `references/tables.md`);
+  confirm with CSI before naming an edition. No format check is applied to
   OmniClass codes.
 
 ## Pitfalls

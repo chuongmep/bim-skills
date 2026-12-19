@@ -84,11 +84,12 @@ uv run scripts/bep_check.py BEP-post.md --eir-csv eir-requirements.csv \
 ```
 
 [scripts/bep_check.py](scripts/bep_check.py) reports `{{placeholders}}` left from the
-template, `TBC` items (major in a post-appointment BEP), roles without a named person or
-e-mail (post), missing sections of the bundled template, EIR requirements missing from
-Appendix A or marked No, Partial or blank (`--eir-csv`, the CSV from `eir-air-oir`; a
-`No` on a mandatory requirement fails the BEP), and federation codes the naming config
-does not allow (`--naming-config`, from `naming-convention`). Exit 1 on gaps. Run it
+template, `TBC`/`TBD`/`TBA` items (major in a post-appointment BEP), an empty roles table
+or roles without a named person or e-mail (post), missing sections of the bundled
+template, EIR requirements missing from Appendix A or marked No, Partial or blank (`--eir-csv`, the CSV from `eir-air-oir`; a
+`No` on a mandatory requirement fails the BEP; `Yes, except ...` counts as Partial), and
+federation codes that the naming config does not allow or that cannot be read
+(`--naming-config`, from `naming-convention`). Exit 1 on gaps. Run it
 before every issue of the BEP. With `--eir-csv`, Appendix A is required: the script no
 longer treats an EIR ID mentioned in the body as an answer.
 

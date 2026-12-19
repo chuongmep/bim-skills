@@ -62,26 +62,28 @@ Codes start with the two-digit table number followed by a dash, then pairs of di
 level separated by spaces (for example the pattern `23-xx xx xx` for Table 23 Products).
 Look codes up in the official tables; formatting varies slightly between tools.
 
-Edition currency is **unverified**: the tables commonly circulated date from 2012-2019.
-Check https://www.csiresources.org/standards/omniclass before naming an edition.
+Edition dates below are the table statuses as of June 2018 in CSI's OmniClass introduction
+and user's guide (file dated 2019-02-22), the newest list found (last verified: 2026-12-19).
+Whether CSI has issued newer tables is **unverified**: check
+https://www.csiresources.org/standards/omniclass before naming an edition.
 
-| Table | Name |
-|---|---|
-| 11 | Construction entities by function |
-| 12 | Construction entities by form |
-| 13 | Spaces by function |
-| 14 | Spaces by form |
-| 21 | Elements (includes designed elements) |
-| 22 | Work results |
-| 23 | Products |
-| 31 | Phases |
-| 32 | Services |
-| 33 | Disciplines |
-| 34 | Organizational roles |
-| 35 | Tools |
-| 36 | Information |
-| 41 | Materials |
-| 49 | Properties |
+| Table | Name | Edition (June 2018 status) |
+|---|---|---|
+| 11 | Construction entities by function | 2013-02-26 |
+| 12 | Construction entities by form | 2012-10-30 |
+| 13 | Spaces by function | 2012-05-16 |
+| 14 | Spaces by form | 2006-03-28 (draft) |
+| 21 | Elements (includes designed elements) | 2012-05-16 |
+| 22 | Work results | 2013-08-25 |
+| 23 | Products | 2012-05-16 |
+| 31 | Phases | 2012-10-30 |
+| 32 | Services | 2012-05-16 |
+| 33 | Disciplines | 2012-10-30 |
+| 34 | Organizational roles | 2012-10-30 |
+| 35 | Tools | 2006-03-28 (draft) |
+| 36 | Information | 2012-05-16 |
+| 41 | Materials | 2012-10-30 |
+| 49 | Properties | 2012-10-30 |
 
 Revit uses OmniClass Table 23 for its "OmniClass Number" family parameter and a
 UniFormat-based list for "Assembly Code"; both can be replaced with Uniclass through
