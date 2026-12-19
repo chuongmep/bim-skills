@@ -8,8 +8,9 @@ compatibility: "Needs Nemetschek Allplan."
 # Allplan
 
 Allplan is used heavily for concrete and reinforcement as well as architecture. Yearly
-releases: Allplan 2026 (with 2026-1) is documented here; Allplan 2027 was announced in
-October 2026 (last verified: 2026-12-17, help.allplan.com). Menu names vary by version
+releases: Allplan 2026 (with 2026-1) is documented here. Allplan 2027 was scheduled
+for 28 October 2026, next to Allplan Max 2027 (trade press); its IFC formats are unverified
+(last verified: 2026-12-19). Menu names vary by version
 and region.
 
 ## Project structure

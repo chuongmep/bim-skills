@@ -68,12 +68,14 @@ compatibility: "Needs Graphisoft Archicad."
    unless the receiver needs 4.3 (last verified: 2026-12-17).
 2. Map classifications to IFC entities (*Type Mapping for Export*) and properties to
    property sets (*Property Mapping for Export*; custom IFC properties in *IFC Scheme
-   Setup*). Details: `ifc`, references/export-mapping.md.
+   Setup*). Archicad 30 can also map a classification (on Zones or Morphs, for example) to
+   `IfcSpatialZone` in IFC4 and IFC4x3 export. Details: `ifc`, references/export-mapping.md.
 3. Georeferencing: set the survey point and export it as `IfcMapConversion` from the
    translator (Archicad 26 and later; `shared-coordinates`). **Archicad 29 IFC 4.3
    export drops `IfcMapConversion` and `IfcProjectedCRS`** (reproduced by Graphisoft staff
-   on the community forum, logged as a bug for a hotfix; whether the hotfix shipped is
-   unverified, last verified: 2026-12-17). Export IFC4 for georeferenced exchange, or
+   on the community forum, logged as a bug for a hotfix). No fix is listed in the 29.2.1
+   notes or the Archicad 30 *IFC Improvements* page, so treat it as open (last verified:
+   2026-12-19). Export IFC4 for georeferenced exchange, or
    check every 4.3 file with `georef_check.py` (`gis-bim`).
 4. Export only the elements needed (layer combination or filter), and check the file
    with `model-health-check` and, when the project has an IDS,
