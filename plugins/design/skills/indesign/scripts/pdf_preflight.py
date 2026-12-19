@@ -14,11 +14,15 @@ Checks, each a finding (exit 1) when it fails:
 * ``font-not-embedded``: a font without an embedded font program (Type 3 fonts and the
   14 standard fonts are listed separately as notes).
 * ``metadata-not-empty`` (with ``--anonymous``): Title, Author, Subject or Keywords in
-  the document information, or a creator in the XMP metadata (Creator, the application
-  name, is reported but not a finding).
-* ``forbidden-text`` (with ``--forbid WORD``, repeatable): the word in metadata, XMP or
-  extractable page text (case-insensitive). Names inside images or outlined text cannot
-  be found.
+  the document information, or a title, description, rights, creator, credit or similar
+  field in the XMP metadata (Creator, the application name, is reported but not a finding).
+* ``forbidden-text`` (with ``--forbid WORD``, repeatable): the word in the document
+  information, anywhere in the XMP packet, in extractable page text or in annotations
+  (links, comments, form fields). Case, spaces, line breaks and punctuation are ignored, so
+  ``Studio Name`` is found across two lines and in ``studioname.com``. Names inside images or
+  outlined text cannot be found; pages without extractable text are named in a note.
+* ``xmp-unreadable`` (with ``--anonymous`` or ``--forbid``): an XMP packet that is not valid
+  XML; only its raw bytes were searched.
 * ``filename-not-anonymous`` (with ``--anonymous`` and ``--forbid``): a forbidden word in
   the file name, ignoring case, spaces and punctuation (``StudioName_entry.pdf`` matches
   ``Studio Name``); without ``--anonymous`` the same match is reported as
@@ -38,9 +42,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 import unicodedata
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PT_TO_MM = 25.4 / 72
@@ -50,11 +56,76 @@ STANDARD_14 = {
     "Times-BoldItalic", "Symbol", "ZapfDingbats",
 }  # fmt: skip
 INFO_KEYS = ("/Title", "/Author", "/Creator", "/Subject", "/Keywords")
+RDF = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}"
+# XMP fields that say who made the work or what it is (namespace, field names).
+XMP_IDENTITY = (
+    (
+        "http://purl.org/dc/elements/1.1/",
+        "title description rights creator contributor publisher subject source",
+    ),
+    ("http://ns.adobe.com/photoshop/1.0/", "Credit AuthorsPosition CaptionWriter Headline Source"),
+    ("http://ns.adobe.com/xap/1.0/rights/", "Owner UsageTerms WebStatement"),
+    ("http://ns.adobe.com/pdf/1.3/", "Keywords"),
+)
 
 
 def compact(text: str) -> str:
-    """Case-fold and drop spaces and punctuation, for matching names in file names."""
-    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFC", text).casefold())
+    """Case-fold and drop spaces and punctuation, for matching names."""
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", text).casefold())
+
+
+def contains(word: str, text: str) -> bool:
+    """Whether the name is in the text, whatever is between its words.
+
+    From six letters on, spaces inside the words are ignored too: text with wide tracking
+    is often extracted as "S t u d i o". Shorter names would then match across words.
+    """
+    parts = [re.escape(p) for p in re.split(r"[\W_]+", unicodedata.normalize("NFKC", word).casefold()) if p]
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    if re.search(r"[\W_]*".join(parts), re.sub(r"-\s*\n\s*", "", folded)):
+        return True
+    return len(compact(word)) >= 6 and compact(word) in compact(text)
+
+
+def _xmp(reader) -> tuple[str, dict[str, str], bool]:
+    """(all text of the XMP packet, identity fields that are filled in, parsed)."""
+    stream = reader.root_object.get("/Metadata")
+    if stream is None:
+        return "", {}, True
+    raw = stream.get_object().get_data().strip(b"\x00")
+    try:
+        root = ET.fromstring(raw)
+    except (ET.ParseError, ValueError, LookupError):
+        encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8"
+        return raw.decode(encoding, errors="replace"), {}, False
+    texts = [t.strip() for t in root.itertext() if t.strip()]
+    identity: dict[str, str] = {}
+    fields = {
+        f"{{{ns}}}{name}": f"XMP {ns.rstrip('/').rsplit('/', 1)[-1]}:{name}"
+        for ns, names in XMP_IDENTITY
+        for name in names.split()
+    }
+    for element in root.iter():
+        texts += [v for k, v in element.attrib.items() if not k.startswith(RDF) and v.strip()]
+        found = [(element.tag, " ".join("".join(element.itertext()).split())), *element.attrib.items()]
+        for key, value in found:
+            if key in fields and value.strip():
+                identity[fields[key]] = value.strip()
+    return "\n".join(texts), identity, True
+
+
+def _annotation_text(reader) -> str:
+    """Text of links, comments and form fields on every page."""
+    out: list[str] = []
+    for page in reader.pages:
+        annots = page.get("/Annots")
+        for annot in annots.get_object() if annots is not None else []:
+            annot = annot.get_object()
+            action = annot.get("/A")
+            action = action.get_object() if action is not None else {}
+            values = [annot.get(k) for k in ("/Contents", "/T", "/TU", "/V", "/Subj", "/RC")]
+            out += [str(v) for v in [*values, action.get("/URI"), action.get("/F")] if v is not None]
+    return "\n".join(out)
 
 
 def _size(value: str) -> tuple[float, float]:
@@ -145,37 +216,36 @@ def check(
 
     info = reader.metadata or {}
     metadata = {k: str(info.get(k)) for k in INFO_KEYS if info.get(k)}
-    xmp_text = ""
-    try:
-        xmp = reader.xmp_metadata
-        if xmp is not None:
-            creators = xmp.dc_creator or []
-            xmp_text = " ".join([*creators, str(xmp.xmp_creator_tool or ""), str(xmp.pdf_producer or "")])
-            if creators:
-                metadata["XMP dc:creator"] = ", ".join(creators)
-    except Exception:  # broken XMP packets are common; the info dictionary still counts
-        print("warning: XMP metadata could not be parsed", file=sys.stderr)
+    xmp_text, xmp_identity, xmp_parsed = _xmp(reader)
+    metadata.update(xmp_identity)
+    if not xmp_parsed and (anonymous or forbid):
+        findings.append(
+            {
+                "rule": "xmp-unreadable",
+                "detail": "the XMP packet is not valid XML; export again or clear the metadata in Acrobat",
+            }
+        )
     if anonymous:
         for key, value in metadata.items():
             if key == "/Creator":  # the application (InDesign), not a person
                 continue
             findings.append({"rule": "metadata-not-empty", "detail": f"{key.lstrip('/')}: {value}"})
+    no_text: list[int] = []
     if forbid:
-        page_text = "\n".join((page.extract_text() or "") for page in reader.pages)
-        haystack = unicodedata.normalize(
-            "NFC", " ".join([*metadata.values(), xmp_text, page_text])
-        ).casefold()
-        file_haystack = unicodedata.normalize("NFC", path.name).casefold()
-        file_compact = compact(path.name)
+        page_texts = [page.extract_text() or "" for page in reader.pages]
+        no_text = [n for n, text in enumerate(page_texts, 1) if not text.strip()]
+        places = {
+            "the document information": "\n".join(str(v) for v in info.values()),
+            "the XMP metadata": xmp_text,
+            "the page text": "\n".join(page_texts),
+            "an annotation": _annotation_text(reader),
+        }
         for word in forbid:
-            normal = unicodedata.normalize("NFC", word).casefold()
-            if normal in haystack:
-                findings.append(
-                    {"rule": "forbidden-text", "detail": f"'{word}' found in metadata or page text"}
-                )
+            where = [place for place, text in places.items() if contains(word, text)]
+            if where:
+                findings.append({"rule": "forbidden-text", "detail": f"'{word}' found in {', '.join(where)}"})
             compact_word = compact(word)
-            in_name = normal in file_haystack or (len(compact_word) >= 3 and compact_word in file_compact)
-            if in_name:
+            if contains(word, path.name) or (len(compact_word) >= 3 and compact_word in compact(path.name)):
                 findings.append(
                     {
                         "rule": "filename-not-anonymous" if anonymous else "forbidden-text",
@@ -188,6 +258,7 @@ def check(
         "megabytes": round(megabytes, 3),
         "metadata": metadata,
         "font_notes": sorted(font_notes),
+        "pages_without_text": no_text,
         "findings": findings,
     }
 
@@ -213,6 +284,13 @@ def main(argv: list[str] | None = None) -> int:
     if not args.pdf.is_file():
         print(f"error: {args.pdf} is not an existing file", file=sys.stderr)
         return 2
+    numbers = [args.size_tolerance, *(args.size or ()), *([args.max_mb] if args.max_mb is not None else [])]
+    if any(not math.isfinite(v) or v < 0 for v in numbers):
+        print("error: --size, --size-tolerance and --max-mb must be numbers of 0 or more", file=sys.stderr)
+        return 2
+    if any(not compact(word) for word in args.forbid):
+        print("error: --forbid needs at least one letter or digit", file=sys.stderr)
+        return 2
     from pypdf.errors import PdfReadError
 
     try:
@@ -223,6 +301,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.size is None and args.max_mb is None and not args.anonymous and not args.forbid:
         print(
             "note: no --size, --max-mb, --anonymous or --forbid given; only fonts were checked",
+            file=sys.stderr,
+        )
+    if result["pages_without_text"]:
+        shown = ", ".join(map(str, result["pages_without_text"]))
+        print(
+            f"note: no extractable text on page(s) {shown}; names in images or outlined text are not "
+            "checked, look at them by eye",
             file=sys.stderr,
         )
     if args.format == "json":

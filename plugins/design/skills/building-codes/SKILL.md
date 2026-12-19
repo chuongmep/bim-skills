@@ -92,8 +92,11 @@ uv run scripts/egress_calc.py model.ifc --factors factors.csv --format issues > 
 It contains no code values. It reports occupant load and capacity width per space and
 per storey (storeys in elevation order), rounds loads up per space unless `--round` says
 otherwise (the code decides), and exits 1 when a space use has no factor row, a space
-has no area quantity, GFA and room spaces are mixed, or no space matches
-`--predefined-type` (issues@1 for `bcf-workflow`).
+has no usable area, a `--fixed-from` value is not a number of people, GFA and room spaces
+are mixed, or no space matches `--predefined-type` (issues@1 for `bcf-workflow`). A space
+with a finding is not in the storey load. Storeys with the same name in two buildings are
+reported apart (`Tower A / Level 1`). A factors file with a use listed twice, or with a
+negative or unreadable number, exits 2.
 
 Only one area basis is summed: sub-spaces aggregated into another IfcSpace are left out
 and listed as `nested`; by default GFA spaces are left out when room spaces are present

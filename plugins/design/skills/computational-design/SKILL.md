@@ -83,7 +83,8 @@ Check each plug-in's Rhino version and licence on its download page before a pro
   ```
 
   It adds a `front` layer to every feasible row (1 = Pareto front), lists infeasible
-  and unusable rows instead of dropping them, and draws the first two objectives.
+  and unusable rows (empty, `nan` or infinite objective, as failed solver runs write)
+  instead of dropping them, and draws the first two objectives.
 * Present the trade-offs with a scatter or parallel-coordinates plot. The "best" option
   is the user's decision.
 
@@ -114,7 +115,8 @@ uv run scripts/panel_types.py panels.csv --units m --tolerance 2 --handed --form
 ```
 
 It reports the type count, the top-10 area share, warp (diagonal distance) per panel and
-a deviation histogram, and exits 1 when a panel exceeds `--max-warp`. Grouping is
+a deviation histogram, and exits 1 when a panel exceeds `--max-warp`. A panel with an
+unreadable coordinate is named and stops the run (exit 2). Grouping is
 greedy, so near the tolerance edge the count can change by a few types with input order:
 report the tolerance with the count.
 

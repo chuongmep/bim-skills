@@ -23,6 +23,9 @@ panels above that value findings (take the limit from the fabricator).
     uv run scripts/panel_types.py panels.csv --units mm --tolerance 2 --max-warp 5 --format json
     uv run scripts/panel_types.py panels.json --handed --format csv > types.csv
 
+A coordinate that is missing, not a number, ``nan`` or infinite is an input error that names
+the panel: the counts would be wrong without it.
+
 Exit codes: 0 no findings, 1 panels above --max-warp or degenerate panels, 2 usage or
 input error.
 """
@@ -55,17 +58,29 @@ def _read_text(path: Path) -> str:
     return unicodedata.normalize("NFC", text)
 
 
+def _corners(pid: str, points, scale: float) -> list[tuple[float, float, float]]:
+    """Four scaled corners; raises ValueError naming the panel when one is unusable."""
+    if len(points) != 4 or any(len(pt) < 3 for pt in points):
+        raise ValueError(f"panel {pid}: need 4 corners with x, y and z")
+    corners = []
+    for pt in points:
+        try:
+            corner = tuple(float(v) * scale for v in pt[:3])
+        except (TypeError, ValueError):
+            corner = (math.nan,)
+        if not all(math.isfinite(v) for v in corner):
+            raise ValueError(f"panel {pid}: corner {list(pt)} is not three finite numbers")
+        corners.append(corner)
+    return corners
+
+
 def load_panels(path: Path, scale: float) -> list[tuple[str, list[tuple[float, float, float]]]]:
     text = _read_text(path)
     panels = []
     if path.suffix.lower() == ".json":
         for n, item in enumerate(json.loads(text), 1):
-            corners = item["corners"]
-            if len(corners) != 4:
-                raise ValueError(f"panel {item.get('id', n)}: need 4 corners, got {len(corners)}")
-            panels.append(
-                (str(item.get("id", n)), [tuple(float(c) * scale for c in pt[:3]) for pt in corners])
-            )
+            pid = str(item.get("id", n))
+            panels.append((pid, _corners(pid, item["corners"], scale)))
         return panels
     reader = csv.DictReader(io.StringIO(text))
     header = {(h or "").strip().lower(): h for h in reader.fieldnames or []}
@@ -73,9 +88,9 @@ def load_panels(path: Path, scale: float) -> list[tuple[str, list[tuple[float, f
     if missing:
         raise ValueError(f"CSV needs columns id,{','.join(COLUMNS)}; missing {','.join(missing)}")
     for n, row in enumerate(reader, 1):
-        values = [float(row[header[c]]) * scale for c in COLUMNS]
-        corners = [tuple(values[i : i + 3]) for i in range(0, 12, 3)]
-        panels.append((str(row.get(header.get("id", ""), n) or n), corners))
+        pid = str(row.get(header.get("id", ""), n) or n)
+        values = [row[header[c]] for c in COLUMNS]
+        panels.append((pid, _corners(pid, [values[i : i + 3] for i in range(0, 12, 3)], scale)))
     return panels
 
 
@@ -225,8 +240,9 @@ def main(argv: list[str] | None = None) -> int:
     if not args.panels.is_file():
         print(f"error: {args.panels} is not an existing file", file=sys.stderr)
         return 2
-    if args.tolerance < 0:
-        print("error: --tolerance must be 0 or more", file=sys.stderr)
+    limits = [args.tolerance] + ([args.max_warp] if args.max_warp is not None else [])
+    if any(not math.isfinite(v) or v < 0 for v in limits):
+        print("error: --tolerance and --max-warp must be numbers of 0 or more", file=sys.stderr)
         return 2
     try:
         panels = load_panels(args.panels, UNIT_TO_MM[args.units])

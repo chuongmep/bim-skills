@@ -38,7 +38,7 @@ check the licence file of the exact version you download):
 | Model | Licence for the weights | Outputs |
 |---|---|---|
 | SDXL 1.0 | CreativeML Open RAIL++-M: commercial use allowed, with use restrictions | Yours |
-| Stable Diffusion 3.x | Stability AI Community Licence: free below USD 1 M annual revenue, enterprise licence above (not re-checked 2026-12-17) | Yours |
+| Stable Diffusion 3.x | Stability AI Community Licence: free below USD 1 M annual revenue, enterprise licence above (last verified: 2026-12-19) | Yours |
 | FLUX.1 [schnell] | Apache-2.0 | Yours |
 | FLUX.1 [dev] | FLUX [dev] Non-Commercial Licence; commercial hosting needs a BFL licence | May be used commercially, per its licence |
 | FLUX.2 [dev] (32 B parameters) | FLUX Non-Commercial Licence | Model card: outputs may be used for personal, scientific and commercial purposes, as the licence describes |
@@ -90,14 +90,16 @@ Minimum ComfyUI graph for faithful design images:
 
   ```bash
   uv run scripts/control_overlay.py ai.png lineart.png --overlay check.png
-  uv run scripts/control_overlay.py ai.png lineart.png --tolerance-px 4 --min-recall 0.7 --format json
+  uv run scripts/control_overlay.py ai.png lineart.png --tolerance-px 4 --min-recall 0.8 --format json
   ```
 
   It finds edges in the AI image and reports `line_recall` (share of design line pixels
-  with an AI edge within `--tolerance-px`) and `extra_edges` (share of AI edges with no
-  design line near them: invented detail), writes a red-on-image overlay, and exits 1
-  below `--min-recall`. The defaults are a starting point: calibrate them on images the
-  team has accepted. The metric cannot tell a moved window from a moved shadow; a person
+  with a parallel AI edge within `--tolerance-px`), `chance_recall` (the recall texture
+  alone would give there) and `corrected_recall` (what is left: 1 = all lines kept, 0 = no
+  better than noise). It exits 1 when `corrected_recall` is below `--min-recall` (default
+  0.7). `extra_edges` (share of AI edges with no design line near them) shows invented
+  detail, and the overlay marks lost lines in red. Calibrate `--min-recall` on images the
+  team has accepted and on one of another design, which must fail. The metric cannot tell a moved window from a moved shadow; a person
   still reviews the overlay.
 
 ## 4. Prompt structure
@@ -118,7 +120,7 @@ cut off.
 * Use reference-image methods (IP-Adapter or the tool's style reference) for one look.
 * Log settings per image: ComfyUI embeds them in PNG metadata; otherwise fill
   [assets/ai_image_log.csv](assets/ai_image_log.csv) (image, model and file hash, seed,
-  sampler, steps, CFG, denoise, ControlNets with weights, prompt, `line_recall`, reviewer).
+  sampler, steps, CFG, denoise, ControlNets with weights, prompt, `corrected_recall`, reviewer).
 * Upscale and grade all images together in `photoshop`.
 
 ## 6. Video

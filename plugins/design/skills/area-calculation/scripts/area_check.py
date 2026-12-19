@@ -7,9 +7,11 @@
 Reads the area quantity of every IfcSpace (``Qto_SpaceBaseQuantities``, or
 ``BaseQuantities`` in IFC2X3 exports), converts it to m2 with the quantity's own ``Unit``
 or else the file's AREAUNIT, and reports totals grouped by storey (in elevation order), by
-space type, or both. With ``--from-geometry`` a space without the quantity is measured from
-its body geometry instead (plan footprint area, so gross of the space solid, not a net
-area to any standard); the output says how many spaces came from each source.
+space type, or both. Storeys are kept apart by entity, not by name: when two buildings both
+have a "Level 1" the rows read ``Tower A / Level 1`` and ``Tower B / Level 1``.
+With ``--from-geometry`` a space without the quantity is measured from its body geometry
+instead (plan footprint area, so gross of the space solid, not a net area to any standard);
+the output says how many spaces came from each source.
 
 Only one area basis goes into a total: spaces are filtered on ``PredefinedType``
 (IFC4 ``IfcSpaceTypeEnum``: GFA, SPACE, INTERNAL, EXTERNAL, PARKING, ...). By default GFA
@@ -17,14 +19,15 @@ spaces are left out when room spaces are present too. Sub-spaces aggregated into
 IfcSpace are left out of the totals (their parent already covers them) and listed as
 ``nested``.
 
-Findings (exit 1): no IfcSpace at all, spaces without the quantity, net area larger
-than gross area, spaces not placed on a storey, GFA and room spaces mixed in one model,
-a ``--predefined-type`` filter that matches nothing, and (with ``--expect-total``) a
-total that differs from the figure you expect by more than ``--tolerance`` percent,
+Findings (exit 1): no IfcSpace at all, spaces without the quantity or with an area of zero
+or less, net area larger than gross area, spaces not placed on a storey, GFA and room spaces
+mixed in one model, a ``--predefined-type`` filter that matches nothing, and (with
+``--expect-total``) a total that differs from the figure you expect by more than
+``--tolerance`` percent,
 and (with ``--compare``) a group whose area moved by more than ``--compare-abs`` m2 plus
 ``--tolerance`` percent since a previous JSON run. ``--compare`` needs the same quantity,
-grouping and ``predefined_type`` as the previous JSON (it stores ``group_by``); a
-different basis exits 2 instead of reporting false changes.
+grouping and ``predefined_type`` as the previous JSON (it stores ``group_by``), and the same
+``--type-from`` when grouping by type; a different basis exits 2 instead of reporting false changes.
 
 The script only adds up what is in the file: it does not re-measure boundaries to a
 standard, find overlaps or gaps, or know which measurement standard the exporter used.
@@ -46,8 +49,9 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -56,6 +60,7 @@ SOURCE = "design/area-calculation"
 SEVERITY = {
     "no-spaces": "major",
     "missing-quantity": "major",
+    "non-positive-area": "major",
     "net-exceeds-gross": "major",
     "no-storey": "minor",
     "mixed-space-types": "minor",
@@ -91,6 +96,33 @@ def _storey_entity(space):
     while parent is not None and not parent.is_a("IfcBuildingStorey"):
         parent = ue.get_aggregate(parent)
     return parent
+
+
+def storey_labels(model) -> dict[int, str]:
+    """Label per storey entity id: its name, with the building when the name is not unique.
+
+    Two buildings in one file often both have a "Level 1"; their areas must not be added up.
+    A name used twice in one building gets the GlobalId as well.
+    """
+    import ifcopenshell.util.element as ue
+
+    def building(storey) -> str:
+        parent = ue.get_aggregate(storey)
+        while parent is not None and not parent.is_a("IfcBuilding"):
+            parent = ue.get_aggregate(parent)
+        return (parent.Name or parent.GlobalId).strip() if parent is not None else "(no building)"
+
+    storeys = model.by_type("IfcBuildingStorey")
+    labels = {s.id(): (s.Name or s.GlobalId).strip() for s in storeys}
+    names = Counter(labels.values())
+    for s in storeys:
+        if names[labels[s.id()]] > 1:
+            labels[s.id()] = f"{building(s)} / {labels[s.id()]}"
+    names = Counter(labels.values())
+    for s in storeys:
+        if names[labels[s.id()]] > 1:
+            labels[s.id()] += f" [{s.GlobalId}]"
+    return labels
 
 
 def _footprint_m2(space, settings) -> float | None:
@@ -236,14 +268,15 @@ def check(
 
         settings = ifcopenshell.geom.settings()
     groups: dict[tuple[str, ...], dict] = defaultdict(lambda: {"spaces": 0, "area_m2": 0.0})
-    missing, no_storey, net_gross, geom_failed = [], [], [], []
+    missing, no_storey, net_gross, geom_failed, non_positive = [], [], [], [], []
     sources = {"quantity": 0, "geometry": 0}
+    labels = storey_labels(model)
     storey_order: dict[str, tuple[float, str]] = {}
     total = 0.0
     for space in spaces:
         qtys = _quantities(space, area_scale)
         storey_entity = _storey_entity(space)
-        storey = (storey_entity.Name or storey_entity.GlobalId) if storey_entity is not None else None
+        storey = labels[storey_entity.id()] if storey_entity is not None else None
         if storey is None:
             no_storey.append(space)
         else:
@@ -265,6 +298,8 @@ def check(
             if space not in geom_failed:
                 missing.append(space)
             continue
+        if area <= 0:
+            non_positive.append((space, f"{area:.2f} m2"))
         total += area
         key = {
             "storey": (storey or "(no storey)",),
@@ -287,6 +322,7 @@ def check(
             [(s, "") for s in geom_failed],
             f"space(s) without {quantity} and without usable body geometry",
         ),
+        ("non-positive-area", non_positive, f"space(s) with {quantity} of zero or less"),
         ("no-storey", [(s, "") for s in no_storey], "space(s) not placed on a storey"),
         ("net-exceeds-gross", net_gross, "space(s) with NetFloorArea larger than GrossFloorArea"),
     )
@@ -351,6 +387,7 @@ def check(
         "schema": model.schema,
         "quantity": quantity,
         "group_by": group_by,
+        "type_from": type_from,
         "area_unit_to_m2": area_scale,
         "predefined_type": predefined_type,
         "spaces": len(spaces),
@@ -475,6 +512,11 @@ def main(argv: list[str] | None = None) -> int:
     if not args.model.is_file():
         print(f"error: {args.model} is not an existing file", file=sys.stderr)
         return 2
+    for name in ("expect_total", "tolerance", "compare_abs"):
+        value = getattr(args, name)
+        if value is not None and (not math.isfinite(value) or value < 0):
+            print(f"error: --{name.replace('_', '-')} must be a number of 0 or more", file=sys.stderr)
+            return 2
     if args.type_from not in ("objecttype", "longname", "name") and not (
         args.type_from.startswith("pset:") and "." in args.type_from
     ):
@@ -489,7 +531,10 @@ def main(argv: list[str] | None = None) -> int:
             previous = json.loads(_read_text(args.compare))
             if not isinstance(previous, dict) or not isinstance(previous.get("groups"), list):
                 raise ValueError("no 'groups' list (use a --format json output of this script)")
-        except (OSError, ValueError) as exc:
+            for row in previous["groups"]:
+                if not math.isfinite(float(row["area_m2"])):
+                    raise ValueError(f"group without a usable area_m2: {row}")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
             print(f"error: cannot use --compare {args.compare}: {exc}", file=sys.stderr)
             return 2
         mismatches = []
@@ -504,6 +549,14 @@ def main(argv: list[str] | None = None) -> int:
             mismatches.append("the previous JSON has no group_by (regenerate it without --compare)")
         elif prev_group != args.group_by:
             mismatches.append(f"group_by {prev_group!r} vs {args.group_by!r}")
+        if "type" in args.group_by:
+            prev_type = previous.get("type_from")
+            if prev_type is None:
+                mismatches.append("the previous JSON has no type_from (regenerate it without --compare)")
+            elif prev_type != args.type_from:
+                mismatches.append(f"type_from {prev_type!r} vs {args.type_from!r}")
+        if (previous.get("sources") or {}).get("geometry") and not args.from_geometry:
+            mismatches.append("the previous run measured spaces with --from-geometry, this one does not")
         if mismatches:
             print(
                 f"error: --compare needs the same basis as the previous run: {'; '.join(mismatches)}",
@@ -517,6 +570,16 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # ifcopenshell raises plain errors on unreadable files
         print(f"error: cannot read {args.model}: {exc}", file=sys.stderr)
         return 2
+    if previous is not None and "type_from" not in previous and "storey" in args.group_by:
+        names = Counter((s.Name or s.GlobalId).strip() for s in model.by_type("IfcBuildingStorey"))
+        repeated = sorted(name for name, n in names.items() if n > 1)
+        if repeated:
+            print(
+                f"error: --compare {args.compare} comes from an older version that added up storeys "
+                f"with the same name ({', '.join(repeated[:5])}); regenerate it from the previous model",
+                file=sys.stderr,
+            )
+            return 2
     # Only opening the file is guarded: a bug in the check itself must not look like bad input.
     info = check(
         args.model,

@@ -358,7 +358,9 @@ def test_egress_excludes_nested_and_gfa_spaces(tmp_path: Path, capsys) -> None:
     info = json.loads(capsys.readouterr().out)
     assert info["nested"] == ["101a"]
     assert {r["space"] for r in info["spaces"]} == {"101"}
-    assert info["storeys"] == [{"storey": "L1", "occupant_load": 10, "capacity_width_mm": 50.0}]
+    (storey,) = info["storeys"]
+    assert len(storey.pop("storey_guid")) == 22
+    assert storey == {"storey": "L1", "occupant_load": 10, "capacity_width_mm": 50.0}
     assert {f["rule"] for f in info["findings"]} == {"mixed-space-types"}
 
     assert (

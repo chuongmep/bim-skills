@@ -1,0 +1,39 @@
+{
+  "skill_name": "render-engines",
+  "evals": [
+    {
+      "id": "re-pick-engine",
+      "prompt": "We work in Revit and want fast design reviews with clients in VR, plus two marketing stills per project. Which renderer should we buy?",
+      "expected_output": "Recommends a real-time plug-in inside Revit for reviews and VR, and an offline engine or an external studio for the marketing stills, tells the user to test the largest real model on the weakest machine for GPU memory and link support, and to check current licence terms on the vendor page.",
+      "files": [],
+      "assertions": [
+        "Separates the review and VR need from the marketing stills",
+        "Says to test with the real project on the team's GPU or VRAM",
+        "Tells the user to check current licence terms or prices with the vendor",
+        "Does not state a price without a source and date"
+      ]
+    },
+    {
+      "id": "re-flicker",
+      "prompt": "My interior walkthrough flickers on every frame although the stills look perfect. What is wrong?",
+      "expected_output": "Explains that GI computed per frame with too few samples flickers, points to the animation mode of the engine's GI cache, mentions the denoiser as a second cause, and tests 2-3 seconds at final quality before the full run.",
+      "files": [],
+      "assertions": [
+        "Names GI computed per frame or too few samples as the cause",
+        "Points to the animation setting of the GI cache in the engine",
+        "Tests a short clip at final quality before the full render"
+      ]
+    },
+    {
+      "id": "re-daylight-proof",
+      "prompt": "Can I send the Enscape render to the authority to show the flats get enough daylight?",
+      "expected_output": "Says no: a render is tuned to look right and does not report illuminance or daylight factor, and refers to a daylight simulation with the daylight-solar skill.",
+      "files": [],
+      "assertions": [
+        "Says a render is not evidence of daylight",
+        "Names illuminance or daylight factor as what a render does not report",
+        "Refers to a daylight simulation or the daylight-solar skill"
+      ]
+    }
+  ]
+}

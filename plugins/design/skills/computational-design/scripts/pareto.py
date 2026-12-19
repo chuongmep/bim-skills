@@ -9,8 +9,9 @@ The run log has one row per evaluated option, for example the columns of
 Name each objective with ``--min COLUMN`` or ``--max COLUMN`` (at least two). A run is on
 the front when no other feasible run is at least as good on every objective and better
 on one. Rows whose ``--feasible-column`` is false/0/no are never on the front and are
-reported as infeasible, not dropped. Rows with an empty or non-numeric objective are
-reported and left out.
+reported as infeasible, not dropped. Rows with an empty, non-numeric, ``nan`` or infinite
+objective (a solver run that failed), or with a feasible value that is neither true nor
+false, are reported as unusable and left out.
 
     uv run scripts/pareto.py runs.csv --max m_daylit_area_m2 --min m_facade_area_m2
     uv run scripts/pareto.py runs.csv --max m_daylit --min m_cost --format csv > ranked.csv
@@ -28,11 +29,13 @@ import argparse
 import csv
 import io
 import json
+import math
 import sys
 import unicodedata
 from pathlib import Path
 
-FALSE = {"false", "0", "no", "n", "infeasible"}
+FALSE = {"false", "f", "0", "0.0", "no", "n", "infeasible"}
+TRUE = {"true", "t", "1", "1.0", "yes", "y", "ok", "feasible", ""}  # an empty cell counts as feasible
 
 
 def _read_text(path: Path) -> str:
@@ -112,12 +115,17 @@ def main(argv: list[str] | None = None) -> int:
     infeasible, unusable = [], []
     for i, row in enumerate(rows):
         rid = row.get(args.id_column) or str(i + 1)
-        if has_feasible and (row.get(args.feasible_column) or "").strip().lower() in FALSE:
+        state = (row.get(args.feasible_column) or "").strip().lower() if has_feasible else ""
+        if state in FALSE:
             infeasible.append(rid)
             continue
         try:
-            points[i] = [float(row[c]) * sign for c, sign in objectives]
+            point = [float(row[c]) * sign for c, sign in objectives]
         except (TypeError, ValueError):
+            point = [math.nan]
+        if state in TRUE and all(math.isfinite(v) for v in point):
+            points[i] = point
+        else:
             unusable.append(rid)
     layers = fronts(points)
     for i, row in enumerate(rows):
@@ -133,7 +141,10 @@ def main(argv: list[str] | None = None) -> int:
     }
     if unusable:
         print(
-            f"warning: {len(unusable)} row(s) with empty or non-numeric objectives left out", file=sys.stderr
+            f"warning: {len(unusable)} row(s) with empty, non-numeric or infinite objectives, or an "
+            f"unknown '{args.feasible_column}' value, left out: {', '.join(unusable[:10])}"
+            f"{' ...' if len(unusable) > 10 else ''}",
+            file=sys.stderr,
         )
     if args.plot:
         import matplotlib
@@ -171,7 +182,10 @@ def main(argv: list[str] | None = None) -> int:
         writer.writeheader()
         writer.writerows(rows)
     else:
-        print(f"Runs {info['runs']}, feasible {info['feasible']}, infeasible {len(infeasible)}")
+        print(
+            f"Runs {info['runs']}, feasible {info['feasible']}, infeasible {len(infeasible)}, "
+            f"unusable {len(unusable)}"
+        )
         print(f"Pareto front ({len(front)}):")
         for r in info["front"]:
             print("  " + ", ".join(f"{k}={v}" for k, v in r.items()))
