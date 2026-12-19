@@ -30,11 +30,11 @@ of options loses the learner. Put each fact in one place and link to it.
 | User guide | Tasks in the order users meet them, screenshots only where the UI is unclear |
 | API / CLI reference | Every endpoint or command: purpose, syntax, parameters (type, default, required), example, output, errors, exit codes. Generate it from the source of truth (OpenAPI spec, docstrings, `--help`) and write only the overview and examples by hand: hand-written parameter tables drift |
 | Architecture / design doc | Context, goals and non-goals, components and data flow (`diagrams`), interfaces, alternatives considered, risks, open questions |
-| ADR | Context, decision drivers, options, decision, consequences, confirmation (how compliance is checked), status, date; one decision per record. Start from [assets/adr.md](assets/adr.md) (MADR 4.0.0 sections) |
+| ADR | Context, decision drivers, considered options, decision outcome with consequences and confirmation (how compliance is checked), pros and cons, status, date; one decision per record. Start from [assets/adr.md](assets/adr.md) (MADR 4.0.0 sections) |
 | Runbook | Trigger, impact, who may run it (permissions), expected duration, checks, step-by-step fix with the steps that cannot be undone marked, rollback, escalation, verification, date last tested. An untested runbook is a guess |
 | Release notes | Per version, grouped as Added, Changed, Deprecated, Removed, Fixed, Security (Keep a Changelog 1.1.0); breaking changes first, with migration steps and the version that deprecated the feature, following the project's versioning (e.g. SemVer major) |
 
-Last verified: 2026-12-17 (keepachangelog.com 1.1.0; adr.github.io/madr 4.0.0).
+Last verified: 2026-12-17 (keepachangelog.com 1.1.0), 2026-12-19 (MADR 4.0.0 template).
 
 ## 3. Write
 

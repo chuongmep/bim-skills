@@ -101,7 +101,8 @@ uv run scripts/glossary_check.py target.docx --glossary glossary.csv --source so
   match as substrings, because there are no word boundaries to respect.
 * The glossary and `.txt`/`.md` files may be UTF-8, UTF-16 or cp1252; `,`, `;` or tab
   separators are detected.
-* Text is compared after Unicode NFC normalisation, so decomposed accents still match.
+* Decomposed accents, curly quotes, tabs, line breaks and non-breaking spaces do not hide a
+  match. Glossary rows without a term or a translation are named on stderr, not checked.
   Translations may carry the target's plural endings: `--plural-suffixes "s,es"` is the
   default (English); set it for other targets (German: `"e,en,n,s"`) or `""` for none.
 
@@ -123,7 +124,9 @@ uv run scripts/bilingual_table.py source.docx target.docx --glossary glossary.cs
 
 `scripts/bilingual_table.py` pairs paragraphs (`.docx`), slide paragraphs (`.pptx`) or
 text cells (`.xlsx`) by position and flags segments left untranslated, numbers that
-differ (separators normalised) and glossary terms missing in the pair. It assumes the
+differ in value, sign or `%`, and glossary terms missing in the pair. It does not read
+headers, footers, footnotes or speaker notes. A lone `1.234` can mean 1234 or 1.234, so
+check such numbers by eye. It assumes the
 translation was edited in place; when the segment counts differ it warns, because the
 pairs after the first difference are shifted.
 
