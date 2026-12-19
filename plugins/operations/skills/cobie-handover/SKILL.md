@@ -33,8 +33,10 @@ uv run scripts/cobie_extract.py model.ifc -o cobie.xlsx --component-classes IfcF
 The workbook has the COBie 2.4 sheets Contact, Facility, Floor, Space, Zone, Type,
 Component, System and Attribute (columns in NBIMS-US V3 order) plus a `Gaps` sheet:
 empty required values (space areas, AssetType...), duplicate names per sheet, guarantors
-that are not e-mails, unreadable durations, broken references between sheets
-(Space.FloorName, Component.Space), duplicate Attribute keys and extra buildings. Contact
+that are not e-mails, unreadable durations (and plain numbers read as seconds), broken
+references between sheets (Space.FloorName, Component.Space), names with a comma, duplicate
+Attribute keys and extra buildings. GFA spaces (gross-area boundaries) are left out and named
+on stderr. Contact
 Category, Company and Phone are marked `hand-fill` (never in IFC) and do not fail the exit
 code. Exit code 1 means model/data gaps, 2 an unreadable IFC.
 
@@ -60,13 +62,21 @@ on hundreds of rows):
 
 ```bash
 uv run scripts/cobie_check.py handover.xlsx
+uv run scripts/cobie_check.py stage3.xlsx --stage design --not-required Contact.Phone
 uv run scripts/cobie_check.py cobie_csv/ --picklist picklists.csv --format issues > cobie.issues.json
 ```
 
-It reports missing sheets and key columns, Facility row count, empty key values,
-duplicate names and Attribute keys, broken references (Space.FloorName, Component.TypeName,
+A structurally clean workbook can still be empty, so the required fields of the extractor
+(Contact Category, Company, Phone; Space Category, FloorName, GrossArea, NetArea; Type
+Category, AssetType, Manufacturer, ModelNumber; Component TypeName, Space, SerialNumber) must be
+filled. `--stage design` drops Manufacturer, ModelNumber and SerialNumber for an early
+exchange; `--not-required Sheet.Column` drops a field the responsibility matrix leaves out.
+What was not checked is printed on stderr: run the handover drop without `--stage`.
+
+It also reports missing sheets and columns, Facility row count, duplicate names and Attribute keys, broken references (Space.FloorName, Component.TypeName,
 Component.Space, Zone.SpaceNames, System.ComponentNames, every CreatedBy and warranty
-e-mail against Contact, Attribute.RowName), non-ISO dates, placeholder counts ("n/a",
+e-mail against Contact, Attribute.SheetName and RowName), Space and Component names with a
+comma (COBie lists split on it), non-ISO dates, placeholder counts ("n/a",
 "tbc"; info only) and values outside the client's picklist (`sheet,column,value` CSV).
 `--format issues` gives bim-skills/issues@1 for `bcf-workflow`. A V3 workbook (a Level
 sheet) gets the generic checks only.
@@ -75,7 +85,7 @@ sheet) gets the generic checks only.
 
 | COBie field | IFC source (first non-empty wins) |
 |---|---|
-| Space.FloorName | storey that aggregates the space |
+| Space.FloorName | storey above the space (also for a space inside another space) |
 | Space/Type Category | classification reference (Uniclass, OmniClass) on the element, else its type |
 | Type.Manufacturer | `Pset_ManufacturerTypeInformation.Manufacturer` |
 | Type.ModelNumber | `Pset_ManufacturerTypeInformation.ModelLabel`, then `.ModelReference` |
@@ -119,8 +129,8 @@ sheet) gets the generic checks only.
   never in IFC: fill them by hand or in the FM platform. The Contact ones appear in Gaps
   as `hand-fill` and do not fail the exit code.
 * Neither script validates Category or AssetType values against a client picklist unless
-  you give one, nor can it read the COBie responsibility matrix: "n/a" is allowed only
-  where that matrix says so.
+  you give one, nor can it read the COBie responsibility matrix (pass its exceptions with
+  `--not-required`): "n/a" counts as filled and is allowed only where that matrix says so.
 * `CreatedOn` is written with a `+00:00` offset; whether every checker accepts the offset
   is unverified, so test one file with the client's checker early.
 * Attribute.Category holds the property set name; some templates expect a picklist value

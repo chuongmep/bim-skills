@@ -30,6 +30,7 @@ import argparse
 import csv
 import io
 import json
+import math
 import sys
 import unicodedata
 from pathlib import Path
@@ -64,6 +65,8 @@ def load(path: Path) -> tuple[list[dict], list[str]]:
         name = row["criterion"].strip()
         try:
             weight = float(row["weight_percent"])
+            if not math.isfinite(weight):
+                raise ValueError
         except (TypeError, ValueError):
             raise InputError(f"{name}: weight {row['weight_percent']!r} is not a number") from None
         scores = {}
@@ -75,7 +78,10 @@ def load(path: Path) -> tuple[list[dict], list[str]]:
                 raise InputError(f"{name}: {p} score {raw!r} is missing or not a number") from None
             if not 1 <= scores[p] <= 5:
                 raise InputError(f"{name}: {p} score {scores[p]} is outside 1-5")
-        must = (row.get("must") or "").strip().lower() in ("yes", "y", "true", "1")
+        label = (row.get("must") or "").strip().lower()
+        if label not in ("yes", "y", "true", "1", "no", "n", "false", "0", ""):
+            raise InputError(f"{name}: must is {row['must']!r}, expected yes or no")
+        must = label in ("yes", "y", "true", "1")
         criteria.append({"criterion": name, "weight": weight, "must": must, "scores": scores})
     if not criteria:
         raise InputError(f"{path} has no criteria")

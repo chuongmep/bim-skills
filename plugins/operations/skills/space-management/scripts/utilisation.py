@@ -16,17 +16,24 @@ dates x ``--hours-per-day``, 10 h; a space observed on fewer dates is not dilute
 other spaces' dates):
 
   frequency    share of the available hours with anyone present (count > 0)
-  occupancy    mean count / capacity while occupied (how well the room size fits the group)
+  occupancy    people-hours / (capacity x occupied hours): how well the room size fits the
+               group while it is used; intervals of different length weigh by their hours
   utilisation  frequency x occupancy
-  peak         90th percentile of count / capacity over the occupied intervals
+  peak         90th percentile of count / capacity, weighted by occupied hours
 
-Per type the same figures are averaged over the spaces (each space weighs the same).
+Per type the same figures are averaged over the spaces (each space weighs the same); a space
+never occupied or without a capacity has no occupancy or peak and is left out of those two.
 A space is counted "used" for the whole interval it is seen in: with long intervals
 (sensor bins of 60 min) frequency reads high; use 15 min bins or shorter.
 
 Findings (exit code 1): ``no-capacity`` (space without a positive capacity),
 ``unknown-space`` (observations for a space not in spaces.csv), ``overlap`` (intervals of
-one space that overlap: double counting), ``bad-row`` (unreadable time or count).
+one space that overlap: double counting), ``bad-row`` (unreadable time or count, or a time
+with a UTC offset in a file without, or the reverse), ``no-observation`` (a space of spaces.csv
+without any usable row: it is missing from the averages; export a row with count 0 for a room
+that stayed empty), ``over-available`` (occupied for more hours than available: frequency is
+capped at 100 %, so correct --hours-per-day or --available-hours), ``duplicate-space`` (a
+space_id twice in spaces.csv; the first row is used).
 
 Examples::
 
@@ -42,11 +49,12 @@ import argparse
 import csv
 import io
 import json
+import math
 import statistics
 import sys
 import unicodedata
-from collections import defaultdict
-from datetime import datetime
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta
 from pathlib import Path
 
 
@@ -79,10 +87,19 @@ def parse_datetime(value: str) -> datetime:
     return datetime.fromisoformat(value)
 
 
-def p90(values: list[float]) -> float:
-    if len(values) == 1:
-        return values[0]
-    return statistics.quantiles(values, n=10, method="inclusive")[-1]
+def p90(values: list[tuple[float, float]]) -> float:
+    """Value not exceeded during 90 % of the time, from (value, hours) pairs."""
+    total, seen = sum(h for _, h in values), 0.0
+    for value, hours in sorted(values):
+        seen += hours
+        if seen >= 0.9 * total - 1e-9:
+            return value
+    return 0.0
+
+
+def mean_of(rows: list[dict], key: str) -> float | None:
+    values = [r[key] for r in rows if r[key] is not None]
+    return round(statistics.fmean(values), 3) if values else None
 
 
 def analyse(
@@ -95,27 +112,48 @@ def analyse(
             cap = float(s["capacity"])
         except ValueError:
             cap = 0.0
+        if not math.isfinite(cap):
+            cap = 0.0
+        if s["space_id"] in capacity:
+            findings.append({"rule": "duplicate-space", "space": s["space_id"], "detail": "first row used"})
+            continue
         capacity[s["space_id"]], kind[s["space_id"]] = cap, s.get("type") or "(no type)"
         if cap <= 0:
             findings.append({"rule": "no-capacity", "space": s["space_id"], "detail": s["capacity"]})
     by_space = defaultdict(list)
     dates_by_space: dict[str, set] = defaultdict(set)
+    parsed = []
     for i, o in enumerate(observations, start=2):
         try:
             start, end = parse_datetime(o["start"]), parse_datetime(o["end"])
             count = float(o["count"])
             if (start.tzinfo is None) != (end.tzinfo is None):
                 raise ValueError("mixes offset-aware and naive timestamps")
-            if end <= start or count < 0:
-                raise ValueError("end before start or negative count")
-        except (ValueError, TypeError):
-            findings.append({"rule": "bad-row", "space": o.get("space_id", ""), "detail": f"line {i}"})
+            if end <= start or count < 0 or not math.isfinite(count):
+                raise ValueError("end before start, or a negative or non-finite count")
+        except (ValueError, TypeError) as exc:
+            findings.append({"rule": "bad-row", "space": o["space_id"], "detail": f"line {i}: {exc}"})
+            continue
+        parsed.append((i, o, start, end, count))
+    # Times with and without a UTC offset cannot be compared: keep the kind most rows use.
+    kinds = Counter(start.tzinfo is not None for _, _, start, _, _ in parsed)
+    aware = kinds.most_common(1)[0][0] if kinds else False
+    for i, o, start, end, count in parsed:
+        if (start.tzinfo is not None) != aware:
+            detail = f"line {i}: {'no UTC offset' if aware else 'a UTC offset'}, unlike most rows"
+            findings.append({"rule": "bad-row", "space": o["space_id"], "detail": detail})
             continue
         if o["space_id"] not in capacity:
             findings.append({"rule": "unknown-space", "space": o["space_id"], "detail": f"line {i}"})
             continue
         by_space[o["space_id"]].append((start, end, count))
-        dates_by_space[o["space_id"]].add(start.date())
+        last = (end - timedelta(microseconds=1)).date()
+        dates_by_space[o["space_id"]].update(
+            start.date() + timedelta(days=d) for d in range((last - start.date()).days + 1)
+        )
+    for space in capacity:
+        if space not in by_space:
+            findings.append({"rule": "no-observation", "space": space, "detail": "not in the averages"})
     available_by_space = {
         space: (available if available is not None else len(dates_by_space[space]) * hours_per_day)
         for space in by_space
@@ -127,28 +165,30 @@ def analyse(
         if any(b[0] < a[1] for a, b in zip(obs, obs[1:], strict=False)):
             findings.append({"rule": "overlap", "space": space, "detail": "overlapping intervals"})
         cap = capacity[space]
-        occupied = [(e - s).total_seconds() / 3600 for s, e, c in obs if c > 0]
-        ratios = [c / cap for _, _, c in obs if c > 0] if cap > 0 else []
+        occupied = [(c, (e - s).total_seconds() / 3600) for s, e, c in obs if c > 0]
+        used = sum(h for _, h in occupied)
+        ratios = [(c / cap, h) for c, h in occupied] if cap > 0 else []
         space_hours = available_by_space[space]
-        frequency = min(1.0, sum(occupied) / space_hours) if space_hours else 0.0
-        occupancy = statistics.fmean(ratios) if ratios else 0.0
+        if used > space_hours + 1e-9:
+            detail = f"occupied {used:g} h of {space_hours:g} available h; frequency capped at 100 %"
+            findings.append({"rule": "over-available", "space": space, "detail": detail})
+        frequency = min(1.0, used / space_hours) if space_hours else 0.0
+        occupancy = sum(r * h for r, h in ratios) / used if ratios else None
+        utilisation = None if cap <= 0 else frequency * (occupancy or 0.0)
         rows[space] = {
             "type": kind[space],
             "capacity": cap,
             "available_hours": round(space_hours, 3),
             "frequency": round(frequency, 3),
-            "occupancy": round(occupancy, 3),
-            "utilisation": round(frequency * occupancy, 3),
-            "peak": round(p90(ratios), 3) if ratios else 0.0,
+            "occupancy": None if occupancy is None else round(occupancy, 3),
+            "utilisation": None if utilisation is None else round(utilisation, 3),
+            "peak": round(p90(ratios), 3) if ratios else None,
         }
     by_type = defaultdict(list)
     for r in rows.values():
         by_type[r["type"]].append(r)
     types = {
-        t: {
-            k: round(statistics.fmean(r[k] for r in rs), 3)
-            for k in ("frequency", "occupancy", "utilisation", "peak")
-        }
+        t: {k: mean_of(rs, k) for k in ("frequency", "occupancy", "utilisation", "peak")}
         | {"spaces": len(rs)}
         for t, rs in sorted(by_type.items())
     }
@@ -181,12 +221,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"available hours: {result['available_hours']:g}")
         print(f"{'type':<20} {'spaces':>6} {'freq':>6} {'occ':>6} {'util':>6} {'P90':>6}")
         for t, r in result["types"].items():
+            cells = [r[k] for k in ("frequency", "occupancy", "utilisation", "peak")]
             print(
-                f"{t:<20} {r['spaces']:>6} {r['frequency']:>6.0%} {r['occupancy']:>6.0%} "
-                f"{r['utilisation']:>6.0%} {r['peak']:>6.0%}"
+                f"{t:<20} {r['spaces']:>6} "
+                + " ".join("     -" if c is None else f"{c:>6.0%}" for c in cells)
             )
         for f in result["findings"][:20]:
             print(f"  {f['rule']}: {f['space']} {f['detail']}")
+        if len(result["findings"]) > 20:
+            print(f"  ... and {len(result['findings']) - 20} more (use --format json)")
     if not result["spaces"]:
         print("warning: no usable observation: nothing was analysed", file=sys.stderr)
         return 1

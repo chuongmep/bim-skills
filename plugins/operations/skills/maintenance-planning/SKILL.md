@@ -43,6 +43,7 @@ and **failure behaviour**, not by habit:
 
 ```bash
 uv run scripts/ppm_schedule.py register.csv tasks.csv -o schedule.csv
+uv run scripts/ppm_schedule.py register.csv tasks.csv --last-done done.csv --start 2027-01-04
 ```
 
 `register.csv`: `asset`, `asset_type`, and `criticality` or the four scores `safety`,
@@ -53,8 +54,14 @@ levelled per trade, longest tasks first; months are exact 52/12 weeks (a `P1M` t
 12 visits a year, not 13), and a period that does not divide 52 weeks is phased across
 assets so the annual total stays close to 52/period. A P2Y task falls on half the assets
 of its type this year. Findings (exit code 1): `no-task`, `critical-no-task`,
-`statutory-no-reference`, `bad-frequency` (including sub-weekly tasks, which belong on a
-route) and `bad-duration`. Load the levelled plan into the CMMS; group visits into routes
+`statutory-no-reference`, `duplicate-asset`, `bad-frequency` (including sub-weekly tasks, which
+belong on a route), `bad-duration`, `bad-criticality` (not 1-5) and `bad-statutory`.
+
+**Statutory tasks need `--last-done`** (`asset,task,last_done` from the certificates; `--start`
+is the first day of week 1). The first visit then falls in a week that ends by last done +
+frequency, at most a quarter of the period early, and a task longer than a year goes to the
+assets due this year. It reports `overdue`, `no-last-done` (statutory only), `bad-last-done`
+and `unknown-last-done`. Load the levelled plan into the CMMS; group visits into routes
 by location and trade.
 
 Spare parts: critical spares on site for criticality 4-5 assets, sized on supplier lead
@@ -76,7 +83,9 @@ time, not on purchase price.
   `replacement_cost` (rename with `--*-column`; from the `fm-asset-data` register or the
   COBie Type sheet). An event falls in the calendar year of install date + life (to the
   month). Numbers are read strictly: `1,234.50` is fine, `1.234,50` is refused unless you
-  pass `--decimal-comma`. Rows with unreadable values are listed (exit code 1).
+  pass `--decimal-comma`. `12.500` can be 12.5 or 12 500: other cells of the file settle it, else
+  it is read as 12.5 and listed as ambiguous until `--decimal-point` or `--decimal-comma`
+  confirms the format. Rows with unreadable values are listed (exit code 1 for both).
 * Life-cycle costing to **ISO 15686-5:2017**: `--discount` gives each event a present value
   and the forecast an NPV, discounted in whole years from the start year (events in the
   start year are not discounted).
@@ -117,6 +126,10 @@ time, not on purchase price.
   escalation rate for every asset type. One currency; `--currency` only labels it.
 * `ppm_schedule.py` levels hours per trade per week; it does not model technician
   calendars, travel, access windows, shutdown dependencies or tasks shorter than a week.
+* Without `--last-done`, `ppm_schedule.py` does not know when a task was last done: for
+  statutory tasks check that the first visit falls before last inspection date + period, and
+  pick the assets for tasks longer than a year from their certificates, not from the script's
+  order. Later visits are whole weeks apart, so check periods such as `P1M` against the rule.
 * Neither derives statutory frequencies: they come from the jurisdiction's regulation.
 * Standards are cited by number and scope only; read the purchased text for definitions.
 
@@ -125,6 +138,6 @@ time, not on purchase price.
 * Mixing a real discount rate with nominal escalation (or the reverse) skews the NPV: pair
   nominal with nominal, or a real rate with `--escalation 0`.
 * A decimal-comma register read as decimal-point gives costs 1000 times too small: the
-  script refuses such values instead of guessing; do not strip the separators by hand.
+  script refuses or flags such values; do not strip the separators by hand.
 * Copying manufacturer frequencies for every asset regardless of duty and criticality
   over-maintains the many and under-maintains the few.

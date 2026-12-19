@@ -10,6 +10,9 @@ Inputs:
                  scores ``safety``, ``service``, ``compliance``, ``cost`` (1-5 each), from
                  which criticality = the highest of the four (never the mean: one severe
                  consequence makes the asset critical)
+  last_done.csv  optional (``--last-done``, with ``--start`` = the first day of week 1):
+                 ``asset``, ``task``, ``last_done`` (yyyy-mm-dd); the latest date per asset
+                 and task counts
   tasks.csv      ``asset_type``, ``task``, ``frequency`` (ISO 8601: ``P1W``, ``P1M``, ``P3M``,
                  ``P1Y``, ``P2Y``...), ``duration_h``, ``trade``, ``statutory`` (yes/no) and
                  optionally ``reference`` (the regulation or standard behind a statutory task)
@@ -23,6 +26,10 @@ planned this year on 52/period of the assets of that type (a P2Y task on every o
 asset); the CMMS must alternate the years. Sub-weekly tasks (``P1D``, ``P6D``) are not
 planned here: put them on a route.
 
+With a last-done date the first visit falls in a week that ends by last done + frequency, at most
+a quarter of the period early, and a task longer than a year is planned only if it falls due this
+year. Without one the phase follows the workload alone and can miss a statutory date.
+
 Findings (exit code 1):
 
   no-task                an asset type in the register without any task
@@ -31,11 +38,19 @@ Findings (exit code 1):
   statutory-no-reference a statutory task without a reference
   bad-frequency          a frequency that is not an ISO 8601 duration, or under one week
   bad-duration           a duration that is not a positive number
+  bad-criticality        a criticality or score that is not a whole number from 1 to 5 (ignored)
+  bad-statutory          a ``statutory`` value other than yes or no (planned as statutory)
+  duplicate-asset        an asset twice in the register (only the first row is planned)
+  overdue                last done + frequency is before the plan starts (planned in week 1)
+  no-last-done           a statutory task of an asset without a date in the last-done file
+  bad-last-done          a last-done date that is not yyyy-mm-dd
+  unknown-last-done      a last-done row for an asset and task that are not in the plan
 
 Examples::
 
     uv run scripts/ppm_schedule.py register.csv tasks.csv -o schedule.csv
     uv run scripts/ppm_schedule.py register.csv tasks.csv --format json
+    uv run scripts/ppm_schedule.py register.csv tasks.csv --last-done done.csv --start 2027-01-04
 
 Exit codes: 0 no findings, 1 findings, 2 usage or input error.
 """
@@ -43,6 +58,7 @@ Exit codes: 0 no findings, 1 findings, 2 usage or input error.
 from __future__ import annotations
 
 import argparse
+import calendar
 import csv
 import io
 import json
@@ -52,6 +68,7 @@ import statistics
 import sys
 import unicodedata
 from collections import defaultdict
+from datetime import date, timedelta
 from pathlib import Path
 
 WEEKS = 52
@@ -91,15 +108,57 @@ def period_weeks(text: str) -> float | None:
     return weeks if weeks >= 1 else None
 
 
+def due_date(last_done: date, frequency: str) -> date:
+    """Calendar date of last done + an ISO 8601 frequency (31 January + P1M is the last of February)."""
+    y, m, w, d = (int(g or 0) for g in FREQ.match(frequency.strip().upper()).groups())
+    year, month = divmod(last_done.year * 12 + last_done.month - 1 + y * 12 + m, 12)
+    day = min(last_done.day, calendar.monthrange(year, month + 1)[1])
+    return date(year, month + 1, day) + timedelta(days=w * 7 + d)
+
+
+def rank(text: str) -> int | None:
+    """A whole score from 1 to 5, also as a spreadsheet writes it (``4.0``, ``4,0``); else None."""
+    try:
+        value = float((text or "").replace(",", "."))
+    except ValueError:
+        return None
+    return int(value) if value in (1, 2, 3, 4, 5) else None
+
+
 def criticality(row: dict) -> int | None:
-    scores = [int(row[s]) for s in SCORES if row.get(s, "").isdigit()]
-    if scores:
-        return max(scores)
-    value = row.get("criticality", "")
-    return int(value) if value.isdigit() else None
+    scores = [s for s in (rank(row.get(k, "")) for k in SCORES) if s is not None]
+    return max(scores) if scores else rank(row.get("criticality", ""))
 
 
-def schedule(register: list[dict], tasks: list[dict]) -> dict:
+def first_weeks(due: date, period: float, start: date) -> tuple[int, int]:
+    """Earliest and latest week index of the first visit: the latest week ends by the due date."""
+    latest = max(0, ((due - start).days - 6) // 7)
+    return max(0, latest - math.floor(period / 4)), latest
+
+
+def read_last_done(rows: list[dict]) -> tuple[dict[tuple[str, str], date], list[dict]]:
+    out: dict[tuple[str, str], date] = {}
+    findings = []
+    for r in rows:
+        key = (r["asset"], r["task"])
+        if not r["last_done"]:
+            continue
+        try:
+            done = date.fromisoformat(r["last_done"])
+        except ValueError:
+            detail = f"{r['last_done']!r} is not yyyy-mm-dd"
+            findings.append({"rule": "bad-last-done", "item": ": ".join(key), "detail": detail})
+            continue
+        out[key] = max(done, out.get(key, done))
+    return out, findings
+
+
+def schedule(
+    register: list[dict],
+    tasks: list[dict],
+    last_done: dict[tuple[str, str], date] | None = None,
+    start: date | None = None,
+) -> dict:
     findings = []
     library = defaultdict(list)
     for t in tasks:
@@ -112,17 +171,30 @@ def schedule(register: list[dict], tasks: list[dict]) -> dict:
         if weeks is None:
             findings.append({"rule": "bad-frequency", "item": label, "detail": t["frequency"]})
             continue
-        if hours <= 0:
+        if not math.isfinite(hours) or hours <= 0:
             findings.append({"rule": "bad-duration", "item": label, "detail": t["duration_h"]})
             continue
-        statutory = t.get("statutory", "").lower() in ("yes", "y", "true", "1")
+        mark = t.get("statutory", "").lower()
+        statutory = mark not in ("no", "n", "false", "0", "")
+        if statutory and mark not in ("yes", "y", "true", "1"):
+            detail = f"{t['statutory']!r} is not yes or no; planned as statutory"
+            findings.append({"rule": "bad-statutory", "item": label, "detail": detail})
         if statutory and not t.get("reference"):
             findings.append({"rule": "statutory-no-reference", "item": label, "detail": ""})
         library[t["asset_type"]].append({**t, "weeks": weeks, "hours": hours, "statutory": statutory})
 
     jobs = []
     assets_by_type = defaultdict(list)
+    known_assets = set()
     for a in register:
+        if a["asset"] in known_assets:
+            findings.append({"rule": "duplicate-asset", "item": a["asset"], "detail": "first row planned"})
+            continue
+        known_assets.add(a["asset"])
+        for column in ("criticality", *SCORES):
+            if a.get(column) and rank(a[column]) is None:
+                detail = f"{column} {a[column]!r} is not 1-5"
+                findings.append({"rule": "bad-criticality", "item": a["asset"], "detail": detail})
         assets_by_type[a["asset_type"]].append(a)
         crit = criticality(a)
         if not library.get(a["asset_type"]) and crit is not None and crit >= 4:
@@ -133,13 +205,33 @@ def schedule(register: list[dict], tasks: list[dict]) -> dict:
         n = len(assets_by_type[asset_type])
         findings.append({"rule": "no-task", "item": asset_type, "detail": f"{n} asset(s)"})
 
+    planned = {(j["asset"], j["task"]) for j in jobs}
+    for asset, task in sorted(set(last_done or {}) - planned):
+        findings.append(
+            {"rule": "unknown-last-done", "item": f"{asset}: {task}", "detail": "not in the plan"}
+        )
+
     load: dict[str, list[float]] = defaultdict(lambda: [0.0] * WEEKS)
     visits = []
     seen: dict[tuple, int] = defaultdict(int)
     for job in sorted(jobs, key=lambda j: (-j["hours"], j["weeks"], j["asset"], j["task"])):
         trade = load[job["trade"]]
         period = job["weeks"]
-        if period > WEEKS:  # this year for WEEKS/period of the assets (Bresenham share)
+        done = (last_done or {}).get((job["asset"], job["task"]))
+        item = f"{job['asset']}: {job['task']}"
+        earliest, latest = 0, math.ceil(period) - 1
+        if done is not None and start is not None:
+            due = due_date(done, job["frequency"])
+            earliest, latest = first_weeks(due, period, start)
+            if due < start:
+                findings.append({"rule": "overdue", "item": item, "detail": f"was due {due.isoformat()}"})
+            if latest >= WEEKS:  # due after this plan
+                continue
+        elif last_done is not None and job["statutory"]:
+            findings.append({"rule": "no-last-done", "item": item, "detail": "first visit not checked"})
+        if period > WEEKS and done is not None:
+            candidates = [[offset] for offset in range(earliest, latest + 1)]
+        elif period > WEEKS:  # this year for WEEKS/period of the assets (Bresenham share)
             k = (job["asset_type"], job["task"])
             n, seen[k] = seen[k], seen[k] + 1
             if math.floor((n + 1) * WEEKS / period) == math.floor(n * WEEKS / period):
@@ -151,7 +243,7 @@ def schedule(register: list[dict], tasks: list[dict]) -> dict:
             # that does not divide 52 weeks gets 2 visits for some phases and 1 for others,
             # so the total across assets stays close to 52/period.
             candidates = []
-            for offset in range(min(math.ceil(period), WEEKS)):
+            for offset in range(earliest, min(latest, WEEKS - 1) + 1):
                 weeks = []
                 k = 0
                 while True:
@@ -205,11 +297,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("tasks", type=Path, help="CSV asset_type,task,frequency,duration_h,trade,statutory")
     parser.add_argument("-o", "--output", type=Path, help="write one row per visit to this CSV")
+    parser.add_argument("--last-done", type=Path, help="CSV asset,task,last_done (yyyy-mm-dd); needs --start")
+    parser.add_argument("--start", help="first day of week 1, yyyy-mm-dd")
     parser.add_argument("--format", choices=["table", "json"], default="table")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
+        start = date.fromisoformat(args.start) if args.start else None
+    except ValueError:
+        print(f"error: --start {args.start!r} is not yyyy-mm-dd", file=sys.stderr)
+        return 2
+    if args.last_done and start is None:
+        print("error: --last-done needs --start (the first day of week 1)", file=sys.stderr)
+        return 2
+    try:
+        done_rows = read_csv(args.last_done, {"asset", "task", "last_done"}) if args.last_done else None
         register = read_csv(args.register, {"asset", "asset_type"})
         tasks = read_csv(args.tasks, {"asset_type", "task", "frequency", "duration_h", "trade", "statutory"})
     except (OSError, csv.Error, InputError) as exc:
@@ -218,13 +321,25 @@ def main(argv: list[str] | None = None) -> int:
     if not register or not tasks:
         print("warning: the register or the task library has no rows: nothing was planned", file=sys.stderr)
         return 1
-    result = schedule(register, tasks)
+    last_done, bad_dates = read_last_done(done_rows) if done_rows is not None else (None, [])
+    result = schedule(register, tasks, last_done, start)
+    result["findings"] += bad_dates
+    if last_done is None and any(v["statutory"] for v in result["visits"]):
+        print(
+            "note: statutory tasks are planned without knowing when they were last done: pass --last-done "
+            "and --start, or check each first visit against the certificate",
+            file=sys.stderr,
+        )
     if args.output:
         fields = ["week", "asset", "task", "trade", "hours", "statutory", "criticality"]
-        with args.output.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=fields)
-            writer.writeheader()
-            writer.writerows(result["visits"])
+        try:
+            with args.output.open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(result["visits"])
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
     if args.format == "json":
         print(json.dumps(result, indent=2, ensure_ascii=False))
     else:

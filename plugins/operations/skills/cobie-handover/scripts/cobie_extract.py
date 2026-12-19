@@ -24,7 +24,12 @@ the Type row (COBie attributes are keyed on Name + SheetName + RowName).
 
 Durations (Pset_Warranty.WarrantyPeriod, Pset_ServiceLife.ServiceLifeDuration) are ISO
 8601 strings such as ``P5Y`` and are converted to years; a plain number is read as seconds
-(IfcTimeMeasure). Values that cannot be parsed are left blank and listed in Gaps.
+(IfcTimeMeasure). Values that cannot be parsed are left blank and listed in Gaps, and so is a
+number that gives less than 0.05 year (a ``20`` that was meant as years).
+
+Gross-area boundaries (IfcSpace with PredefinedType GFA) are not rooms and are left out (named on
+stderr). Space.FloorName is the storey above the space, also for a space inside another space. A
+Space or Component name with a comma is listed in Gaps: COBie lists those names comma separated.
 
 Components are maintainable assets only (the list owned by the ``fm-asset-data`` skill,
 plus doors, windows and furniture for COBie). Pipe, duct and cable segments, fittings and
@@ -336,6 +341,26 @@ def duration_years(value) -> float | None:
     return round(n["Y"] + n["M"] / 12 + days / 365.25, 2)
 
 
+def _is_gfa(space) -> bool:
+    """Gross-area boundary: PredefinedType GFA on the space or its type, or a user-defined "GFA"."""
+    import ifcopenshell.util.element as ue
+
+    return str(ue.get_predefined_type(space) or "").strip().upper() == "GFA"
+
+
+def _floor_name(space) -> str:
+    """Name of the storey above the space, else of its nearest parent that is not a space."""
+    import ifcopenshell.util.element as ue
+
+    parents, parent = [], ue.get_aggregate(space)
+    while parent is not None:
+        parents.append(parent)
+        parent = ue.get_aggregate(parent)
+    storey = next((p for p in parents if p.is_a("IfcBuildingStorey")), None)
+    floor = storey or next((p for p in parents if not p.is_a("IfcSpace")), None)
+    return getattr(floor, "Name", "") or ""
+
+
 def _spaces_of(element, allowed_spaces: set[int] | None = None) -> str:
     """Space names that contain or reference the element (comma separated, as COBie allows)."""
     import ifcopenshell.util.element as ue
@@ -447,17 +472,23 @@ def extract(
         )
 
     spaces = [s for s in model.by_type("IfcSpace") if building_scope is None or s.id() in building_scope]
+    gfa = [s for s in spaces if _is_gfa(s)]
+    if gfa:
+        names = ", ".join(s.Name or s.GlobalId for s in gfa)
+        print(
+            f"note: {len(gfa)} GFA space(s) left out (area boundaries, not rooms): {names}", file=sys.stderr
+        )
+        spaces = [s for s in spaces if s not in gfa]
     selected_space_ids = {s.id() for s in spaces}
     for space in spaces:
         psets = ue.get_psets(space)
-        parent = ue.get_aggregate(space)
         sheets["Space"].append(
             {
                 **base,
                 **ext(space),
                 "Name": space.Name,
                 "Category": _category(space),
-                "FloorName": getattr(parent, "Name", "") or "",
+                "FloorName": _floor_name(space),
                 "Description": space.LongName or space.Description or "",
                 "RoomTag": _prop(psets, "Pset_SpaceCommon.Reference"),
                 "UsableHeight": _measure(space, scale, "FinishCeilingHeight", "Height"),
@@ -501,6 +532,10 @@ def extract(
         value = duration_years(raw)
         if value is None and raw not in (None, ""):
             problems.append({**row, "Field": field, "Problem": f"cannot read duration {raw!r}"})
+        elif isinstance(raw, (int, float)) and value < 0.05:
+            problem = f"number read as seconds: {raw!r} is under 0.05 year; write an ISO 8601 duration (P20Y)"
+            problems.append({**row, "Field": field, "Problem": problem})
+            value = None
         return "" if value is None else value
 
     seen_types: dict[int, str] = {}
@@ -667,9 +702,37 @@ def data_gap_count(issues: list[dict]) -> int:
     return sum(1 for g in issues if not str(g.get("Problem", "")).startswith("hand-fill"))
 
 
+def split_names(raw: str, known: set) -> list[str]:
+    """Names in a comma-separated COBie list; a known name that contains a comma stays whole."""
+    parts = raw.split(",")
+    longest = 1 + max((str(n).count(",") for n in known if n), default=0)
+    out, i = [], 0
+    while i < len(parts):
+        for size in range(min(longest, len(parts) - i), 0, -1):
+            name = ",".join(parts[i : i + size]).strip()
+            if size == 1 or name in known:
+                break
+        if name:
+            out.append(name)
+        i += size
+    return out
+
+
 def cross_references(sheets: dict[str, list[dict]]) -> list[dict]:
-    """Values that must name a row of another sheet, and the Attribute key."""
+    """Values that must name a row of another sheet, names with a comma, and the Attribute key."""
     out = []
+    for sheet in ("Space", "Component"):
+        for row in sheets[sheet]:
+            if "," in (row.get("Name") or ""):
+                out.append(
+                    {
+                        "Sheet": sheet,
+                        "Name": row["Name"],
+                        "Field": "Name",
+                        "Problem": "comma in the name: COBie lists are comma separated, rename it",
+                        "ExtIdentifier": row.get("ExtIdentifier", ""),
+                    }
+                )
     floors = {r.get("Name") for r in sheets["Floor"]}
     spaces = {r.get("Name") for r in sheets["Space"]}
     for row in sheets["Space"]:
@@ -684,7 +747,7 @@ def cross_references(sheets: dict[str, list[dict]]) -> list[dict]:
                 }
             )
     for row in sheets["Component"]:
-        for name in filter(None, (row.get("Space") or "").split(",")):
+        for name in split_names(row.get("Space") or "", spaces):
             if name not in spaces:
                 out.append(
                     {
