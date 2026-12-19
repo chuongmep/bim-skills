@@ -65,8 +65,10 @@ uv run scripts/crane_reach.py model.ifc --crane 25,40 --crane-type luffing --cha
 ```
 
 * `chart.csv` is `radius_m,capacity_t[,hook_height_m]` copied from the manufacturer's
-  chart for the crane model, jib length, counterweight and reeving you will use; add
-  `hook_height_m` for luffing and mobile cranes.
+  chart for the crane model, jib length, counterweight and reeving you will use, one
+  configuration per file (a radius given twice is refused, a capacity that rises with the
+  radius is warned about); add `hook_height_m` for luffing and mobile cranes, else the hook
+  height is not checked.
 * `--crane-type luffing|mobile` makes the first chart radius the minimum radius;
   `--min-radius` sets it explicitly (the trolley stop of a saddle jib). Elements inside
   it are `inside-min-radius`, not given the first chart value.
@@ -75,7 +77,7 @@ uv run scripts/crane_reach.py model.ifc --crane 25,40 --crane-type luffing --cha
 * `--pick X,Y` gives the pick point; capacity is then read at the larger of the two radii
   (`governing_radius_m`). Run once per pick point.
 * Radius goes to the element's bounding-box centre; mass comes from `NetWeight` or
-  `GrossWeight` quantities, else volume × density: `--density-map` per class (steel
+  `GrossWeight` quantities, else volume × density: `--density-map` per class, the most specific class wins (steel
   about 7850, reinforced concrete about 2400-2500 kg/m³), or one `--density`, which the
   script warns about when it covers several classes. `--rigging` adds tonnes for hook
   block, slings and spreader; `--factor` covers dynamic effects or your company's margin.
@@ -98,8 +100,11 @@ the script screens the model, it does not replace the plan.
   elements need weight quantities.
 * The chart is read without interpolation and without derating for wind, side load or
   out-of-level; the manufacturer's notes on the chart still apply.
-* Aggregates are checked by their parts: a unit lifted assembled (a prefabricated stair,
-  a truss) needs the parent class selected alone.
+* Aggregates are checked by their parts. A unit lifted assembled (a prefabricated stair, a
+  truss) needs the parent class selected alone, and works only when the parent has its own
+  geometry; otherwise it is `no-geometry`: add up the parts and check that lift by hand.
+* An element whose mesh is an open surface has no usable volume: without a weight or volume
+  quantity it is `no-mass`.
 
 ## 4. Check in 3D and 4D
 

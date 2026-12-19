@@ -31,14 +31,20 @@ For a mobile crane the chart also depends on outrigger spread, counterweight and
 sector: one chart file per configuration. Crane
 position and hook height are in the model's engineering coordinates, in metres.
 
+The chart is refused (exit 2) when a value is not a finite number or a radius appears twice
+with different values; a capacity that rises with the radius is warned about (a typo, or rows
+of two configurations).
+
 Density: ``--density`` (one value) or ``--density-map IfcBeam=7850,IfcSlab=2500`` (per class,
-subclasses included; the map wins). One ``--density`` used for several classes is warned
+subclasses included, the most specific class wins; the map wins over ``--density``).
+One ``--density`` used for several classes is warned
 on stderr: steel and concrete need different values.
 
 Findings per element: overload (load above capacity), critical-lift (utilisation at or
 above ``--critical``, for example 0.75: plan the lift specifically), out-of-reach,
 inside-min-radius, hook-height (top of the element plus ``--sling-height`` above the hook
-height), no-mass (no weight, no volume, or no density), no-geometry.
+height), no-mass (no weight, no volume, or no density; a mesh volume larger than its bounding box
+comes from an open surface and is not used), no-geometry.
 
 ``--format issues`` writes bim-skills/issues@1 JSON (one issue per element with a finding,
 stable ``data.key``) for ``bcf-workflow``.
@@ -61,9 +67,12 @@ import argparse
 import csv
 import datetime as dt
 import hashlib
+import io
+import itertools
 import json
 import math
 import sys
+import unicodedata
 from pathlib import Path
 
 FIELDS = [
@@ -95,26 +104,54 @@ SEVERITY = {
 }
 
 
+def read_text(path: Path) -> str:
+    """UTF-8 (BOM or not), UTF-16 with BOM, else cp1252; NFC. ValueError when undecodable."""
+    raw = path.read_bytes()
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        text = raw.decode("utf-16")
+    else:
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            try:
+                text = raw.decode("cp1252")
+            except UnicodeDecodeError as exc:
+                raise ValueError(f"{path}: cannot decode as UTF-8, UTF-16 or cp1252") from exc
+    return unicodedata.normalize("NFC", text)
+
+
 def read_chart(path: Path) -> list[tuple[float, float, float | None]]:
     """Rows (radius_m, capacity_t, hook_height_m or None), sorted by radius."""
-    with path.open(encoding="utf-8-sig", newline="") as fh:
-        rows = list(csv.DictReader(fh))
+    rows = list(csv.DictReader(io.StringIO(read_text(path), newline="")))
     if not rows or not {"radius_m", "capacity_t"} <= set(rows[0]):
         raise ValueError("load chart CSV needs the columns radius_m, capacity_t[, hook_height_m]")
     has_hook = "hook_height_m" in rows[0]
     try:
         chart = sorted(
-            (
-                float(r["radius_m"]),
-                float(r["capacity_t"]),
-                float(r["hook_height_m"]) if has_hook else None,
-            )
-            for r in rows
+            {
+                (
+                    float(r["radius_m"]),
+                    float(r["capacity_t"]),
+                    float(r["hook_height_m"]) if has_hook else None,
+                )
+                for r in rows
+            }
         )
     except (TypeError, ValueError) as exc:
         raise ValueError(f"load chart: every value must be a number ({exc})") from exc
     if any(r <= 0 or c <= 0 for r, c, _ in chart):
         raise ValueError("load chart radii and capacities must be positive")
+    if not all(math.isfinite(v) for row in chart for v in row if v is not None):
+        raise ValueError("load chart: every value must be a finite number")
+    for (r1, c1, _), (r2, c2, _) in itertools.pairwise(chart):
+        if r1 == r2:
+            raise ValueError(f"load chart: radius {r1:g} m appears twice with different values")
+        if c2 > c1:
+            print(
+                f"warning: load chart capacity rises from {c1:g} t at {r1:g} m to {c2:g} t at {r2:g} m: "
+                "check the rows against the manufacturer's chart",
+                file=sys.stderr,
+            )
     return chart
 
 
@@ -135,14 +172,37 @@ def capacity_at(chart, radius: float) -> float | None:
 def density_map(text: str | None) -> dict[str, float]:
     out: dict[str, float] = {}
     for item in filter(None, (i.strip() for i in (text or "").split(","))):
-        cls, _, value = item.partition("=")
+        cls, _, value = (part.strip() for part in item.partition("="))
+        if cls in out:
+            raise ValueError(f"--density-map: {cls} is given twice")
         try:
-            out[cls.strip()] = float(value)
+            out[cls] = float(value)
         except ValueError as exc:
             raise ValueError(f"--density-map: expected IfcClass=kg/m3, not {item!r}") from exc
-        if out[cls.strip()] <= 0:
+        if not (out[cls] > 0 and math.isfinite(out[cls])):
             raise ValueError(f"--density-map: density of {cls} must be > 0")
     return out
+
+
+def most_specific_first(by_class: dict[str, float], schema: str) -> dict[str, float]:
+    """The map ordered by inheritance depth; ValueError for a class the schema does not have."""
+    import ifcopenshell.ifcopenshell_wrapper as wrapper
+
+    definition = wrapper.schema_by_name(schema)
+
+    def depth(name: str) -> int:
+        try:
+            entity = definition.declaration_by_name(name).as_entity()
+        except RuntimeError:
+            entity = None
+        if entity is None:
+            raise ValueError(f"--density-map: {name} is not a class of {schema}")
+        n = 0
+        while entity.supertype() is not None:
+            entity, n = entity.supertype(), n + 1
+        return n
+
+    return dict(sorted(by_class.items(), key=lambda item: -depth(item[0])))
 
 
 def density_for(element, density: float | None, by_class: dict[str, float]) -> float | None:
@@ -223,7 +283,17 @@ def check(args) -> dict:
     if min_radius is None:
         min_radius = chart[0][0] if args.crane_type in ("luffing", "mobile") else 0.0
     model = ifcopenshell.open(str(args.ifc))
+    by_class = most_specific_first(by_class, model.schema_identifier)
     classes = args.classes or ["IfcElement"]
+    for cls in args.classes if len(args.classes) > 1 else []:
+        if not model.by_type(cls):
+            print(f"warning: no {cls} in the model", file=sys.stderr)
+    if args.hook_height is None and args.crane_type != "saddle" and chart[0][2] is None:
+        print(
+            f"warning: hook height is not checked: a {args.crane_type} crane needs "
+            "hook_height_m in the chart",
+            file=sys.stderr,
+        )
     found = {e.id(): e for c in classes for e in model.by_type(c)}
     found = {
         i: e for i, e in found.items() if not e.is_a("IfcFeatureElement") and not e.is_a("IfcVirtualElement")
@@ -264,6 +334,8 @@ def check(args) -> dict:
         lo, hi, geometry_volume = shape  # metres, world coordinates
         centre = (lo + hi) / 2
         radius = math.hypot(centre[0] - cx, centre[1] - cy)
+        if geometry_volume > float(np.prod(hi - lo)) * 1.001 + 1e-9:
+            geometry_volume = None  # open or self-crossing surface: the mesh volume means nothing
         density = density_for(element, args.density, by_class)
         mass, source = mass_kg(element, geometry_volume, density, mass_scale, volume_scale)
         if source in ("qto-volume", "geometry-volume") and density == args.density:
@@ -387,6 +459,8 @@ def point(text: str) -> tuple[float, float]:
         x, y = (float(v) for v in text.split(","))
     except ValueError as exc:
         raise argparse.ArgumentTypeError("expected X,Y in metres") from exc
+    if not (math.isfinite(x) and math.isfinite(y)):
+        raise argparse.ArgumentTypeError("expected X,Y in metres")
     return x, y
 
 
@@ -436,6 +510,11 @@ def main(argv: list[str] | None = None) -> int:
         if not p.is_file():
             print(f"error: {p} not found", file=sys.stderr)
             return 2
+    names = ("density", "rigging", "factor", "hook_height", "sling_height", "min_radius", "critical")
+    values = {n: getattr(args, n) for n in names if getattr(args, n) is not None}
+    if not all(math.isfinite(v) for v in values.values()) or args.sling_height < 0:
+        print("error: numbers must be finite and --sling-height >= 0", file=sys.stderr)
+        return 2
     if args.factor < 1.0 or args.rigging < 0 or (args.density is not None and args.density <= 0):
         print("error: --factor must be >= 1, --rigging >= 0 and --density > 0", file=sys.stderr)
         return 2

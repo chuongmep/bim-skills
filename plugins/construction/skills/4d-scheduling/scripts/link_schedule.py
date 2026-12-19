@@ -14,6 +14,7 @@ Dates are ISO (YYYY-MM-DD) unless ``--date-format`` gives a strptime pattern
 (P6 "01-Jan-26": ``%d-%b-%y``; MS Project "1/5/26": ``%m/%d/%y``).
 A time of day after the date ("01-Jan-27 08:00", "2027-01-04T17:00", "1/5/27 8:00 AM") is
 dropped when the pattern has none, so P6 and MS Project exports with times parse as dates.
+The marks P6 shows after a date, " A" (actual) and "*" (constraint), are dropped too.
 ``--write-ifc`` sets ScheduleStart, ScheduleFinish and ScheduleDuration (elapsed calendar
 days, first and last day included, DurationType ELAPSEDTIME); work-day durations need the
 project calendar in the scheduling tool.
@@ -70,6 +71,7 @@ from pathlib import Path
 
 TASK_TYPES = {"task", "summary", "milestone", "loe"}
 WEEKDAY = re.compile(r"^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+", re.IGNORECASE)
+P6_MARK = re.compile(r"(\s+A|\s*\*)$")  # P6: actual date, start or finish constraint
 TIME_OF_DAY = re.compile(r"[ T]+\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?(\s*[AaPp]\.?[Mm]\.?)?$")
 
 
@@ -94,7 +96,7 @@ def parse_date(text: str, fmt: str | None) -> date:
     try:
         return datetime.strptime(text, fmt).date() if fmt else date.fromisoformat(text)
     except ValueError:
-        bare = TIME_OF_DAY.sub("", text)
+        bare = TIME_OF_DAY.sub("", P6_MARK.sub("", text))
         if bare == text:
             raise
         return datetime.strptime(bare, fmt).date() if fmt else date.fromisoformat(bare)
@@ -114,7 +116,7 @@ def parse_tasks(path: Path, date_format: str | None = None) -> tuple[list[dict],
             continue
         seen.add(tid)
         try:
-            start, finish = parse_date(row["start"], date_format), parse_date(row["finish"], date_format)
+            start, finish = (parse_date(row[c] or "", date_format) for c in ("start", "finish"))
             if finish < start:
                 findings.append(
                     {"rule": "bad-dates", "detail": f"{tid}: finish {finish} before start {start}"}

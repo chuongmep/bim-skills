@@ -55,6 +55,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import itertools
+import math
 import sys
 from pathlib import Path
 
@@ -300,11 +302,22 @@ def point_checks(rows: list[dict], tolerance: float = 0.001) -> list[str]:
     for ident, n in seen.items():
         if n > 1:
             problems.append(f"duplicate-id: {ident} ({n} points)")
-    cells: dict[tuple, list[dict]] = {}
-    for row in rows:
-        cell = tuple(round(row[c] / tolerance) for c in ("E", "N", "Z"))
-        cells.setdefault(cell, []).append(row)
-    for group in cells.values():
+    # Two close points can fall on either side of a cell border: look in the neighbour cells too.
+    cells: dict[tuple, list[int]] = {}
+    group_of = list(range(len(rows)))
+    xyz = [tuple(row[c] for c in ("E", "N", "Z")) for row in rows]
+    for i, p in enumerate(xyz):
+        cell = tuple(math.floor(v / tolerance) for v in p)
+        for step in itertools.product((-1, 0, 1), repeat=3):
+            for j in cells.get(tuple(c + s for c, s in zip(cell, step, strict=True)), []):
+                if math.dist(p, xyz[j]) <= tolerance + 1e-9 and group_of[i] != group_of[j]:
+                    old, new = group_of[i], group_of[j]
+                    group_of = [new if g == old else g for g in group_of]
+        cells.setdefault(cell, []).append(i)
+    groups: dict[int, list[dict]] = {}
+    for i, row in enumerate(rows):
+        groups.setdefault(group_of[i], []).append(row)
+    for group in groups.values():
         if len(group) > 1:
             problems.append(
                 f"coincident-point: {', '.join(r['id'] for r in group)} "
