@@ -18,6 +18,12 @@ Findings (exit code 1):
   direction   difference of the tangent bearing above --angle-tolerance (degrees)
   elevation   difference of the profile elevation above --z-tolerance (m)
   length      total horizontal lengths differ by more than --tolerance
+  no-profile  only one side has a vertical profile
+  profile-coverage
+              one profile covers less of the alignment than the other: lists the stretch where
+              elevations were not compared
+  nothing-compared
+              no sample could be evaluated on both sides
   unsupported a segment type that is not evaluated (other spirals, vertical CLOTHOID): its
               samples are skipped and listed
 
@@ -54,7 +60,10 @@ LINEAR_UNITS = {
     "centimeter": 0.01,
     "kilometer": 1000.0,
     "foot": 0.3048,
-    "usSurveyFoot": 1200 / 3937,
+    "inch": 0.0254,
+    "mile": 1609.344,
+    "USSurveyFoot": 1200 / 3937,
+    "usSurveyFoot": 1200 / 3937,  # not the schema spelling, but seen in files
 }
 
 
@@ -126,6 +135,57 @@ def lx_curvature(value: str | None) -> float:
     return 1.0 / r
 
 
+def arc_geometry(start, end, center, pi, ccw: bool) -> tuple[tuple[float, float], float, float]:
+    """Center, radius and length of a LandXML Curve from Center, or else from PI (LandXML 1.2)."""
+    if center is None:
+        if pi is None:
+            raise ValueError(f"Curve at {start} has no Center or PI")
+        d1 = math.atan2(pi[1] - start[1], pi[0] - start[0])
+        d2 = math.atan2(end[1] - pi[1], end[0] - pi[0])
+        turn = abs((d2 - d1 + math.pi) % (2 * math.pi) - math.pi)
+        if turn < 1e-12:
+            raise ValueError(f"Curve at {start} has a PI but no deflection")
+        r = math.dist(start, pi) / math.tan(turn / 2) * (1 if ccw else -1)
+        center = (start[0] - r * math.sin(d1), start[1] + r * math.cos(d1))
+    radius = math.dist(center, start)
+    if radius <= 0:
+        raise ValueError(f"Curve at {start} has no radius")
+    a1 = math.atan2(start[1] - center[1], start[0] - center[0])
+    a2 = math.atan2(end[1] - center[1], end[0] - center[0])
+    sweep = (a2 - a1) % (2 * math.pi) if ccw else (a1 - a2) % (2 * math.pi)
+    return center, radius, radius * sweep
+
+
+def check_length(el, kind: str, start, length: float) -> None:
+    """A declared length that disagrees with the points makes every later station wrong."""
+    declared = float(el.get("length") or length)
+    if abs(declared - length) > max(0.01, 1e-4 * length):
+        raise ValueError(
+            f"{kind} at {start}: length attribute {declared:g}, its points give {length:.4f}; "
+            "correct the LandXML first"
+        )
+
+
+def vertical_lengths(el, kind: str) -> tuple[float, float]:
+    """Lengths before and after the PVI; a curve without its length attribute is an error."""
+    if kind == "PVI":
+        return 0.0, 0.0
+    names = ("lengthIn", "lengthOut") if kind == "UnsymParaCurve" else ("length",)
+    if not all(el.get(n) for n in names):
+        raise ValueError(f"{kind} at {' '.join(el.text.split())} has no {' or '.join(names)}")
+    values = [float(el.get(n)) for n in names]
+    return (values[0], values[1]) if len(values) == 2 else (values[0] / 2, values[0] / 2)
+
+
+def check_pvis(pvis: list[dict]) -> None:
+    for a, b in zip(pvis, pvis[1:], strict=False):
+        if b["station"] <= a["station"]:
+            raise ValueError(
+                f"profile: PVI stations must increase ({a['station']} then {b['station']}); there is no "
+                "grade between two PVIs at one station"
+            )
+
+
 def read_landxml(path: Path, name: str | None) -> dict:
     root = ET.parse(path).getroot()
     if local(root.tag) != "LandXML":
@@ -147,6 +207,8 @@ def read_landxml(path: Path, name: str | None) -> dict:
     geom = child(al, "CoordGeom")
     for el in list(geom) if geom is not None else []:
         kind = local(el.tag)
+        if kind in ("IrregularLine", "Chain"):
+            raise ValueError(f"{path}: {kind} is not supported, so later stations would be wrong")
         if kind not in ("Line", "Curve", "Spiral"):
             continue
         start, end = lx_point(el, "Start"), lx_point(el, "End")
@@ -154,39 +216,24 @@ def read_landxml(path: Path, name: str | None) -> dict:
             raise ValueError(f"{path}: {kind} without Start or End")
         x, y = start[0] * mpu, start[1] * mpu
         if kind == "Line":
+            check_length(el, kind, start, math.dist(start, end))
             length = math.dist(start, end) * mpu
             seg = {"type": "line", "dir": math.atan2(end[1] - start[1], end[0] - start[0]), "k0": 0.0}
         elif kind == "Curve":
-            center = lx_point(el, "Center")
-            pi = lx_point(el, "PI")
             ccw = (el.get("rot") or "ccw").lower() == "ccw"
             sign = 1 if ccw else -1
-            if center is None and pi is not None:
-                # LandXML 1.2 lets a curve be defined by Start + PI + End without Center.
-                d1 = math.atan2(pi[1] - start[1], pi[0] - start[0])
-                d2 = math.atan2(end[1] - pi[1], end[0] - pi[0])
-                turn = abs((d2 - d1 + math.pi) % (2 * math.pi) - math.pi)
-                if turn < 1e-12:
-                    raise ValueError(f"{path}: Curve with PI but zero deflection at {start}")
-                tangent = math.dist(start, pi)
-                radius = float(el.get("radius") or tangent / math.tan(turn / 2))
-                if radius <= 0:
-                    raise ValueError(f"{path}: Curve with PI needs a positive radius")
-                left = (-math.sin(d1), math.cos(d1))
-                center = (start[0] + sign * radius * left[0], start[1] + sign * radius * left[1])
-            if center is None:
-                raise ValueError(f"{path}: Curve without Center or PI")
-            radius = math.dist(center, start)
+            center, radius, arc = arc_geometry(start, end, lx_point(el, "Center"), lx_point(el, "PI"), ccw)
+            check_length(el, kind, start, arc)
             a1 = math.atan2(start[1] - center[1], start[0] - center[0])
-            a2 = math.atan2(end[1] - center[1], end[0] - center[0])
-            sweep = (a2 - a1) % (2 * math.pi) if ccw else (a1 - a2) % (2 * math.pi)
-            length = float(el.get("length") or radius * sweep) * mpu
+            length = float(el.get("length") or arc) * mpu
             seg = {"type": "arc", "dir": a1 + sign * math.pi / 2, "k0": sign / (radius * mpu)}
         else:
             pi = lx_point(el, "PI")
             d0 = math.atan2(pi[1] - start[1], pi[0] - start[0]) if pi is not None else prev_dir
             sign = 1 if (el.get("rot") or "ccw").lower() == "ccw" else -1
-            length = float(el.get("length") or 0) * mpu
+            if not el.get("length"):
+                raise ValueError(f"{path}: Spiral at {start} has no length")
+            length = float(el.get("length")) * mpu
             spi = (el.get("spiType") or "clothoid").lower()
             seg = {
                 "type": "spiral" if spi == "clothoid" and d0 is not None else "unsupported",
@@ -200,18 +247,20 @@ def read_landxml(path: Path, name: str | None) -> dict:
         if seg["type"] != "unsupported":
             prev_dir = on_segment(seg, length)[2]
         along += length
+    if not segs:
+        raise ValueError(f"{path}: alignment {al.get('name')} has no Line, Curve or Spiral")
     pvis = []
     prof = next((p for p in al.iter() if local(p.tag) == "ProfAlign"), None)
     for el in prof if prof is not None else []:
         kind = local(el.tag)
-        if kind not in ("PVI", "ParaCurve", "UnsymParaCurve", "CircCurve") or not (el.text or "").split():
+        if kind not in ("PVI", "ParaCurve", "UnsymParaCurve", "CircCurve"):
             continue
+        if len((el.text or "").split()) < 2:
+            raise ValueError(f"{path}: {kind} without station and elevation")
         sta, z = (float(v) * mpu for v in el.text.split()[:2])
-        if kind == "UnsymParaCurve":
-            l_in, l_out = float(el.get("lengthIn") or 0) * mpu, float(el.get("lengthOut") or 0) * mpu
-        else:
-            l_in = l_out = float(el.get("length") or 0) * mpu / 2 if kind != "PVI" else 0.0
+        l_in, l_out = (v * mpu for v in vertical_lengths(el, kind))
         pvis.append({"station": sta, "z": z, "l_in": l_in, "l_out": l_out})
+    check_pvis(pvis)
     return {
         "name": al.get("name"),
         "start_station_m": float(al.get("staStart", 0) or 0) * mpu,
@@ -337,11 +386,16 @@ def read_ifc(path: Path, name: str | None, use_map: bool) -> dict:
             map_m = uu.get_prefix_multiplier(unit.Prefix)
         else:  # conversion based (e.g. US survey foot), assumed to be defined on the metre
             map_m = unit.ConversionFactor.ValueComponent.wrappedValue
+        # Only a missing value takes the IFC default: an abscissa of 0 is a rotation of 90 or 270.
+        xa = 1.0 if op.XAxisAbscissa is None else op.XAxisAbscissa
+        xo = 0.0 if op.XAxisOrdinate is None else op.XAxisOrdinate
+        if not xa and not xo:
+            raise ValueError(f"{path}: IfcMapConversion XAxisAbscissa and XAxisOrdinate are both 0")
         transform = {
             "e": op.Eastings * map_m,
             "n": op.Northings * map_m,
             "h": (op.OrthogonalHeight or 0.0) * map_m,
-            "rot": math.atan2(op.XAxisOrdinate or 0.0, op.XAxisAbscissa or 1.0),
+            "rot": math.atan2(xo, xa),
             "fx": scale * factors[0] * map_m / ls,
             "fy": scale * factors[1] * map_m / ls,
             "fz": scale * factors[2] * map_m / ls,
@@ -384,11 +438,48 @@ def to_map(t: dict, x: float, y: float, d: float):
 
 
 # --------------------------------------------------------------------------- compare
+def snap(s: float, span: tuple[float, float], tol: float) -> float:
+    """Move a sample that misses the end of a profile by less than the tolerance onto it."""
+    lo, hi = span
+    if lo - tol <= s < lo:
+        return lo
+    return hi if hi < s <= hi + tol else s
+
+
+def uncovered(samples: list[dict], missing: str, other: str) -> list[tuple[float, float]]:
+    """Ranges (distance along) where only ``other`` has an elevation."""
+    out: list[tuple[float, float]] = []
+    start = end = covered = None  # covered: the last sample with an elevation on the missing side
+    for row in samples:
+        s = row["distance_m"]
+        has = row[missing] is not None
+        if not has and row[other] is not None:
+            start = start if start is not None else (s if covered is None else covered)
+            end = s
+        elif start is not None:
+            out.append((start, s if has else end))
+            start = None
+        covered = s if has else None
+    if start is not None:
+        out.append((start, end))
+    return out
+
+
 def compare(lx: dict, ifc: dict, step: float, tol: dict) -> dict:
     total = min(lx["length"], ifc["length"])
     stations = {0.0, total}
     stations |= {round(i * step, 9) for i in range(int(total // step) + 1)}
     stations |= {s["start"] for s in lx["segments"] + ifc["segments"] if s["start"] <= total}
+    lx_span = ifc_span = None
+    if lx["pvis"]:
+        first = lx["start_station_m"]
+        lx_span = (lx["pvis"][0]["station"] - first, lx["pvis"][-1]["station"] - first)
+        stations |= set(lx_span)
+    if ifc["vertical"]:
+        ends = [v["start"] + v["length"] for v in ifc["vertical"]]
+        ifc_span = (min(v["start"] for v in ifc["vertical"]), max(ends))
+        stations |= {v["start"] for v in ifc["vertical"]} | set(ends)
+    stations = {s for s in stations if 0.0 <= s <= total}
     samples, findings, skipped = [], [], set()
     worst = {"position": (0.0, None), "direction": (0.0, None), "elevation": (0.0, None)}
     for s in sorted(stations):
@@ -402,11 +493,14 @@ def compare(lx: dict, ifc: dict, step: float, tol: dict) -> dict:
         be, bn, bd = to_map(ifc["map"], *b)
         dxy = math.hypot(a[0] - be, a[1] - bn)
         ddir = math.degrees(abs((a[2] - bd + math.pi) % (2 * math.pi) - math.pi))
-        za = lx_z(lx["pvis"], lx["start_station_m"] + s) if lx["pvis"] else None
-        zb = ifc_z(ifc["vertical"], s) if ifc["vertical"] else None
+        za = zb = None
+        if lx_span:
+            za = lx_z(lx["pvis"], lx["start_station_m"] + snap(s, lx_span, tol["xy"]))
+        if ifc_span:
+            zb = ifc_z(ifc["vertical"], snap(s, ifc_span, tol["xy"]))
         if zb == "unsupported":
             skipped.add("IFC vertical CLOTHOID or other")
-            zb = None
+            za = zb = None  # reported as unsupported, not as missing coverage
         if zb is not None:
             zb = ifc["map"]["h"] + zb * ifc["map"]["fz"]
         dz = abs(za - zb) if za is not None and zb is not None else None
@@ -448,6 +542,14 @@ def compare(lx: dict, ifc: dict, step: float, tol: dict) -> dict:
                 "(or the profile has no PVIs)",
             }
         )
+    else:
+        for side, missing, other in (("LandXML", "landxml_z", "ifc_z"), ("IFC", "ifc_z", "landxml_z")):
+            gaps = ", ".join(f"{a:.3f} to {b:.3f} m" for a, b in uncovered(samples, missing, other))
+            if gaps:
+                detail = f"elevation not compared along {gaps}: the {side} profile does not cover it"
+                findings.append({"rule": "profile-coverage", "detail": detail})
+    if not samples:
+        findings.append({"rule": "nothing-compared", "detail": "no sample could be evaluated on both sides"})
     if abs(lx["length"] - ifc["length"]) > tol["xy"]:
         findings.append(
             {
@@ -470,6 +572,7 @@ def compare(lx: dict, ifc: dict, step: float, tol: dict) -> dict:
             "map_conversion": ifc["map"]["used"],
         },
         "samples_compared": len(samples),
+        "elevations_compared": sum(1 for r in samples if r["d_z_m"] is not None),
         "max": {k: (round(v, 5), at) for k, (v, at) in worst.items()},
         "findings": findings,
         "samples": samples,
@@ -551,8 +654,6 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     tol = {"xy": args.tolerance, "angle": args.angle_tolerance, "z": args.z_tolerance}
     r = compare(lx, ifc, args.step, tol)
-    if not r["samples_compared"]:
-        print("warning: no sample could be compared", file=sys.stderr)
     if not ifc["map"]["used"] and not args.no_map_conversion:
         print(
             "warning: the IFC has no IfcMapConversion: engineering coordinates are compared", file=sys.stderr
@@ -576,7 +677,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"LandXML {lxi['name']}: {lxi['length_m']} m, start station {lxi['start_station_m']} m")
         used = "applied" if ifi["map_conversion"] else "none"
         print(f"IFC     {ifi['name']}: {ifi['length_m']} m, map conversion {used}")
-        print(f"{r['samples_compared']} samples every {args.step} m and at element ends")
+        print(
+            f"{r['samples_compared']} samples every {args.step} m and at element ends, "
+            f"{r['elevations_compared']} with elevation"
+        )
         for k, (v, at) in r["max"].items():
             where = f" at {at:.3f} m" if at is not None else ""
             print(f"  max {k:<9} {v}{' deg' if k == 'direction' else ' m'}{where}")

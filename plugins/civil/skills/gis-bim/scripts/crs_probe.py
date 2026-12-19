@@ -14,7 +14,10 @@ Reports, as JSON or a table:
 * with --origin E N [H]: latitude and longitude of the project origin, meridian convergence
   (angle from grid north to true north, degrees), point scale factor k, elevation factor
   R / (R + h) and the combined scale factor k x elevation factor, and the grid-to-ground
-  difference in mm per km. h is the ellipsoidal height: H + --geoid-separation (when the
+  difference in mm per km. When the projection is not conformal (the scales along the
+  meridian and the parallel differ by more than 1e-6) there is no single k: both scales are
+  given, the point and combined factors are empty and a warning says so. E and N are in the
+  CRS unit, H in metres. h is the ellipsoidal height: H + --geoid-separation (when the
   separation is not given, H is used and a warning says so; a geoid of +-50 m changes the
   elevation factor by about 8 mm/km);
 * with --site-lat/--site-lon (IfcSite RefLatitude/RefLongitude in decimal degrees): the
@@ -25,8 +28,9 @@ Reports, as JSON or a table:
 
 Findings (exit code 1): crs-unknown (the code is not in the EPSG dataset: GRF004 fails),
 crs-not-projected (geographic or vertical CRS used as a map CRS), vertical-not-vertical,
-axis-unit (axes not in metres while --map-unit-m says otherwise), site-offset (IfcSite
-location further than --site-tolerance metres from the origin).
+axis-unit (axes not in metres while --map-unit-m says otherwise), scale-distortion (a scale
+at the origin more than 1 % from 1, e.g. Web Mercator away from the equator), site-offset
+(IfcSite location further than --site-tolerance metres from the origin).
 
 Examples::
 
@@ -48,7 +52,7 @@ from pathlib import Path
 
 def gaussian_radius(lat_deg: float, a: float = 6378137.0, inv_f: float = 298.257222101) -> float:
     """Gaussian mean radius of curvature sqrt(M N) at a latitude (GRS80 by default)."""
-    f = 1 / inv_f
+    f = 1 / inv_f if inv_f else 0.0  # PROJ gives 0 for a sphere
     e2 = f * (2 - f)
     s2 = math.sin(math.radians(lat_deg)) ** 2
     m = a * (1 - e2) / (1 - e2 * s2) ** 1.5
@@ -118,7 +122,7 @@ def transformation_to_wgs84(crs) -> dict:
     description = best.description if best else None
     return {
         "description": description,
-        "accuracy_m": best.accuracy if best and best.accuracy and best.accuracy > 0 else None,
+        "accuracy_m": best.accuracy if best and best.accuracy is not None and best.accuracy >= 0 else None,
         "best_available": bool(group.best_available),
         "missing": [op.name for op in group.unavailable_operations],
         "ballpark": "ballpark" in (description or "").lower(),
@@ -162,7 +166,11 @@ def probe(args) -> dict:
                 "(use IfcGeographicCRS with IfcRigidOperation for a geographic one)",
             }
         )
-    if args.map_unit_m and info["axis_unit_m"] and abs(info["axis_unit_m"] - args.map_unit_m) > 1e-9:
+    if (
+        args.map_unit_m is not None
+        and info["axis_unit_m"]
+        and abs(info["axis_unit_m"] - args.map_unit_m) > 1e-9
+    ):
         result["findings"].append(
             {
                 "rule": "axis-unit",
@@ -198,7 +206,22 @@ def probe(args) -> dict:
             )
         h = height + (args.geoid_separation or 0.0)
         elev = elevation_factor(h, radius)
-        combined = combined_factor(factors.meridional_scale, elev)
+        k_meridian, k_parallel = factors.meridional_scale, factors.parallel_scale
+        conformal = abs(k_meridian - k_parallel) <= 1e-6
+        combined = combined_factor(k_meridian, elev) if conformal else None
+        if not conformal:
+            result["warnings"].append(
+                f"the projection is not conformal: scale {k_meridian:.6f} along the meridian, "
+                f"{k_parallel:.6f} along the parallel, so no single grid factor exists"
+            )
+        if max(abs(k_meridian - 1), abs(k_parallel - 1)) > 0.01:
+            result["findings"].append(
+                {
+                    "rule": "scale-distortion",
+                    "detail": f"{info['name']}: lengths at the origin are scaled by {k_meridian:.4f} "
+                    f"(meridian) and {k_parallel:.4f} (parallel); not usable as a project CRS here",
+                }
+            )
         result["origin"] = {
             "easting": e,
             "northing": n,
@@ -207,10 +230,12 @@ def probe(args) -> dict:
             "latitude": round(lat, 9),
             "longitude": round(lon, 9),
             "meridian_convergence_deg": round(factors.meridian_convergence, 6),
-            "point_scale_factor": round(factors.meridional_scale, 9),
+            "meridional_scale": round(k_meridian, 9),
+            "parallel_scale": round(k_parallel, 9),
+            "point_scale_factor": round(k_meridian, 9) if conformal else None,
             "elevation_factor": round(elev, 9),
-            "combined_scale_factor": round(combined, 9),
-            "grid_minus_ground_mm_per_km": round((combined - 1.0) * 1e6, 1),
+            "combined_scale_factor": round(combined, 9) if conformal else None,
+            "grid_minus_ground_mm_per_km": round((combined - 1.0) * 1e6, 1) if conformal else None,
         }
         result["transformation"] = transformation_to_wgs84(horizontal)
         t = result["transformation"]
@@ -223,7 +248,7 @@ def probe(args) -> dict:
         if args.site_lat is not None and args.site_lon is not None:
             to_grid = Transformer.from_crs(geographic, horizontal, always_xy=True)
             se, sn = to_grid.transform(args.site_lon, args.site_lat)
-            dist = math.hypot(se - e, sn - n)
+            dist = math.hypot(se - e, sn - n) * (info["axis_unit_m"] or 1.0)
             result["site"] = {"easting": round(se, 3), "northing": round(sn, 3), "distance_m": round(dist, 3)}
             if dist > args.site_tolerance:
                 result["findings"].append(
@@ -235,6 +260,8 @@ def probe(args) -> dict:
                 )
     elif args.origin:
         result["warnings"].append("origin ignored: the CRS is not projected")
+    if args.site_lat is not None and "site" not in result:
+        result["warnings"].append("--site-lat/--site-lon not checked: that needs --origin in a projected CRS")
     return result
 
 
@@ -256,16 +283,19 @@ def print_table(r: dict) -> None:
         )
         print(f"lat/long   {o['latitude']:.8f}, {o['longitude']:.8f}")
         print(f"convergence {o['meridian_convergence_deg']:.6f} deg (PROJ sign convention)")
-        print(f"scale      point {o['point_scale_factor']:.9f} x elevation {o['elevation_factor']:.9f}")
-        print(
-            f"           = combined {o['combined_scale_factor']:.9f} "
-            f"({o['grid_minus_ground_mm_per_km']:+.1f} mm/km)"
-        )
+        if o["point_scale_factor"] is None:
+            print(f"scale      meridian {o['meridional_scale']:.9f}, parallel {o['parallel_scale']:.9f}")
+        else:
+            print(f"scale      point {o['point_scale_factor']:.9f} x elevation {o['elevation_factor']:.9f}")
+            print(
+                f"           = combined {o['combined_scale_factor']:.9f} "
+                f"({o['grid_minus_ground_mm_per_km']:+.1f} mm/km)"
+            )
     if "site" in r:
         print(f"IfcSite    {r['site']['distance_m']:.3f} m from the origin")
     if "transformation" in r:
         t = r["transformation"]
-        acc = f", accuracy {t['accuracy_m']} m" if t["accuracy_m"] else ""
+        acc = f", accuracy {t['accuracy_m']} m" if t["accuracy_m"] is not None else ""
         print(f"transform  {t['description']}{acc}")
     for w in r["warnings"]:
         print(f"warning: {w}")
@@ -278,7 +308,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("crs", help="EPSG:n, a WKT string, or a file with WKT")
     parser.add_argument(
-        "--origin", type=float, nargs="+", metavar="E N [H]", help="project origin in the CRS"
+        "--origin",
+        type=float,
+        nargs="+",
+        metavar="E N [H]",
+        help="project origin: E and N in the CRS unit, H in metres",
     )
     parser.add_argument("--geoid-separation", type=float, help="geoid height N in metres (h = H + N)")
     parser.add_argument("--site-lat", type=float, help="IfcSite RefLatitude, decimal degrees")
@@ -292,6 +326,9 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if args.origin is not None and len(args.origin) not in (2, 3):
         print("error: --origin takes E N or E N H", file=sys.stderr)
+        return 2
+    if (args.site_lat is None) != (args.site_lon is None):
+        print("error: give --site-lat and --site-lon together", file=sys.stderr)
         return 2
     try:
         r = probe(args)
