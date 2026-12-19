@@ -17,8 +17,9 @@ Decision rules (defaults, change with --reject-risk / --reject-review):
   assess     everything else
 Rank within each decision by value x data_readiness, then by lower risk.
 
-Exit codes: 0 ranked with full evidence, 1 a score has no evidence line,
-2 bad input (missing column, score outside 1-5). Standard library only.
+Exit codes: 0 ranked with full evidence, 1 a score has no evidence line ("TBD", "none" and
+similar count as no evidence), 2 bad input (missing column, score outside 1-5, a row longer
+than the header) or an output path that cannot be written. Standard library only.
 
 Examples::
 
@@ -38,6 +39,25 @@ from pathlib import Path
 
 CRITERIA = ["value", "data_readiness", "accuracy_needed", "risk", "human_review", "fit"]
 
+# Placeholders people type instead of leaving a cell empty.
+BLANK = {
+    "",
+    "-",
+    "--",
+    "\u2013",
+    "?",
+    "none",
+    "n/a",
+    "na",
+    "n.a.",
+    "nil",
+    "tbd",
+    "tbc",
+    "todo",
+    "unknown",
+    "missing",
+}
+
 
 class InputError(Exception):
     pass
@@ -49,7 +69,10 @@ def read_text(path: Path) -> str:
     except OSError as exc:
         raise InputError(f"cannot read {path}: {exc.strerror or exc}") from exc
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
-        text = raw.decode("utf-16")
+        try:
+            text = raw.decode("utf-16")
+        except UnicodeDecodeError as exc:
+            raise InputError(f"{path}: broken UTF-16 text") from exc
     else:
         try:
             text = raw.decode("utf-8-sig")
@@ -59,6 +82,13 @@ def read_text(path: Path) -> str:
             except UnicodeDecodeError as exc:
                 raise InputError(f"{path}: not UTF-8, UTF-16 or cp1252 text") from exc
     return unicodedata.normalize("NFC", text)
+
+
+def check_row_lengths(path: Path, rows: list[dict]) -> None:
+    """csv.DictReader puts surplus cells under None: an unquoted comma has shifted the columns."""
+    for number, row in enumerate(rows, start=1):
+        if any((cell or "").strip() for cell in row.get(None) or []):
+            raise InputError(f"{path}: row {number} has more cells than the header (quote text with commas)")
 
 
 def score_rows(
@@ -78,7 +108,7 @@ def score_rows(
             if not 1 <= value <= 5:
                 raise InputError(f"{name}: {c} {value} is outside 1-5")
             scores[c] = value
-            if not row.get(f"evidence_{c}", "").strip():
+            if row.get(f"evidence_{c}", "").strip().casefold() in BLANK:
                 missing.append(f"{name}: no evidence for {c}")
         if scores["risk"] >= reject_risk and scores["human_review"] <= reject_review:
             decision = "reject"
@@ -111,10 +141,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     try:
-        rows = [
-            {(k or "").strip().lower(): (v or "").strip() for k, v in r.items() if k}
-            for r in csv.DictReader(io.StringIO(read_text(args.csv)))
-        ]
+        raw_rows = list(csv.DictReader(io.StringIO(read_text(args.csv))))
+        check_row_lengths(args.csv, raw_rows)
+        rows = [{(k or "").strip().lower(): (v or "").strip() for k, v in r.items() if k} for r in raw_rows]
         rows = [r for r in rows if any(r.values())]
         if not rows:
             raise InputError(f"{args.csv}: no use cases")
@@ -146,7 +175,11 @@ def main(argv: list[str] | None = None) -> int:
             )
         text = "\n".join(lines) + "\n"
     if args.output:
-        args.output.write_text(text, encoding="utf-8", newline="")
+        try:
+            args.output.write_text(text, encoding="utf-8", newline="")
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc.strerror or exc}", file=sys.stderr)
+            return 2
     else:
         sys.stdout.write(text)
     for line in missing:

@@ -1,0 +1,29 @@
+{
+  "skill_name": "training-program",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Build a training programme for 12 modellers and 3 BIM coordinators who are new to ISO 19650 and IFC export.",
+      "expected_output": "A competency matrix with target levels per role, a gap assessment by practical check, role-based paths with a project task within 2 weeks and checks at 30-90 days.",
+      "files": [],
+      "assertions": [
+        "Gives target levels per role and competency",
+        "Writes competencies as observable tasks, not tool names",
+        "Checks the starting level with a practical task, not only self-assessment",
+        "Follows each course with a real project task",
+        "Measures behaviour or results on projects, not only attendance"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Half our coordinators now hold an openBIM certificate. Can we record them all at level 3 Proficient?",
+      "expected_output": "No: certificates prove baseline knowledge; level 3 needs observed work to the firm standard, checked by a proficient colleague.",
+      "files": [],
+      "assertions": [
+        "Does not record level 3 on the certificate alone",
+        "Says what evidence level 3 needs (observed or checked work to the firm standard)",
+        "Uses the certificate as a prerequisite or baseline"
+      ]
+    }
+  ]
+}

@@ -17,10 +17,20 @@ Checks (each finding is an issue; exit 1 when there is any):
   adopt-no-report   an Adopt entry without a pilot_report (or evidence) link
   review-overdue    next_review is before --today
   stale-entry       ring_date older than --stale-months and next_review not in the future
-  gate-security     security score 1 on a Trial or Adopt entry (column security)
-  gate-lock-in      lock_in score 1 on a Trial or Adopt entry without an exit_plan
+  bad-score         a criteria score that is not a number from 1 to 5 ("1.0", "1/5" and
+                    "1 - none" are read as 1)
+  gate-security     security score below 2 on a Trial or Adopt entry (column security)
+  gate-lock-in      lock_in score below 2 on a Trial or Adopt entry without an exit_plan
   hosted-names      with --hosted: a quadrant or ring name the hosted
                     radar.thoughtworks.com app does not accept
+"TBD", "n/a", "none" and similar placeholders count as empty. Trial and Adopt entries with no
+security or lock_in score are named on stderr: their gates were not checked.
+
+An entry without previous_ring is "New" only when its ring_date is in the current period
+(from --period-start, default the first day of the quarter of --today) or is empty.
+
+Exit codes: 0 no issues, 1 issues or the radar cannot render, 2 bad input or an output path
+that cannot be written.
 
 Formats:
   table    human summary of entries and issues (default)
@@ -59,6 +69,26 @@ DEFAULT_RINGS = ["Adopt", "Trial", "Assess", "Hold"]
 HOSTED_QUADRANTS = {"techniques", "platforms", "tools", "languages & frameworks"}
 HOSTED_RINGS = {"adopt", "trial", "assess", "caution", "hold"}
 BLOCKING = {"quadrant-count", "ring-count", "unknown-ring", "duplicate-name"}
+CRITERIA = ("maturity", "fit", "security", "cost", "skills", "lock_in")
+SCORE = re.compile(r"(\d+(?:\.\d+)?)(?:\s*/\s*5)?(?=$|\s|[(:])")
+# Placeholders people type instead of leaving a cell empty.
+BLANK = {
+    "",
+    "-",
+    "--",
+    "\u2013",
+    "?",
+    "none",
+    "n/a",
+    "na",
+    "n.a.",
+    "nil",
+    "tbd",
+    "tbc",
+    "todo",
+    "unknown",
+    "missing",
+}
 SEVERITY = {
     "quadrant-count": "critical",
     "ring-count": "critical",
@@ -69,6 +99,7 @@ SEVERITY = {
     "review-overdue": "minor",
     "stale-entry": "minor",
     "hosted-names": "major",
+    "bad-score": "major",
     "gate-security": "major",
     "gate-lock-in": "major",
 }
@@ -84,7 +115,10 @@ def read_text(path: Path) -> str:
     except OSError as exc:
         raise InputError(f"cannot read {path}: {exc.strerror or exc}") from exc
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
-        text = raw.decode("utf-16")
+        try:
+            text = raw.decode("utf-16")
+        except UnicodeDecodeError as exc:
+            raise InputError(f"{path}: broken UTF-16 text") from exc
     else:
         try:
             text = raw.decode("utf-8-sig")
@@ -94,6 +128,13 @@ def read_text(path: Path) -> str:
             except UnicodeDecodeError as exc:
                 raise InputError(f"{path}: not UTF-8, UTF-16 or cp1252 text") from exc
     return unicodedata.normalize("NFC", text)
+
+
+def check_row_lengths(path: Path, rows: list[dict]) -> None:
+    """csv.DictReader puts surplus cells under None: an unquoted comma has shifted the columns."""
+    for number, row in enumerate(rows, start=1):
+        if any((cell or "").strip() for cell in row.get(None) or []):
+            raise InputError(f"{path}: row {number} has more cells than the header (quote text with commas)")
 
 
 def parse_date(value: str, *, end: bool = False) -> dt.date | None:
@@ -127,6 +168,7 @@ def load(path: Path) -> list[dict[str, str]]:
     rows = list(csv.DictReader(io.StringIO(read_text(path))))
     if not rows:
         raise InputError(f"{path}: no entries (a header and at least one row are needed)")
+    check_row_lengths(path, rows)
     header = {(k or "").strip().lower() for k in rows[0]}
     missing = {"name", "quadrant", "ring"} - header
     if missing:
@@ -137,6 +179,19 @@ def load(path: Path) -> list[dict[str, str]]:
         if any(entry.values()):
             clean.append(entry)
     return clean
+
+
+def filled(value: str | None) -> str:
+    """The cell text, or "" when it is empty or only a placeholder such as "TBD"."""
+    text = (value or "").strip()
+    return "" if text.casefold() in BLANK else text
+
+
+def read_score(value: str) -> float | None:
+    """A 1-5 score such as "1", "1.0", "1/5" or "1 - none"; None when it cannot be read."""
+    match = SCORE.match(value)
+    score = float(match[1]) if match else 0.0
+    return score if 1 <= score <= 5 else None
 
 
 def find_ring(name: str, rings: list[str]) -> int | None:
@@ -156,8 +211,10 @@ def analyse(
     today: dt.date,
     stale_months: int,
     hosted: bool,
-) -> tuple[list[dict], list[dict], list[str]]:
+    period_start: dt.date,
+) -> tuple[list[dict], list[dict], list[str], list[str]]:
     issues: list[dict] = []
+    unchecked: list[str] = []
 
     def add(check: str, entry: str, message: str) -> None:
         issues.append({"check": check, "entry": entry, "message": message})
@@ -192,15 +249,25 @@ def analyse(
         if name.casefold() in names:
             add("duplicate-name", name, f"{name!r} appears more than once")
         names.add(name.casefold())
+        if not e.get("quadrant"):
+            add("quadrant-count", name, f"{name!r} has no quadrant")
         ring_i = find_ring(e.get("ring", ""), rings)
         if ring_i is None:
             add("unknown-ring", name, f"ring {e.get('ring', '')!r} is not one of {rings}")
-        prev = e.get("previous_ring", "")
+        prev = filled(e.get("previous_ring"))
         prev_i = find_ring(prev, rings) if prev else None
         if prev and prev_i is None:
             add("unknown-ring", name, f"previous_ring {prev!r} is not one of {rings}")
-        if not prev:
+        try:
+            next_review = parse_date(e.get("next_review", ""), end=True)
+            ring_date = parse_date(e.get("ring_date", ""))
+            ring_set_by = parse_date(e.get("ring_date", ""), end=True)
+        except ValueError as exc:
+            raise InputError(f"{name}: unreadable date {exc} (use YYYY-MM-DD, YYYY-MM or YYYY-Qn)") from exc
+        if not prev and (ring_set_by is None or ring_set_by >= period_start):
             status, moved = "New", 2
+        elif not prev:
+            status, moved = "No Change", 0
         elif ring_i is None or prev_i is None or ring_i == prev_i:
             status, moved = "No Change", 0
         elif ring_i < prev_i:
@@ -208,24 +275,33 @@ def analyse(
         else:
             status, moved = "Moved Out", -1
         ring_name = rings[ring_i] if ring_i is not None else e.get("ring", "")
-        if ring_i is not None and ring_name.lower() == "trial" and not e.get("owner"):
+        if ring_i is not None and ring_name.lower() == "trial" and not filled(e.get("owner")):
             add("trial-no-owner", name, "Trial needs a named owner (and a pilot plan)")
         if (
             ring_i is not None
             and ring_name.lower() == "adopt"
-            and not (e.get("pilot_report") or e.get("evidence"))
+            and not (filled(e.get("pilot_report")) or filled(e.get("evidence")))
         ):
             add("adopt-no-report", name, "Adopt needs a link to the pilot report or project evidence")
+        scores: dict[str, float] = {}
+        unreadable = []
+        for criterion in CRITERIA:
+            cell = filled(e.get(criterion))
+            score = read_score(cell) if cell else None
+            if score is not None:
+                scores[criterion] = score
+            elif cell:
+                unreadable.append(f"{criterion} {cell!r}")
+        if unreadable:
+            add("bad-score", name, f"not a number from 1 to 5: {', '.join(unreadable)}")
         if ring_i is not None and ring_name.lower() in {"adopt", "trial"}:
-            if e.get("security", "").strip() == "1":
+            if scores.get("security", 5) < 2:
                 add("gate-security", name, "security or data-location score 1 blocks Trial and Adopt")
-            if e.get("lock_in", "").strip() == "1" and not e.get("exit_plan"):
+            if scores.get("lock_in", 5) < 2 and not filled(e.get("exit_plan")):
                 add("gate-lock-in", name, "lock-in score 1 needs a written exit_plan before Trial")
-        try:
-            next_review = parse_date(e.get("next_review", ""), end=True)
-            ring_date = parse_date(e.get("ring_date", ""))
-        except ValueError as exc:
-            raise InputError(f"{name}: unreadable date {exc} (use YYYY-MM-DD, YYYY-MM or YYYY-Qn)") from exc
+            unscored = [c for c in ("security", "lock_in") if not filled(e.get(c))]
+            if unscored:
+                unchecked.append(f"{name}: {', '.join(unscored)} not scored, gate not checked")
         if next_review and next_review < today:
             add("review-overdue", name, f"next_review {next_review} is before {today}")
         if (
@@ -254,7 +330,7 @@ def analyse(
                 "description": e.get("description", ""),
                 "owner": e.get("owner", ""),
                 "next_review": e.get("next_review", ""),
-                "link": e.get("pilot_report", ""),
+                "link": filled(e.get("pilot_report")),
             }
         )
     if hosted:
@@ -274,7 +350,7 @@ def analyse(
                     r,
                     f"ring {r!r} is not accepted by radar.thoughtworks.com (Adopt, Trial, Assess, Caution)",
                 )
-    return out, issues, order
+    return out, issues, order, unchecked
 
 
 def issue_key(check: str, entry: str) -> str:
@@ -375,6 +451,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--today", help="date for review checks, YYYY-MM-DD (default: today)")
     parser.add_argument(
+        "--period-start",
+        help="first day of the current radar period, YYYY-MM-DD (default: start of the quarter of --today)",
+    )
+    parser.add_argument(
         "--stale-months", type=int, default=12, help="flag entries whose ring is older (default 12)"
     )
     parser.add_argument(
@@ -386,18 +466,29 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError:
         print(f"error: --today {args.today!r} is not YYYY-MM-DD", file=sys.stderr)
         return 2
+    try:
+        period_start = (
+            dt.date.fromisoformat(args.period_start)
+            if args.period_start
+            else dt.date(today.year, (today.month - 1) // 3 * 3 + 1, 1)
+        )
+    except ValueError:
+        print(f"error: --period-start {args.period_start!r} is not YYYY-MM-DD", file=sys.stderr)
+        return 2
     rings = [r.strip() for r in args.rings.split(",") if r.strip()]
     quadrants = [q.strip() for q in args.quadrants.split(",") if q.strip()] if args.quadrants else None
     if not rings:
         print("error: --rings is empty", file=sys.stderr)
         return 2
     try:
-        entries, issues, order = analyse(
-            load(args.register), rings, quadrants, today, args.stale_months, args.hosted
+        entries, issues, order, unchecked = analyse(
+            load(args.register), rings, quadrants, today, args.stale_months, args.hosted, period_start
         )
     except InputError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    for line in unchecked:
+        print(f"warning: {line}", file=sys.stderr)
     blocking = [x for x in issues if x["check"] in BLOCKING]
     if args.format in {"byor", "zalando"} and blocking:
         print("error: the radar cannot render; fix these first:", file=sys.stderr)
@@ -406,7 +497,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     text = render(args.format, entries, issues, order, rings, args.register)
     if args.output:
-        args.output.write_text(text, encoding="utf-8", newline="")
+        try:
+            args.output.write_text(text, encoding="utf-8", newline="")
+        except OSError as exc:
+            print(f"error: cannot write {args.output}: {exc.strerror or exc}", file=sys.stderr)
+            return 2
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         sys.stdout.write(text)

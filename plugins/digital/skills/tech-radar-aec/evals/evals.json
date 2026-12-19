@@ -33,7 +33,7 @@
       "assertions": [
         "The answer runs radar_export.py rather than converting by hand",
         "The JSON entries use integer quadrant and ring indexes from 0 to 3",
-        "Entries with no previous ring have moved = 2"
+        "AI drawing takeoff has moved = 2 only if the export date falls in 2026-Q4, and Cloud CDE with model viewer has moved = 0"
       ]
     }
   ]
