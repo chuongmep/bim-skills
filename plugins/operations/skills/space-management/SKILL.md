@@ -46,6 +46,10 @@ takes only that quantity. Findings (exit code 1): `duplicate-number`, `no-number
 bounding, not the number), `no-storey`, `no-classification`; skip one with `--ignore`.
 `--format issues` gives bim-skills/issues@1 for `bcf-workflow`.
 
+Spaces whose area is already in the total are listed but not added: `PredefinedType` GFA
+boundaries and a space inside another counted space (column `Counted`: `yes`, `no: GFA`,
+`no: inside 201`).
+
 Zone totals count a space in every zone it belongs to (fire, HVAC and security zones
 overlap): report them per zone type, never summed.
 
@@ -70,12 +74,18 @@ uv run scripts/utilisation.py observations.csv spaces.csv --hours-per-day 10
 
 `observations.csv`: `space_id,start,end,count`; `spaces.csv`: `space_id,capacity[,type]`.
 Per space and type: **frequency** (share of available hours with anyone present),
-**occupancy** (mean count / capacity while occupied: room size against group size),
-**utilisation** (frequency × occupancy) and **peak** (90th percentile). Findings (exit
-code 1): `no-capacity`, `unknown-space`, `overlap` (double counting), `bad-row`.
+**occupancy** (people-hours / capacity-hours while occupied: room size against group size),
+**utilisation** (frequency × occupancy) and **peak** (90th percentile). Intervals weigh by
+their length, so bookings and event data of uneven duration are fine. Findings (exit
+code 1): `no-capacity`, `duplicate-space`, `unknown-space`, `overlap` (double counting),
+`bad-row`, `no-observation` (a room without data is missing from the averages: event sensors
+need a row with count 0 for a room that stayed empty) and `over-available` (more occupied than
+available hours: 24 h data needs `--hours-per-day 24`).
 
 * Report the P90 peak as well as the mean: consolidation decisions on the mean leave no
   room for peak days.
+* The P90 here is per space. A consolidation decision needs the **concurrent** peak: sum
+  people across all spaces per time bin, then take the peak of that series.
 * Use bins of 15 min or shorter: a 60 min bin with one person counts the whole hour.
 * **Privacy:** occupancy data is personal data even when "anonymous". Aggregate to space
   and at least 15 min, report teams of a minimum group size, never individuals.
@@ -102,8 +112,8 @@ against the plans yearly. Space data that drifts is replaced by spreadsheets.
   compute no-shows without a booking source alongside, or correct sensor miscounts.
   Available hours default to each space's own observed dates × 10 h; `--available-hours`
   is one global value for every space. Give it for a real calendar (holidays, opening
-  hours), and keep start/end timestamps consistently offset-aware or naive (mixed rows
-  are reported `bad-row`).
+  hours), and keep timestamps consistently offset-aware or naive (rows unlike the majority are
+  reported `bad-row` and left out).
 
 ## Pitfalls
 

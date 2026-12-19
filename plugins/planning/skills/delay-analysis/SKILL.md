@@ -1,6 +1,6 @@
 ---
 name: delay-analysis
-description: "Supports preparing time-related claims and extension of time (EOT) submissions - contract notice and time-bar requirements, delay events and contemporaneous records, the delay analysis methods of the SCL Delay and Disruption Protocol and AACE RP 29R-03 (impacted as-planned, time impact analysis, time slice and as-planned vs as-built windows, retrospective longest path, collapsed as-built) and when each fits, the limits of retrospective TIA, concurrency, pacing and float ownership, disruption and the measured mile, reconciling delay with the actual movement of completion, a delay event register, an EOT submission outline and a script for the mechanical part of a windows analysis on XER or MSPDI updates. Use when the user records delay events, prepares a notice or EOT submission, chooses or runs a delay analysis method on schedule updates, reviews a delay claim, or asks about loss of productivity. Not legal advice and not a substitute for a delay expert; not for routine updates (schedule-updating)."
+description: "Supports preparing time-related claims and extension of time (EOT) submissions - contract notice and time-bar requirements, delay events and contemporaneous records, the delay analysis methods of the SCL Delay and Disruption Protocol and AACE RP 29R-03 (impacted as-planned, time impact analysis, time slice and as-planned vs as-built windows, retrospective longest path, collapsed as-built) and when each fits, the limits of retrospective TIA, concurrency, pacing and float ownership, disruption and the measured mile, reconciling delay with the actual movement of completion, a delay event register, an EOT submission outline and a script for the mechanical part of a windows analysis on XER or MSPDI updates. Use when the user records delay events, prepares a notice or EOT submission, chooses or runs a delay analysis method on schedule updates, reviews a delay claim, or asks about loss of productivity. Not legal advice or a substitute for a delay expert. Not for routine updates (schedule-updating)."
 license: MIT
 compatibility: "Scripts need uv and Python 3.10+; dependencies install on first run."
 ---
@@ -67,7 +67,8 @@ uv run scripts/windows_analysis.py UPD*.xer --milestone M900 --format json > win
 
 `scripts/windows_analysis.py` gives per window: completion at the start and end and the
 delay or recovery, the critical path at the start of the window (P6 driving-path flags,
-else lowest float) and which of its activities slipped most, activities that joined or
+else lowest float; with `--milestone`, only activities that lead to it) and which of its
+activities slipped most, activities that joined or
 left the path, and a reconciliation that window delays add up to the total movement. The
 analyst still checks each update, corrects errors on a copy with a record of every
 correction, and ties each slip to events and records.
@@ -115,6 +116,9 @@ limitations. Schedule checks before analysis: `schedule-quality-check`; update h
   reschedule, attribute responsibility, or detect update errors. Without driving-path
   flags, "critical" means the lowest-float open activities, which misleads with
   constraints or several calendars. Delay is in calendar days.
+* With `--milestone` on an interim key date, the listed activities are the lowest-float work
+  that leads to it. Float is stored against the project finish, so one that also feeds the
+  project's critical path can outrank the real driver: trace the path in the native tool.
 
 ## Pitfalls
 

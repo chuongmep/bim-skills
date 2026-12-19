@@ -55,7 +55,9 @@ needed for the fill (`--fill-factor`) and `balance` = cut bank - fill bank neede
   invisible are skipped.
 * `--boundary` is a CSV of `easting,northing` vertices (contract, stage or payment
   limit). Cells are kept by their centre point, so the compared area differs from the
-  polygon area by up to about a cell along the edge; both are reported.
+  polygon area by up to about a cell along the edge; both are reported. When the two
+  surfaces cover less than 99 % of the polygon the script warns and exits 1: the volumes
+  miss the rest, so extend the survey or the design surface before reporting them.
 * `--strip-depth` removes topsoil from the existing ground (`topsoil_strip`) and computes
   cut and fill from the stripped ground. Unsuitable material and rock need their own
   surfaces: run the script per layer.
@@ -71,13 +73,17 @@ uv run scripts/mass_haul.py sections.csv --output ordinates.csv --format json
 Input: `station,cut_area,fill_area` from the civil tool's section volume report. Output:
 volumes per interval (average end area), the mass haul ordinate (cut usable minus fill
 bank needed, cumulative), balance points, the final surplus or import, and per balanced
-stretch the volume moved, the haul (volume x distance) and the average haul distance. With
-`--free-haul` an overhaul estimate (volume x average haul beyond free haul); contracts often
+stretch the volume moved (all peaks, not only the largest ordinate), the haul (volume x
+distance) and the average haul distance. With `--free-haul` an
+overhaul estimate (volume x average haul beyond free haul); contracts often
 define overhaul by the free-haul chord method instead, so confirm before paying on it.
 `--output` writes the ordinates for a chart. Compare the totals with the civil tool's
 TIN-to-TIN volume; a difference of more than a few percent means a surface, boundary or
 section spacing problem.
 
+* Haul and overhaul are only meaningful inside a balanced stretch. The script marks a last
+  stretch that does not return to zero as unbalanced: report it as spoil or borrow with its
+  own haul distance to the tip or borrow pit.
 * Separate the materials: topsoil (reused), unsuitable (to disposal), rock, suitable fill.
 * Minimise import and disposal; haul routes and stockpiles belong to `site-logistics`.
 
@@ -105,7 +111,8 @@ section spacing problem.
   re-triangulate.
 * `mass_haul.py` uses average end area without prismoidal or curvature correction, one
   balance line at zero, no borrow or spoil sites along the line, and an approximate
-  overhaul.
+  overhaul. Cut used as fill inside an unbalanced last stretch gets no haul figure, and cut
+  and fill between the same two sections cancel out (cross haul is not counted).
 * Neither script knows the survey accuracy: the uncertainty statement in section 2 is
   yours to make.
 

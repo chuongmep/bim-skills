@@ -45,12 +45,14 @@ switch (p.StorageType)
     case StorageType.None: break;
 }
 
-if (p.IsReadOnly) { /* calculated, formula-driven or reported: cannot set */ }
+if (p.IsReadOnly) return;   // calculated, formula-driven or reported: Set would throw
 bool ok = p.Set(UnitUtils.ConvertToInternalUnits(3000, UnitTypeId.Millimeters));
-if (!ok) { /* wrong storage type, value out of range, or not settable here */ }
+if (!ok) { /* not set: report the element */ }
 ```
 
-* `Set` returns `false`; it does not throw. Always check the result.
+* `Set` throws `InvalidOperationException` on a read-only parameter, and `ArgumentException`
+  for a double that is not finite; it returns `false` when the value was not set
+  (`RevitAPI.xml` 2027). Check `IsReadOnly` first, then the returned `bool`.
 * `AsString()` returns null for a parameter that is not a string. Use `AsValueString()`
   only to display a value.
 * `HasValue` is false for a parameter that was never set. That is not the same as an

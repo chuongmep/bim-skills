@@ -48,11 +48,13 @@ list that meets both limits, and for ducts the equivalent rectangular size for
 `--aspect`. Defaults: air and water at 20 °C, galvanised duct, schedule 40 steel pipe.
 Override with `--material` (roughness presets), `--roughness-mm`, `--fluid` (water at 7,
 20, 50 or 80 °C), `--density` and `--viscosity` (glycol: from the product data sheet),
-and `--sizes` with the internal diameters of the series used.
+and `--sizes` with the internal diameters of the series used. In a batch these apply to
+every row: keep ducts and pipes in separate batches when you use them.
 
 Then find the **critical path** (index circuit), the fan or pump duty and the surplus
 each branch must balance, from a section tree (`id,parent,flow,length,diameter_mm,
-sum_zeta,equip_pa`):
+sum_zeta,equip_pa`; for rectangular ducts give `width_mm,height_mm`, so that fitting losses
+use the real velocity, not that of the equivalent diameter):
 
 ```bash
 uv run scripts/critical_path.py sections.csv --system duct --margin 10
@@ -77,8 +79,9 @@ sections with the scripts.
   uv run scripts/voltage_drop.py --batch circuits.csv --limit 5 --format json
   ```
 
-  In a batch, give catalogue resistances per row (`r_ohm_km` with `size`); `--r-ohm-km`
-  is for a single circuit. The default resistivity is corrected to the conductor
+  Without a size, `--limit` is required. In a batch, `--phases`, `--voltage`, `--pf`,
+  `--conductor` and `--insulation` fill the empty cells; give catalogue resistances per row
+  (`r_ohm_km` with `size`), `--r-ohm-km` is for a single circuit. The default resistivity is corrected to the conductor
   temperature (copper PVC 0.0206 Ω mm²/m); `--rho iec-annex-g` uses the simplified IEC
   60364-5-52 Annex G value (1.25 × ρ20, copper 0.0225), about 9 % more drop. The limit
   applies from the origin of the installation: add the feeder and sub-main drops to the
@@ -113,8 +116,8 @@ uv run scripts/fixture_flow.py fixtures.csv --k 0.5      # section,parent,fixtur
 ## Limits
 
 * `mep_sizing.py` sizes one straight section; it does not add fittings, balance a network
-  or do static-regain sizing. Swamee-Jain is within about 1 % of Colebrook-White in
-  turbulent flow; roughness uncertainty (ageing, scale) is far larger than that.
+  or do static-regain sizing. Swamee-Jain is within 1-3 % of Colebrook-White in
+  turbulent flow (worst near Re 4000); roughness uncertainty (ageing, scale) is far larger than that.
 * `critical_path.py` sums friction, fittings (from the given zeta) and equipment losses;
   it does not model duct leakage, system effect at fan connections or diversity of
   flows: add them as `equip_pa` or adjust the flows.

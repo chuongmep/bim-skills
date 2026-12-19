@@ -54,7 +54,8 @@ Tool steps: `primavera-p6`, `ms-project`. Concepts (data date, float, baselines)
 
   `scripts/update_trend.py` gives one row per update: forecast finish, slip since the last
   and the first update, lowest float of open work, critical and near-critical counts,
-  activities and links added or removed, critical-path churn and (with `--baseline`) BEI.
+  activities and links added or removed, critical-path churn (with
+  `--milestone`, of the path to it) and, with `--baseline`, BEI and the number of baseline activities missing from the update.
   **A steady fall in lowest float, or a rising near-critical count, is the earliest
   warning of a finish slip**, often months before the finish moves. Run it every update.
 * **Against the baseline:** P6 *BL Project Finish* and *Variance - BL Project Finish

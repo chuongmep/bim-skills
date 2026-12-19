@@ -47,7 +47,7 @@ Baseline 0 finish in the file.
 | High duration (> 44 days) | ✅ | ≤ 5 % | Original duration, not remaining; too coarse to progress |
 | Invalid dates | ✅ | 0 | Actuals after the data date or forecasts before it |
 | Missed tasks | ✅ (baseline) | ≤ 5 % | Due by the data date per the baseline and not finished on time |
-| BEI | ✅ (baseline) | ≥ 0.95 (a ratio) | Activities completed ÷ activities due by the data date |
+| BEI | ✅ (baseline) | ≥ 0.95 (a ratio) | Baseline activities completed ÷ baseline activities due by the data date |
 | Dangling (not DCMA) | ✅ | ≤ 5 % | Start not driven (no FS/SS in) or finish drives nothing (no FS/FF out) |
 | Out of sequence (not DCMA) | ✅ | 0 | Started while an FS predecessor is unfinished or an SS predecessor unstarted |
 | CPLI | ✅ with `--contract-finish` | ≥ 0.95 | (Critical path length + total float) ÷ length; calendar days, not DCMA's working days |
@@ -71,8 +71,10 @@ analysis, not compliance triggers. Whether PAM 200.1 is still in force is unveri
    `scheduling-fundamentals`, then confirm in P6 or MS Project) and read the driving path:
    continuous from data date to finish, through the work you expect, driven by logic
    rather than constraints. A schedule can pass every metric and still have a wrong path.
-6. Compare with the previous update (`schedule-updating`).
-7. Report: metric table, flagged activities, actions, owner and due date
+6. List baseline activities that are missing from the update (the script warns) and ask why:
+   the due ones stay in BEI and count as missed, so deleting late work does not improve it.
+7. Compare with the previous update (`schedule-updating`).
+8. Report: metric table, flagged activities, actions, owner and due date
    (`spreadsheet-builder` or `document-writer`).
 
 ## Limits
@@ -82,7 +84,8 @@ analysis, not compliance triggers. Whether PAM 200.1 is still in force is unveri
 * It cannot run the critical path test, check calendars for missing holidays, judge
   whether durations or productivity are realistic, or check resource loading.
 * It cannot read a baseline from inside an XER; pass the baseline file. Baseline matching
-  is by Activity ID: renumbered activities count as new work and are left out of BEI.
+  is by Activity ID (two MSPDI files: Unique ID): a renumbered activity counts as missing
+  from the update and as new work. The Baseline 0 inside an MSPDI cannot show deleted tasks.
 * MSPDI holds one project hours-per-day (`MinutesPerDay`), not one per task calendar, so
   day thresholds on mixed-calendar MS Project files are approximate (`--hours-per-day`).
 * CPLI uses calendar days and the latest early finish in the file, not a chosen milestone.
@@ -98,8 +101,8 @@ analysis, not compliance triggers. Whether PAM 200.1 is still in force is unveri
   check High float and the critical path afterwards.
 * Reporting against DCMA defaults when the scheduling specification sets other
   thresholds; use the specification's numbers.
-* BEI ≥ 0.95 with many activities still due: BEI counts any completed activity, including
-  work done early; read Missed tasks with it.
+* BEI ≥ 0.95 with many activities still due: BEI counts any completed baseline activity,
+  including work done early; read Missed tasks with it.
 
 ## Resources
 

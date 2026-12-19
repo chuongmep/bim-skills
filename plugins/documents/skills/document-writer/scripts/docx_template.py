@@ -11,16 +11,19 @@ be written in the template's own styles.
 ``check`` reviews a finished .docx: styles that are not in the template, headings faked
 with bold body text, skipped heading levels, empty headings and leftover placeholders.
 Paragraphs in tables and text boxes count, and a heading is any style named "Heading N"
-or with an outline level (custom styles such as "Company H1").
+or with an outline level (custom styles such as "Company H1"). Placeholders are also read in
+footnotes and in every header and footer (first page and even pages, tables included).
+[Bracketed] text not recognised as a placeholder is named on stderr.
 ``release-check`` lists what must not leave the company: tracked changes, comments, hidden
-text, personal metadata (author, last modified by, company, manager), pictures without
+text (set directly or by a style), personal metadata (author, last modified by, company,
+manager, reviewers, custom properties, template path), links to local files, pictures without
 alt text, tables without a repeating header row, no document language, direct formatting
 (font, colour or size set on a run of body text) and fields that will not refresh on open.
 ``convert`` writes a .docx copy of a .dotx (python-docx cannot open .dotx).
 
 Limits: python-docx does not render, calculate fields or page numbers, or read .doc/.docm
 macros. Only the main body is checked for headings and styles (paragraphs in tables and
-text boxes included); headers and footers are read for placeholders only.
+text boxes included); headers, footers and notes are read for placeholders only.
 
 Examples::
 
@@ -49,7 +52,9 @@ TEMPLATE_TYPE = b"wordprocessingml.template.main+xml"
 DOCUMENT_TYPE = b"wordprocessingml.document.main+xml"
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 EMU_PER_MM = 36000
-PLACEHOLDER = re.compile(r"\[[A-Z][^\]\n]{1,60}\]|\{\{[^}\n]{1,60}\}\}|<<[^>\n]{1,60}>>|\bTBC\b|\bXXX+\b")
+PLACEHOLDER = re.compile(
+    r"\[[^\W\d_][^\]\n]{1,60}\]|\{\{[^}\n]{1,60}\}\}|<<[^>\n]{1,60}>>|\bTB[CD]\b|\bXXX+\b|\b[Ll]orem ipsum\b"
+)
 # A [bracketed] text counts as a placeholder only when it is in capitals ([CLIENT NAME]) or
 # names something to fill in ([Project name], [Date]); citations such as [ISO 9001] or
 # [Note] are left alone.
@@ -132,28 +137,66 @@ def is_placeholder(text: str, ignore: list[re.Pattern]) -> bool:
     if not text.startswith("["):
         return True
     inner = text[1:-1]
-    return bool(FILL_WORDS.search(inner)) or bool(re.fullmatch(r"[A-Z][A-Z _/-]+", inner))
+    if inner[0].islower():
+        return False
+    in_capitals = inner.isupper() and all(ch.isalpha() or ch in " _/-" for ch in inner)
+    return in_capitals or bool(FILL_WORDS.search(inner))
 
 
-def placeholders(doc, ignore: list[re.Pattern] | None = None) -> list[dict]:
+def paragraph_text(p) -> str:
+    """Text of one w:p, inserted runs and content controls included, nested text boxes not."""
+    parts: list[str] = []
+
+    def walk(el) -> None:
+        for child in el:
+            if child.tag == f"{W}t":
+                parts.append(child.text or "")
+            elif child.tag in (f"{W}tab", f"{W}br", f"{W}cr"):
+                parts.append(" ")
+            elif child.tag in (f"{W}p", f"{W}pPr", f"{W}rPr", f"{W}moveFrom"):
+                continue  # a text box paragraph is read on its own
+            elif child.tag == f"{W}sdt" and child.find(f"{W}sdtPr/{W}showingPlcHdr") is not None:
+                continue  # reported as a content control
+            else:
+                walk(child)
+
+    walk(p)
+    return "".join(parts)
+
+
+def stories(doc) -> list[tuple[str, object]]:
+    """(label, XML root) of the body, the notes and each header and footer the document defines."""
+    from docx.oxml import parse_xml
+
+    roots = [("body", doc.element.body)]
+    for part in doc.part.package.iter_parts():
+        if str(part.partname) in ("/word/footnotes.xml", "/word/endnotes.xml"):
+            roots.append((str(part.partname)[6:-4], parse_xml(part.blob)))
+    for i, section in enumerate(doc.sections, start=1):
+        for part in ("header", "footer"):
+            for prefix in ("", "first_page_", "even_page_"):
+                hf = getattr(section, prefix + part)
+                if not hf.is_linked_to_previous:
+                    roots.append((f"section {i} {(prefix + part).replace('_', ' ')}", hf._element))
+    return roots
+
+
+def placeholders(
+    doc, ignore: list[re.Pattern] | None = None, unrecognised: list[str] | None = None
+) -> list[dict]:
+    """Placeholders left in the document; other [bracketed] text is added to ``unrecognised``."""
     ignore = ignore or []
     found = []
-    for where, paragraphs in [("body", all_paragraphs(doc))] + [
-        (f"section {i} {part}", getattr(section, part).paragraphs)
-        for i, section in enumerate(doc.sections, start=1)
-        for part in ("header", "footer")
-    ]:
-        for paragraph in paragraphs:
-            for match in PLACEHOLDER.findall(paragraph.text):
+    roots = stories(doc)
+    for where, root in roots:
+        for p in root.iter(f"{W}p"):
+            for match in PLACEHOLDER.findall(paragraph_text(p)):
                 if is_placeholder(match, ignore):
                     found.append({"where": where, "text": match})
-    roots = [doc.element.body]
-    for section in doc.sections:
-        for part in ("header", "footer"):
-            hf = getattr(section, part)
-            if not hf.is_linked_to_previous:
-                roots.append(hf._element)
-    for sdt in (sdt for root in roots for sdt in root.iter(f"{W}sdt")):
+                elif unrecognised is not None and not match[1].islower() and match not in unrecognised:
+                    if not any(rx.search(match) for rx in ignore):
+                        unrecognised.append(match)
+    for sdt in (sdt for _, root in roots for sdt in root.iter(f"{W}sdt")):
         props = sdt.find(f"{W}sdtPr")
         if props is not None and (
             props.find(f"{W}docPartObj") is not None or props.find(f"{W}docPartList") is not None
@@ -170,6 +213,19 @@ def placeholders(doc, ignore: list[re.Pattern] | None = None) -> list[dict]:
         label = name.get(f"{W}val") if name is not None else "content control"
         found.append({"where": "content control", "text": label})
     return found
+
+
+def header_text(section, part: str) -> str:
+    """Text of a section's header or footer, tables and first/even page variants included."""
+    out = []
+    for prefix, label in (("", ""), ("first_page_", "first page: "), ("even_page_", "even pages: ")):
+        hf = getattr(section, prefix + part)
+        if prefix and hf.is_linked_to_previous:
+            continue
+        texts = [paragraph_text(p).strip() for p in hf._element.iter(f"{W}p")]
+        if any(texts):
+            out.append(label + " | ".join(t for t in texts if t))
+    return " || ".join(out)
 
 
 def inspect(path: Path) -> dict:
@@ -189,8 +245,8 @@ def inspect(path: Path) -> dict:
                         round(m / EMU_PER_MM, 1)
                         for m in (s.top_margin, s.right_margin, s.bottom_margin, s.left_margin)
                     ],
-                    "header": " | ".join(p.text for p in s.header.paragraphs if p.text.strip()),
-                    "footer": " | ".join(p.text for p in s.footer.paragraphs if p.text.strip()),
+                    "header": header_text(s, "header"),
+                    "footer": header_text(s, "footer"),
                 }
             )
         paragraph_styles = [s for s in doc.styles if s.type == WD_STYLE_TYPE.PARAGRAPH]
@@ -213,7 +269,12 @@ def inspect(path: Path) -> dict:
         }
 
 
-def check(path: Path, template: Path | None, ignore: list[re.Pattern] | None = None) -> list[dict]:
+def check(
+    path: Path,
+    template: Path | None,
+    ignore: list[re.Pattern] | None = None,
+    unrecognised: list[str] | None = None,
+) -> list[dict]:
     findings: list[dict] = []
     with tempfile.TemporaryDirectory() as tmp:
         allowed = None
@@ -264,7 +325,7 @@ def check(path: Path, template: Path | None, ignore: list[re.Pattern] | None = N
                         "detail": f"bold {style} text, use a Heading style: {text[:60]}",
                     }
                 )
-        for item in placeholders(doc, ignore):
+        for item in placeholders(doc, ignore, unrecognised):
             findings.append(
                 {"rule": "placeholder-left", "paragraph": None, "detail": f"{item['where']}: {item['text']}"}
             )
@@ -280,7 +341,58 @@ CP = "{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}"
 DC = "{http://purl.org/dc/elements/1.1/}"
 EP = "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}"
 STORY_PARTS = re.compile(r"word/(document|header\d*|footer\d*|footnotes|endnotes)\.xml")
+REVISIONS = (
+    "ins del moveFrom moveTo pPrChange rPrChange tblPrChange trPrChange sectPrChange tblGridChange "
+    "tcPrChange tblPrExChange numberingChange cellIns cellDel cellMerge"
+).split()
+LOCAL_PATH = re.compile(r"file:|[\\/]{2}|[A-Za-z]:[\\/]", re.IGNORECASE)
 DIRECT = ("rFonts", "color", "sz", "highlight")
+
+
+def is_on(el) -> bool:
+    return el.get(f"{W}val", "true") not in ("0", "false", "off")
+
+
+def hidden_runs(roots: list, styles) -> int:
+    """Runs with content that are hidden directly, or by their character or paragraph style."""
+    defs = {s.get(f"{W}styleId"): s for s in styles.iter(f"{W}style")} if styles is not None else {}
+    default = next(
+        (
+            k
+            for k, s in defs.items()
+            if s.get(f"{W}type") == "paragraph" and s.get(f"{W}default") in ("1", "true")
+        ),
+        None,
+    )
+
+    def style_hides(style_id: str | None) -> bool:
+        seen = set()
+        while style_id in defs and style_id not in seen:
+            seen.add(style_id)
+            vanish = defs[style_id].find(f"{W}rPr/{W}vanish")
+            if vanish is not None:
+                return is_on(vanish)
+            based = defs[style_id].find(f"{W}basedOn")
+            style_id = based.get(f"{W}val") if based is not None else None
+        return False
+
+    def count(el, paragraph_hides: bool) -> int:
+        total = 0
+        for child in el:
+            hides = paragraph_hides
+            if child.tag == f"{W}p":
+                style = child.find(f"{W}pPr/{W}pStyle")
+                hides = style_hides(style.get(f"{W}val") if style is not None else default)
+            elif child.tag == f"{W}r" and any(c.tag != f"{W}rPr" for c in child):
+                vanish, style = child.find(f"{W}rPr/{W}vanish"), child.find(f"{W}rPr/{W}rStyle")
+                if vanish is not None:
+                    total += is_on(vanish)
+                else:
+                    total += hides or (style is not None and style_hides(style.get(f"{W}val")))
+            total += count(child, hides)
+        return total
+
+    return sum(count(root, False) for root in roots)
 
 
 def release_check(path: Path, allow_metadata: bool = False) -> list[dict]:
@@ -297,20 +409,10 @@ def release_check(path: Path, allow_metadata: bool = False) -> list[dict]:
             return ElementTree.fromstring(zf.read(name)) if name in names else None
 
         stories = {n: xml(n) for n in sorted(names) if STORY_PARTS.fullmatch(n)}
+        changed = [*stories.values(), xml("word/styles.xml"), xml("word/numbering.xml")]
         revisions = {
-            tag: sum(1 for root in stories.values() for _ in root.iter(f"{W}{tag}"))
-            for tag in (
-                "ins",
-                "del",
-                "moveFrom",
-                "moveTo",
-                "pPrChange",
-                "rPrChange",
-                "tblPrChange",
-                "trPrChange",
-                "sectPrChange",
-                "tblGridChange",
-            )
+            tag: sum(1 for root in changed if root is not None for _ in root.iter(f"{W}{tag}"))
+            for tag in REVISIONS
         }
         revisions["formatting"] = revisions.pop("rPrChange")
         if any(revisions.values()):
@@ -320,9 +422,9 @@ def release_check(path: Path, allow_metadata: bool = False) -> list[dict]:
         n_comments = len(comments.findall(f"{W}comment")) if comments is not None else 0
         if n_comments:
             add("comments", f"{n_comments} comment(s): delete them before issue")
-        hidden = sum(1 for root in stories.values() for _ in root.iter(f"{W}vanish"))
+        hidden = hidden_runs(list(stories.values()), xml("word/styles.xml"))
         if hidden:
-            add("hidden-text", f"{hidden} run(s) formatted as hidden text")
+            add("hidden-text", f"{hidden} run(s) formatted as hidden text, directly or by a style")
         if not allow_metadata:
             core, app = xml("docProps/core.xml"), xml("docProps/app.xml")
             fields = []
@@ -337,6 +439,24 @@ def release_check(path: Path, allow_metadata: bool = False) -> list[dict]:
                     el = app.find(f"{EP}{tag}")
                     if el is not None and (el.text or "").strip():
                         add("personal-metadata", f"{tag}: {el.text.strip()}")
+            people = xml("word/people.xml")
+            for person in people if people is not None else []:
+                author = next((v for k, v in person.attrib.items() if k.endswith("}author")), "")
+                if author.strip():
+                    add("personal-metadata", f"reviewer name kept in the file: {author}")
+            custom = xml("docProps/custom.xml")
+            for prop in custom if custom is not None else []:
+                value = "".join(prop.itertext()).strip()
+                add("personal-metadata", f"custom property '{prop.get('name', '?')}': {value[:80]}")
+        for name in sorted(n for n in names if re.fullmatch(r"word/_rels/.+\.rels", n)):
+            for rel in xml(name):
+                target, kind = rel.get("Target", ""), rel.get("Type", "").rsplit("/", 1)[-1]
+                if rel.get("TargetMode") != "External" or not LOCAL_PATH.match(target):
+                    continue
+                if kind != "attachedTemplate":
+                    add("local-path", f"{kind}: {target}")
+                elif not allow_metadata:
+                    add("personal-metadata", f"path of the attached template: {target}")
         for root in stories.values():
             for pr in root.iter(f"{WP}docPr"):
                 decorative = any("decorative" in (child.tag + "".join(child.attrib)) for child in pr.iter())
@@ -392,7 +512,9 @@ def main(argv: list[str] | None = None) -> int:
     p_release.add_argument("file", type=Path)
     p_release.add_argument("--format", choices=["table", "json"], default="table")
     p_release.add_argument(
-        "--allow-metadata", action="store_true", help="do not report author, company and manager"
+        "--allow-metadata",
+        action="store_true",
+        help="do not report names, custom properties and template path",
     )
     p_convert = sub.add_parser("convert", help="write a .docx copy of a .dotx")
     p_convert.add_argument("file", type=Path)
@@ -426,7 +548,15 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             findings = release_check(args.file, args.allow_metadata)
         else:
-            findings = check(args.file, args.template, ignore)
+            unrecognised: list[str] = []
+            findings = check(args.file, args.template, ignore, unrecognised)
+            if unrecognised:
+                more = f" and {len(unrecognised) - 10} more" if len(unrecognised) > 10 else ""
+                print(
+                    f"note: bracketed text not taken for a placeholder, check it: "
+                    f"{', '.join(unrecognised[:10])}{more}",
+                    file=sys.stderr,
+                )
     except Exception as exc:  # BadZipFile, python-docx package errors, malformed XML
         print(f"error: cannot read {args.file}: {exc}", file=sys.stderr)
         return 2

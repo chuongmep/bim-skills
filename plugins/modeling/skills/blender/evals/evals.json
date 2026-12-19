@@ -1,0 +1,28 @@
+{
+  "skill_name": "blender",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I imported an FBX from Revit into Blender. A door is 210 m high and the bevels look uneven.",
+      "expected_output": "Scale problem (centimetres read as metres): fix the import scale, measure the door, apply rotation and scale before modifiers.",
+      "files": [],
+      "assertions": [
+        "Identifies the factor 100 unit error",
+        "Says to set the scale on import or rescale",
+        "Says to apply rotation and scale (Ctrl+A)",
+        "Says to measure a known dimension"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The architect sends a new model every week. How do I avoid redoing my Blender scenes?",
+      "expected_output": "Keep the import in its own .blend, link it into the scenes and use library overrides.",
+      "files": [],
+      "assertions": [
+        "Recommends Link, not Append",
+        "Keeps the import in a separate .blend file",
+        "Mentions library overrides for local changes"
+      ]
+    }
+  ]
+}

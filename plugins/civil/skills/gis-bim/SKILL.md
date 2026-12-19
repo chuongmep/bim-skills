@@ -23,6 +23,9 @@ This skill owns the georeferencing rules in IFC, the checks, and the GIS side.
   `MapProjection`, `MapZone` and `MapUnit` too, and keep the survey report's projection
   parameters (central meridian, k0, false easting/northing) in the BEP. IFC4 has no
   IfcWellKnownText: such a file cannot be fully georeferenced in IFC4.
+* **Conformal projections only.** Never use Web Mercator (EPSG:3857) as a project CRS: its
+  scale is about 1 / cos(latitude), so lengths are 56 % too long at 50°. Equal-area CRSs have
+  no single point scale factor either; use a conformal national or local grid.
 * **Heights.** GNSS gives ellipsoidal heights; design uses orthometric or normal heights
   through a geoid model. Record the vertical datum (`VerticalDatum`, an EPSG code of a
   vertical datum or vertical CRS, GRF007) and the geoid model. A geoid mismatch shows up
@@ -43,8 +46,10 @@ It says whether the EPSG dataset in pyproj knows the code (what GRF004 checks), 
 is projected, its axis units and datum; at the origin the latitude/longitude, the meridian
 convergence, the point scale factor, the elevation factor and the combined factor in mm/km;
 how far the IfcSite latitude/longitude lies from the origin; whether `--vertical` is a
-vertical CRS or datum; and the transformation pyproj used. Exit 1 on an unknown code, a
-non-projected map CRS, a wrong vertical code or an IfcSite more than `--site-tolerance`
+vertical CRS or datum; and the transformation pyproj used. `--origin` takes E and N in the
+CRS unit and H in metres. For a non-conformal CRS it gives the scales along the meridian and
+the parallel instead of one factor. Exit 1 on an unknown code, a non-projected map CRS, a
+wrong vertical code, a scale more than 1 % from 1 or an IfcSite more than `--site-tolerance`
 (100 m) away.
 
 ## 2. Georeferencing in IFC
@@ -57,7 +62,9 @@ Rules and the transformation order: [references/ifc-georeferencing.md](reference
   a metre CRS needs 0.001 (GRF005). IFC 4.3 adds `IfcMapConversionScaled` (FactorX/Y/Z,
   for an agreed grid-to-ground factor) and `IfcRigidOperation` (a translation only, e.g. for
   truncated coordinates or a geographic CRS).
-* All model contexts share the same coordinate operation (GRF001).
+* All model contexts have the same coordinate operation values, or none has one (GRF001).
+* Two files with the same horizontal code can still differ in height: compare
+  `VerticalDatum` across files before federating.
 * IFC2X3: `ePSet_MapConversion` and `ePSet_ProjectedCRS` on IfcProject or IfcSite
   (`ePset_` is accepted as an alias; the project and site are both read).
 * IfcSite RefLatitude/RefLongitude are approximate: never place a model by them; use
@@ -76,8 +83,10 @@ CRS (class, datums, projection, zone, map unit, attached WKT), the IfcSite locat
 the rotation implied by TrueNorth. Findings, each with the GRF rule it mirrors: `no-georef`,
 `no-crs-code` and `no-crs-wkt` (GRF006), `crs-name-form` (GRF004/GRF006), `unit-scale`
 (GRF005), `context-operations` (GRF001), `north-mismatch`, and between files
-`crs-mismatch`, `offset-mismatch`, `rotation-mismatch`, `scale-mismatch` and
-`site-mismatch`. For two `IfcGeographicCRS` files the degree offsets are converted to
+`crs-mismatch`, `vertical-datum-mismatch`, `geodetic-datum-mismatch`, `offset-mismatch`,
+`rotation-mismatch`, `scale-mismatch` and `site-mismatch`. Incomplete data is a finding too:
+`missing-offset`, `rotation-undefined`, `map-unit-unknown`. A VerticalDatum missing in one
+file is a warning. For two `IfcGeographicCRS` files the degree offsets are converted to
 metres (using the site latitude) before comparing with `--offset-tolerance`.
 `--allow-crs-name NAME` turns a custom name into a warning for internal
 work; the validation service still fails it. `--format issues` writes `bim-skills/issues@1`
@@ -119,7 +128,8 @@ This skill owns the georeferencing rules; `field-bim` (setting out) and `bridge-
 
 * `georef_check.py` reads the first coordinate operation found on the model contexts. It
   does not validate EPSG codes or datum names (GRF004, GRF007: use `crs_probe.py`), and it
-  does not transform coordinates or check the vertical datum against survey heights.
+  does not transform coordinates or check the vertical datum against survey heights. Datums
+  are compared as text: one datum written two ways is reported, so agree one EPSG code.
 * With an `IfcGeographicCRS` target the unit and scale checks are skipped; an
   `IfcRigidOperation` cannot scale, so a project unit that differs from the map unit is
   only warned about.

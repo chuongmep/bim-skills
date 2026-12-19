@@ -69,12 +69,13 @@ or NC files.
   design IFC as reference models.
 * IFC export (*File > Export > IFC*). Since **Tekla Structures 2026** (released March
   2026) one *Export IFC* dialog covers IFC2x3, IFC4 and IFC 4.3 (buildingSMART 4.3.2, the
-  `IFC4X3_ADD2` release); earlier versions had separate IFC2x3 and IFC4 dialogs. Last
-  verified: 2026-12-17 against the Tekla 2026 release notes
-  (help.trimble.com/doc/tekla-structures/2026/rel_int_enhanced_ifc_interoperability).
+  `IFC4X3_ADD2` release); earlier versions had separate IFC2x3 and IFC4 dialogs, with IFC
+  4.3 as export types of the IFC4 one: *Bridge view* since 2022, and *Reference view* and
+  *Design transfer view (IFC4.3)* for buildings since 2025 SP7. Last verified: 2026-12-19
+  against the 2022, 2025 SP7 and 2026 release notes (help.trimble.com).
   * Schema: IFC4 *Reference view* for coordination, *Design transfer view* only when the
-    receiver edits geometry; IFC 4.3 when the receiver asks for it (infrastructure,
-    bridges). Check the receiver can read 4.3 before switching.
+    receiver edits geometry; IFC 4.3 (bridges or buildings) when the receiver asks for it.
+    Check the receiver can read 4.3 before switching.
   * Entity mapping: 2026 adds `IfcCovering`, `IfcCurtainWall`, `IfcRampFlight` and
     `IfcStairFlight`, a choosable entity for rebar, and *None* for assemblies (parts
     exported without an `IfcElementAssembly`). Older versions map these to
@@ -111,8 +112,8 @@ or NC files.
   they leave out.
 * Open API plug-ins are built against one version's assemblies; rebuild and test them
   for each yearly release.
-* IFC 4.3 export needs Tekla Structures 2026 or later; older versions write IFC2x3 or IFC4
-  only.
+* IFC 4.3 export of buildings needs Tekla Structures 2025 SP7 or later; 2022 to 2025 SP6
+  write 4.3 for bridges only.
 * Graphite and Carbon subscriptions cannot number steel or precast assemblies or start
   production output on their own (see the subscription note above).
 

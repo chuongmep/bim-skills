@@ -23,6 +23,10 @@ or a real rate with no escalation, not a mix. Columns (names configurable):
 Numbers are read strictly: ``1234.5``, ``1,234.50`` and ``1 234.50`` are accepted; a value
 such as ``1.234,50`` or ``1,5`` is refused (never guessed) unless ``--decimal-comma`` says the
 file uses a decimal comma (then ``1.234,50`` and ``1,5`` are read and ``1,234.50`` is refused).
+``12.500`` can be 12.5 or 12 500: the other numbers of the file settle it (``99.95`` proves a
+decimal point, ``20,5`` a decimal comma; a cell that contradicts them is refused). When nothing
+settles it, it is read as 12.5 and listed as ambiguous (exit code 1) until ``--decimal-point``
+or ``--decimal-comma`` confirms the format.
 Rows with missing or unreadable values are listed and left out (exit code 1).
 
 An asset already past its life is due in the first forecast year ("overdue");
@@ -40,7 +44,7 @@ Examples::
     uv run scripts/replacement_forecast.py assets.csv --escalation 0.03 --discount 0.05
     uv run scripts/replacement_forecast.py assets.csv --decimal-comma --phase-overdue 3 --currency EUR
 
-Exit codes: 0 all rows used, 1 some rows skipped, 2 usage or input error.
+Exit codes: 0 all rows used, 1 some rows skipped or ambiguous, 2 usage or input error.
 """
 
 from __future__ import annotations
@@ -60,6 +64,7 @@ from pathlib import Path
 _ISO_YEARS = re.compile(r"^P(?:(\d+(?:\.\d+)?)Y)?(?:(\d+(?:\.\d+)?)M)?$")
 _GROUPED_DOT = re.compile(r"^-?\d{1,3}(,\d{3})+(\.\d+)?$")  # 1,234.50
 _GROUPED_COMMA = re.compile(r"^-?\d{1,3}(\.\d{3})+(,\d+)?$")  # 1.234,50
+_AMBIGUOUS = re.compile(r"^-?[1-9]\d{0,2}[.,]\d{3}$")  # 12.500 or 12,500: decimals or thousands
 _SPACES = (" ", "\u00a0", "\u202f", "\u2009", "'")
 
 
@@ -105,6 +110,26 @@ def parse_number(text, decimal_comma: bool = False) -> float | None:
     return value if math.isfinite(value) else None
 
 
+def _compact(text) -> str:
+    s = str(text if text is not None else "").strip()
+    for ch in _SPACES:
+        s = s.replace(ch, "")
+    return s
+
+
+def separator_evidence(cells: list) -> set[str]:
+    """Decimal separators (``.`` and/or ``,``) proved by cells that can be read in one way only."""
+    proved = set()
+    for text in cells:
+        s = _compact(text)
+        if not re.match(r"^-?\d[\d.,]*$", s) or _AMBIGUOUS.match(s):
+            continue
+        dot, comma = parse_number(s), parse_number(s, decimal_comma=True)
+        if ("." in s or "," in s) and (dot is None) != (comma is None):
+            proved.add("," if dot is None else ".")
+    return proved
+
+
 def install_month(value: str) -> int | None:
     """Install date as a month count (year * 12 + month - 1); a bare year is January."""
     value = (value or "").strip()
@@ -142,21 +167,27 @@ def forecast(
 ) -> dict:
     per_year: dict[int, float] = defaultdict(float)
     per_year_pv: dict[int, float] = defaultdict(float)
-    events, skipped, items = [], [], []
+    events, skipped, items, ambiguous = [], [], [], []
     end = start + years - 1
+    proved = separator_evidence([r.get(cols[c]) for r in rows for c in ("cost", "life")])
+    contrary = ("." if decimal_comma else ",") in proved
     for row in rows:
         asset = row.get(cols["asset"], "")
         installed = install_month(row.get(cols["install"], ""))
         life = life_years(row.get(cols["life"], ""), decimal_comma)
         raw_cost = row.get(cols["cost"], "")
         cost = parse_number(raw_cost, decimal_comma)
+        two_ways = bool(_AMBIGUOUS.match(_compact(raw_cost)))
+        if two_ways and contrary:
+            cost = None  # the rest of the file uses the other separator
         reasons = []
         if installed is None:
             reasons.append("missing or unreadable install date")
         if not life or life <= 0:
             reasons.append("missing or unreadable expected life")
         if cost is None:
-            hint = "" if decimal_comma else "; pass --decimal-comma if the file uses decimal commas"
+            other = "--decimal-point" if decimal_comma else "--decimal-comma"
+            hint = f"; check the decimal separator of the file ({other})"
             reasons.append(
                 f"cost {raw_cost!r} is not a readable number{hint}" if raw_cost else "missing cost"
             )
@@ -165,6 +196,8 @@ def forecast(
         if reasons:
             skipped.append({"asset": asset, "reason": "; ".join(reasons)})
             continue
+        if two_ways and not proved and ("," in raw_cost) == decimal_comma:
+            ambiguous.append({"asset": asset, "value": raw_cost, "read_as": cost})
         months = max(1, round(life * 12))  # life to the nearest month
         items.append((asset, installed + months, months, cost))
     # overdue assets, oldest first, get a phased first year (round robin over phase_overdue years)
@@ -192,6 +225,7 @@ def forecast(
         "total": round(sum(per_year.values()), 2),
         "events": sorted(events, key=lambda e: (e["year"], e["asset"])),
         "skipped": skipped,
+        "ambiguous": ambiguous,
     }
     if discount is not None:
         result["discount"] = discount
@@ -217,7 +251,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cost-column", default="replacement_cost")
     parser.add_argument("--detail", type=Path, help="write one row per replacement event to this CSV")
     parser.add_argument("--format", choices=["table", "json"], default="table")
-    parser.add_argument(
+    separator = parser.add_mutually_exclusive_group()
+    separator.add_argument(
+        "--decimal-point",
+        action="store_true",
+        help="confirm that numbers use a decimal point (12.500 is 12.5)",
+    )
+    separator.add_argument(
         "--decimal-comma",
         action="store_true",
         help="numbers use a decimal comma (1.234,50); default decimal point",
@@ -269,14 +309,20 @@ def main(argv: list[str] | None = None) -> int:
         args.phase_overdue,
     )
     result["currency"] = args.currency
+    if args.decimal_point or args.decimal_comma:
+        result["ambiguous"] = []  # the user confirmed the format
     if args.detail:
         fields = ["asset", "year", "cost", "overdue"] + (
             ["present_value"] if args.discount is not None else []
         )
-        with args.detail.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=fields)
-            writer.writeheader()
-            writer.writerows(result["events"])
+        try:
+            with args.detail.open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(result["events"])
+        except OSError as exc:
+            print(f"error: cannot write {args.detail}: {exc}", file=sys.stderr)
+            return 2
     if args.format == "json":
         print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
@@ -300,7 +346,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {overdue} asset(s) overdue, counted in {years_text}")
     for s in result["skipped"]:
         print(f"skipped: {s['asset']}: {s['reason']}", file=sys.stderr)
-    return 1 if result["skipped"] else 0
+    for a in result["ambiguous"]:
+        print(
+            f"ambiguous: {a['asset']}: cost {a['value']} read as {a['read_as']:g}; if the dot groups "
+            "thousands pass --decimal-comma, else confirm with --decimal-point",
+            file=sys.stderr,
+        )
+    return 1 if result["skipped"] or result["ambiguous"] else 0
 
 
 if __name__ == "__main__":

@@ -16,12 +16,16 @@ Checks (each one finding):
                       "room for improvement", "great job") and no number or date
   rating-mismatch     a low rating (1-2, "below", "partly") with no development point in
                       the comment, or a top rating (5, "outstanding") with only gaps
+  unknown-rating      a rating the script cannot read: rating-mismatch and length-gap were not
+                      checked for that row
   length-gap          a comment under a third of the median length of comments with the
                       same rating (3 or more comments): unequal effort across people
 
-Ratings may be 1-5 or the words of the default scale (below expectations, partly meets,
-meets, exceeds, outstanding). The word lists are English heuristics: they catch the common
-faults, not subtle bias, and a clean run does not prove a review is fair or accurate.
+Ratings may be 1-5 (also "2/5", "2 - Partly meets", "Partly meets (2)") or the words of the
+default scale (below expectations, partly meets, meets, exceeds, outstanding); empty, "n/a"
+or "not rated" means no rating. The CSV delimiter may be a comma, semicolon or tab.
+The word lists are English heuristics: they catch the common faults, not subtle bias, and a
+clean run does not prove a review is fair or accurate.
 Standard library only.
 
 Examples::
@@ -73,6 +77,7 @@ WORD_RATINGS = {
     "exceeds expectations": 4,
     "outstanding": 5,
 }
+NO_RATING = {"", "n/a", "not rated"}
 
 
 class InputError(Exception):
@@ -81,19 +86,31 @@ class InputError(Exception):
 
 def read_text(path: Path) -> str:
     raw = path.read_bytes()
-    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
-        text = raw.decode("utf-16")
-    elif raw.startswith(b"\xef\xbb\xbf"):
-        text = raw[3:].decode("utf-8")
-    else:
-        try:
-            text = raw.decode("utf-8")
-        except UnicodeDecodeError:
+    try:
+        if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+            text = raw.decode("utf-16")
+        elif raw.startswith(b"\xef\xbb\xbf"):
+            text = raw[3:].decode("utf-8")
+        else:
             try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
                 text = raw.decode("cp1252")
-            except UnicodeDecodeError as exc:
-                raise InputError(f"{path}: not UTF-8, UTF-16 or cp1252 text") from exc
+    except UnicodeDecodeError as exc:
+        raise InputError(f"{path}: not UTF-8, UTF-16 or cp1252 text") from exc
     return unicodedata.normalize("NFC", text)
+
+
+def read_csv(text: str) -> csv.DictReader:
+    """Open comma, semicolon or tab separated text, whichever the header row uses most."""
+    header = text.lstrip().split("\n", 1)[0]
+    return csv.DictReader(io.StringIO(text), delimiter=max(",;\t", key=header.count))
+
+
+def check_cells(path: Path, line: int, row: dict) -> None:
+    """DictReader keeps surplus cells under the key None: text was split at a delimiter."""
+    if any(cell.strip() for cell in row.get(None) or []):
+        raise InputError(f"{path}:{line}: more cells than the header; quote text that contains the delimiter")
 
 
 def load(path: Path) -> list[dict]:
@@ -101,13 +118,14 @@ def load(path: Path) -> list[dict]:
         raise InputError(f"{path}: file not found")
     text = read_text(path)
     if path.suffix.lower() == ".csv":
-        reader = csv.DictReader(io.StringIO(text))
+        reader = read_csv(text)
         header = [(h or "").strip().lower() for h in (reader.fieldnames or [])]
         if "comment" not in header:
             raise InputError(f"{path}: CSV needs a 'comment' column")
         reader.fieldnames = header
         items = []
         for line, row in enumerate(reader, start=2):
+            check_cells(path, line, row)
             employee = (row.get("employee") or "").strip()
             rating = (row.get("rating") or "").strip()
             comment = (row.get("comment") or "").strip()
@@ -133,16 +151,20 @@ def load(path: Path) -> list[dict]:
 
 
 def rating_level(value: str) -> int | None:
+    """Level 1-5, or None when there is no rating or it cannot be read."""
     value = value.strip().lower()
-    if not value:
-        return None
     if value in WORD_RATINGS:
         return WORD_RATINGS[value]
-    try:
-        number = float(value)
-    except ValueError:
+    if match := re.fullmatch(r"([1-5])(?:\.0+)?(?:\s*(?:/|out of)\s*5)?", value):
+        return int(match[1])
+    # A digit with its label: "2 - partly meets", "2: partly meets", "partly meets (2)".
+    if match := re.fullmatch(r"([1-5])\s*[-\u2013:.]?\s*\(?([a-z][a-z ]*)\)?", value):
+        level, label = int(match[1]), match[2].strip()
+    elif match := re.fullmatch(r"([a-z][a-z ]*?)\s*\(([1-5])\)", value):
+        level, label = int(match[2]), match[1]
+    else:
         return None
-    return int(number) if number == int(number) and 1 <= number <= 5 else None
+    return level if WORD_RATINGS.get(label, level) == level else None
 
 
 def has_specifics(comment: str) -> bool:
@@ -157,6 +179,13 @@ def lint(items: list[dict]) -> list[dict]:
 
     for item in items:
         comment = item["comment"]
+        level = rating_level(item["rating"])
+        if level is None and item["rating"].lower() not in NO_RATING:
+            add(
+                "unknown-rating",
+                item,
+                f"rating {item['rating']!r} is not on the 1-5 scale: rating checks skipped",
+            )
         if not comment:
             add("empty-comment", item, "no comment: write the result, evidence and a development point")
             continue
@@ -169,7 +198,6 @@ def lint(items: list[dict]) -> list[dict]:
             vague = sorted({m.group(0).lower() for m in VAGUE.finditer(comment)})
             if vague:
                 add("vague-phrase", item, f"say what exactly and by when: {', '.join(vague)}")
-        level = rating_level(item["rating"])
         if level is not None and level <= 2 and not DEVELOPMENT.search(comment):
             add(
                 "rating-mismatch",
@@ -206,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         items = load(args.path)
-    except InputError as exc:
+    except (InputError, csv.Error) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     if not items:

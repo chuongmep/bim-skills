@@ -21,14 +21,23 @@ Selections
 ``--a`` / ``--b`` take an IfcOpenShell selector query, e.g. ``"IfcBeam, IfcColumn"`` or
 ``'IfcWall, Name="WAL-EXT-200-01"'``. ``--a-models`` / ``--b-models`` restrict a set to
 model files whose name matches a glob (``"*MEP*"``). Without ``--b`` the A set is
-checked against itself.
+checked against itself. The config key ``schemas`` restricts a set to models of those IFC
+schemas (``["IFC2X3"]``).
 
 ``IfcSpace`` and ``IfcVirtualElement`` are excluded unless ``--include-spaces`` (config key
 ``include_spaces``) is given, for access and maintenance zones modelled as spaces.
 
 Only elements that produce a triangulated shape are tested. Each test logs
 ``tested M of N selected element(s)`` and names the elements without a shape; the
-issues output lists them per test under ``coverage``.
+issues output lists them per test under ``coverage``. A test with a set in which no element
+has a shape did not run: it is not in ``coverage`` and the exit code is 1.
+
+A class that exists in IFC4 but not in the schema of a loaded model (``IfcDuctSegment`` in
+IFC2X3) selects nothing there: a warning names it, and the exit code is 1 when no test
+selected any distribution element of that model.
+
+``key`` in the results is a hash of the test name, the model file names without a trailing
+revision or date (``STR_v2.ifc`` = ``STR.ifc``) and the GlobalIds.
 
 ``--config tests.json`` runs several named tests (see assets/clash-matrix.json in the
 clash-matrix skill and SKILL.md for the format).
@@ -43,7 +52,7 @@ Examples::
 A class name that no loaded model's schema declares (typo) is an input error. When every
 test is skipped because its sets are empty, the run warns and exits 1: nothing was checked.
 
-Exit codes: 0 no clashes, 1 clashes found (or nothing could be checked), 2 usage or input error.
+Exit codes: 0 no clashes, 1 clashes found (or a test or model could not be checked), 2 usage or input error.
 """
 
 from __future__ import annotations
@@ -74,10 +83,21 @@ class UsageError(Exception):
     """Bad arguments, bad config or unreadable input."""
 
 
+class NoShapes(Exception):
+    """A test selected elements, but a whole set has no geometry: it was not checked."""
+
+
 @dataclass
 class Selection:
     query: str | None = None  # selector query; None = all IfcElement
     models: list[str] | None = None  # glob patterns on model file names; None = all
+    schemas: list[str] | None = None  # IFC schemas the models must have; None = all
+
+    def covers(self, model: LoadedModel) -> bool:
+        file_name = model.path.name.lower()
+        if self.models and not any(fnmatch.fnmatch(file_name, p.lower()) for p in self.models):
+            return False
+        return not self.schemas or model.ifc.schema.upper() in {s.upper() for s in self.schemas}
 
 
 @dataclass
@@ -99,10 +119,26 @@ class ClashTest:
 class LoadedModel:
     path: Path
     ifc: Any  # ifcopenshell.file
+    label: str | None = None  # folder/model.ifc when two models share a file name
 
     @property
     def name(self) -> str:
-        return self.path.name
+        return self.label or self.path.name
+
+
+def model_labels(paths: list[Path]) -> list[str]:
+    """File names, with as many parent folders as needed to tell two models apart."""
+    parts = [p.resolve().parts for p in paths]
+    if len(set(parts)) != len(parts):
+        twice = next(p for i, p in enumerate(paths) if parts[i] in parts[:i])
+        raise ValueError(f"model given twice: {twice}")
+    labels = []
+    for i, own in enumerate(parts):
+        n = 1
+        while any(own[-n:] == other[-n:] for j, other in enumerate(parts) if j != i):
+            n += 1
+        labels.append("/".join(own[-n:]))
+    return labels
 
 
 def _log(msg: str) -> None:
@@ -111,28 +147,63 @@ def _log(msg: str) -> None:
 
 # --------------------------------------------------------------------------- selection
 CLASS_TOKEN = re.compile(r"^!?\s*(Ifc[A-Za-z0-9_]+)$")
+IFC_SCHEMAS = ("IFC2X3", "IFC4", "IFC4X3_ADD2")
+
+
+def _declares(schema: str, cls: str) -> bool:
+    import ifcopenshell.ifcopenshell_wrapper as wrapper
+
+    try:
+        wrapper.schema_by_name(schema).declaration_by_name(cls)
+        return True
+    except Exception:  # RuntimeError / IndexError for unknown names, depending on version
+        return False
+
+
+def query_classes(query: str | None) -> list[str]:
+    matches = (CLASS_TOKEN.match(part.strip()) for part in re.split(r"[,+]", query or ""))
+    return [m.group(1) for m in matches if m]
 
 
 def check_classes(query: str | None, models: list[LoadedModel]) -> None:
-    """Reject class names no loaded schema declares, so a typo is not a silent 'skipped'."""
-    import ifcopenshell.ifcopenshell_wrapper as wrapper
+    """Reject class names no IFC schema declares, so a typo is not a silent 'skipped'."""
+    schemas = {*IFC_SCHEMAS, *(m.ifc.schema for m in models)}
+    for cls in query_classes(query):
+        if not any(_declares(schema, cls) for schema in schemas):
+            raise UsageError(f"unknown IFC class {cls!r} in {query!r} (typo?)")
 
-    if not query:
-        return
-    schemas = {m.ifc.schema for m in models}
-    for part in re.split(r"[,+]", query):
-        match = CLASS_TOKEN.match(part.strip())
-        if not match:
+
+def schema_gaps(tests: list[ClashTest], models: list[LoadedModel]) -> list[LoadedModel]:
+    """Warn about queried classes a model's schema does not have (IfcDuctSegment in IFC2X3).
+
+    Returns the models whose distribution elements no test selected for that reason.
+    """
+    unchecked = []
+    for m in models:
+        sides = [s for t in tests for s in (t.a, t.b) if s is not None and s.covers(m)]
+        missing = sorted({c for s in sides for c in query_classes(s.query) if not _declares(m.ifc.schema, c)})
+        if not missing:
             continue
-        known = False
-        for schema in schemas:
-            try:
-                wrapper.schema_by_name(schema).declaration_by_name(match.group(1))
-                known = True
-            except Exception:  # RuntimeError / IndexError for unknown names, depending on version
-                continue
-        if not known:
-            raise UsageError(f"unknown IFC class {match.group(1)!r} in {query!r} (typo?)")
+        _log(
+            f"warning: {m.name} is {m.ifc.schema}, which has no {', '.join(missing)}: "
+            "these select nothing in it"
+        )
+        services = [e for e in m.ifc.by_type("IfcDistributionElement") if e.Representation]
+        picked = {
+            el.id()
+            for t in tests
+            if t.mode != "duplicates"
+            for s in (t.a, t.b)
+            if s is not None
+            for _, el in select([m], s)
+        }
+        if services and not any(e.id() in picked for e in services):
+            _log(
+                f"warning: none of the {len(services)} distribution element(s) in {m.name} was tested; "
+                'add sets such as "IfcFlowSegment, IfcFlowFitting, IfcFlowTerminal" for it'
+            )
+            unchecked.append(m)
+    return unchecked
 
 
 def select(
@@ -144,7 +215,7 @@ def select(
     check_classes(sel.query, models)
     out: list[tuple[LoadedModel, Any]] = []
     for m in models:
-        if sel.models and not any(fnmatch.fnmatch(m.name.lower(), p.lower()) for p in sel.models):
+        if not sel.covers(m):
             continue
         if sel.query:
             try:
@@ -219,9 +290,33 @@ def _element_ref(model: LoadedModel, el: Any) -> dict[str, Any]:
     }
 
 
-def _clash_key(test: str, refs: list[dict[str, Any]]) -> str:
-    ids = sorted(f"{r['model']}:{r['guid']}" for r in refs)
+# Revision or date at the end of a model file name: STR_v2.ifc, STR-P03.ifc, STR_2026-12-01.ifc.
+# Keep this function identical in ifc_clash.py and triage_clashes.py.
+REVISION_SUFFIX = re.compile(
+    r"([-_. ]+(v|ver|r|rev|p|c)[-_. ]?\d+(\.\d+)*|[-_. ]+20\d\d-?\d\d-?\d\d)+$", re.I
+)
+
+
+def stable_model_name(name: str | None) -> str:
+    """Model file name without its revision suffix, so keys survive the next issue of a model."""
+    stem, dot, ext = str(name).rpartition(".")
+    if not dot or not ext.isalnum() or ext.isdigit():
+        stem, dot, ext = str(name), "", ""
+    return (REVISION_SUFFIX.sub("", stem) or stem) + dot + ext
+
+
+def _clash_key(test: str, refs: list[dict[str, Any]], full_names: bool = False) -> str:
+    ids = sorted(f"{r['model'] if full_names else stable_model_name(r['model'])}:{r['guid']}" for r in refs)
     return hashlib.sha1("|".join([test, *ids]).encode()).hexdigest()[:12]
+
+
+def separate_keys(results: list[dict[str, Any]]) -> None:
+    """Two revisions of one model loaded together can share a key: use their full names then."""
+    used: set[str] = set()
+    for r in results:
+        if r["key"] in used:
+            r["key"] = _clash_key(r["test"], [r["a"], r["b"]], full_names=True)
+        used.add(r["key"])
 
 
 def _file_pointer(obj: Any):
@@ -276,7 +371,7 @@ def _bbox_overlap(geo: GeometryIndex, ma: LoadedModel, ea: Any, mb: LoadedModel,
 
 def coverage(test: ClashTest, items: list[tuple[LoadedModel, Any]], geo: GeometryIndex) -> dict[str, Any]:
     """How many selected elements were actually tested; log the ones without a shape."""
-    unique = {(m.name, el.id()): (m, el) for m, el in items}
+    unique = {(id(m), el.id()): (m, el) for m, el in items}
     untested = [(m, el) for m, el in unique.values() if not geo.tested(m, el)]
     msg = f"[{test.name}] tested {len(unique) - len(untested)} of {len(unique)} selected element(s)"
     if untested:
@@ -300,7 +395,8 @@ def run_test(
 ) -> list[dict[str, Any]] | None:
     """Results of one test, or None when it was skipped (empty set).
 
-    ``report`` collects the coverage of each test (selected vs tested elements).
+    ``report`` collects the coverage of each test (selected vs tested elements). Raises
+    ``NoShapes`` when a set was selected but none of its elements produced a shape.
     """
     set_a = select(models, test.a, test.include_spaces)
     set_b = select(models, test.b, test.include_spaces) if test.b else set_a
@@ -308,14 +404,22 @@ def run_test(
     _log(f"[{test.name}] {test.mode}: A={len(set_a)} B={len(set_b)} element(s)")
     if not set_a or not set_b:
         empty = [s for s, items in (("A", set_a), ("B", set_b)) if not items]
-        globs = [s for s, sel in (("A", test.a), ("B", test.b)) if sel and sel.models]
-        reason = "model globs match no loaded file" if globs else "selection matches no element"
+        unmatched = [s for s in (test.a, test.b) if s and not any(s.covers(m) for m in models)]
+        reason = "model globs match no loaded file" if unmatched else "selection matches no element"
+        if unmatched and all(s.schemas and not s.models for s in unmatched):
+            reason = f"no loaded model is {'/'.join(unmatched[0].schemas)}"
         _log(f"[{test.name}] skipped: set {'/'.join(empty)} is empty ({reason})")
         return None
 
     for m in models:
         geo.add(m, [e for mm, e in set_a + set_b if mm is m])
     cover = coverage(test, set_a + set_b, geo)
+    # The clash engine crashes the process on elements that are not in its tree.
+    set_a = [(m, e) for m, e in set_a if geo.tested(m, e)]
+    set_b = [(m, e) for m, e in set_b if geo.tested(m, e)]
+    empty = [s for s, items in (("A", set_a), ("B", set_b)) if not items]
+    if empty and (test.mode != "duplicates" or len(empty) == 2):
+        raise NoShapes(f"[{test.name}] NOT checked: no element of set {'/'.join(empty)} has a shape")
     if report is not None:
         report.append(cover)
 
@@ -351,7 +455,7 @@ def run_test(
         if ma is None or mb is None:
             continue
         ea, eb = ma.ifc.by_id(c.a.id()), mb.ifc.by_id(c.b.id())
-        pair = frozenset({(ma.name, ea.id()), (mb.name, eb.id())})
+        pair = frozenset({(id(ma), ea.id()), (id(mb), eb.id())})
         if len(pair) == 2:
             overlapping.setdefault(pair, (c, _bbox_overlap(geo, ma, ea, mb, eb)))
 
@@ -360,7 +464,7 @@ def run_test(
         if ma is None or mb is None:
             return
         ea, eb = ma.ifc.by_id(c.a.id()), mb.ifc.by_id(c.b.id())
-        pair = frozenset({(ma.name, ea.id()), (mb.name, eb.id())})
+        pair = frozenset({(id(ma), ea.id()), (id(mb), eb.id())})
         if len(pair) < 2 or pair in seen:
             return  # same element, or the B-vs-A repeat of a pair (self-check or overlapping sets)
         seen.add(pair)
@@ -414,7 +518,7 @@ def _duplicates(test: ClashTest, items: list[tuple[LoadedModel, Any]], geo: Geom
             if ea.is_a() != eb.is_a():
                 continue
             if all(abs(p - q) <= tol for p, q in zip(ba[0] + ba[1], bb[0] + bb[1], strict=False)):
-                pair = frozenset({(ma.name, ea.id()), (mb.name, eb.id())})
+                pair = frozenset({(id(ma), ea.id()), (id(mb), eb.id())})
                 if len(pair) < 2 or pair in seen:
                     continue
                 seen.add(pair)
@@ -515,9 +619,12 @@ def to_issues(
     }
 
 
-def to_table(results: list[dict[str, Any]]) -> str:
+def to_table(results: list[dict[str, Any]], gaps: list[str] | None = None) -> str:
+    """Clash table; ``gaps`` says what was not checked, so a partial run never reads as clean."""
+    notes = "".join(f"\nNOT CHECKED: {g}" for g in gaps or [])
     if not results:
-        return "No clashes found (see stderr for skipped tests)."
+        head = "No clashes found in what was tested" if gaps else "No clashes found"
+        return f"{head} (see stderr for skipped tests).{notes}"
     head = ["#", "test", "type", "dist (m)", "A", "B", "location (m)"]
     rows = []
     for n, r in enumerate(results, 1):
@@ -540,10 +647,39 @@ def to_table(results: list[dict[str, Any]]) -> str:
         summary[r["test"]] = summary.get(r["test"], 0) + 1
     out = [line(head), line(["-" * w for w in widths]), *[line(r) for r in rows], ""]
     out += [f"{count} clash(es) in test '{name}'" for name, count in summary.items()]
-    return "\n".join(out)
+    return "\n".join(out) + notes
 
 
 # --------------------------------------------------------------------------- config
+SELECTION_KEYS = {"query", "models", "schemas", "description"}
+SETTING_KEYS = {
+    *("mode", "tolerance", "clearance", "dup_tolerance", "severity", "labels"),
+    *("collision", "include_spaces", "enabled"),
+}
+TEST_KEYS = {*SETTING_KEYS, "name", "a", "b", "description"}
+
+
+def _reject_unknown(raw: dict[str, Any], known: set[str], where: str) -> None:
+    """A misspelt key would silently fall back to a default. Keys starting with _ are comments."""
+    unknown = sorted(k for k in raw if k not in known and not k.startswith("_"))
+    if unknown:
+        raise UsageError(f"{where}: unknown key(s) {', '.join(unknown)}; known: {', '.join(sorted(known))}")
+
+
+def _metres(raw: dict[str, Any], key: str, default: float, where: str) -> float:
+    value = raw.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value < float("inf"):
+        raise UsageError(f"{where}: '{key}' must be a number of metres >= 0, not {value!r}")
+    return float(value)
+
+
+def _flag(raw: dict[str, Any], key: str, default: bool, where: str) -> bool:
+    value = raw.get(key, default)
+    if not isinstance(value, bool):
+        raise UsageError(f"{where}: '{key}' must be true or false, not {value!r}")
+    return value
+
+
 def _selection(raw: Any, where: str) -> Selection | None:
     if raw is None:
         return None
@@ -551,42 +687,67 @@ def _selection(raw: Any, where: str) -> Selection | None:
         return Selection(query=raw)
     if not isinstance(raw, dict):
         raise UsageError(f"{where}: expected a selector string or an object with 'query'/'models'")
-    models = raw.get("models")
-    if isinstance(models, str):
-        models = [models]
-    return Selection(query=raw.get("query"), models=models)
+    _reject_unknown(raw, SELECTION_KEYS, where)
+    lists = {}
+    for key in ("models", "schemas"):
+        value = raw.get(key)
+        value = [value] if isinstance(value, str) else value
+        if value is not None and not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
+            raise UsageError(f"{where}: '{key}' must be a list of strings")
+        lists[key] = value
+    for schema in lists["schemas"] or []:
+        if schema.upper() not in ("IFC2X3", "IFC4", "IFC4X3"):
+            raise UsageError(f"{where}: unknown schema {schema!r}; use IFC2X3, IFC4 or IFC4X3")
+    return Selection(query=raw.get("query"), **lists)
 
 
 def load_config(path: Path) -> list[ClashTest]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        data = json.loads(path.read_bytes())
+    except (OSError, ValueError) as exc:
         raise UsageError(f"cannot read config {path}: {exc}") from exc
     raw_tests = data.get("tests") if isinstance(data, dict) else None
     if not isinstance(raw_tests, list) or not raw_tests:
         raise UsageError(f"{path}: expected an object with a non-empty 'tests' list")
+    if "default" in data:
+        raise UsageError(f"{path}: unknown key 'default'; write 'defaults'")
     defaults = data.get("defaults", {})
+    if not isinstance(defaults, dict):
+        raise UsageError(f"{path}: 'defaults' must be an object")
+    _reject_unknown(defaults, SETTING_KEYS, f"{path}: defaults")
     tests = []
+    names: set[str] = set()
     for i, raw in enumerate(raw_tests):
-        if raw.get("enabled", True) is False:
-            continue
+        where = f"{path}: test #{i + 1}"
+        if not isinstance(raw, dict):
+            raise UsageError(f"{where} must be an object")
+        _reject_unknown(raw, TEST_KEYS, where)
         merged = {**defaults, **raw}
+        if not _flag(merged, "enabled", True, where):
+            continue
+        name = merged.get("name") or f"test-{i + 1}"
+        if name in names:
+            raise UsageError(f"{where}: name {name!r} is used twice; results are tracked by test name")
+        names.add(name)
+        severity = merged.get("severity")
+        if severity not in (None, "critical", "major", "minor", "info"):
+            raise UsageError(f"{where}: unknown severity {severity!r}")
         mode = merged.get("mode", "intersection")
         if mode not in MODES:
             raise UsageError(f"{path}: test #{i + 1} has unknown mode {mode!r}")
         tests.append(
             ClashTest(
-                name=merged.get("name") or f"test-{i + 1}",
+                name=name,
                 mode=mode,
                 a=_selection(merged.get("a"), f"test #{i + 1} 'a'") or Selection(),
                 b=_selection(merged.get("b"), f"test #{i + 1} 'b'"),
-                tolerance=float(merged.get("tolerance", 0.01)),
-                clearance=float(merged.get("clearance", 0.05)),
-                dup_tolerance=float(merged.get("dup_tolerance", 0.001)),
-                severity=merged.get("severity"),
+                tolerance=_metres(merged, "tolerance", 0.01, where),
+                clearance=_metres(merged, "clearance", 0.05, where),
+                dup_tolerance=_metres(merged, "dup_tolerance", 0.001, where),
+                severity=severity,
                 labels=list(merged.get("labels", [])),
-                collision=bool(merged.get("collision", True)),
-                include_spaces=bool(merged.get("include_spaces", False)),
+                collision=_flag(merged, "collision", True, where),
+                include_spaces=_flag(merged, "include_spaces", False, where),
             )
         )
     return tests
@@ -639,12 +800,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         import ifcopenshell
 
-        models: list[LoadedModel] = []
         for path in args.models:
             if not path.is_file():
                 raise UsageError(f"model not found: {path}")
+        try:
+            labels = model_labels(args.models)
+        except ValueError as exc:
+            raise UsageError(str(exc)) from exc
+        models: list[LoadedModel] = []
+        for path, label in zip(args.models, labels, strict=True):
             try:
-                models.append(LoadedModel(path, ifcopenshell.open(str(path))))
+                models.append(LoadedModel(path, ifcopenshell.open(str(path)), label))
             except Exception as exc:
                 raise UsageError(f"cannot open {path}: {exc}") from exc
 
@@ -672,21 +838,38 @@ def main(argv: list[str] | None = None) -> int:
         results: list[dict[str, Any]] = []
         cover: list[dict[str, Any]] = []
         ran = 0
+        gaps: list[str] = []
         for test in tests:
-            found = run_test(test, models, geo, cover)
+            try:
+                found = run_test(test, models, geo, cover)
+            except NoShapes as exc:
+                _log(f"warning: {exc}")
+                gaps.append(f"test '{test.name}': a set has no element with a shape")
+                continue
             if found is not None:
                 ran += 1
                 results.extend(found)
         if not args.keep_overlaps:
             results = drop_clearance_repeats(results)
+        separate_keys(results)
+        gaps += [
+            f"the services of {m.name}: {m.ifc.schema} does not have the queried classes"
+            for m in schema_gaps(tests, models)
+        ]
     except UsageError as exc:
         _log(f"error: {exc}")
         return 2
     if not ran:
         _log(f"warning: all {len(tests)} test(s) skipped (empty sets): nothing was checked")
 
+    notes = list(gaps)
+    for c in cover:
+        if c["selected"] > c["tested"]:
+            notes.append(f"{c['selected'] - c['tested']} element(s) without a shape in test '{c['test']}'")
+    if not ran and not gaps:
+        notes.append("anything: every test was skipped")
     if args.format == "table":
-        text = to_table(results)
+        text = to_table(results, notes)
     elif args.format == "json":
         text = json.dumps(results, indent=2)
     else:
@@ -698,7 +881,7 @@ def main(argv: list[str] | None = None) -> int:
         _log(f"wrote {len(results)} result(s) to {args.output}")
     else:
         print(text)
-    return 1 if results or not ran else 0
+    return 1 if results or gaps or not ran else 0
 
 
 if __name__ == "__main__":

@@ -16,15 +16,18 @@ Checks per row:
 * ``requirement_id`` present, unique and shaped like ``EIR-A01`` (``--id-pattern``);
 * ``stage``, ``element_group``, ``spec``, ``check_method`` and ``accepted_by`` filled;
 * ``threshold`` is measurable: an optional limit word (``within``, ``at least``,
-  ``no more than``...), a comparator (``<=``, ``>=``, ``<``, ``>``, ``=``, ``≤``, ``≥``),
-  a number and a unit, optionally followed by explanatory text. Examples that pass:
-  ``100 %``, ``<= 25 mm``, ``≤ 25 mm``, ``0 open critical clashes``,
+  ``no more than``...), a comparator (``<=``, ``>=``, ``<``, ``>``, ``=``, ``≤``, ``≥``)
+  or tolerance sign (``±``, ``+/-``), a number and a unit, optionally followed by
+  explanatory text. Examples that pass:
+  ``100 %``, ``<= 25 mm``, ``+/- 25 mm``, ``0 open critical clashes``,
   ``100 % of applicable specifications pass``, ``>= 2 hours``, ``<= 15 kWh/m2/yr``,
   ``within 5 working days``, and a bare ``0``. The unit may be ``%``, a length, area,
-  volume, mass, time, energy, count or rate unit; ``minimal clashes`` still fails;
+  volume, mass, time, energy, count or rate unit; ``minimal clashes``, a
+  number without a unit and open wording (``as agreed``, ``where possible``) fail;
 * ``check_method`` starts with a known method word (``--methods``; default ids, naming,
   clash, model, audit, cobie, bcf, schedule, survey, review, manual);
-* an IDS method names a ``.ids`` file in ``spec``; with ``--spec-root`` (default: the CSV's
+* an IDS method names a ``.ids`` file in ``spec``, optionally followed by the specification
+  (``project.ids / spec "Walls stage 3"``); with ``--spec-root`` (default: the CSV's
   folder) a named ``.ids`` file must exist.
 
 The CSV may be UTF-8 (with or without BOM), UTF-16 with a BOM or cp1252, with ``,``, ``;``
@@ -62,12 +65,20 @@ THRESHOLD_UNITS = {
     "day", "week", "month", "year", "hour", "hr", "min", "sec", "s", "item", "issue", "clash",
     "point", "pc", "no", "count", "unit", "kwh", "mwh", "wh", "kw", "mw", "w", "kwp", "lux",
     "lx", "db", "dba", "pa", "kpa", "mpa", "bar", "ppm", "hz", "v", "a", "ohm", "kn", "n",
+    "percent", "minute", "second", "ms", "millimetre", "millimeter", "metre", "meter",
+    "error", "warning", "failure", "defect", "duplicate", "element",
 }  # fmt: skip
+# Wording that leaves the pass level open whatever number stands before it.
+VAGUE = re.compile(
+    r"\bas\s+agreed\b|\b(?:where|if|as\s+far\s+as)\s+(?:possible|practicable|feasible)\b|"
+    r"\bas\s+appropriate\b|\btb[cda]\b",
+    re.IGNORECASE,
+)
 THRESHOLD_START = re.compile(
     r"^\s*(?:(?:within|at\s+least|at\s+most|no\s+more\s+than|not\s+more\s+than|"
     r"not\s+less\s+than|maximum|minimum|max|min|up\s+to|less\s+than|more\s+than|under|over|"
-    r"below|above)\s+)?(?P<comparator><=|>=|≤|≥|<|>|==|=)?\s*"
-    r"(?P<number>\d+(?:\.\d+)?)\s*(?P<unit>[^\s,;]+)?",
+    r"below|above)\s+)?(?P<comparator><=|>=|≤|≥|<|>|==|=|±|\+\s*/?\s*[-−])?\s*"
+    r"(?P<number>\d+(?:[.,]\d+)?)\s*(?P<unit>[^\s,;]+)?",
     re.IGNORECASE,
 )
 
@@ -93,17 +104,20 @@ def read_rows(path: Path) -> list[dict[str, str]]:
         raise InputError(f"not found: {path}")
     text = read_text_any(path)
     try:
-        dialect: Any = csv.Sniffer().sniff(text.split("\n", 1)[0], delimiters=",;\t")
+        # Only the delimiter: a header without quotes makes the sniffed dialect misread "" in the rows.
+        delimiter = csv.Sniffer().sniff(text.split("\n", 1)[0], delimiters=",;\t").delimiter
     except csv.Error:
-        dialect = csv.excel
-    reader = csv.DictReader(io.StringIO(text, newline=""), dialect=dialect)
+        delimiter = ","
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
     header = [(h or "").strip() for h in reader.fieldnames or []]
     missing = [c for c in COLUMNS if c not in header]
     if missing:
         raise InputError(f"{path.name}: missing columns: {', '.join(missing)}")
     rows = []
     for line_no, row in enumerate(reader, start=2):
-        clean = {(k or "").strip(): (v or "").strip() for k, v in row.items() if k}
+        if any(row.pop(None, None) or []):
+            raise InputError(f"{path.name} line {line_no}: more fields than the header (unquoted delimiter?)")
+        clean = {(k or "").strip(): (v or "").strip() for k, v in row.items()}
         if any(clean.values()):
             clean["_line"] = str(line_no)
             rows.append(clean)
@@ -122,7 +136,7 @@ def normalize_unit(token: str) -> str:
     unit = unit.replace("²", "2").replace("³", "3").replace("°c", "degc").replace("°", "deg")
     if unit.endswith("es") and unit[:-2] in THRESHOLD_UNITS:
         unit = unit[:-2]
-    elif unit.endswith("s") and unit[:-1] in THRESHOLD_UNITS:
+    elif len(unit) > 2 and unit.endswith("s") and unit[:-1] in THRESHOLD_UNITS:
         unit = unit[:-1]
     return unit
 
@@ -134,23 +148,34 @@ def unit_recognized(token: str) -> bool:
     if unit in THRESHOLD_UNITS:
         return True
     # Compound rate/area units such as kWh/m2/yr, W/m2, kg/m3, m/s, L/s.
-    return re.fullmatch(r"[a-z][a-z0-9]*(?:/[a-z0-9]+)+", unit) is not None
+    return unit not in ("and/or", "n/a") and bool(re.fullmatch(r"[a-z][a-z0-9]*(?:/[a-z0-9]+)+", unit))
 
 
 def threshold_is_measurable(value: str) -> bool:
     """A threshold starts with a number (after an optional limit/comparator) and carries a unit."""
-    text = value.strip()
+    text = re.sub(r"\bper\s+cent\b", "percent", value.strip(), flags=re.IGNORECASE)
+    if VAGUE.search(text):
+        return False
     match = THRESHOLD_START.match(text)
     if not match:
         return False
     unit = match.group("unit") or ""
     rest = text[match.end() :]
-    if unit and unit_recognized(unit):
+    # "a" and "no" are words before they are units: "5 a lot", "10 no idea".
+    word = unit in ("a", "no") and bool(rest.strip())
+    if unit and not word and unit_recognized(unit):
         return True
     # The unit may follow explanatory words: "0 open critical clashes", "within 5 working days".
-    if any(unit_recognized(token) for token in re.findall(r"[A-Za-zµ°%][A-Za-z0-9µ°²³%/._-]*", rest)):
+    tokens = re.findall(r"[A-Za-zµ°%][A-Za-z0-9µ°²³%/._-]*", rest)
+    if any(unit_recognized(token) for token in tokens if token.lower() not in ("a", "no")):
         return True
-    return not unit and not rest.strip()
+    return not unit and not rest.strip() and float(match.group("number").replace(",", ".")) == 0
+
+
+def ids_files(spec: str) -> list[str]:
+    """The ``.ids`` files named in ``spec``, without the specification text after each name."""
+    names = (re.match(r"(.+?\.ids)\b", part.strip(), re.IGNORECASE) for part in re.split(r"[;,]", spec))
+    return [n.group(1) for n in names if n]
 
 
 def check(
@@ -216,7 +241,9 @@ def check(
                 f"'{method}' does not start with one of: {', '.join(methods)}",
             )
         if first == "ids" and spec:
-            if not spec.lower().endswith(".ids"):
+            files = ids_files(spec)
+            missing = [f for f in files if spec_root is not None and not (spec_root / f).is_file()]
+            if not files:
                 add(
                     row,
                     "ids-without-file",
@@ -224,8 +251,9 @@ def check(
                     "IDS check without an IDS file",
                     "name the .ids file in 'spec'",
                 )
-            elif spec_root is not None and not (spec_root / spec).is_file():
-                add(row, "ids-missing", "major", "IDS file not found", f"{spec} not in {spec_root}")
+            elif missing and spec_root is not None and not (spec_root / spec).is_file():
+                names = ", ".join(missing)
+                add(row, "ids-missing", "major", "IDS file not found", f"{names} not in {spec_root}")
     return issues
 
 
@@ -245,6 +273,8 @@ def render(issues: list[dict[str, Any]], rows: int, fmt: str, source: str) -> st
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -258,8 +288,6 @@ def main(argv: list[str] | None = None) -> int:
         "--spec-root", type=Path, help="folder holding the .ids files (default: the CSV's folder)"
     )
     args = parser.parse_args(argv)
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         re.compile(args.id_pattern)
         rows = read_rows(args.csv)

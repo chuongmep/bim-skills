@@ -41,7 +41,8 @@ research papers, peer firms. Vendor material is a lead, not evidence.
 
 Start from [assets/radar-register.csv](assets/radar-register.csv): `name, quadrant, ring,
 previous_ring, ring_date, owner, next_review, pilot_report, evidence, description` and the
-six criteria scores. The value side is the "problem it addresses" in `description`,
+six criteria scores (1-5; another value is an issue). "TBD" or "none" counts as empty.
+The value side is the "problem it addresses" in `description`,
 linked to a use case or strategy goal.
 
 ## 4. Criteria and gate rules
@@ -76,14 +77,18 @@ Gate rules (defaults; adjust and record):
   discipline leads) sets rings. Every entry is reviewed at least once a year or moved
   to Hold or removed.
 * Intake form open all year; new items wait in a backlog until the next review.
-* Keep a change log: entry, old ring, new ring, date, reason (`previous_ring` and
-  `ring_date` in the register drive the movement markers).
+* Keep a change log: entry, old ring, new ring, date, reason. In the register,
+  `previous_ring` drives the movement markers: once a move is published, set it to the
+  current ring so the next edition shows "No Change".
 
 ## 6. Check and publish
 
 Run the export from the skill folder each quarter; it checks the gate rules, overdue
-reviews and stale entries, derives `isNew`/`status` (BYOR) or `moved` (zalando) from
-`previous_ring`, and refuses to write a file that would not render:
+reviews and stale entries, derives `isNew`/`status` (BYOR) or `moved` (zalando), and
+refuses to write a file that would not render. An entry without `previous_ring` is "New"
+only when `ring_date` is in the current quarter or empty (`--period-start` for another
+period). Trial and Adopt entries without a `security` or `lock_in` score are named as not
+checked:
 
 ```bash
 uv run scripts/radar_export.py register.csv                       # summary and issues
@@ -93,8 +98,9 @@ uv run scripts/radar_export.py register.csv --format issues       # issues@1 for
 uv run scripts/radar_export.py register.csv --hosted              # names for radar.thoughtworks.com
 ```
 
-Exit 0 = no issues, 1 = issues found (or the radar cannot render), 2 = bad input.
-[assets/radar.csv](assets/radar.csv) is the BYOR output of the sample register.
+Exit 0 = no issues, 1 = issues found (or the radar cannot render), 2 = bad input or an
+output path that cannot be written. [assets/radar.csv](assets/radar.csv) is the BYOR
+output of the sample register for 2026-Q4.
 
 Renderers:
 

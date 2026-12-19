@@ -3,7 +3,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Since the Revit 2025.5 update one user's add-ins throw errors at start-up; Revit itself works.",
+      "prompt": "Since the Revit 2026.5 update one user's add-ins throw errors at start-up; Revit itself works.",
       "expected_output": "Links the symptom to the .NET 10 runtime change, isolates the add-in, checks the vendor's .NET 10 build, runs addin_inventory.py, before any rollback.",
       "files": [],
       "assertions": [

@@ -9,7 +9,7 @@ a pyRevit extension, the Python of Dynamo nodes saved as files) and reports each
 an API that a Revit release removed or deprecated, with the replacement. Lines inside a
 `#if REVIT20xx...` block (either branch) are skipped, and in Python a line guarded by
 `getattr`/`hasattr`/`AttributeError` on that line or the two lines above is skipped. Comments
-are ignored.
+and Python docstrings are ignored; other strings are scanned.
 
 Examples::
 
@@ -33,6 +33,7 @@ import json
 import re
 import sys
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,7 +50,7 @@ class Rule:
 
 
 # Sources: Revit "What's New" API pages per year (help.autodesk.com, rvtdocs.com);
-# Revit 2027 SDK notes (blog.autodesk.io). Last verified: 2026-12-17.
+# Revit 2027 SDK notes (blog.autodesk.io), RevitAPI.xml 2027. Last verified: 2026-12-19.
 RULES = [
     Rule(
         "display-unit-type",
@@ -64,6 +65,20 @@ RULES = [
         2023,
         True,
         "ForgeTypeId: SpecTypeId, Definition.GetDataType()",
+    ),
+    Rule(
+        "analytical-model",
+        r"\.GetAnalyticalModel(?:Id)?\s*\(|\bAnalyticalModel(?:Stick|Column|Surface|Support)\b",
+        2023,
+        True,
+        "AnalyticalMember / AnalyticalPanel, linked through AnalyticalToPhysicalAssociationManager",
+    ),
+    Rule(
+        "new-floor",
+        r"\.New(?:Floor|Slab|FoundationSlab)\s*\(",
+        2023,
+        True,
+        "Floor.Create(doc, curveLoops, floorTypeId, levelId) (Revit 2022+)",
     ),
     Rule(
         "built-in-parameter-group",
@@ -116,9 +131,9 @@ RULES = [
     Rule(
         "cloud-region-constant",
         r"\bCloudRegion(US|EMEA)\b",
-        2027,
+        2026,
         False,
-        "ModelPathUtils.GetAllCloudRegions()",
+        "ModelPathUtils.GetAllCloudRegions() (Revit 2026.3+)",
     ),
     Rule("axm-import", r"\bAXMImportOptions\b", 2027, False, "AXM import is deprecated; plan a replacement"),
 ]
@@ -139,8 +154,48 @@ def read_text(path: Path) -> str:
     return unicodedata.normalize("NFC", text)
 
 
-_CS_LINE_COMMENT = re.compile(r"(?<![:\"'])//.*$")
+# C# strings (raw, verbatim, normal, char) and comments; a "//" or "/*" inside a string is kept.
+_CS_TOKEN = re.compile(
+    r""""{3}.*?"{3}|(?:@\$?|\$@)"(?:""|[^"])*"|"(?:\\.|[^"\\\n])*"?"""
+    r"""|'(?:\\[^\n][^'\n]{0,8}|[^'\\\n])'|//[^\n]*|/\*.*?(?:\*/|\Z)""",
+    re.S,
+)
 _PY_GUARD = re.compile(r"getattr\(|hasattr\(|AttributeError")
+
+
+# Triple-quoted strings, other strings, comments: strings come first so a "#" inside one is kept.
+_PY_TOKEN = re.compile(
+    r"""[rRbBuUfF]{0,2}("{3}|'{3})(?:\\.|.)*?(?:\1|\Z)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|#[^\n]*""",
+    re.S,
+)
+
+
+def python_code_lines(text: str) -> list[str]:
+    """Lines of Python code with comments and docstrings blanked; line numbers do not change."""
+    text = "\n".join(text.splitlines())
+
+    def blank(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if token.startswith("#"):
+            return ""
+        if match.group(1):
+            before = text[: match.start()].rstrip(" \t")
+            # a string that starts a line is a docstring unless it continues an expression
+            if before[-1:] in ("", "\n") and before.rstrip()[-1:] not in tuple("(,=[{+%\\"):
+                return "\n" * token.count("\n")
+        return token
+
+    return _PY_TOKEN.sub(blank, text).split("\n")
+
+
+def csharp_code_lines(text: str) -> list[str]:
+    """Lines of C# code with comments blanked; line numbers do not change."""
+
+    def blank(match: re.Match[str]) -> str:
+        token = match.group(0)
+        return (" " + "\n" * token.count("\n")) if token.startswith(("//", "/*")) else token
+
+    return _CS_TOKEN.sub(blank, "\n".join(text.splitlines())).split("\n")
 
 
 def _code_lines(text: str, lang: str) -> list[tuple[int, str, bool]]:
@@ -148,21 +203,10 @@ def _code_lines(text: str, lang: str) -> list[tuple[int, str, bool]]:
     out: list[tuple[int, str, bool]] = []
     lines = text.splitlines()
     stack: list[bool] = []  # one entry per open #if: True when it tests a REVIT symbol
-    in_block = False
-    for number, line in enumerate(lines, 1):
-        code = line
+    clean = csharp_code_lines(text) if lang == "cs" else python_code_lines(text)
+    for number, code in enumerate(clean, 1):
         if lang == "cs":
             stripped = code.strip()
-            if in_block:
-                if "*/" in code:
-                    in_block = False
-                    code = code.split("*/", 1)[1]
-                else:
-                    continue
-            if "/*" in code and "*/" not in code.split("/*", 1)[1]:
-                in_block = True
-                code = code.split("/*", 1)[0]
-            code = _CS_LINE_COMMENT.sub("", code)
             if stripped.startswith("#if"):
                 stack.append(bool(re.search(r"REVIT\d{4}", stripped)))
                 continue
@@ -174,8 +218,6 @@ def _code_lines(text: str, lang: str) -> list[tuple[int, str, bool]]:
                 continue
             guarded = any(stack)
         else:
-            if code.lstrip().startswith("#"):
-                continue
             window = lines[max(0, number - 3) : number]
             guarded = any(_PY_GUARD.search(w) for w in window)
         out.append((number, code, guarded))
@@ -233,10 +275,13 @@ def collect(paths: list[Path]) -> list[tuple[Path, Path]]:
 
 def to_issues(hits: list[dict], paths: list[Path]) -> dict:
     issues = []
+    seen: Counter[str] = Counter()
     for n, hit in enumerate(hits, 1):
-        key = hashlib.sha1(f"revit-compat|{hit['rule']}|{hit['file']}|{hit['code']}".encode()).hexdigest()[
-            :12
-        ]
+        identity = f"revit-compat|{hit['rule']}|{hit['file']}|{hit['code']}"
+        seen[identity] += 1
+        if seen[identity] > 1:  # the same code line again in this file: its own key
+            identity += f"|{seen[identity]}"
+        key = hashlib.sha1(identity.encode()).hexdigest()[:12]
         issues.append(
             {
                 "id": f"RC-{n:04d}",

@@ -89,7 +89,7 @@ def test_render_failure_keeps_full_stderr_and_cause(tmp_path: Path, monkeypatch:
         return subprocess.CompletedProcess(command, 1, stdout="", stderr=stderr)
 
     monkeypatch.setattr(render_batch.shutil, "which", lambda name: "npx")
-    monkeypatch.setattr(render_batch.subprocess, "run", fake_run)
+    monkeypatch.setattr(render_batch, "run_command", fake_run)
     rows = write_csv(tmp_path / "rows.csv", [["id", "title"], ["a", "Hi"]])
     assert render(tmp_path, rows, remotion_project(tmp_path)) == 1
     entry = read_log(tmp_path)["a"]
@@ -106,7 +106,7 @@ def test_render_failure_keeps_both_stdout_and_stderr(tmp_path: Path, monkeypatch
         return subprocess.CompletedProcess(command, 1, stdout=stdout, stderr=stderr)
 
     monkeypatch.setattr(render_batch.shutil, "which", lambda name: "npx")
-    monkeypatch.setattr(render_batch.subprocess, "run", fake_run)
+    monkeypatch.setattr(render_batch, "run_command", fake_run)
     rows = write_csv(tmp_path / "rows.csv", [["id", "title"], ["a", "Hi"]])
     assert render(tmp_path, rows, remotion_project(tmp_path)) == 1
     text = (tmp_path / "out" / "a.log").read_text(encoding="utf-8")
@@ -138,7 +138,7 @@ def test_render_outside_a_remotion_project_exits_2(
 ) -> None:
     monkeypatch.setattr(render_batch.shutil, "which", lambda name: "npx")
     calls: list[object] = []
-    monkeypatch.setattr(render_batch.subprocess, "run", lambda *a, **k: calls.append(a))
+    monkeypatch.setattr(render_batch, "run_command", lambda *a, **k: calls.append(a))
     rows = write_csv(tmp_path / "rows.csv", [["id", "title"], ["a", "Hi"]])
     empty = tmp_path / "empty"
     empty.mkdir()
@@ -158,7 +158,7 @@ def test_render_success_runs_in_project_with_absolute_paths(
         return subprocess.CompletedProcess(command, 0, stdout="done", stderr="")
 
     monkeypatch.setattr(render_batch.shutil, "which", lambda name: "npx")
-    monkeypatch.setattr(render_batch.subprocess, "run", fake_run)
+    monkeypatch.setattr(render_batch, "run_command", fake_run)
     project = remotion_project(tmp_path)
     rows = write_csv(tmp_path / "rows.csv", [["id", "title"], ["a", "Hi"]])
     assert render(tmp_path, rows, project, "--timeout", "60", "--render-arg=--crf=18") == 0
@@ -174,7 +174,7 @@ def test_render_timeout_is_a_failed_row(tmp_path: Path, monkeypatch: pytest.Monk
         raise subprocess.TimeoutExpired(command, kwargs["timeout"])
 
     monkeypatch.setattr(render_batch.shutil, "which", lambda name: "npx")
-    monkeypatch.setattr(render_batch.subprocess, "run", fake_run)
+    monkeypatch.setattr(render_batch, "run_command", fake_run)
     rows = write_csv(tmp_path / "rows.csv", [["id", "title"], ["a", "Hi"]])
     assert render(tmp_path, rows, remotion_project(tmp_path), "--timeout", "5") == 1
     assert "timed out" in read_log(tmp_path)["a"]["error"]
@@ -540,6 +540,7 @@ def test_email_auth_flags_problems(capsys: pytest.CaptureFixture[str]) -> None:
         {
             "example.com": ["v=spf1 " + " ".join(f"include:i{n}.test" for n in range(6)) + " +all"],
             **includes,
+            **{f"j{n}.test": ["v=spf1 -all"] for n in range(6)},
             "s1._domainkey.example.com": ["v=DKIM1; p="],
             "_dmarc.example.com": ["v=DMARC1; p=none"],
         }

@@ -2,7 +2,8 @@
 
 Editing IFC is safe when you follow three rules:
 
-1. **Never overwrite the source.** Write to a new file (`-o`). `--in-place` keeps a `.bak`.
+1. **Never overwrite the source.** Write to a new file (`-o`; the input path is refused).
+   `--in-place` keeps a `.bak`.
 2. **Dry-run first.** Show the user which elements match before changing them.
 3. **Edit through `ifcopenshell.api`, never by editing STEP text.** The API keeps
    relationships, owner history and inverse links consistent.
@@ -15,8 +16,7 @@ uv run scripts/ifc_bulk_edit.py IN.ifc "<selector>" [--set-property PSET.PROP=VA
                                  (-o OUT.ifc | --in-place) [--dry-run]
 ```
 
-Selectors are the same as in [query.md](query.md). Values `true`/`false` become
-booleans and numbers become numbers; anything else is text.
+Selectors are the same as in [query.md](query.md).
 
 ```bash
 # 1. preview
@@ -33,8 +33,9 @@ uv run scripts/ifc_bulk_edit.py arch.ifc "IfcFurniture + IfcFurnishingElement" -
 
 `--set-property` creates the property set when it does not exist, and edits an existing
 `Qto_` quantity when the name points to one. `true`/`false` become booleans and plain
-numbers become numbers; values with a leading zero (`007`, `0042`) stay text, and a
-`str:` prefix forces text (`ACME_Asset.Code=str:12`).
+decimal numbers become numbers; codes (`007`, `12E3`, `1_000`) stay text, and a `str:`
+prefix forces text (`ACME_Asset.Code=str:12`). The type of each value is printed. A set
+shared with elements outside the selection is copied first, so only the selection changes.
 
 Quantity values are written as given, in the **file's** unit, not in SI: on a Revit
 export in millimetres, `--set-property Qto_WallBaseQuantities.Length=12000` means 12 m.
@@ -46,7 +47,7 @@ Use `ifcopenshell.api` modules (0.8 style: call the function directly).
 
 ```python
 import ifcopenshell, ifcopenshell.api.pset, ifcopenshell.api.spatial, ifcopenshell.api.type
-import ifcopenshell.api.classification, ifcopenshell.util.selector as S
+import ifcopenshell.api.classification, ifcopenshell.util.element, ifcopenshell.util.selector as S
 
 model = ifcopenshell.open("in.ifc")
 
@@ -54,6 +55,13 @@ model = ifcopenshell.open("in.ifc")
 level2 = next(s for s in model.by_type("IfcBuildingStorey") if s.Name == "Level 2")
 elements = S.filter_elements(model, 'IfcElement, location="Level 1", Name=/.*-L2-.*/')
 ifcopenshell.api.spatial.assign_container(model, products=list(elements), relating_structure=level2)
+
+# change a property of some elements only: a Pset can be shared, so separate it first
+wall = model.by_type("IfcWall")[0]
+pset = model.by_id(ifcopenshell.util.element.get_psets(wall, should_inherit=False)["ACME_Common"]["id"])
+if len(ifcopenshell.util.element.get_elements_by_pset(pset)) > 1:
+    pset = ifcopenshell.api.pset.unshare_pset(model, products=[wall], pset=pset)[0]
+ifcopenshell.api.pset.edit_pset(model, pset=pset, properties={"Zone": "B"})
 
 # put a property on the TYPE so every occurrence inherits it
 for wall_type in model.by_type("IfcWallType"):

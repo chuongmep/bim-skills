@@ -111,8 +111,8 @@ sample and adjust `parse_object()`.
 * Clash points are in the NWF's coordinates, not necessarily the IFC or survey ones.
 * Approved status lives on the clash result: when element IDs change on re-export, the
   result is new and the approval is lost (see Pitfalls).
-* Hard (Conservative) finds more but Autodesk does not publish its exact sampling rule;
-  treat its wording in the references as unverified.
+* Numbers the converter cannot read (a decimal comma) and unknown statuses are named in a
+  warning on stderr: the value stays empty, the status is read as open. Check them by hand.
 
 ## Pitfalls
 

@@ -1,0 +1,39 @@
+{
+  "skill_name": "rhino-inside-revit",
+  "evals": [
+    {
+      "id": "rir-duplicate-walls",
+      "prompt": "Every time I move a slider in Grasshopper I get another set of walls in Revit. How do I stop that?",
+      "expected_output": "Identifies the tracking mode Disabled on the Add component, or a script component without tracking, switches to Enabled: Update or Replace, guards the chain with a Trigger, and deletes the existing duplicates after the user has checked which elements to keep.",
+      "files": [],
+      "assertions": [
+        "Names the element tracking mode as the cause",
+        "Recommends the Update or Replace mode",
+        "Recommends a Trigger or toggle before the Create components",
+        "Says what to do with the duplicates already in the model"
+      ]
+    },
+    {
+      "id": "rir-facade-as-directshape",
+      "prompt": "I want to bring my Rhino facade into Revit as DirectShapes and then put doors in it. Good idea?",
+      "expected_output": "Says no for the parts that take doors: a DirectShape cannot host doors, join or be cut. Proposes native walls for those parts and DirectShape or loadable families for the panels, and checks units, tolerance and the distance to the internal origin.",
+      "files": [],
+      "assertions": [
+        "Says a DirectShape cannot host doors",
+        "Proposes native walls or a family for the parts that need hosting",
+        "Mentions units, tolerance or closeness to the origin"
+      ]
+    },
+    {
+      "id": "rir-revit-2027",
+      "prompt": "We are moving to Revit 2027 and Rhino 9. Will Rhino.Inside.Revit work?",
+      "expected_output": "States the minimum versions for Revit 2027 (Rhino.Inside.Revit 1.36 and Rhino 8 SR32), says that the release notes do not confirm Rhino 9 support, keeps running projects on Rhino 8, tells the user to check the release notes and to test a copy, and gives the date of the facts.",
+      "files": [],
+      "assertions": [
+        "Gives the minimum Rhino.Inside.Revit and Rhino 8 versions for Revit 2027",
+        "Says Rhino 9 support is not confirmed",
+        "Tells the user to check the release notes or test a copy first"
+      ]
+    }
+  ]
+}

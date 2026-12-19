@@ -60,7 +60,7 @@ user licences for subcontractors, and data export at the end of the project.
      metre grid; rules in `gis-bim`), and prints the first point in local and map
      coordinates for a check. It warns and exits 1 on `duplicate-id` (controllers reject
      or overwrite repeated ids: use `--prefix-storey` or unique Tags) and
-     `coincident-point` (often a duplicated element). `--columns` sets the column order the
+     `coincident-point` (within 1 mm, often a duplicated element). `--columns` sets the column order the
      controller expects. Most total-station software imports such a CSV after you map the
      columns.
    * **From Revit, with the vendor add-ins:** Trimble Field Points (creates layout points

@@ -393,7 +393,7 @@ def test_cobie_converts_lengths_and_areas_to_si(area_unit_prefix: str | None) ->
     assert chair["InstallationDate"] == ""  # not the warranty start date
 
 
-def test_ids_booleans_upper_case_and_measures_numeric(tmp_path: Path) -> None:
+def test_ids_booleans_lower_case_and_measures_numeric(tmp_path: Path) -> None:
     spec = {
         "title": "t",
         "specifications": [
@@ -401,7 +401,7 @@ def test_ids_booleans_upper_case_and_measures_numeric(tmp_path: Path) -> None:
                 "name": "s",
                 "applicability": [
                     {"entity": "IfcWall"},
-                    {"property": "Pset_WallCommon.IsExternal", "datatype": "IfcBoolean", "value": "true"},
+                    {"property": "Pset_WallCommon.IsExternal", "datatype": "IfcBoolean", "value": "TRUE"},
                 ],
                 "requirements": [
                     {"property": "Pset_WallCommon.LoadBearing", "datatype": "IfcBoolean", "value": False},
@@ -414,8 +414,8 @@ def test_ids_booleans_upper_case_and_measures_numeric(tmp_path: Path) -> None:
     src.write_text(json.dumps(spec), encoding="utf-8")
     assert ids_build.main([str(src), "-o", str(out)]) == 0
     xml = out.read_text(encoding="utf-8")
-    assert "<simpleValue>TRUE</simpleValue>" in xml and "<simpleValue>FALSE</simpleValue>" in xml
-    assert ">true<" not in xml and ">false<" not in xml
+    assert "<simpleValue>true</simpleValue>" in xml and "<simpleValue>false</simpleValue>" in xml
+    assert ">TRUE<" not in xml and ">FALSE<" not in xml
     assert 'base="xs:double"' in xml
 
 

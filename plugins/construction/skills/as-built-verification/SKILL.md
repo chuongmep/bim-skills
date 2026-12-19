@@ -11,10 +11,10 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 
 * Use the tolerances of the contract, the specification per trade and the execution
   standards it names (for example the concrete and steel execution standards, or
-  DIN 18202 for flatness and verticality in German-speaking markets). ISO 1803 gives the
-  vocabulary and principles for expressing building tolerances, not values; ISO 4463-1
-  gives setting-out and measurement methods. Whether these editions are still current is
-  unverified (last verified: 2026-12-17): check before citing.
+  DIN 18202 for flatness and verticality in German-speaking markets). ISO 4463-1:1989
+  gives setting-out and measurement methods and is current (confirmed in 2023). Do not cite
+  ISO 1803:1997 in new specifications: it was withdrawn in 2020 and replaced by the
+  vocabulary standard ISO 6707-1:2020 (ISO catalogue, last verified: 2026-12-19).
 * Set them per element type and check type: position, level, verticality, flatness
   (for example floor flatness classes), opening sizes, MEP routes. Many are asymmetric
   (a slab level of +5 / -10 mm): record both sides.
@@ -55,26 +55,32 @@ registration error: see `point-cloud-processing`.
   ```bash
   CloudCompare -SILENT -NO_TIMESTAMP -O scan.e57 -O model.obj -C2M_DIST -MAX_DIST 0.10 \
       -C_EXPORT_FMT ASC -ADD_HEADER -SEP COMMA -SAVE_CLOUDS
-  uv run scripts/deviation_classes.py scan-c2m.asc --tolerance 0.010 --warning 0.020
+  uv run scripts/deviation_classes.py scan-c2m.asc --tolerance 0.010 --warning 0.020 --max-dist 0.10
   ```
 
   `-C2M_DIST` gives signed distances by default (`-UNSIGNED` turns that off,
   `-FLIP_NORMS` flips the sign); `-MAX_DIST` limits the search and also applies to C2M.
   Checked against the CloudCompare source (2.14 line, last verified: 2026-12-17); older
   versions may lack options, so try the command on a small test file first. The saved
-  file is named after the cloud with the options as a suffix; rename it (`scan-c2m.asc`). Points beyond `-MAX_DIST` get no true distance: never count them as within.
+  file is named after the cloud with the options as a suffix; rename it (`scan-c2m.asc`).
+* **`-MAX_DIST`:** CloudCompare gives every point farther away the limit itself as its
+  distance, not NaN (CCCoreLib source, last verified: 2026-12-19). Set the limit well above
+  the warning limit (5 times or more) and pass the same value as `--max-dist` to both
+  scripts: those points count as out, never as within, and stay out of the mean and P95.
 * `deviation_classes.py` counts points per class (within, warning, out) with
   percentages, min, max, mean, RMS and P50/P95/P99 of |d|. `--tolerance-minus` /
   `--tolerance-plus` (and the warning pair) set asymmetric limits; it exits 1 when points
-  are out, or with `--max-out-percent 5` only when more than 5 % are.
+  are out, or with `--max-out-percent 5` only when more than 5 % are. It also exits 1 when
+  more than `--max-skipped-percent` (default 5) of the lines have no distance.
 * **Per element:** `deviation_by_element.py` takes the same files with an element-id
   column (or one file per element, named by GlobalId), a tolerance table per class and
   the list of elements expected, and reports per element the out share, mean and P95,
-  plus `no-coverage` for elements with too few points. `--format issues` feeds
+  plus `no-coverage` for elements with too few points and `unmeasured` for elements with
+  too many lines without a distance. `--format issues` feeds
   `bcf-workflow`.
 
   ```bash
-  uv run scripts/deviation_by_element.py c2m.asc --element-column GlobalId \
+  uv run scripts/deviation_by_element.py c2m.asc --element-column GlobalId --max-dist 0.10 \
       --elements elements.csv --tolerances tol.csv --format issues > deviations.json
   ```
 

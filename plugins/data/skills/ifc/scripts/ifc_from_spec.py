@@ -6,7 +6,8 @@
 
 The spec describes storeys with walls, slabs, columns, beams and spaces. All
 dimensions in the spec are in metres; ``length_unit`` only chooses the unit
-written into the IFC file. See ``assets/building-spec.json`` for an example.
+written into the IFC file. See ``assets/building-spec.json`` for an example. Unknown keys
+(``doors``, a typo) are an error, exit 2; keys starting with ``_`` are comments.
 
 Example::
 
@@ -16,6 +17,7 @@ Example::
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import math
 import sys
@@ -32,6 +34,38 @@ import ifcopenshell.api.spatial
 import ifcopenshell.api.type
 import ifcopenshell.api.unit
 import numpy as np
+
+ITEM_KEYS = {"name", "type", "predefined_type", "psets"}
+STOREY_ITEMS = {
+    "walls": ITEM_KEYS | {"start", "end", "thickness", "height"},
+    "slabs": ITEM_KEYS | {"outline", "thickness"},
+    "columns": ITEM_KEYS | {"at", "size", "height"},
+    "beams": ITEM_KEYS | {"start", "end", "size", "top"},
+    "spaces": ITEM_KEYS | {"outline", "height", "long_name"},
+}
+
+
+def check_keys(item: dict, allowed: set[str], where: str) -> None:
+    """An unknown key is an error, not a silently missing door. ``_comment`` keys are allowed."""
+    if not isinstance(item, dict):
+        raise ValueError(f"{where}: expected an object, got {item!r}")
+    for key in item:
+        if key in allowed or key.startswith("_"):
+            continue
+        close = difflib.get_close_matches(key, sorted(allowed), n=1)
+        hint = f"did you mean {close[0]!r}?" if close else f"allowed: {', '.join(sorted(allowed))}"
+        raise ValueError(f"{where}: unknown key {key!r} ({hint})")
+
+
+def check_spec(spec: dict) -> None:
+    check_keys(spec, {"schema", "project", "site", "building", "length_unit", "storeys"}, "spec")
+    if not spec.get("storeys"):
+        raise ValueError("spec: no storeys, so there is nothing to build")
+    for n, storey in enumerate(spec["storeys"], start=1):
+        check_keys(storey, {"name", "elevation", "height", *STOREY_ITEMS}, f"storey {n}")
+        for group, allowed in STOREY_ITEMS.items():
+            for m, item in enumerate(storey.get(group, []), start=1):
+                check_keys(item, allowed, f"storey {n}, {group} {m}")
 
 
 def matrix(x: float, y: float, z: float, angle: float = 0.0) -> np.ndarray:
@@ -184,8 +218,12 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         spec = json.loads(args.spec.read_text(encoding="utf-8"))
+        check_spec(spec)
         model = Builder(spec).build()
-    except (OSError, json.JSONDecodeError, KeyError, ValueError) as exc:
+    except KeyError as exc:
+        print(f"error: missing or unsupported value {exc} in the spec", file=sys.stderr)
+        return 2
+    except (OSError, ValueError, TypeError, AttributeError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     args.output.parent.mkdir(parents=True, exist_ok=True)

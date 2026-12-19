@@ -7,8 +7,9 @@ compatibility: "Needs Vectorworks Architect or Landmark."
 
 # Vectorworks (Architect and Landmark)
 
-Current release: Vectorworks 2027 (English edition September 2026); facts below were
-checked in the 2026 help (last verified: 2026-12-17). Tool names and IFC mapping options
+Current release: Vectorworks 2027 (English edition September 2026); the IFC versions below
+were checked in the 2027 help (last verified: 2026-12-19), other facts in the 2026 help
+(last verified: 2026-12-17). Tool names and IFC mapping options
 change between versions.
 
 ## Template and structure
@@ -55,7 +56,7 @@ change between versions.
    property sets; map classes to IFC types where the office standard says so.
 2. Check IFC data on selected objects in the Object Info palette.
 3. Export with *File > Export > Export IFC Project* (IFC2x3, IFC4 or IFC4x3 in
-   Vectorworks 2026, as agreed) with the right stories, georeference and model view;
+   Vectorworks 2026 and 2027, as agreed) with the right stories, georeference and model view;
    export only the layers and classes needed. Assigning layers to IFC storeys needs
    Architect or Landmark.
 4. Before sharing, check the file with `model-health-check` and, when the project has an IDS, `ids-validation` (coordination plugin).

@@ -45,16 +45,17 @@ uv run scripts/licence_usage_report.py licence-register.csv --usage seat-usage.c
 
 From the register alone it flags lines with more seats assigned than entitled, renewal
 reminders due in the next 30 days (`--within`), and auto-renewing lines whose notice
-deadline (`term_end` minus `notice_period_days`) falls in that window or has passed. With
-`--usage` (one row per user and product; columns `user`, `product` and `last_used` or
+deadline (`term_end` minus `notice_period_days`) falls in that window or has passed, lines
+whose `term_end` is already past, and cells it cannot read (`a few`, `Jan 2027`). With
+`--usage` (the latest row per user and product counts; columns `user`, `product` and `last_used` or
 `last_access`, such as an Autodesk seat usage export), it lists users idle for more than
 `--idle-days`. Exit `1` when anything needs action. Vendor exports change their column
 names: map them with `--usage-columns user=Email,product=Product,last_used="Last access"`.
-Dates may be ISO or slash/dot dates. `--date-format auto` (the default) infers DD/MM from
-unambiguous dates such as `31/12/2026` and MM/DD from `12/31/2026`, and warns when every
-date is ambiguous (`12/01/2026`) while reading DD/MM; pass `--date-format mdy` for a US
-export so active users are not reported as idle. Mixed DD/MM and MM/DD dates are an input
-error.
+Dates may be ISO, `1 Dec 2026` or slash/dot dates. `--date-format auto` (the default)
+infers DD/MM from unambiguous dates such as `31/12/2026` and MM/DD from `12/31/2026`. When
+every slash date in the file is ambiguous (`12/01/2026`) it does not guess: each is reported
+as `unreadable-date`, not `idle`, until you pass `--date-format dmy` or `mdy`. Never reclaim
+a seat on an `unreadable-date` line. Mixed DD/MM and MM/DD dates are an input error.
 
 ## 3. Named-user assignment
 
@@ -87,7 +88,7 @@ Last verified: 2026-12-17 unless marked.
 |---|---|---|
 | Autodesk | Named user only for new sales; multi-user subscriptions were retired in February 2023 (`it-support` §3). Premium plan adds per-user usage history, SSO options and a reporting API; Standard shows less, so keep monthly exports if an audit may ask for history. The combined seat-and-token "Usage" export is being retired during 2026: use the separate Seat usage and Token usage exports (https://www.autodesk.com/support/account/admin/usage/seat-usage). Exports are deleted after 14 days | Which plan each contract is on; schedule monthly exports |
 | Autodesk | Flex tokens are consumed per product per day of use | Token usage report; move daily users to a subscription |
-| Bentley | Usage-based: every launch is logged through the Subscription Entitlement Service (SES; SELECTserver still serves older versions, https://www.bentley.com/en/support/subscription-entitlement-service/). Peak use above the entitled quantity is invoiced after the period as Term Licenses (formerly "Quarterly Term Licenses"); the counting interval and price depend on the programme (unverified: check your SELECT or Enterprise agreement) | Monthly usage report in the Bentley admin portal; usage alerts and access control so only assigned users can launch; review before each quarter end |
+| Bentley | Usage-based: every launch is logged through the Subscription Entitlement Service (SES; SELECTserver still serves older versions, https://www.bentley.com/en/support/subscription-entitlement-service/). Peak use above the entitled quantity is invoiced after the period as Term Licenses (formerly "Quarterly Term Licenses"); the SELECT agreement (section 4.1, modified 2026-04-01) counts unique devices per site, per product and per time interval; Bentley sets the interval and may vary it by product, so ask for it in writing before forecasting peaks. Last verified: 2026-12-19 (https://www.bentley.com/legal/select-program-agreement/). Enterprise agreements and prices: unverified, check yours | Monthly usage report in the Bentley admin portal; usage alerts and access control so only assigned users can launch; review before each quarter end |
 | Graphisoft | Licence keys (hardware or cloud) move between machines through the vendor's licence manager tool | Release before replacing a machine; keep key serials in the register |
 | McNeel (Rhino) | Perpetual licence; one computer at a time through Cloud Zoo or a Zoo server | Licence ownership by the firm's account, not personal accounts; remove leavers from the team |
 | Adobe | Named users; licences on personal Adobe IDs leave with the person | Use business accounts under the firm's admin console |
@@ -131,6 +132,6 @@ Never share accounts, modify licence files or use unofficial tools to extend usa
 * Vendor usage reports differ in what they count and how long they keep it; an idle user
   in one report may be active in another product.
 * `licence_usage_report.py` reads CSV exports; it does not log in to vendor portals, and
-  column names of vendor exports change without notice. Date order is inferred from
-  unambiguous rows only; keep `--date-format` in scheduled jobs and check the first
-  report against a known user's last access.
+  column names of vendor exports change without notice. Set
+  `--date-format` in scheduled jobs and check the first report against a known user's last
+  access.

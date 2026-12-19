@@ -17,8 +17,8 @@ Defaults (override them for your project):
         (commercial steel), sizes = internal diameters of steel pipe schedule 40 DN15-DN300
 
 Water at other temperatures: ``--fluid water-7c|water-20c|water-50c|water-80c`` (density
-and kinematic viscosity from standard water property tables; hot water has about a third
-of the viscosity of cold water, so the pressure drop falls). Glycol mixtures depend on
+and kinematic viscosity from standard water property tables; water at 80 C has about a
+third of the viscosity of cold water, so the pressure drop falls). Glycol mixtures depend on
 the product and concentration: pass ``--density`` and ``--viscosity`` from its data sheet.
 Override with ``--density``, ``--viscosity`` (kinematic, m2/s), ``--roughness-mm`` or a
 ``--material`` preset (typical absolute roughness; check the manufacturer's value), and
@@ -30,6 +30,9 @@ Examples::
     uv run scripts/mep_sizing.py pipe --flow 2.5 --flow-unit l/s --max-velocity 2.0 --max-dp 300
     uv run scripts/mep_sizing.py pipe --flow 1.2 --material ppr --sizes 16.2,20.4,26,32.6,40.8
     uv run scripts/mep_sizing.py batch rows.csv     # columns: id,system,flow,flow_unit[,max_velocity,max_dp]
+
+In a batch these options apply to every row, so they are refused when the CSV holds both duct
+and pipe rows: size each system in its own batch.
 
 Exit codes: 0 all sized, 1 some flows cannot be sized within the limits, 2 usage error.
 """
@@ -163,8 +166,11 @@ def size(
     if flow_unit not in FLOW_TO_M3S:
         raise ValueError(f"unknown flow unit {flow_unit!r} (use {', '.join(sorted(FLOW_TO_M3S))})")
     fluid = {**FLUIDS[system], **{k: v for k, v in (fluid_overrides or {}).items() if v is not None}}
-    vmax = max_velocity or fluid["max_velocity"]
-    dpmax = max_dp or fluid["max_dp"]
+    for name, limit in (("max_velocity", max_velocity), ("max_dp", max_dp)):
+        if limit is not None and not limit > 0:
+            raise ValueError(f"{name} must be positive")
+    vmax = max_velocity if max_velocity is not None else fluid["max_velocity"]
+    dpmax = max_dp if max_dp is not None else fluid["max_dp"]
     q = flow * FLOW_TO_M3S[flow_unit]
     if sizes_mm:
         candidates = [(f"ID{d:g}", d) for d in sorted(sizes_mm)]
@@ -256,12 +262,19 @@ def main(argv: list[str] | None = None) -> int:
             with args.csv.open(encoding="utf-8-sig", newline="") as fh:
                 rows = list(csv.DictReader(fh))
             results = []
-            if rows and not {"system", "flow"} <= set(rows[0]):
+            if not rows or not {"system", "flow"} <= set(rows[0]):
                 raise ValueError("batch CSV needs the columns id,system,flow[,flow_unit,max_velocity,max_dp]")
+            systems = {(row.get("system") or "").strip().lower() for row in rows}
+            one_fluid = ("density", "viscosity", "roughness_mm", "material", "sizes")
+            given = [f"--{k.replace('_', '-')}" for k in one_fluid if getattr(args, k) is not None]
+            if given and not args.fluid and {"duct", "pipe"} <= systems:
+                raise ValueError(
+                    f"{', '.join(given)} cannot fit both ducts and pipes: use a batch per system"
+                )
             for n, row in enumerate(rows, start=2):
                 try:
                     flow = float(row.get("flow") or "")
-                    if flow <= 0:
+                    if not (flow > 0 and math.isfinite(flow)):
                         raise ValueError("flow must be positive")
                     if args.fluid and (row.get("system") or "").strip().lower() == "duct":
                         raise ValueError("--fluid is for water pipes; size ducts in a separate batch")
@@ -279,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
                     raise ValueError(f"line {n}: {exc}") from None
                 results.append({"id": row.get("id", ""), **r})
         else:
-            if args.flow <= 0:
+            if not (args.flow > 0 and math.isfinite(args.flow)):
                 raise ValueError("--flow must be positive")
             results = [
                 size(

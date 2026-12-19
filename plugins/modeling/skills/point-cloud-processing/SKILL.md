@@ -70,7 +70,8 @@ CloudCompare -SILENT -O scan.e57 -SS SPATIAL 0.005 -C_EXPORT_FMT LAS -SAVE_CLOUD
 ```
 
 `pointcloud_summary.py` flags a missing CRS, a non-metre CRS unit (the horizontal unit
-of a compound WKT), an EPSG code with no unit key (`unit-unknown`: look the code up),
+of a compound WKT), a CRS with no unit (`unit-unknown`: look the code up), longitude and
+latitude in degrees (`geographic-crs`: no size or density; reproject first), a truncated file,
 coordinates more than 10 000 units from the origin, an empty file, a scale coarser than
 1 mm (`coarse-scale`; pass `--max-scale 0.01` for airborne data), an offset far from the
 data (`offset-far-from-data`) and GeoTIFF keys in point formats 6-10

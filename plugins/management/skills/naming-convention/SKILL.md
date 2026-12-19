@@ -36,18 +36,19 @@ Discipline code lists revised. Ask which edition the project information standar
 | Project uses | Run with | Config |
 |---|---|---|
 | Pre-2021 NA, or a company standard derived from it (default) | no flag | [assets/naming-config.json](assets/naming-config.json): 2-character volume/level, NA type and role lists |
-| 2021 NA | `--edition 2021` | [assets/naming-config-2021.json](assets/naming-config-2021.json): any length of A-Z/0-9 per field, no bundled Form/Discipline lists |
+| 2021 NA | `--edition 2021` | [assets/naming-config-2021.json](assets/naming-config-2021.json): any length of A-Z/0-9 per field; warns on Form/Discipline codes outside the annex lists |
 | Its own standard | `--config my-project.json` | a copy of either file with the project's patterns and code lists |
 
-The default stays pre-2021 because the 2021 Form and Discipline code lists could not be
-verified against the annex text; with `--edition 2021` the script checks structure and
-characters only until you load the project's lists into `codes`.
+With `--edition 2021` the script checks structure and characters. A Form or Discipline code
+outside the bundled `reference_codes` (for example the old form `M3`) only gives a warning,
+because the lists come from a published reproduction, not the annex text. To enforce a
+list, put the project's codes in `codes` in a copy of the config.
 
 ## Validate names
 
 ```bash
 uv run scripts/iso19650_name.py validate PRJ1-ABC-ZZ-01-DR-A-0001
-uv run scripts/iso19650_name.py --edition 2021 validate PRJ1-ABC-ZZ-Z1L02-M3-A-0001
+uv run scripts/iso19650_name.py --edition 2021 validate PRJ1-ABC-ZZ-Z1L02-M-A-0001
 uv run scripts/iso19650_name.py validate --file register.txt --format csv > naming-report.csv
 uv run scripts/iso19650_name.py --config my-project.json validate --file register.txt
 uv run scripts/iso19650_name.py validate --file register.txt --format issues > naming-issues.json
@@ -88,6 +89,8 @@ S1-S4/S6/S7 with preliminary revisions (`P01`), A1..An and CR with contractual r
 either or both of `--status-col` and `--revision-col`: a supplied code is validated on
 its own, and the pairing is checked only when both columns are present.
 
+A row with data but no name is an error.
+
 A container ID must be unique in a current register, so a repeated name is flagged. If the
 CSV is a revision history (one row per revision), add `--allow-history`: then only a repeat
 of the same name **and** revision is flagged.
@@ -99,12 +102,14 @@ uv run scripts/iso19650_name.py next --project PRJ1 --originator ABC --volume ZZ
     --level 01 --type DR --role A --existing register.txt
 # -> PRJ1-ABC-ZZ-01-DR-A-0008
 uv run scripts/iso19650_name.py --edition 2021 next --project PRJ1 --originator ABC \
-    --functional ZZ --spatial Z1L02 --form M3 --discipline A --existing register.txt
+    --functional ZZ --spatial Z1L02 --form M --discipline A --existing register.txt
 ```
 
 Either edition's field names work with either config. The script keeps the number width
 already used for that prefix and warns when the next number no longer fits it (`9999` ->
-`10000`): widen the project's number width before that happens.
+`10000`): widen the project's number width before that happens. It ignores case, counts
+`...-0007_rev2.pdf` as number 7, and warns about names with that prefix it cannot read
+cleanly: check those before you use the result.
 
 ## Adapting to a project
 
@@ -132,8 +137,8 @@ Copy the config for the project's edition, then:
   (a structural model filed under role `A`), nor whether a number is already reserved in
   another register or in the CDE: run it on the complete register.
 * The bundled code lists are the pre-2021 lists as widely published, not copied from the
-  annex; the 2021 Form and Discipline lists are not bundled (unverified). Neither config
-  is a substitute for the project information standard.
+  annex; the 2021 `reference_codes` come from a government reproduction of the annex
+  lists. Neither config is a substitute for the project information standard.
 * Status/revision checks follow the UK NA pairing rules; projects with other suitability
   schemes need their own `status_rules`.
 * `next` only sees the names you pass in `--existing`; two people generating numbers from

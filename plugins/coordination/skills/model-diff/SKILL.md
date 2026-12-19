@@ -26,8 +26,9 @@ uv run scripts/ifc_diff.py old.ifc new.ifc --format issues -o diff-issues.json
 | `--format issues` | Shared issues JSON for `qaqc-report` and BCF export (`bcf-workflow`) |
 
 Exit code 0 means no differences, 1 differences found, 2 a read error or a `--class`
-that is not an IFC class of the schema (typo). Issues carry a stable `data.key` (change
-kind + GlobalId), so BCF topics follow the element across rounds. The script reads
+that is not an IFC class of the schema (typo). A GlobalId used by two elements of one file
+also gives 1: only one of them could be compared (named on stderr). Issues carry a
+stable `data.key` (change kind + GlobalId), so BCF topics follow the element across rounds. The script reads
 units from each file, so a mm and a m export of the same model compare correctly. The
 table starts with a count per class (added / removed / changed) and the share of
 GlobalIds that match.
@@ -42,6 +43,7 @@ GlobalIds that match.
 | Property and quantity values | ✅ | Type properties are included as inherited values |
 | Moved elements | ✅ | Placement origin |
 | Rotated elements | ✅ | Placement X and Z axes |
+| Lost or gained geometry (no representation) | ✅ | With `--geometry` also a shape that fails in one version only |
 | Shape changed in place (thicker wall, longer beam) | with `--geometry` | Bounding-box size; also compare `Qto_*` quantities |
 | Shape changed inside the same box (new opening) | ❌ | Compare `Qto_*` net quantities or check visually |
 

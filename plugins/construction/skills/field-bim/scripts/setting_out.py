@@ -55,6 +55,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import itertools
+import math
 import sys
 from pathlib import Path
 
@@ -172,17 +174,29 @@ def _ifc2x3_map_conversion(model):
         mc = _get_pset(owner, "ePSet_MapConversion", "ePset_MapConversion")
         if not mc:
             continue
-        xaa = mc.get("XAxisAbscissa", 0.0) or 0.0
-        xao = mc.get("XAxisOrdinate", 0.0) or 0.0
+
+        def number(key: str, default: float | None = None, mc: dict = mc) -> float:
+            value = mc.get(key)
+            if value in (None, "") and default is not None:
+                return default
+            try:
+                return float(value)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"ePSet_MapConversion.{key} is {value!r}, not a number") from exc
+
+        axis = [mc.get(k) not in (None, "") for k in ("XAxisAbscissa", "XAxisOrdinate")]
+        if axis[0] != axis[1]:
+            raise ValueError("ePSet_MapConversion has only one of XAxisAbscissa and XAxisOrdinate")
+        xaa, xao = number("XAxisAbscissa", 0.0), number("XAxisOrdinate", 0.0)
         if not xaa and not xao:
             xaa, xao = 1.0, 0.0
         return geo.HelmertTransformation(
-            float(mc.get("Eastings") or 0.0),
-            float(mc.get("Northings") or 0.0),
-            float(mc.get("OrthogonalHeight") or 0.0),
-            float(xaa),
-            float(xao),
-            float(mc.get("Scale") or 1.0),
+            number("Eastings"),
+            number("Northings"),
+            number("OrthogonalHeight", 0.0),
+            xaa,
+            xao,
+            map_conversion_scale(model),
             1.0,
             1.0,
             1.0,
@@ -221,7 +235,7 @@ def map_conversion_scale(model) -> float:
         return 1.0
     for owner in _ifc2x3_owners(model):
         mc = _get_pset(owner, "ePSet_MapConversion", "ePset_MapConversion")
-        if mc and mc.get("Scale"):
+        if mc and mc.get("Scale") not in (None, ""):
             return float(mc["Scale"])
     return 1.0
 
@@ -240,11 +254,13 @@ def export(
 
     model = ifcopenshell.open(str(path))
     length = uu.calculate_unit_scale(model)
-    params = None if local else geo.get_helmert_transformation_parameters(model)
-    if params is None and not local and model.schema == "IFC2X3":
-        # IfcOpenShell only reads ePSet_MapConversion from IfcProject; the IFC2X3
-        # georeferencing agreement also allows it on IfcSite.
+    params = None
+    if not local and model.schema == "IFC2X3":
+        # IfcOpenShell only reads ePSet_MapConversion from IfcProject and fills gaps with
+        # defaults; the IFC2X3 georeferencing agreement also allows it on IfcSite.
         params = _ifc2x3_map_conversion(model)
+    elif not local:
+        params = geo.get_helmert_transformation_parameters(model)
     map_scale = length
     if params is not None:
         if model.schema == "IFC2X3":
@@ -300,11 +316,22 @@ def point_checks(rows: list[dict], tolerance: float = 0.001) -> list[str]:
     for ident, n in seen.items():
         if n > 1:
             problems.append(f"duplicate-id: {ident} ({n} points)")
-    cells: dict[tuple, list[dict]] = {}
-    for row in rows:
-        cell = tuple(round(row[c] / tolerance) for c in ("E", "N", "Z"))
-        cells.setdefault(cell, []).append(row)
-    for group in cells.values():
+    # Two close points can fall on either side of a cell border: look in the neighbour cells too.
+    cells: dict[tuple, list[int]] = {}
+    group_of = list(range(len(rows)))
+    xyz = [tuple(row[c] for c in ("E", "N", "Z")) for row in rows]
+    for i, p in enumerate(xyz):
+        cell = tuple(math.floor(v / tolerance) for v in p)
+        for step in itertools.product((-1, 0, 1), repeat=3):
+            for j in cells.get(tuple(c + s for c, s in zip(cell, step, strict=True)), []):
+                if math.dist(p, xyz[j]) <= tolerance + 1e-9 and group_of[i] != group_of[j]:
+                    old, new = group_of[i], group_of[j]
+                    group_of = [new if g == old else g for g in group_of]
+        cells.setdefault(cell, []).append(i)
+    groups: dict[int, list[dict]] = {}
+    for i, row in enumerate(rows):
+        groups.setdefault(group_of[i], []).append(row)
+    for group in groups.values():
         if len(group) > 1:
             problems.append(
                 f"coincident-point: {', '.join(r['id'] for r in group)} "

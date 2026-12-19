@@ -28,7 +28,9 @@ instead of a single `.pbix` when the team wants them in Git: measures and Power 
 steps then diff and review like code. PBIP and developer mode reached general availability
 in September 2026 (Microsoft 365 Message Center MC1465770; Microsoft Learn no longer marks
 PBIP as preview), and the TMDL view in Desktop is GA (last verified: 2026-12-17). Older
-Desktop builds and the Report Server edition do not support PBIP.
+Desktop builds and the Report Server edition do not support PBIP. Measures from section 3 as a script for the TMDL view:
+[assets/bim-measures.tmdl](assets/bim-measures.tmdl); copy it when the tables have the names
+used here.
 
 ## 2. Model: a star schema
 
@@ -135,10 +137,12 @@ converted per quantity kind; never derive volume factors by cubing `length_unit_
   data already converted; the tables come from `sqlite-bim`, `databricks-bim` or Speckle.
 * Scheduled refresh: up to 8 per day on Pro, 48 on Premium Per User or Premium/Fabric
   capacity; it pauses after two months without report visits and switches off after four
-  consecutive failures (Microsoft Learn, last verified: 2026-12-17).
+  consecutive failures (Microsoft Learn, last verified: 2026-12-19).
 * Every viewer needs a Pro or PPU licence unless the workspace is on a capacity that allows
-  free viewers. Semantic model size limits depend on the licence (check current limits on
-  Microsoft Learn; not verified here).
+  free viewers.
+* Semantic model size: 1 GB on Pro, 100 GB on PPU. Max memory per model on a capacity: 3 GB
+  (F2-F8), 5 GB (F16), 10 GB (F32), 25 GB (F64), 50 GB (F128); a refresh can need more than
+  twice the model size (Microsoft Learn, last verified: 2026-12-19).
 * Quantities in a report are model-based, not a bill of quantities.
 
 ## Units

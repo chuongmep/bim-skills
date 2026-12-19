@@ -62,8 +62,8 @@ and lock it in with a test from [references/testing.md](references/testing.md).
       instance of that type.
 - [ ] Checked `StorageType` before reading or writing (`Double`, `Integer` incl. Yes/No
       0/1, `String`, `ElementId`, `None`) and used the matching `As...`/`Set` overload.
-- [ ] Checked `IsReadOnly`, and the **`bool` returned by `Set`/`SetValueString`**: a
-      failed set does not throw.
+- [ ] Checked `IsReadOnly` first (`Set` throws on a read-only parameter), then the **`bool`
+      returned by `Set`/`SetValueString`**: `false` means the value was not set.
 - [ ] `AsDouble()` for calculations, `AsValueString()` only for display (it is formatted,
       rounded and localised).
 - [ ] Handled a missing parameter (`null`): not bound to this category, or on the type.
@@ -110,8 +110,8 @@ and lock it in with a test from [references/testing.md](references/testing.md).
 - [ ] Family documents (`doc.IsFamilyDocument`) use `FamilyManager` for parameters, and
       values are set per `FamilyType`.
 - [ ] Cloud models (Forma/ACC, BIM 360): path from `ModelPathUtils.ConvertCloudGUIDsToCloudPath(region,
-      projectGuid, modelGuid)`, with `region` from `ModelPathUtils.GetAllCloudRegions()` in
-      Revit 2027 (the `CloudRegionUS`/`CloudRegionEMEA` constants are deprecated), opened with `app.OpenDocumentFile(path, options, callback)`;
+      projectGuid, modelGuid)`, with `region` from `ModelPathUtils.GetAllCloudRegions()` from
+      Revit 2026.3 (which deprecates the `CloudRegionUS`/`CloudRegionEMEA` constants), opened with `app.OpenDocumentFile(path, options, callback)`;
       workshared ones saved by `SynchronizeWithCentral`, non-workshared by `SaveCloudModel()`,
       never by `Save()`/`SaveAs()` to a local path.
 - [ ] `IUpdater` (Dynamic Model Update): registered once in `OnStartup` with a stable
@@ -133,9 +133,9 @@ and lock it in with a test from [references/testing.md](references/testing.md).
 - [ ] `ElementId.Value` (`long`, Revit 2024+) instead of `IntegerValue`, which is removed
       in Revit 2026; ids stored as `long`, never as `int`.
 - [ ] Target frameworks: .NET Framework 4.8 up to Revit 2024, .NET 8 for 2025-2026,
-      .NET 10 for 2027 (Autodesk "Migrating Revit to .NET 10"). The 2025.5 and 2026.5
-      updates run on .NET 10 too, so test a .NET 8 build on the updated release as well
-      (Last verified: 2026-12-17). Compatibility is one way: a .NET 10 build does not
+      .NET 10 for 2027 (Autodesk "Migrating Revit to .NET 10"). The 2026.5 update
+      runs on .NET 10 too, and 2025.5 was announced to follow (release not confirmed,
+      2026-12-19), so test a .NET 8 build on the updated release as well. Compatibility is one way: a .NET 10 build does not
       load on base 2025/2026, so ship the .NET 8 build there ([references/deployment.md](references/deployment.md)).
       No packages that conflict with the assemblies Revit ships. Porting steps and removed APIs by year:
       [references/porting.md](references/porting.md).

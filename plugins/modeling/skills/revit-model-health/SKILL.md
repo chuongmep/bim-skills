@@ -67,6 +67,7 @@ distort quantities, rooms and tags; most join and attach warnings are cosmetic (
 | *There are identical instances in the same place* | Double counts in schedules and quantities |
 | *Highlighted walls overlap* | Wrong room boundaries and areas, double wall quantities |
 | *Room is not in a properly enclosed region* | Room has no area; room data and schedules are wrong |
+| *Multiple Rooms are in the same enclosed region* | All but one room are redundant and report no area of their own |
 | *Elements have duplicate "Mark" values* | Tags and schedules point at the wrong element |
 
 Override or extend the ratings with `--severity-map rules.json`

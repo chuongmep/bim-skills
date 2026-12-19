@@ -14,7 +14,7 @@ license: MIT
 |---|---|---|
 | File servers / NAS (models, drawings) | On-premises | Snapshots + backup to a separate system + immutable cloud or offline copy |
 | Cloud CDE (ACC, Trimble Connect, ProjectWise cloud) | Vendor cloud | Scheduled export or third-party backup of project data; vendor recycle bin is not a backup |
-| Microsoft 365 / SharePoint / email | Microsoft cloud | Microsoft 365 Backup (native, pay-as-you-go, GA since 2024) or a third-party M365 backup; retention policies and the recycle bin are not a backup. Check what each covers and how long restore points are kept: it covers Exchange, OneDrive and SharePoint; Teams channel backup was announced at Ignite 2026 as a private preview without hard-delete recovery (status from third-party reports, unverified on Microsoft Learn on 2026-12-17: check the "What's new in Microsoft 365 Backup" page) |
+| Microsoft 365 / SharePoint / email | Microsoft cloud | Microsoft 365 Backup (native, pay-as-you-go, GA since 2024) or a third-party M365 backup; retention policies and the recycle bin are not a backup. Microsoft 365 Backup covers Exchange, OneDrive and SharePoint. The recovery window is set per policy, one year by default: SharePoint and OneDrive 3 or 6 months or 1-10 years, Exchange at most 2 years. Single SharePoint and OneDrive files can be restored only from the last 14 days; older points restore the whole site or account. Entra ID Premium backup (30 days, no hard-deleted objects) is in preview; Teams channel backup is not listed. Last verified: 2026-12-19 (https://learn.microsoft.com/microsoft-365/backup/backup-whats-new) |
 | Cloud file systems (Panzura, Nasuni, Egnyte and similar) | Vendor cloud plus edge cache | Their snapshots are versioning: count them as backup only if a copy sits outside the tenant, on separate credentials, and is immutable |
 | Servers, licence servers, databases | VMs | Image-level backup; documented rebuild |
 | Source code | Git host | Mirror or backup of repositories (`devops-ci-cd`) |
@@ -109,4 +109,4 @@ national schemes) and audits live in `it-governance`.
 * It cannot verify that a vendor's "immutable" setting survives a compromised admin
   account: test that yourself (try to delete a restore point with the admin account).
 * Cloud services change what they back up; the coverage notes in section 1 were checked
-  on 2026-12-17.
+  on 2026-12-19.

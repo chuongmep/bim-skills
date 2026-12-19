@@ -1,0 +1,27 @@
+{
+  "skill_name": "3dsmax",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I linked our Revit model into 3ds Max by shared coordinates. The viewport flickers and the renders jitter.",
+      "expected_output": "Explains that shared coordinates put the geometry far from the scene origin; link by internal origin; check system units first.",
+      "files": [],
+      "assertions": [
+        "Names the distance from the scene origin as the cause",
+        "Says to link by internal origin",
+        "Does not suggest only changing render settings"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "My imported FBX is 10 times too small, so I changed System Unit Setup, but the depth of field is still wrong. What now?",
+      "expected_output": "Says a later change of system units does not rescale geometry; set units, re-import and measure a known dimension.",
+      "files": [],
+      "assertions": [
+        "Says changing system units after import does not rescale existing geometry",
+        "Says to set the system units first and re-import",
+        "Says to measure a known dimension or run a scale check"
+      ]
+    }
+  ]
+}

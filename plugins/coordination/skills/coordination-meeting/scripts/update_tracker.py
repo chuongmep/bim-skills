@@ -11,13 +11,18 @@
   missing key is closed and the tests with no issue in the run are named in a warning.
 * Rows whose ``notes`` start with ``example row`` (template rows) are dropped.
 * Accepted clashes stay accepted: a row with status ``approved``, or ``closed`` with a
-  ``decision``, is never reopened while its key keeps appearing.
+  ``decision``, is not reopened while its key keeps appearing. The exception is a group that
+  gained clashes since it was accepted (its key stays the same): ``member_keys`` holds the
+  accepted members, and a new member reopens the row.
 * A ``resolved`` row (or ``closed`` without a decision) that comes back is reopened (noted
   in ``notes``).
 * A status typed by people (``in-progress``) is kept while the run still reports the issue
   as open; only the run saying resolved/closed, or the key disappearing, changes it.
 * ``decision``, ``due``, ``assigned_to``, ``area``, ``bcf_guid`` and ``notes`` typed by
-  people are kept.
+  people are kept, and so are extra columns.
+* Dates that are not YYYY-MM-DD and status labels outside the list (counted as open) are
+  named; the tracker is still written, with exit code 1. Two rows with one key are an input
+  error.
 * One line per run is written to a history CSV next to the tracker
   (``<tracker>-history.csv``: date, opened, closed, reopened, open, overdue,
   avg_open_age_days, models, tests) for opened-vs-closed and age charts; a re-run on the
@@ -33,7 +38,8 @@ Examples::
     uv run scripts/update_tracker.py clash-tracker.csv triaged.json --output clash-tracker.csv
     uv run scripts/update_tracker.py clash-tracker.csv triaged.json --date 2026-12-23 --in-place
 
-Exit codes: 0 tracker written, 2 usage or input error.
+Exit codes: 0 tracker written, 1 tracker written but it has dates or status labels to correct,
+2 usage or input error (nothing written).
 """
 
 from __future__ import annotations
@@ -41,8 +47,11 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import io
 import json
 import sys
+import unicodedata
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -62,8 +71,11 @@ COLUMNS = [
     "decision",
     "bcf_guid",
     "notes",
+    "member_keys",
 ]
 DONE = {"resolved", "closed", "approved"}
+STATUSES = {"", "open", "in-progress"} | DONE
+DATES = ("raised", "due", "closed")
 HISTORY_COLUMNS = [
     "date",
     "opened",
@@ -82,25 +94,72 @@ class InputError(Exception):
     """Reported on stderr with exit code 2."""
 
 
+def read_text(path: Path) -> str:
+    """UTF-8 (with or without BOM), UTF-16 with BOM, else cp1252; NFC-normalised."""
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        raise InputError(f"cannot read {path}: {exc}") from exc
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = raw.decode("utf-16")
+    else:
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            try:
+                text = raw.decode("cp1252")
+            except UnicodeDecodeError as exc:
+                raise InputError(f"{path}: cannot decode as UTF-8, UTF-16 or cp1252") from exc
+    return unicodedata.normalize("NFC", text)
+
+
 def read_tracker(path: Path) -> list[dict[str, str]]:
     if not path.is_file():
         return []
-    with open(path, newline="", encoding="utf-8-sig") as fh:
-        reader = csv.DictReader(fh)
-        missing = [c for c in ("key", "status") if c not in (reader.fieldnames or [])]
-        if missing:
-            raise InputError(f"{path}: missing column(s) {missing}; start from assets/clash-tracker.csv")
-        rows = [{c: (row.get(c) or "") for c in COLUMNS} for row in reader]
+    reader = csv.DictReader(io.StringIO(read_text(path)))
+    missing = [c for c in ("key", "status") if c not in (reader.fieldnames or [])]
+    if missing:
+        raise InputError(f"{path}: missing column(s) {missing}; start from assets/clash-tracker.csv")
+    columns = [*COLUMNS, *(c for c in reader.fieldnames or [] if c and c not in COLUMNS)]
+    rows = [{c: (row.get(c) or "") for c in columns} for row in reader]
+    for row in rows:
+        row["key"], row["status"] = row["key"].strip(), row["status"].strip()
     examples = [r for r in rows if r["notes"].strip().lower().startswith(EXAMPLE_NOTE)]
     if examples:
         print(f"warning: dropped {len(examples)} example row(s) from {path}", file=sys.stderr)
-    return [r for r in rows if r not in examples]
+    rows = [r for r in rows if r not in examples]
+    repeated = [k for k, n in Counter(r["key"] for r in rows if r["key"]).items() if n > 1]
+    if repeated:
+        raise InputError(
+            f"{path}: key(s) on more than one row: {', '.join(map(repr, repeated))}; merge those rows"
+        )
+    return rows
+
+
+def parse_date(value: str) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(value.strip())
+    except ValueError:
+        return None
+
+
+def row_problems(rows: list[dict[str, str]]) -> list[str]:
+    """Cells the script cannot interpret: dates and status labels."""
+    found = []
+    for row in rows:
+        name = row["id"] or row["key"] or row["title"]
+        for column in DATES:
+            if row[column].strip() and parse_date(row[column]) is None:
+                found.append(f"{name}: {column} {row[column]!r} is not YYYY-MM-DD; left out of the counts")
+        if row["status"].lower() not in STATUSES:
+            found.append(f"{name}: unknown status {row['status']!r} counted as open")
+    return found
 
 
 def read_run(path: Path) -> dict[str, Any]:
     try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        doc = json.loads(read_text(path))
+    except ValueError as exc:
         raise InputError(f"cannot read {path}: {exc}") from exc
     if not isinstance(doc, dict) or doc.get("schema") != "bim-skills/issues@1":
         raise InputError(f"{path} is not bim-skills/issues@1 JSON")
@@ -124,6 +183,10 @@ def issue_tests(issue: dict[str, Any]) -> list[str]:
     return [t.strip() for t in str(data.get("test") or "").split(";") if t.strip()]
 
 
+def split_list(text: str) -> set[str]:
+    return {t.strip() for t in text.split(";") if t.strip()}
+
+
 def accepted(row: dict[str, str]) -> bool:
     """A clash the team accepted (false positive, approved as built): never reopened."""
     status = row["status"].lower()
@@ -141,23 +204,42 @@ def update(
     stats = {"opened": 0, "closed": 0, "reopened": 0}
     seen: set[str] = set()
     unkeyed = 0
+    repeated: list[str] = []
+    unknown_members: list[str] = []
+    joined_groups: list[str] = []
     for issue in issues:
         key, stable = issue_key(issue)
         if not key:
             continue
         unkeyed += not stable
+        if key in seen:
+            repeated.append(key)
         seen.add(key)
         data = issue.get("data") or {}
+        members = {str(k) for k in data.get("member_keys") or []}
         status = str(issue.get("status") or "open").lower()
         row = by_key.get(key)
         if row is None:
-            row = {c: "" for c in COLUMNS}
+            row = {c: "" for c in (rows[0] if rows else COLUMNS)}
             row.update(key=key, raised=today)
             rows.append(row)
             by_key[key] = row
             stats["opened"] += 1
         elif accepted(row):
-            status = row["status"]  # the team's decision outlives the clash run
+            known = split_list(row["member_keys"])
+            if known and members - known:
+                # The group keeps its key when clashes join it; nobody decided on the new ones.
+                note = f"reopened {today}: {len(members - known)} new clash(es) after {row['status']}"
+                row["notes"] = "; ".join(x for x in (row["notes"], note) if x)
+                row["closed"] = ""
+                stats["reopened"] += 1
+                joined_groups.append(f"{issue.get('id') or key} (was {row['status']})")
+            else:
+                status = row["status"]  # the team's decision outlives the clash run
+                if known:
+                    members = known  # what was accepted, also when some members are gone now
+                elif len(members) > 1:
+                    unknown_members.append(str(issue.get("id") or key))
         elif row["status"].lower() in DONE and status not in DONE:
             row["notes"] = "; ".join(x for x in (row["notes"], f"reopened {today}") if x)
             row["closed"] = ""
@@ -172,6 +254,8 @@ def update(
             responsible=str(data.get("responsible") or issue.get("assigned_to") or row["responsible"]),
             status=status,
         )
+        if members:
+            row["member_keys"] = ";".join(sorted(members))
         if not row["area"] and (data.get("area") or data.get("grid")):
             row["area"] = str(data.get("area") or data["grid"])
         if status.lower() in DONE and not row["closed"]:
@@ -184,7 +268,7 @@ def update(
     for row in rows:
         if not (row["key"] and row["key"] not in seen and row["status"].lower() not in DONE):
             continue
-        row_tests = {t for t in str(row["test"] or "").split(";") if t.strip()}
+        row_tests = split_list(row["test"])
         if tests_ran is not None:
             if not row_tests:
                 # With coverage known, a row without a test cannot be proven fixed.
@@ -222,6 +306,25 @@ def update(
             + ". If those tests did not run, restore the rows and pass --tests with the tests that ran",
             file=sys.stderr,
         )
+    if joined_groups:
+        print(
+            f"warning: new clashes joined {len(joined_groups)} accepted group(s), reopened: "
+            + ", ".join(joined_groups),
+            file=sys.stderr,
+        )
+    if unknown_members:
+        print(
+            f"warning: {len(unknown_members)} accepted group(s) have no member_keys in the tracker, so "
+            "the script cannot tell whether clashes joined since; check them by hand (today's members "
+            "are now recorded): " + ", ".join(unknown_members),
+            file=sys.stderr,
+        )
+    if repeated:
+        print(
+            f"warning: {len(repeated)} key(s) appear more than once in the run and share one row: "
+            + ", ".join(sorted(set(repeated))),
+            file=sys.stderr,
+        )
     if unkeyed:
         print(
             f"warning: {unkeyed} issue(s) have no data.key and are matched by id, which changes "
@@ -230,13 +333,9 @@ def update(
         )
     live = [r for r in rows if r["status"].lower() not in DONE]
     stats["open"] = len(live)
-    stats["overdue"] = sum(1 for r in live if r["due"] and r["due"] < today)
-    ages = []
-    for r in live:
-        try:
-            ages.append((dt.date.fromisoformat(today) - dt.date.fromisoformat(r["raised"])).days)
-        except ValueError:
-            continue
+    now = dt.date.fromisoformat(today)
+    stats["overdue"] = sum(1 for r in live if (due := parse_date(r["due"])) and due < now)
+    ages = [(now - raised).days for r in live if (raised := parse_date(r["raised"]))]
     stats["avg_open_age_days"] = round(sum(ages) / len(ages), 1) if ages else 0
     return rows, stats
 
@@ -298,23 +397,29 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         doc = read_run(args.issues)
-        coverage = [c.get("test") for c in doc.get("coverage") or [] if isinstance(c, dict)]
+        # A test that tested no element (no geometry, empty set) proves nothing either.
+        coverage = [
+            c.get("test") for c in doc.get("coverage") or [] if isinstance(c, dict) and c.get("tested") != 0
+        ]
         coverage_present = "coverage" in doc and doc.get("coverage") is not None
         if args.tests:
-            tests_ran = set(args.tests)
+            tests_ran = {t.strip() for t in args.tests}
         elif coverage_present:
             # A present-but-empty coverage list means no test ran, not "coverage unknown".
-            tests_ran = {str(t) for t in coverage if t}
+            tests_ran = {str(t).strip() for t in coverage if t}
         else:
             tests_ran = None
         rows, stats = update(read_tracker(args.tracker), list(doc.get("issues", [])), today, tests_ran)
     except InputError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    problems = row_problems(rows)
+    for problem in problems:
+        print(f"warning: {problem}", file=sys.stderr)
     out = args.tracker if args.in_place else args.output
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", newline="", encoding="utf-8") as fh:
-        writer = csv.DictWriter(fh, fieldnames=COLUMNS)
+        writer = csv.DictWriter(fh, fieldnames=list(rows[0]) if rows else COLUMNS)
         writer.writeheader()
         writer.writerows(rows)
     stats["models"] = len(doc.get("models") or [])
@@ -330,7 +435,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{stats['open']} open, {stats['overdue']} overdue, average open age "
         f"{stats['avg_open_age_days']} days -> {out}"
     )
-    return 0
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

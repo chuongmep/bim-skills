@@ -42,16 +42,21 @@ uv run scripts/landxml_alignment.py road.xml --min-radius 250 --format issues > 
 Horizontal: each element (type, station, length, radius; spirals with start and end
 radius and type). Findings: `gap`, `missing-point`, `tangency` (direction change at a joint,
 unless `--allow-kinks`), `spiral-closure` (a clothoid integrated from its start does not
-reach its End: wrong rot, radii, length or PI), `min-radius`, `no-length` (curves are
-recomputed as R x delta), `length-sum`, `sta-equation`. Station equations with
-`staInternal` are applied to the reported stations.
+reach its End: wrong rot, radii, length or PI), `min-radius`, `radius-mismatch`,
+`length-mismatch`, `no-length`, `no-radius`, `length-sum`, `sta-equation`,
+`unsupported-element` (IrregularLine, Chain), `no-alignment`, `no-geometry` and
+`unknown-unit`. Station equations with `staInternal` are applied to the reported stations.
+
+The script recomputes radius and length from the points; a declared `radius` or `length`
+that disagrees is a finding, because stations and the minimum-radius check depend on them.
 
 Vertical (`Profile/ProfAlign`): grades between PVIs in %, and per ParaCurve,
 UnsymParaCurve or CircCurve the K-value K = L / |g2 - g1| in the file's unit per %
-(`K_m_per_percent` in SI). Findings: `max-grade`, `min-k-crest`, `min-k-sag`,
-`curve-overlap`. Transitions and superelevation: `short-spiral`, `max-superelevation`,
-`short-runoff`. Exit code 1 on findings; `--format issues` writes issues@1 with a stable
-`data.key`.
+(`K_m_per_percent` in SI); for an UnsymParaCurve the K of its sharper branch. Findings:
+`max-grade`, `min-k-crest`, `min-k-sag`, `curve-overlap`, `duplicate-pvi`,
+`no-curve-length`. Transitions and superelevation: `short-spiral`, `max-superelevation`,
+`short-runoff`, `runoff-unpaired`. Exit code 1 on findings; `--format issues` writes
+issues@1 with a stable `data.key`.
 
 Whole-file summary (surfaces, profiles, pipes): `landxml_summary.py` in `civil3d`.
 
@@ -66,9 +71,12 @@ Evaluates both alignments every `--step` metres and at every element end, by dis
 along from their starts: LandXML Line, Curve, clothoid Spiral and the profile; IFC LINE,
 CIRCULARARC, CLOTHOID and CONSTANTGRADIENT, PARABOLICARC, CIRCULARARC. The IFC points go
 through the model's IfcMapConversion first. Findings: `position`, `direction`, `elevation`
-(over the tolerances), `length`, and `unsupported` segment types that were skipped. Run it
-on every IFC 4.3 export before issue; then `ifc_alignment_info.py` (`ifc-infrastructure`)
-checks the IFC rules.
+(over the tolerances), `length`, `no-profile` (only one side has a profile),
+`profile-coverage` (the stretch that only one profile covers), and `unsupported` segment
+types that were skipped. A LandXML whose own lengths, PVIs or elements are inconsistent
+stops it with exit code 2: run `landxml_alignment.py` first. Run it on every
+IFC 4.3 export before issue; then `ifc_alignment_info.py` (`ifc-infrastructure`) checks the
+IFC rules.
 
 ## 5. Typical sections and corridors
 
@@ -83,9 +91,9 @@ checks the IFC rules.
 
 ## 6. Exchange
 
-* LandXML 1.2 (2008) is the last released schema; a 2.0 draft (2014) was never released
-  (source: Wikipedia; landxml.org could not be reached; last checked 2026-12-17). Tools
-  differ in how they write spirals (`spiType`), station equations and profile stations:
+* LandXML 1.2 (July 2008) is the last released schema; landxml.org still lists 2.0 as a
+  working draft of 2014 (last verified: 2026-12-19). Tools differ in how they
+  write spirals (`spiType`), station equations and profile stations:
   treat every export as untrusted until the script and a spot check of three stations in
   the source tool agree.
 * IFC 4.3 alignments for BIM coordination (`ifc-infrastructure`); compare them with the
@@ -118,9 +126,8 @@ checks the IFC rules.
 * CircCurve profiles are reported with K; `alignment_compare.py` treats them as
   parabolas of the same length, which differs by millimetres on long, sharp curves.
 * A LandXML Curve defined by Start + PI + End (no Center) is accepted; a curve whose
-  spiral radius is 0 is treated as a tangent end. `alignment_compare.py` reports
-  `no-profile` (exit 1) when only one side has a vertical profile, so a 2D export cannot
-  pass a 3D design check; it also warns when the LandXML declares no unit (metres assumed).
+  spiral radius is 0 is treated as a tangent end. `alignment_compare.py` warns when the
+  LandXML declares no unit (metres assumed).
 * `alignment_compare.py` compares by distance along, not by station label; check the
   start stations it reports. It ignores IFC representation curves and LandXML
   superelevation, and skips segment types it does not evaluate.

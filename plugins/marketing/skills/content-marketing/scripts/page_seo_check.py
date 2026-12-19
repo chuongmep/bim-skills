@@ -7,14 +7,15 @@
 Per page: a title (warns outside 30-60 characters, where search results usually cut it),
 a meta description (info outside 70-160 characters), exactly one H1, images without an
 ``alt`` attribute (``alt=""`` is fine for decorative images), a canonical link, an
-``html lang``, a ``noindex`` robots tag, and JSON-LD blocks that do not parse. A
+``html lang``, a ``robots`` or ``googlebot`` meta tag with ``noindex`` or ``none`` (the same as
+``noindex, nofollow``), and JSON-LD blocks that do not parse. A
 ``FAQPage`` block is reported as info: Google no longer shows FAQ rich results (since
 2026-05) and needs no special markup for AI features. Duplicate titles across the pages
 given are reported.
 
 Reads local files only (save the page, or the build output of the site). It does not
-render JavaScript, fetch the live page, measure speed or judge content quality; length
-limits are display heuristics, not ranking rules.
+render JavaScript, fetch the live page, see an ``X-Robots-Tag`` header or robots.txt, measure
+speed or judge content quality; length limits are display heuristics, not ranking rules.
 
 Exit codes: 0 no issues above info, 1 issues found, 2 usage or input error.
 
@@ -28,10 +29,17 @@ from __future__ import annotations
 import argparse
 import codecs
 import json
+import re
 import sys
 import unicodedata
 from html.parser import HTMLParser
 from pathlib import Path
+
+
+def blocks_indexing(content: str) -> bool:
+    """True for a noindex or none rule; ``max-image-preview:none`` is another rule."""
+    rules = re.split(r"[,\s]+", re.sub(r"\s*:\s*", ":", content.lower()))
+    return bool({"noindex", "none"} & set(rules))
 
 
 class Page(HTMLParser):
@@ -39,6 +47,7 @@ class Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.title = ""
         self.in_title = False
+        self.svg = 0  # depth: an <svg> has its own <title>
         self.h1 = 0
         self.description: str | None = None
         self.canonical = False
@@ -53,15 +62,17 @@ class Page(HTMLParser):
         a = {k.lower(): (v or "") for k, v in attrs}
         if tag == "html":
             self.lang = a.get("lang", "")
+        elif tag == "svg":
+            self.svg += 1
         elif tag == "title":
-            self.in_title = True
+            self.in_title = not self.svg
         elif tag == "h1":
             self.h1 += 1
         elif tag == "meta":
-            name = a.get("name", "").lower()
+            name = a.get("name", "").strip().lower()
             if name == "description":
                 self.description = a.get("content", "")
-            elif name == "robots" and "noindex" in a.get("content", "").lower():
+            elif name in {"robots", "googlebot"} and blocks_indexing(a.get("content", "")):
                 self.noindex = True
         elif tag == "link" and "canonical" in a.get("rel", "").lower().split():
             self.canonical = bool(a.get("href"))
@@ -73,6 +84,8 @@ class Page(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag == "title":
             self.in_title = False
+        elif tag == "svg":
+            self.svg = max(0, self.svg - 1)
         elif tag == "script" and self.in_jsonld:
             self.in_jsonld = False
             self.jsonld.append(self.buffer)
@@ -110,6 +123,8 @@ def check_page(text: str) -> tuple[list[dict], str]:
     page = Page()
     page.feed(text)
     page.close()
+    if page.in_jsonld:  # no </script>: check what is there instead of dropping it
+        page.jsonld.append(page.buffer)
     found: list[dict] = []
 
     def add(name: str, severity: str, message: str) -> None:
@@ -141,7 +156,7 @@ def check_page(text: str) -> tuple[list[dict], str]:
     if not page.lang:
         add("lang", "minor", "<html> has no lang attribute")
     if page.noindex:
-        add("noindex", "major", "robots meta noindex: the page will not be indexed")
+        add("noindex", "major", "robots or googlebot meta noindex/none: the page will not be indexed")
     for block in page.jsonld:
         try:
             data = json.loads(block)
@@ -169,6 +184,7 @@ def main(argv: list[str] | None = None) -> int:
     files: list[Path] = []
     for path in args.paths:
         files += sorted(path.rglob("*.htm*")) if path.is_dir() else [path]
+    files = list({path.resolve(): path for path in files}.values())
     if not files:
         print("error: no HTML files found", file=sys.stderr)
         return 2

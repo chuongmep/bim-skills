@@ -45,7 +45,8 @@ Reply with:
 - Score, grade and open-issue counts by severity.
 - Up to five blocking findings, phrased as actions for the model author in their
   authoring tool, grouped by pattern.
-- Which rule sets were used, and which checks were skipped for lack of project rules.
+- Which rule sets were used, which checks were skipped for lack of project rules, and the
+  report's "Not checked" list.
 - Paths of the report files.
 
 Never edit or overwrite the IFC model. Never invent results: if a step fails, report

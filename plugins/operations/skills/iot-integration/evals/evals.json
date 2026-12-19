@@ -23,6 +23,17 @@
         "Advises resampling irregular (COV) logs before averaging",
         "Mentions sensor accuracy limits fault thresholds"
       ]
+    },
+    {
+      "id": "dead-sensor",
+      "prompt": "Did any sensor in january.csv die during January 2026?",
+      "expected_output": "Runs ts_quality.py with --from and --to for January and lists points with stopped, late-start or no-readings.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/ts_quality.py with --from and --to covering January 2026",
+        "Lists points reported as stopped, with the silent hours",
+        "Does not conclude from the absence of gap findings alone"
+      ]
     }
   ]
 }

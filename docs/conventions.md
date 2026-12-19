@@ -138,6 +138,15 @@ scales) live once, in `ifc`.
   element GUIDs or other stable ids), so BCF rounds update topics instead of duplicating them.
 * Expose a `main(argv: list[str] | None = None) -> int` function so tests can call it.
 
+* **Never treat bad input as empty.** A cell that has text but cannot be parsed (a date, a
+  number, a unit), a label the script does not know, an unknown key in a spec, a duplicate id
+  or file name that would overwrite something, and a file that cannot be read are each a
+  finding (exit 1) or bad input (exit 2), named in the output. A check that skipped
+  something never prints a clean result: say what was not checked. Test with messy data:
+  duplicates, missing rows, other date orders, IFC2X3, values with their own unit, zeros.
+* **Edit only what was selected.** An IFC property set or type can serve many elements:
+  unshare it before editing one of them.
+
 ## 4. Issues JSON (shared exchange format)
 
 QA/QC checks, clash runs and the BCF tool all speak one JSON format, so outputs can be
@@ -179,6 +188,14 @@ locations that map to BCF.
 | `location` | world coordinates in metres, optional |
 | `data` | free-form details from the producing check |
 | `data.key` | stable identity of the finding across runs (for a clash: a hash of the test name and the element GUIDs). `id` is only a sequence number of one run. Tools that merge, triage or export issues keep `key`; `bcf_tool.py` derives the topic GUID from project and key, so a re-run updates the same BCF topic instead of creating a new one |
+
+Two optional top-level fields say what was *not* checked, so a short issue list is never
+read as a clean model. Reports print them; consumers ignore them if absent.
+
+| Field | Values |
+|---|---|
+| `skipped_checks` | list of `{"check", "title", "reason"}`, one per check or rule that did not run or applied to nothing |
+| `coverage` | per clash test, how many elements were tested and how many had no usable geometry |
 
 ## 5. Plugin manifest
 

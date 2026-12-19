@@ -19,6 +19,10 @@ Pass/fail limits: ``--interval monthly`` defaults to CV(RMSE) 15 % and NMBE 5 %,
 keeps them is unverified). ``--cvrmse`` and ``--nmbe`` override them with the limits the
 project or programme states.
 
+Limits met on less than a full year (12 months, 8760 hours) are not evidence of calibration:
+the script warns and sets ``enough_periods`` to false; the exit code still only says whether
+the limits are met.
+
 Examples::
 
     uv run scripts/calibration_stats.py bills.csv --interval monthly
@@ -39,6 +43,7 @@ import unicodedata
 from pathlib import Path
 
 LIMITS = {"monthly": (15.0, 5.0), "hourly": (30.0, 10.0)}
+FULL_YEAR = {"monthly": 12, "hourly": 8760}
 
 
 def read_text(path: Path) -> str:
@@ -102,9 +107,12 @@ def main(argv: list[str] | None = None) -> int:
                 skipped += 1
                 continue
             try:
-                pairs.append((float(m), float(s)))
+                pair = (float(m), float(s))
             except ValueError:
                 raise ValueError(f"line {n}: values must be numbers") from None
+            if not all(map(math.isfinite, pair)):
+                raise ValueError(f"line {n}: values must be finite numbers")
+            pairs.append(pair)
         result = stats(pairs, args.params)
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -113,22 +121,32 @@ def main(argv: list[str] | None = None) -> int:
     cv_limit = args.cvrmse if args.cvrmse is not None else cv_limit
     nmbe_limit = args.nmbe if args.nmbe is not None else nmbe_limit
     ok = result["cvrmse_percent"] <= cv_limit and abs(result["nmbe_percent"]) <= nmbe_limit
+    enough = result["n"] >= FULL_YEAR[args.interval]
     result.update(
         {
             "interval": args.interval,
             "skipped_rows": skipped,
             "limits": {"cvrmse_percent": cv_limit, "nmbe_percent": nmbe_limit},
+            "enough_periods": enough,
             "pass": ok,
         }
     )
     if skipped:
         print(f"warning: {skipped} row(s) with an empty value skipped", file=sys.stderr)
+    if not enough:
+        print(
+            f"warning: {result['n']} {args.interval} periods, a full year needs {FULL_YEAR[args.interval]}",
+            file=sys.stderr,
+        )
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:
+        verdict = "pass" if ok else "FAIL"
+        if ok and not enough:
+            verdict = "within the limits, but under a full year: not evidence of calibration"
         print(
             f"{args.csv.name}: n {result['n']}, CV(RMSE) {result['cvrmse_percent']} % (limit {cv_limit}),"
-            f" NMBE {result['nmbe_percent']} % (limit +/-{nmbe_limit}): {'pass' if ok else 'FAIL'}"
+            f" NMBE {result['nmbe_percent']} % (limit +/-{nmbe_limit}): {verdict}"
         )
     return 0 if ok else 1
 

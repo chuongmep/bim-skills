@@ -1,0 +1,28 @@
+{
+  "skill_name": "illustrator",
+  "evals": [
+    {
+      "id": "ai-dwg-plan-to-board",
+      "prompt": "I have a DWG floor plan from AutoCAD and need a clean 1:100 presentation plan in Illustrator for an A1 board. Where do I start?",
+      "expected_output": "Cleans the DWG in CAD first, opens it with an explicit unit and scale mapping, measures a known dimension straight after import, locks the import on a reference layer, releases clipping masks, moves linework to the template layers with graphic styles and global swatches, and places the .ai linked in InDesign.",
+      "files": [],
+      "assertions": [
+        "Checks a known dimension right after import",
+        "Purges or turns off dense hatches in CAD before import",
+        "Puts linework on named layers with lineweights set for the printed scale",
+        "Places the .ai file linked in InDesign instead of pasting it"
+      ]
+    },
+    {
+      "id": "ai-lineweights-changed",
+      "prompt": "I scaled my section down to fit the artboard and now all the line weights look wrong. Why, and how do I stop it?",
+      "expected_output": "Names the Scale Strokes & Effects preference as the cause, says to switch it off and reapply the graphic styles, sets strokes for the final printed size and recommends a test print of the thinnest line. Warns that resizing also changes the drawing scale and its scale bar.",
+      "files": [],
+      "assertions": [
+        "Names the Scale Strokes & Effects preference",
+        "Says to set or reapply strokes at the final print size",
+        "Warns that the drawing scale or scale bar must be corrected after resizing"
+      ]
+    }
+  ]
+}

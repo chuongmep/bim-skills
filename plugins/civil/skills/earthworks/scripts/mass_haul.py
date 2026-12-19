@@ -14,11 +14,14 @@ end area x distance. Per interval:
 
 Reports the balance points (where the ordinate returns to the start value; linear
 interpolation between stations), the final ordinate (positive = surplus to spoil, negative =
-borrow to import), and for each balanced stretch the volume moved (largest ordinate), the
-haul (area under the curve, volume x distance) and the average haul distance = haul /
-volume. With --free-haul F it adds an overhaul estimate volume x max(0, average haul - F):
-an average-haul approximation, not the free-haul chord method many contracts define, so
-check the method in the contract before using it for payment.
+borrow to import), and for each balanced stretch the volume moved (sum of the rises of the
+absolute ordinate, so every peak counts), the haul (area under the curve, volume x distance)
+and the average haul distance = haul / volume. A last stretch that does not return to zero is
+"unbalanced": its surplus or import is reported, without haul, because the distance to the
+tip or borrow pit is not in the data. With --free-haul F each balanced stretch gets an
+overhaul estimate volume x max(0, average haul - F): an average-haul approximation, not the
+free-haul chord method many contracts define, so check the method in the contract before
+using it for payment.
 
 Not modelled: haul across the balance points of the curve (borrow and waste sites, haul
 roads), unsuitable material other than --cut-usable, the prismoidal and curvature
@@ -42,6 +45,7 @@ import argparse
 import csv
 import io
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -66,12 +70,21 @@ def read_sections(path: Path) -> list[tuple[float, float, float]]:
     missing = {"station", "cut_area", "fill_area"} - set(cols)
     if missing:
         raise ValueError(f"{path}: missing column(s) {', '.join(sorted(missing))}")
-    out = []
+    out, blank = [], 0
     for n, row in enumerate(rows, start=2):
+        cells = [(row[cols[k]] or "").strip() for k in ("station", "cut_area", "fill_area")]
+        if not cells[0]:
+            raise ValueError(f"{path}: line {n}: no station")
+        blank += cells.count("")
         try:
-            out.append(tuple(float(row[cols[k]] or 0) for k in ("station", "cut_area", "fill_area")))
+            values = tuple(float(c or 0) for c in cells)
         except ValueError:
             raise ValueError(f"{path}: line {n}: not a number") from None
+        if not all(map(math.isfinite, values)):
+            raise ValueError(f"{path}: line {n}: not a finite number")
+        out.append(values)
+    if blank:
+        print(f"warning: {blank} blank area cell(s) read as 0", file=sys.stderr)
     for (a, *_), (b, *_) in zip(out, out[1:], strict=False):
         if b <= a:
             raise ValueError(f"{path}: stations must increase ({a} then {b})")
@@ -84,61 +97,71 @@ def mass_haul(
     sections: list[tuple[float, float, float]], fill_factor: float = 1.0, cut_usable: float = 1.0
 ) -> list[dict]:
     rows = [{"station": sections[0][0], "cut": 0.0, "fill": 0.0, "ordinate": 0.0}]
-    total = 0.0
+    total = gross = 0.0
     for (s1, c1, f1), (s2, c2, f2) in zip(sections, sections[1:], strict=False):
         d = s2 - s1
         cut = (c1 + c2) / 2 * d * cut_usable
         fill = (f1 + f2) / 2 * d * fill_factor
         total += cut - fill
+        gross += cut + fill
+        if abs(total) <= 1e-9 * gross:  # float residue of a balanced line
+            total = 0.0
         rows.append({"station": s2, "cut": cut, "fill": fill, "ordinate": total})
     return rows
 
 
 def stretches(rows: list[dict], free_haul: float | None) -> tuple[list[float], list[dict]]:
-    """Balance points and, per stretch between them, volume moved, haul and average haul."""
+    """Balance points and the stretches between them.
+
+    A balanced stretch leaves zero and returns to it: volume moved, haul and average haul. The
+    last stretch may end away from zero: it is unbalanced and gets no haul.
+    """
+    curve = [(rows[0]["station"], rows[0]["ordinate"])]
+    for r in rows[1:]:
+        (s1, y1), (s2, y2) = curve[-1], (r["station"], r["ordinate"])
+        if y1 * y2 < 0:  # the curve crosses zero between the two stations
+            curve.append((s1 + (s2 - s1) * y1 / (y1 - y2), 0.0))
+        curve.append((s2, y2))
     points: list[float] = []
-    bounds = [rows[0]["station"]]
-    for a, b in zip(rows, rows[1:], strict=False):
-        if a["ordinate"] != 0 and (a["ordinate"] > 0) != (b["ordinate"] > 0) and b["ordinate"] != 0:
-            t = a["ordinate"] / (a["ordinate"] - b["ordinate"])
-            s = a["station"] + t * (b["station"] - a["station"])
-            points.append(s)
-            bounds.append(s)
-        elif b["ordinate"] == 0 and b is not rows[-1]:
-            points.append(b["station"])
-            bounds.append(b["station"])
-    bounds.append(rows[-1]["station"])
     out = []
-    for lo, hi in zip(bounds, bounds[1:], strict=False):
-        if hi <= lo:
+    pts = curve[:1]
+    for p in curve[1:]:
+        pts.append(p)
+        if p[1] != 0 and p is not curve[-1]:
             continue
-        # piecewise-linear curve clipped to [lo, hi]
-        pts = [(lo, ordinate_at(rows, lo))]
-        pts += [(r["station"], r["ordinate"]) for r in rows if lo < r["station"] < hi]
-        pts.append((hi, ordinate_at(rows, hi)))
-        haul = sum(abs((y1 + y2) / 2) * (x2 - x1) for (x1, y1), (x2, y2) in zip(pts, pts[1:], strict=False))
-        volume = max(abs(y) for _, y in pts)
-        avg = haul / volume if volume else 0.0
-        item = {
-            "from": round(lo, 3),
-            "to": round(hi, 3),
-            "direction": "forward" if max(y for _, y in pts) > -min(y for _, y in pts) else "back",
-            "volume": round(volume, 3),
-            "haul": round(haul, 3),
-            "average_haul": round(avg, 3),
-        }
-        if free_haul is not None:
-            item["overhaul_estimate"] = round(volume * max(0.0, avg - free_haul), 3)
-        out.append(item)
+        if any(y for _, y in pts):  # a part without cut or fill is not a stretch
+            out.append(stretch(pts, free_haul))
+            if p[1] == 0 and p is not curve[-1]:
+                points.append(p[0])
+        pts = [p]
     return points, out
 
 
-def ordinate_at(rows: list[dict], station: float) -> float:
-    for a, b in zip(rows, rows[1:], strict=False):
-        if a["station"] <= station <= b["station"]:
-            t = (station - a["station"]) / (b["station"] - a["station"])
-            return a["ordinate"] + t * (b["ordinate"] - a["ordinate"])
-    return rows[-1]["ordinate"]
+def stretch(pts: list[tuple[float, float]], free_haul: float | None) -> dict:
+    """One stretch of the curve that starts at zero and stays on one side of it."""
+    final = pts[-1][1]
+    item = {
+        "from": round(pts[0][0], 3),
+        "to": round(pts[-1][0], 3),
+        "balanced": final == 0,
+        "direction": "forward" if any(y > 0 for _, y in pts) else "back",
+        "unbalanced_volume": round(final, 3),
+        "volume": None,
+        "haul": None,
+        "average_haul": None,
+    }
+    if free_haul is not None:
+        item["overhaul_estimate"] = None
+    if final != 0:
+        return item
+    pairs = list(zip(pts, pts[1:], strict=False))
+    volume = sum(max(0.0, abs(y2) - abs(y1)) for (_, y1), (_, y2) in pairs)
+    haul = sum(abs(y1 + y2) / 2 * (x2 - x1) for (x1, y1), (x2, y2) in pairs)
+    avg = haul / volume
+    item.update(volume=round(volume, 3), haul=round(haul, 3), average_haul=round(avg, 3))
+    if free_haul is not None:
+        item["overhaul_estimate"] = round(volume * max(0.0, avg - free_haul), 3)
+    return item
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -158,12 +181,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.fill_factor <= 0 or not 0 < args.cut_usable <= 1:
         print("error: --fill-factor must be positive and --cut-usable in (0, 1]", file=sys.stderr)
         return 2
+    if args.free_haul is not None and args.free_haul < 0:
+        print("error: --free-haul must not be negative", file=sys.stderr)
+        return 2
     if not args.sections.is_file():
         print(f"error: {args.sections} not found", file=sys.stderr)
         return 2
     try:
         sections = read_sections(args.sections)
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     if len(sections) < 2:
@@ -186,7 +212,8 @@ def main(argv: list[str] | None = None) -> int:
         "outcome": "surplus to spoil" if final > 0 else ("import (borrow)" if final < 0 else "balanced"),
         "balance_points": [round(p, 3) for p in points],
         "stretches": parts,
-        "method": "average end area; haul = area under the mass curve; overhaul = average-haul estimate",
+        "method": "average end area; balanced stretches: haul = area under the mass curve, "
+        "overhaul = average-haul estimate",
     }
     if args.output:
         try:
@@ -210,6 +237,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  final ordinate      {final:>14,.3f}  ({result['outcome']})")
         print(f"  balance points      {', '.join(f'{p:,.3f}' for p in points) or 'none'}")
         for p in parts:
+            if not p["balanced"]:
+                what = "surplus to spoil" if p["unbalanced_volume"] > 0 else "to import"
+                print(
+                    f"  {p['from']:>10,.3f} - {p['to']:<10,.3f} unbalanced: "
+                    f"{abs(p['unbalanced_volume']):,.1f} {what}, no haul computed"
+                )
+                continue
             extra = f", overhaul ~{p['overhaul_estimate']:,.1f}" if "overhaul_estimate" in p else ""
             print(
                 f"  {p['from']:>10,.3f} - {p['to']:<10,.3f} {p['direction']:<7} volume {p['volume']:,.1f}, "

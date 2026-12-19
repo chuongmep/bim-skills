@@ -20,9 +20,13 @@ Examples::
     # delete elements (and their relationships) safely
     uv run scripts/ifc_bulk_edit.py model.ifc "IfcFurniture" --delete -o no-furniture.ifc
 
-Values: ``true``/``false`` become booleans and plain numbers become numbers, but codes
-with a leading zero (``007``, ``0042``) stay text. Prefix ``str:`` to force text
-(``--set-property ACME_Asset.Code=str:12``).
+Values: ``true``/``false`` become booleans and plain decimal numbers (``12``, ``-0.5``)
+become numbers. Everything else stays text, including codes such as ``007``, ``12E3`` and
+``1_000``. Prefix ``str:`` to force text (``--set-property ACME_Asset.Code=str:12``). The
+type of each value is printed on stderr.
+
+Only the selected elements change: a property or quantity set that is also used by other
+elements is copied for the selected ones first (the number of copies is printed).
 
 Limits: edits data only (attributes, property and quantity values, deletion). It does not
 change an element's class (use ``ifcopenshell.api.root.reassign_class`` in Python), its
@@ -35,6 +39,7 @@ Exit codes: 0 written (or dry run, or nothing matched, with a warning), 2 bad in
 from __future__ import annotations
 
 import argparse
+import math
 import re
 import shutil
 import sys
@@ -47,6 +52,7 @@ import ifcopenshell.ifcopenshell_wrapper as wrapper
 import ifcopenshell.util.element
 import ifcopenshell.util.selector
 
+PLAIN_NUMBER = re.compile(r"[+-]?(\d+(\.\d+)?|\.\d+)")
 CLASS_TOKEN = re.compile(r"^!?\s*(Ifc[A-Za-z0-9_]+)$")
 
 
@@ -68,7 +74,8 @@ def parse_value(raw: str):
     """Turn CLI text into a typed value: true/false, int, float, or str.
 
     Asset codes, room numbers and classification codes often have leading zeros, so
-    ``007`` stays the string "007" (not 7), and ``str:...`` always gives text.
+    ``007`` stays the string "007" (not 7), and ``str:...`` always gives text. So do codes
+    that Python would read as numbers (``12E3``, ``1_000``, ``nan``).
     """
     if raw.startswith("str:"):
         return raw[4:]
@@ -78,12 +85,20 @@ def parse_value(raw: str):
     lowered = raw.strip().lower()
     if lowered in ("true", "false"):
         return lowered == "true"
-    for cast in (int, float):
-        try:
-            return cast(raw)
-        except ValueError:
-            pass
+    if PLAIN_NUMBER.fullmatch(raw.strip()):
+        return float(raw) if "." in raw else int(raw)
     return raw
+
+
+def parse_quantity(raw: str) -> float:
+    """Quantities are always numbers; exponents are fine, ``nan`` and ``1_000`` are not."""
+    try:
+        number = float(raw)
+    except ValueError:
+        number = math.nan
+    if "_" in raw or not math.isfinite(number):
+        raise ValueError(f"{raw!r} is not a number (the target is a quantity)")
+    return number
 
 
 def split_assignment(text: str) -> tuple[str, str]:
@@ -93,18 +108,48 @@ def split_assignment(text: str) -> tuple[str, str]:
     return key.strip(), raw
 
 
-def set_property(model, element, pset_name: str, prop: str, raw: str) -> None:
+def own_definition(model, element, definition, selected: set):
+    """(set to edit, copies made): a set shared with unselected elements is copied first."""
+    users = ifcopenshell.util.element.get_elements_by_pset(definition)
+    if users <= selected:
+        return definition, 0
+    copies = ifcopenshell.api.pset.unshare_pset(model, products=list(users & selected), pset=definition)
+    for copy in copies:
+        if element in ifcopenshell.util.element.get_elements_by_pset(copy):
+            return copy, len(copies)
+    raise ValueError(f"cannot separate {definition.Name} of #{element.id()} from the other elements")
+
+
+def own_quantity(model, qto, name: str) -> None:
+    """Copy a quantity that another set also references (edit_qto changes it in place)."""
+    quantities = list(qto.Quantities or [])
+    for n, quantity in enumerate(quantities):
+        if quantity.Name == name and model.get_total_inverses(quantity) > 1:
+            quantities[n] = ifcopenshell.util.element.copy(model, quantity)
+            qto.Quantities = quantities
+
+
+def set_property(model, element, pset_name: str, prop: str, raw: str, selected: set) -> int:
+    """Set one value and return how many shared sets were copied to do it."""
+    copied = 0
     psets = ifcopenshell.util.element.get_psets(element, psets_only=False, should_inherit=False)
     if pset_name in psets:
         definition = model.by_id(psets[pset_name]["id"])
+        definition, copied = own_definition(model, element, definition, selected)
     elif pset_name.startswith("Qto_"):
         raise ValueError(f"{pset_name} does not exist on #{element.id()}; see references/create.md")
     else:
         definition = ifcopenshell.api.pset.add_pset(model, product=element, name=pset_name)
     if definition.is_a("IfcElementQuantity"):
-        ifcopenshell.api.pset.edit_qto(model, qto=definition, properties={prop: float(raw)})
+        own_quantity(model, definition, prop)
+        ifcopenshell.api.pset.edit_qto(model, qto=definition, properties={prop: parse_quantity(raw)})
     else:
         ifcopenshell.api.pset.edit_pset(model, pset=definition, properties={prop: parse_value(raw)})
+    return copied
+
+
+def same_file(a: Path, b: Path) -> bool:
+    return a.resolve() == b.resolve() or (a.exists() and b.exists() and a.samefile(b))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -137,6 +182,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry_run and not args.output and not args.in_place:
         print("error: give --output PATH or --in-place", file=sys.stderr)
         return 2
+    if args.output and args.in_place:
+        print("error: give --output PATH or --in-place, not both", file=sys.stderr)
+        return 2
+    if args.output and same_file(args.output, args.ifc):
+        print("error: --output is the input file; use --in-place (keeps a .bak copy)", file=sys.stderr)
+        return 2
 
     try:
         model = ifcopenshell.open(str(args.ifc))
@@ -159,9 +210,16 @@ def main(argv: list[str] | None = None) -> int:
     if not elements:
         print(f"warning: no element matches {args.selector!r}; nothing written", file=sys.stderr)
         return 0
+    for item in args.set_property:
+        key, _, raw = item.partition("=")
+        kind = {bool: "boolean", int: "number", float: "number"}.get(type(parse_value(raw)), "text")
+        kind = "quantity" if key.strip().startswith("Qto_") else kind
+        print(f"  set {key.strip()} = {raw.removeprefix('str:')!r} ({kind})", file=sys.stderr)
     if args.dry_run:
         return 0
 
+    selected = set(elements)
+    copied = 0
     try:
         for element in elements:
             if args.delete:
@@ -175,11 +233,16 @@ def main(argv: list[str] | None = None) -> int:
                 if "." not in key:
                     raise ValueError(f"--set-property needs PSET.PROP=VALUE, got {item!r}")
                 pset_name, prop = key.split(".", 1)
-                set_property(model, element, pset_name, prop, raw)
+                copied += set_property(model, element, pset_name, prop, raw, selected)
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
+    if copied:
+        print(
+            f"{copied} shared property/quantity set(s) copied, so other elements keep their values",
+            file=sys.stderr,
+        )
     target = args.ifc if args.in_place else args.output
     if args.in_place:
         shutil.copy2(args.ifc, args.ifc.with_suffix(args.ifc.suffix + ".bak"))

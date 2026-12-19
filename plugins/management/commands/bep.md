@@ -14,8 +14,8 @@ Input from the user: $ARGUMENTS
 3. Interview the user with the skill's question bank, **one topic at a time** and in
    short batches of at most 5 questions. Offer sensible defaults and let the user accept
    them: the IFC version from the rule in the `eir-air-oir` skill ("Choosing the IFC
-   exchange version"), BCF 3.0 (2.1 if a tool requires it), Uniclass with its release
-   date. Record unknowns as `TBC`; never invent names, dates or codes.
+   exchange version"), BCF 2.1 (3.0 when every tool in the chain supports it), Uniclass
+   with its release date. Record unknowns as `TBC`; never invent names, dates or codes.
 4. Fill the matching template from the skill's `assets/` folder. Save it under the
    project's container name for the BEP (ask for it; the `naming-convention` skill can
    generate the next number), falling back to `BEP-<project_code>-<pre|post>.md` only when

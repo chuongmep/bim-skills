@@ -5,6 +5,7 @@
 
 Reports the units declared on the root, then these findings:
 
+* ``empty-model``: the file has no Space or no Surface, so there is nothing to check;
 * ``no-units``: the root has no ``lengthUnit`` / ``areaUnit`` (tools then guess);
 * ``space-no-surface``: a Space that no Surface names in ``AdjacentSpaceId``;
 * ``dangling-space-ref``: an ``AdjacentSpaceId`` that names a Space the file does not have;
@@ -176,6 +177,9 @@ def check(path: Path) -> dict:
     glass = defaultdict(float)
     doors = defaultdict(float)
     surfaces = [e for e in root.iter() if local(e.tag) == "Surface"]
+    for tag, found in (("Space", spaces), ("Surface", surfaces)):
+        if not found:
+            findings["empty-model"].append(f"no {tag}")
     for s in surfaces:
         sid, stype = s.get("id", "?"), s.get("surfaceType", "")
         adjacent = [c.get("spaceIdRef") for c in s if local(c.tag) == "AdjacentSpaceId"]
@@ -256,7 +260,7 @@ def as_issues(result: dict) -> dict:
                     "title": f"{f['rule']}: {detail}",
                     "description": f"gbXML check {f['rule']} on {detail}",
                     "category": "geometry" if f["rule"] in GEOMETRY_RULES else "data",
-                    "severity": "major" if f["rule"] != "no-units" else "critical",
+                    "severity": "critical" if f["rule"] in {"no-units", "empty-model"} else "major",
                     "status": "open",
                     "elements": [],
                     "labels": ["energy", "gbXML"],

@@ -18,7 +18,12 @@ A console summary is always printed to stdout. Issues (``--issues``) carry a sta
 cannot update the same topics next round; for tracked rounds use ``--issues`` and
 ``bcf_tool.py from-issues`` (bcf-workflow).
 
-Exit codes: 0 all specifications pass, 1 at least one fails, 2 usage, IDS or IFC error.
+Boolean values must be lower case in an IDS (``true``/``false``, or ``1``/``0``). The XSD
+does not catch ``TRUE``/``FALSE``, and IfcTester 0.8 reads ``FALSE`` as true, so such an IDS
+is rejected: ``--check-ids`` reports it as invalid, a validation run exits 2.
+
+Exit codes: 0 all specifications pass, 1 at least one fails or nothing in the model was
+checked (no specification applies), 2 usage, IDS or IFC error.
 """
 
 from __future__ import annotations
@@ -26,7 +31,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -39,11 +46,62 @@ def finding_key(*parts: Any) -> str:
     return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
 
 
+def _local(tag: str) -> str:
+    return str(tag).rsplit("}", 1)[-1]
+
+
+def boolean_problems(path: Path) -> tuple[list[str], list[str]]:
+    """(errors, warnings) for boolean values that are not true, false, 1 or 0.
+
+    An error when the facet says ``dataType="IFCBOOLEAN"``. An attribute facet (or a property
+    without dataType) carries no type, so TRUE/FALSE there is only a warning.
+    """
+    errors, warnings = [], []
+    for spec in ET.parse(path).getroot().iter():
+        if _local(spec.tag) != "specification":
+            continue
+        for facet in spec.iter():
+            kind = _local(facet.tag)
+            if kind not in ("property", "attribute"):
+                continue
+            value = next((c for c in facet if _local(c.tag) == "value"), None)
+            if value is None:
+                continue
+            texts = [(e.text or "").strip() for e in value.iter() if _local(e.tag) == "simpleValue"]
+            texts += [e.get("value") or "" for e in value.iter() if _local(e.tag) == "enumeration"]
+            label = next((c for c in facet if _local(c.tag) in ("baseName", "name")), None)
+            name = "".join(label.itertext()).strip() if label is not None else "?"
+            typed = (facet.get("dataType") or "").upper()
+            for text in texts:
+                where = f"specification '{spec.get('name')}', {kind} {name}: {text!r}"
+                if typed == "IFCBOOLEAN" and not re.fullmatch("true|false|0|1", text):
+                    errors.append(f"{where} is not a boolean value; write true or false in lower case")
+                elif not typed and re.fullmatch("true|false", text, re.I) and text != text.lower():
+                    warnings.append(f"{where}: if this is a boolean, write it in lower case")
+    return errors, warnings
+
+
 def load_ids(path: Path):
     import ifctester.ids
 
     # validate=True checks the file against the official IDS XSD before parsing.
-    return ifctester.ids.open(str(path), validate=True)
+    specs = ifctester.ids.open(str(path), validate=True)
+    errors, warnings = boolean_problems(path)
+    for text in warnings:
+        print(f"warning: {text}", file=sys.stderr)
+    if errors:
+        raise ValueError("; ".join(errors))
+    return specs
+
+
+def unchecked(results: dict[str, Any]) -> list[dict[str, Any]]:
+    """Specifications that looked at no element (skipped, or nothing applies).
+
+    Prohibited specifications are left out: finding nothing is their pass.
+    """
+    return [
+        s for s in results["specifications"] if s.get("is_skipped") and s.get("cardinality") != "prohibited"
+    ]
 
 
 def validate(ids_path: Path, model_path: Path, filter_version: bool = False):
@@ -153,6 +211,14 @@ def to_issues(results: dict[str, Any], model_name: str) -> dict[str, Any]:
         "source": SOURCE,
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "models": [model_name],
+        "skipped_checks": [
+            {
+                "check": s.get("identifier") or s["name"],
+                "title": s["name"],
+                "reason": "the specification applies to no element of the model, or not to its schema",
+            }
+            for s in unchecked(results)
+        ],
         "issues": issues,
     }
 
@@ -163,8 +229,14 @@ def summary_text(results: dict[str, Any], limit: int = 10) -> str:
         f"Specifications: {results['total_specifications_pass']}/{results['total_specifications']} pass  "
         f"Requirements: {results['total_requirements_pass']}/{results['total_requirements']} pass  "
         f"Checks: {results['total_checks_pass']}/{results['total_checks']} pass",
-        "",
     ]
+    idle = unchecked(results)
+    if idle:
+        lines.append(
+            f"NOT CHECKED: {len(idle)} of {results['total_specifications']} specification(s) "
+            "matched no element; the pass count above includes them"
+        )
+    lines.append("")
     for spec in results["specifications"]:
         if spec.get("is_skipped"):
             status = "SKIP"
@@ -257,6 +329,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {args.bcf}", file=sys.stderr)
 
     del model  # held until here on purpose (see validate)
+    if len(unchecked(results)) == len(results["specifications"]):
+        print("warning: no specification applies to this model: nothing was checked", file=sys.stderr)
+        return 1
     return 0 if results["status"] else 1
 
 

@@ -78,8 +78,9 @@ uv run scripts/business_case.py case.json --format json
 
 The sensitivity table swings each driver from low to high and ranks them by NPV
 impact: the top one or two are what the pilot must measure. Exit 1 when the expected
-case does not pay back within `life_years`. A warning appears when `redeploy_share` is
-missing.
+case has a negative NPV or a simple payback longer than `life_years`; part years count pro
+rata. An unknown key is an error (put remarks under `notes`). A warning appears when
+`redeploy_share` is missing.
 
 ## Pilot contract and vendor checks
 

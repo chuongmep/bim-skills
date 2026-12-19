@@ -12,22 +12,40 @@ and K-values, and flags:
   tangency       the direction changes at a joint (not tangent), unless --allow-kinks
   spiral-closure a clothoid Spiral integrated from its start does not reach its End point
                  (wrong rot, radiusStart/radiusEnd, length or start direction)
-  min-radius     a curve radius below --min-radius
+  min-radius     a curve radius below --min-radius. The radius is the distance from Center
+                 to Start (or comes from Start, PI and End), not the radius attribute
+  radius-mismatch
+                 the radius attribute, or the distance Center to End, differs from that radius
+  no-radius      a curve without usable Center or PI: its radius cannot be checked
+  length-mismatch
+                 the length attribute of a Line or Curve differs from its points by more than
+                 10 x --tolerance; stations then follow the points
   no-length      an element without a length attribute; for a curve the length R x delta
                  is computed from Start, End and Center (or PI), otherwise it counts as 0
                  and every later station is wrong
+  no-alignment, no-geometry
+                 a file without Alignment, an Alignment without Line, Curve or Spiral
+  unsupported-element
+                 an IrregularLine or Chain: skipped, so every later station is wrong
+  unknown-unit   linearUnit is not a LandXML unit: no SI values
   length-sum     the alignment length differs from the sum of its elements
   sta-equation   a station equation without staInternal (cannot be applied)
   max-grade      a profile grade steeper than --max-grade (percent)
   min-k-crest    a crest vertical curve with K = L / |g2 - g1| below --min-k-crest
-  min-k-sag      a sag vertical curve with K below --min-k-sag
+  min-k-sag      a sag vertical curve with K below --min-k-sag. For an UnsymParaCurve K is
+                 that of its sharper branch, the smaller of L l1 / (A l2) and L l2 / (A l1)
+  no-curve-length
+                 a vertical curve without its length attribute(s): K cannot be checked
+  duplicate-pvi  a PVI at or before the station of the previous one: no grade between them
   curve-overlap  two vertical curves overlap (lengthOut of one plus lengthIn of the next,
                  half lengths for symmetrical curves, exceed the PVI spacing)
   short-spiral   a Spiral shorter than --min-spiral-length
   max-superelevation
-                 a Superelevation FullSuperelev (percent) above --max-superelevation
+                 a FullSuperelev (percent) above --max-superelevation; the largest value of a
+                 Superelevation element counts
   short-runoff   superelevation run-off (BeginRunoffSta to the first FullSuperSta) shorter
-                 than --min-runoff
+                 than --min-runoff; the shortest of the element counts. runoff-unpaired when
+                 the two kinds of station do not pair up
 
 Crossfall of the typical sections (CrossSects) is not checked.
 
@@ -35,8 +53,9 @@ Lengths, stations and K are reported in the file's linear unit (Units/linearUnit
 stations are read and quoted that way; "metres_per_unit" and the "*_m" fields give SI
 values. K is the curve length per 1 % change of grade (m/% for metric files, ft/% for
 imperial); criteria (--min-radius, --min-k-*, ...) are given in the file's unit.
-Station equations (StaEquation with staInternal) are applied to the reported stations,
-horizontal and vertical (profile stations are taken as internal stations).
+Station equations (StaEquation with staInternal, staIncrement "increasing" or "decreasing")
+are applied to the reported stations, horizontal and vertical (profile stations are taken as
+internal stations).
 Directions come from the element points: Line Start->End; Curve Start->PI and PI->End when
 PI is given, otherwise from the centre. A clothoid Spiral (spiType missing or "clothoid") is
 integrated from its start direction (Start->PI, else the end of the previous element), so
@@ -101,9 +120,16 @@ LINEAR_UNITS = {
     "centimeter": 0.01,
     "kilometer": 1000.0,
     "foot": 0.3048,
-    "usSurveyFoot": 1200 / 3937,
+    "USSurveyFoot": 1200 / 3937,
+    "usSurveyFoot": 1200 / 3937,  # not the schema spelling, but seen in files
     "inch": 0.0254,
     "mile": 1609.344,
+}
+
+
+MAJOR = {
+    *("gap", "tangency", "spiral-closure", "no-length", "length-mismatch", "radius-mismatch"),
+    *("no-alignment", "no-geometry", "unsupported-element", "duplicate-pvi"),
 }
 
 
@@ -166,19 +192,29 @@ def spiral_end(start, dir0: float, k0: float, k1: float, length: float, sign: in
     return (start[0] + sx * h / 3, start[1] + sy * h / 3), theta(length)
 
 
-def curve_length(el: ET.Element, start, end) -> float | None:
-    """Arc length R x delta from Center (or PI) when the length attribute is missing."""
+def curve_geometry(el: ET.Element, start, end) -> dict | None:
+    """Radius, arc length and distance Center to End of a Curve, from Center or else from PI.
+
+    ``noise`` is how much the radius may move when the points are rounded by 1: 10 is plenty
+    for a Center, but a radius from a PI with a small deflection depends strongly on the points.
+    """
     center, pi = point(el, "Center"), point(el, "PI")
-    radius = float(el.get("radius")) if el.get("radius") else None
-    if center is not None and start is not None and end is not None:
-        radius = radius or math.dist(center, start)
+    if start is None or end is None:
+        return None
+    if center is not None:
+        radius = math.dist(center, start)
         a1, a2 = heading(center, start), heading(center, end)
         ccw = (el.get("rot") or "ccw").lower() == "ccw"
         # Mirrored (northing, easting) plane: a counter-clockwise curve turns clockwise here.
         delta = (a1 - a2) % (2 * math.pi) if ccw else (a2 - a1) % (2 * math.pi)
-        return radius * delta
-    if radius and pi is not None and start is not None and end is not None:
-        return radius * turn(heading(start, pi), heading(pi, end))
+        return {"radius": radius, "length": radius * delta, "end": math.dist(center, end), "noise": 10}
+    if pi is not None:
+        delta = turn(heading(start, pi), heading(pi, end))
+        if 1e-12 < delta < math.pi - 1e-12:
+            radius = math.dist(start, pi) / math.tan(delta / 2)
+            other = math.dist(pi, end) / math.tan(delta / 2)
+            noise = max(10, 1 / math.sin(delta / 2) ** 2)
+            return {"radius": radius, "length": radius * delta, "end": other, "noise": noise}
     return None
 
 
@@ -194,14 +230,17 @@ def station_map(al: ET.Element, findings: list, name: str):
                 }
             )
             continue
-        eqs.append((float(eq.get("staInternal")), float(eq.get("staAhead"))))
+        sign = {"increasing": 1, "decreasing": -1}.get(eq.get("staIncrement") or "increasing")
+        if sign is None:
+            raise ValueError(f"StaEquation staIncrement {eq.get('staIncrement')!r} is not known")
+        eqs.append((float(eq.get("staInternal")), float(eq.get("staAhead")), sign))
     eqs.sort()
 
     def display(internal: float) -> float:
         out = internal
-        for at, ahead in eqs:
+        for at, ahead, sign in eqs:
             if internal >= at:
-                out = ahead + internal - at
+                out = ahead + sign * (internal - at)
         return out
 
     return display
@@ -215,13 +254,13 @@ def check_superelevation(al: ET.Element, name: str, crit: dict, display, finding
     out = []
     for se in (e for e in al.iter() if local(e.tag) == "Superelevation"):
 
-        def first_value(tag: str, node: ET.Element = se) -> float | None:
-            el = next((c for c in node if local(c.tag) == tag and (c.text or "").strip()), None)
-            return float(el.text.split()[0]) if el is not None else None
+        def values(tag: str, node: ET.Element = se) -> list[float]:
+            return [float(c.text.split()[0]) for c in node if local(c.tag) == tag and (c.text or "").strip()]
 
-        rate = first_value("FullSuperelev")
-        begin, full = first_value("BeginRunoffSta"), first_value("FullSuperSta")
-        runoff = full - begin if begin is not None and full is not None else None
+        rate = max(values("FullSuperelev"), key=abs, default=None)
+        begins, fulls = values("BeginRunoffSta"), values("FullSuperSta")
+        begin = begins[0] if begins else None
+        runoff = min((f - b for b, f in zip(begins, fulls, strict=False)), default=None)
         at = display(float(se.get("staStart") or (begin if begin is not None else 0.0)))
         out.append({"station": round(at, 4), "full_superelevation_percent": rate, "runoff_length": runoff})
         if (
@@ -233,6 +272,14 @@ def check_superelevation(al: ET.Element, name: str, crit: dict, display, finding
                 {
                     "rule": "max-superelevation",
                     "detail": f"{name} at sta {at:.3f}: {rate} % > {crit['max_superelevation']} %",
+                }
+            )
+        if crit.get("min_runoff") is not None and len(begins) != len(fulls):
+            findings.append(
+                {
+                    "rule": "runoff-unpaired",
+                    "detail": f"{name} at sta {at:.3f}: {len(begins)} BeginRunoffSta, {len(fulls)} "
+                    "FullSuperSta; run-off not fully checked",
                 }
             )
         if runoff is not None and crit.get("min_runoff") is not None and runoff < crit["min_runoff"]:
@@ -249,11 +296,22 @@ def check_profile(al: ET.Element, name: str, crit: dict, findings: list, display
     profiles = []
     for prof in (e for e in al.iter() if local(e.tag) == "ProfAlign"):
         pvis = []
+        pname = f"{name}/{prof.get('name') or 'profile'}"
         for el in prof:
             kind = local(el.tag)
-            if kind not in VERTICAL or not (el.text or "").split():
+            if kind not in VERTICAL:
                 continue
+            if len((el.text or "").split()) < 2:
+                raise ValueError(f"{pname}: {kind} without station and elevation")
             sta, z = (float(v) for v in el.text.split()[:2])
+            needs = {"PVI": (), "UnsymParaCurve": ("lengthIn", "lengthOut")}.get(kind, ("length",))
+            if not all(el.get(a) for a in needs):
+                findings.append(
+                    {
+                        "rule": "no-curve-length",
+                        "detail": f"{pname}: {kind} at sta {display(sta):.3f} has no {' or '.join(needs)}",
+                    }
+                )
             if kind == "UnsymParaCurve":
                 l_in, l_out = float(el.get("lengthIn") or 0), float(el.get("lengthOut") or 0)
             else:
@@ -268,11 +326,19 @@ def check_profile(al: ET.Element, name: str, crit: dict, findings: list, display
                     "l_out": l_out,
                 }
             )
-        pname = f"{name}/{prof.get('name') or 'profile'}"
         grades = []
         for a, b in zip(pvis, pvis[1:], strict=False):
             run = b["station"] - a["station"]
-            grades.append(100 * (b["elevation"] - a["elevation"]) / run if run else 0.0)
+            grades.append(100 * (b["elevation"] - a["elevation"]) / run if run > 0 else 0.0)
+            if run <= 0:
+                findings.append(
+                    {
+                        "rule": "duplicate-pvi",
+                        "detail": f"{pname}: PVI at sta {display(b['station']):.3f} (elevation "
+                        f"{b['elevation']}) is not after the PVI at sta {display(a['station']):.3f} "
+                        f"(elevation {a['elevation']}); no grade between them",
+                    }
+                )
         for i, g in enumerate(grades):
             if crit["max_grade"] is not None and abs(g) > crit["max_grade"]:
                 findings.append(
@@ -290,6 +356,8 @@ def check_profile(al: ET.Element, name: str, crit: dict, findings: list, display
             g1, g2 = grades[i - 1], grades[i]
             change = g2 - g1
             k = v["length"] / abs(change) if change else None
+            if k is not None and v["l_in"] != v["l_out"]:  # the shorter branch is the sharper one
+                k *= min(v["l_in"], v["l_out"]) / max(v["l_in"], v["l_out"])
             kind = "crest" if change < 0 else "sag"
             curves.append(
                 {"station": round(display(v["station"]), 4), "length": v["length"], "kind": kind, "K": k}
@@ -317,7 +385,7 @@ def check_profile(al: ET.Element, name: str, crit: dict, findings: list, display
                 "name": pname,
                 "grades_percent": [round(g, 4) for g in grades],
                 "max_grade_percent": round(max((abs(g) for g in grades), default=0.0), 4),
-                "curves": [{**c, "K": round(c["K"], 3) if c["K"] else None} for c in curves],
+                "curves": [{**c, "K": round(c["K"], 3) if c["K"] is not None else None} for c in curves],
             }
         )
     return profiles
@@ -367,19 +435,40 @@ def check(
         rows, prev_end, prev_dir, total, unchecked, warn = [], None, None, 0.0, 0, []
         for i, el in enumerate(list(geom) if geom is not None else [], start=1):
             kind = local(el.tag)
+            if kind in ("IrregularLine", "Chain"):
+                findings.append(
+                    {
+                        "rule": "unsupported-element",
+                        "detail": f"{name} #{i} {kind} at sta {display(station):.3f} is skipped: later "
+                        "stations are wrong",
+                    }
+                )
+                prev_end = prev_dir = None
             if kind not in ("Line", "Curve", "Spiral"):
                 continue
             start, end = point(el, "Start"), point(el, "End")
+            arc = curve_geometry(el, start, end) if kind == "Curve" else None
+            measured = arc["length"] if arc else None
+            if kind == "Line" and start and end:
+                measured = math.dist(start, end)
             if el.get("length"):
                 length = float(el.get("length"))
-            elif kind == "Line" and start and end:
-                length = math.dist(start, end)
+                if measured is not None and abs(length - measured) > 10 * tol:
+                    findings.append(
+                        {
+                            "rule": "length-mismatch",
+                            "detail": f"{name} #{i} {kind} at sta {display(station):.3f}: length attribute "
+                            f"{length:g}, its points give {measured:.4f}",
+                        }
+                    )
+                    length = measured
+            elif kind == "Line" and measured is not None:
+                length = measured
             else:
-                computed = curve_length(el, start, end) if kind == "Curve" else None
-                length = computed or 0.0
+                length = measured or 0.0
                 how = (
-                    f"computed R x delta = {computed:.4f}"
-                    if computed
+                    f"computed R x delta = {measured:.4f}"
+                    if measured
                     else "counted as 0, later stations are wrong"
                 )
                 findings.append(
@@ -388,14 +477,17 @@ def check(
                         "detail": f"{name} #{i} {kind} at sta {display(station):.3f}: {how}",
                     }
                 )
-            radius = el.get("radius") if kind == "Curve" else None
+            declared = float(el.get("radius")) if kind == "Curve" and el.get("radius") else None
+            radius, slack = declared, 0.0  # a declared value that fits the points is judged as written
+            if arc and (declared is None or abs(declared - arc["radius"]) > arc["noise"] * tol):
+                radius, slack = arc["radius"], arc["noise"] * tol
             rows.append(
                 {
                     "n": i,
                     "type": kind,
                     "station": round(display(station), 4),
                     "length": round(length, 4),
-                    "radius": float(radius) if radius else None,
+                    "radius": None if radius is None else round(radius, 4),
                     "rot": el.get("rot"),
                 }
             )
@@ -453,8 +545,29 @@ def check(
                             "detail": f"{name} #{i} at sta {sta:.3f}: {math.degrees(t):.4f} deg",
                         }
                     )
-            if kind == "Curve" and radius and min_radius and float(radius) < min_radius:
-                findings.append({"rule": "min-radius", "detail": f"{name} #{i} at sta {sta:.3f}: R {radius}"})
+            if kind == "Curve" and arc is None:
+                findings.append(
+                    {
+                        "rule": "no-radius",
+                        "detail": f"{name} #{i} at sta {sta:.3f}: no usable Center or PI; radius attribute "
+                        f"{declared} not checked",
+                    }
+                )
+            elif arc and (
+                (declared is not None and radius != declared)
+                or abs(arc["end"] - arc["radius"]) > arc["noise"] * tol
+            ):
+                findings.append(
+                    {
+                        "rule": "radius-mismatch",
+                        "detail": f"{name} #{i} at sta {sta:.3f}: radius attribute {declared}, Start gives "
+                        f"{arc['radius']:.4f}, End gives {arc['end']:.4f}",
+                    }
+                )
+            if radius is not None and min_radius and radius < min_radius - slack:
+                findings.append(
+                    {"rule": "min-radius", "detail": f"{name} #{i} at sta {sta:.3f}: R {radius:.10g}"}
+                )
             min_spiral = crit.get("min_spiral_length")
             if kind == "Spiral" and min_spiral is not None and length < min_spiral:
                 findings.append(
@@ -466,6 +579,10 @@ def check(
             prev_end, prev_dir = end, d_end
             station += length
             total += length
+        if not rows:
+            findings.append(
+                {"rule": "no-geometry", "detail": f"{name}: no Line, Curve or Spiral; nothing was checked"}
+            )
         declared = al.get("length")
         if declared and abs(float(declared) - total) > tol * 10:
             findings.append(
@@ -482,13 +599,19 @@ def check(
                 "superelevation": check_superelevation(al, name, crit, display, findings),
             }
         )
+    if not alignments:
+        findings.append({"rule": "no-alignment", "detail": f"{path.name}: no Alignment; nothing was checked"})
     u = units(root)
     mpu = u["metres_per_unit"]
+    if u["linear"] and not mpu:
+        findings.append(
+            {"rule": "unknown-unit", "detail": f"linearUnit {u['linear']!r} is not a LandXML unit"}
+        )
     for a in alignments:
         a["length_m"] = round(a["length"] * mpu, 4) if mpu else None
         for pr in a["profiles"]:
             for c in pr["curves"]:
-                c["K_m_per_percent"] = round(c["K"] * mpu, 3) if mpu and c["K"] else None
+                c["K_m_per_percent"] = round(c["K"] * mpu, 3) if mpu and c["K"] is not None else None
     return {"file": str(path), "units": u, "alignments": alignments, "findings": findings}
 
 
@@ -506,9 +629,7 @@ def to_issues(r: dict) -> dict:
                 "title": f"{f['rule']}: {f['detail']}",
                 "description": f["detail"],
                 "category": "geometry",
-                "severity": "major"
-                if f["rule"] in ("gap", "tangency", "spiral-closure", "no-length")
-                else "minor",
+                "severity": "major" if f["rule"] in MAJOR else "minor",
                 "status": "open",
                 "location": None,
                 "elements": [],
@@ -589,7 +710,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(to_issues(r), indent=2))
     else:
         u = r["units"]
-        unit = {"meter": "m", "foot": "ft", "usSurveyFoot": "US ft"}.get(
+        unit = {"meter": "m", "foot": "ft", "USSurveyFoot": "US ft", "usSurveyFoot": "US ft"}.get(
             u["linear"] or "", u["linear"] or "units"
         )
         print(f"units: {u['system'] or 'not declared'} {u['linear'] or ''}".rstrip())

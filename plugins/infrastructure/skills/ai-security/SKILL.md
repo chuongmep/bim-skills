@@ -17,12 +17,15 @@ compatibility: "Scripts need uv and Python 3.10+ (standard library only)."
   [scripts/ai_register_check.py](scripts/ai_register_check.py)
   (`uv run scripts/ai_register_check.py ai-tool-register.csv`): it flags overdue reviews,
   Restricted data without an affirmative written approval in `notes` ("not approved",
-  "approval pending" and "requires approval" do not count), Confidential data in a tool
-  that may train on it or has no signed data processing agreement (`N/A` is accepted only
-  when the storage field says on-premises), approved tools with no owner, and agents with
-  write or send rights but no documented kill switch (`No`, `unknown`, `N/A` and similar
-  count as missing). Exit `1` when anything is flagged; `--format issues` gives
-  `bim-skills/issues@1`.
+  "approval denied" and "approval pending" do not count), Confidential data in a tool
+  that may train on it (only a plain `No` counts as no) or has no signed data processing
+  agreement (`N/A` is accepted only when the storage field says on-premises), tools in use
+  with no owner, and agents that can write, send, edit or administer but have no documented
+  kill switch (`No`, `unknown`, `N/A` and similar count as missing). Write
+  `data_classes_allowed` with the four labels of section 2, separated by `;` (or `All`, or
+  `None` for no firm data): any other label, an unreadable date or an unknown permission is
+  a finding, not ignored. Exit `1` when anything is flagged; `--date-format dmy` or `mdy`
+  for slash dates; `--format issues` gives `bim-skills/issues@1`.
 * Find shadow AI: browser extensions, personal accounts, meeting bots, unapproved
   plugins. Offer an approved alternative before blocking.
 * Approval path: request → security and data review → pilot → approved list, with a

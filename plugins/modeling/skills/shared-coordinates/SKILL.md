@@ -64,10 +64,13 @@ after every change of position.
 * **Revit, far from the origin:** geometry more than about 20 miles (32 km) from the internal origin draws and joins
   badly. Keep the building near the internal origin and put the real coordinates in the
   survey point.
-* **Revit, moving the base points:** Revit 2020.2 removed the clipped/unclipped toggle on the project base point and survey
-  point, so old instructions that say "unclip, then move" no longer apply. Moving either
-  point changes the coordinates every element reports; prefer *Specify Coordinates at
-  Point* or *Acquire Coordinates*, and pin both points afterwards.
+* **Revit, moving the base points:** since 2020.2 the project base point has no clip; the
+  survey point still does (last verified: 2026-12-19, Revit 2025 and 2027 help, *Move the
+  Survey Point*). Moving the survey point *clipped* shifts the whole survey coordinate
+  system against the model, so every shared coordinate changes; moving it *unclipped* only
+  picks another reference point in the same system. Prefer *Specify Coordinates at Point* or
+  *Acquire Coordinates*, then leave the survey point clipped and pin both points. A pinned
+  survey point disables those two tools and *Rotate True North*: unpin it only on purpose.
 * **Revit, publishing by accident:** *Publish Coordinates* writes to the linked file and *Acquire Coordinates* reads from it.
   When you close a project after publishing, Revit asks to save the new location in the
   link; answer on purpose, or the links drift apart.

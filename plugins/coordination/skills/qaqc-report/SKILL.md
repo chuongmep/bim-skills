@@ -29,7 +29,12 @@ uv run scripts/build_report.py health.json ids.json naming.json completeness.jso
 | `--score-mode` | `pattern` (default), `density` (with `--elements N`) or `issue`; see Score |
 | `--fail-on` | `critical`, `major` or `minor`: exit 1 when an open issue that bad exists (submission gate) |
 
-Exit codes: 0 report written, 1 `--fail-on` gate failed, 2 bad input.
+Exit codes: 0 report written, 1 `--fail-on` gate failed, 2 bad input (also an unknown
+severity, or no check results at all).
+
+The report lists under **Not checked** what its inputs say they skipped: the
+`skipped_checks` of the issues files (H05, H11-H13 with `--no-geometry --no-validate`, classes
+with no elements) and clash tests with untested elements. The score does not cover them.
 
 ## The full pipeline
 
@@ -72,12 +77,14 @@ table.
 After generating the files, write a short cover note (Markdown or email):
 
 1. Score and grade, and the change since the last submission if known.
-2. Blocking items: every critical issue and the major ones that stop the next step
+2. What was not checked: the report's list, plus the checks you did not run at all (no IDS,
+   no naming rules).
+3. Blocking items: every critical issue and the major ones that stop the next step
    (federation, quantity take-off, handover).
-3. Patterns, not lists: "18 walls on Level 03 have no FireRating" instead of 18 rows.
-4. Who should act: map categories to disciplines/authors from the BEP responsibility
+4. Patterns, not lists: "18 walls on Level 03 have no FireRating" instead of 18 rows.
+5. Who should act: map categories to disciplines/authors from the BEP responsibility
    matrix.
-5. Next submission date and the acceptance threshold (for example: no critical, no
+6. Next submission date and the acceptance threshold (for example: no critical, no
    major, score >= 90).
 
 To send issues back into authoring tools, convert `--merged` output to BCF with the
@@ -87,7 +94,8 @@ To send issues back into authoring tools, convert `--merged` output to BCF with 
 
 * The score is a project-internal trend indicator, not a standard quality measure: no
   standard defines it, and its value depends on which checks ran and how they report.
-* It reads only `bim-skills/issues@1` files; it does not re-run or verify the checks.
+* It reads only `bim-skills/issues@1` files; it does not re-run or verify the checks. It
+  cannot list a check whose file was not given, or skips an input does not record.
 * De-duplication works only between findings with the same category and the same
   element GUIDs. The same problem reported under two categories (a duplicate also
   flagged as a naming clash) is counted twice.

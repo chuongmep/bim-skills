@@ -17,8 +17,11 @@ older major (Tailwind 3 config files, Motion's former `framer-motion` package, a
 
 ## 1. Base: own your components
 
-* **shadcn/ui** (https://ui.shadcn.com): components copied into your repo on Radix and
-  Tailwind; you own and edit the code. Set your tokens (colours, radius, fonts) first,
+* **shadcn/ui** (https://ui.shadcn.com): components copied into your repo on Tailwind and
+  a primitive library; you own and edit the code. New projects default to **Base UI** since
+  July 2026; pass `-b radix` to `shadcn init` for Radix, which stays supported (last
+  verified: 2026-12-19, shadcn/ui changelog). Check which one the repo uses before you write
+  or copy a component: the two APIs differ. Set your tokens (colours, radius, fonts) first,
   or the app looks like every other shadcn app.
 * Copied code has no `npm update`: record the registry version or date you copied from,
   and diff before pulling a newer component over your edits.

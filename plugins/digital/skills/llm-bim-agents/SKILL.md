@@ -64,9 +64,13 @@ User -> LLM client (Claude Code, desktop app, Autodesk Assistant, custom) -> MCP
   months). Write the audit log (section 5) yourself to stderr, a file or OpenTelemetry.
 * **Long jobs** (full export, clash run) fit the tasks extension
   (`io.modelcontextprotocol/tasks`), now polled with `tasks/get`.
+* **Writing your own server:** use an SDK release that states support for 2026-07-28. The
+  server must answer `server/discover`, put `resultType` on every result, and return
+  `ttlMs` and `cacheScope` on `tools/list`; HTTP requests carry the `Mcp-Method` and
+  `Mcp-Name` headers.
 * Input-validation errors returned as tool errors the agent can correct date from
   2025-11-25. Check that your SDK and client support the revision you target (Last
-  verified: 2026-12-17, https://modelcontextprotocol.io/specification/2026-07-28/changelog).
+  verified: 2026-12-19, https://modelcontextprotocol.io/specification/2026-07-28/changelog).
 
 A generic code tool (C#, Python) is the escape hatch: run it in rollback first, and
 save tested code as a named tool once it proves useful.
@@ -86,15 +90,18 @@ save tested code as a named tool once it proves useful.
 Build 20-50 questions (a default, not a standard) with known answers on a fixed test
 model: counts, values, a few edits with expected read-back, a sum, and questions that
 cannot be answered. Start from [assets/eval-set.csv](assets/eval-set.csv) (`id, question,
-model_file, expected_answer, answer_type, tolerance, notes`; types `count`, `value`,
+model_file, expected_answer, answer_type, tolerance, unit, notes`; types `count`, `value`,
 `edit`, `unanswerable`; tolerance a number or `exact`). Its rows run on the repository's
 `examples/sample-model.ifc`. Never put GlobalIds in expected answers when the test model
 is regenerated: they change on every build.
 
 1. Pin the LLM model version, prompts and server version in the eval record.
 2. Run each question 3-5 times (answers vary between runs) and collect one row per run
-   in `answers.csv`: `id, run, answer, tool_calls, tokens, seconds, verdict` (`verdict`
-   pass/fail for edits, from reading the model back).
+   in `answers.csv`: `id, run, answer, value, unit, tool_calls, tokens, seconds, verdict`.
+   Have the agent return `value` (the bare number or name, `n/a` when it cannot answer)
+   and `unit` beside its prose; `verdict` is pass/fail for edits, from reading the model
+   back. Give every question an answer row, also when the agent crashed or timed out
+   (leave `answer` empty): a missing row counts as a failure.
 3. Score:
 
    ```bash
@@ -102,18 +109,19 @@ is regenerated: they change on every build.
    uv run scripts/run_eval.py assets/eval-set.csv answers.csv --format json --min-pass 0.95
    ```
 
-   It reports pass rate, pass^k (share of questions right in every run; an edit run
-   without a verdict makes its question fail pass^k), wrong-but-confident answers,
-   refusals, and mean tool calls, tokens and time. Exit 1 below `--min-pass` (0.9),
-   `--min-pass-k` (0.8) or above `--max-wrong-confident` (0).
+   It reports pass rate, pass^k (share of questions right in every run), missing answers,
+   wrong-but-confident answers, refusals, and mean tool calls, tokens and time. Exit 1
+   below `--min-pass` (0.9) or `--min-pass-k` (0.8), above `--max-wrong-confident` (0),
+   on an edit without a verdict, and on missing rows or unknown question ids unless you
+   pass `--allow-missing` (for a partial run while developing).
 4. Re-run after each change to prompts, tools, server or LLM model. A wrong-but-confident
    answer is worse than a refusal; an agent that needs 40 tool calls for a door count is
    not usable even when correct.
 
-The scorer matches text: numeric answers by the first number not also in the question,
-`exact` answers by containment. When the expected number is 0, "zero", "none" and a
-negated count such as "There are no doors" count as 0 (a refusal with no zero statement
-is still a refusal). Read the per-question table before trusting a pass.
+With a `value` cell the scorer grades `value` and `unit` only and converts units (3000 mm
+passes for 3.0 m; 3.0 ft does not). Without one it reads the prose: a heuristic that picks
+one number and looks for refusal words. The report counts those answers; read them
+yourself before trusting a pass.
 
 ## 5. Logging and audit
 
@@ -145,7 +153,7 @@ in `ai-security` section 4. On top of them, for BIM hosts:
   `low-code-automation`.
 * The Autodesk server is a Tech Preview for Revit 2027 only; earlier Revit versions
   need pyRevit or a third-party add-in.
-* The scorer is a text matcher; it cannot judge explanations or partial answers.
+* The scorer cannot judge explanations or partial answers.
 
 ## Pitfalls
 

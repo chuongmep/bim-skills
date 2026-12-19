@@ -148,7 +148,8 @@ without an elevation break level-based schedules, quantity take-off per level an
 clash grouping by level. Across a federation, the same storey at different elevations
 in two models means the models are not aligned (`clash-detection`,
 `federation_check.py` F04). Elevation is read from the storey placement, else from the
-`Elevation` attribute; two storeys within 10 mm count as the same elevation.
+`Elevation` attribute; two storeys within 10 mm count as the same elevation. Storeys
+are compared within one `IfcBuilding`, so two buildings may both have a `Level 1` at 0.
 
 **Fix:** delete unused or duplicated levels in the authoring tool, or exclude them from
 the export (Revit: only levels with the *Building Story* property ticked become

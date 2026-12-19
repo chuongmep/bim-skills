@@ -13,6 +13,9 @@ Flags:
   alignment-no-profile   an alignment without a design profile (ProfAlign)
   zero-length            an alignment with length 0
   length-missing         an alignment without a length attribute and no segment lengths
+  length-incomplete      no alignment length and only some segments have one: length is null,
+                         not a partial sum
+  bad-length             a length that is not a finite number ("NaN", "12,5"); treated as missing
   ambiguous-foot         linearUnit="foot": international (0.3048 m) or US survey foot
                          (1200/3937 m)? LandXML has "USSurveyFoot" for the latter; SI
                          values below assume the international foot
@@ -37,6 +40,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -54,9 +58,32 @@ METRES = {
     "mile": 1609.344,
 }
 
+# CoordGeom children that carry a length (a Feature does not)
+SEGMENTS = {"Line", "IrregularLine", "Curve", "Spiral", "Chain"}
+
 
 def local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
+
+
+def number(text: str) -> float:
+    """A finite number; float() alone would accept "NaN" and "INF"."""
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f"{text!r} is not a finite number")
+    return value
+
+
+def read_length(node: ET.Element, bad: list[str]) -> float | None:
+    """The length attribute; None when absent. Unreadable text is also added to `bad`."""
+    text = (node.get("length") or "").strip()
+    if not text:
+        return None
+    try:
+        return number(text)
+    except ValueError:
+        bad.append(f"{local(node.tag)} length {text!r}")
+        return None
 
 
 def children(node: ET.Element, name: str) -> list[ET.Element]:
@@ -73,6 +100,8 @@ def summarise(path: Path) -> dict:
     surfaces: list[dict] = []
     alignments: list[dict] = []
     networks: list[dict] = []
+    length_gaps: dict[int, str] = {}  # alignment index -> what is missing
+    bad_lengths: dict[int, str] = {}
     surface: dict | None = None
     z_lo = z_hi = None
     network: dict | None = None
@@ -108,7 +137,7 @@ def summarise(path: Path) -> dict:
             surface["points"] += 1
             parts = (elem.text or "").split()
             if len(parts) >= 3:
-                z = float(parts[2])
+                z = number(parts[2])
                 z_lo = z if z_lo is None or z < z_lo else z_lo
                 z_hi = z if z_hi is None or z > z_hi else z_hi
             if stack:
@@ -125,31 +154,26 @@ def summarise(path: Path) -> dict:
         elif tag == "Alignment":
             coords = [c for g in children(elem, "CoordGeom") for c in g]
             geom = [local(c.tag) for c in coords]
-            raw_length = elem.get("length")
-            length: float | None = None
-            if raw_length not in (None, ""):
-                try:
-                    length = float(raw_length)
-                except ValueError:
-                    length = None
+            bad: list[str] = []
+            length = read_length(elem, bad)
             if length is None:
                 # LandXML 1.2 permits an alignment without the optional length attribute;
-                # sum the element lengths rather than treating it as zero-length.
-                seg_lengths = []
-                for c in coords:
-                    value = c.get("length")
-                    if value not in (None, ""):
-                        try:
-                            seg_lengths.append(float(value))
-                        except ValueError:
-                            pass
-                if seg_lengths:
-                    length = sum(seg_lengths)
+                # sum the element lengths, but only when every element has one.
+                segments = [c for c in coords if local(c.tag) in SEGMENTS]
+                found = [v for v in (read_length(c, bad) for c in segments) if v is not None]
+                if found and len(found) == len(segments):
+                    length = sum(found)
+                elif found:
+                    length_gaps[len(alignments)] = (
+                        f"{len(found)} of {len(segments)} segments have a length (sum {sum(found):.3f})"
+                    )
+            if bad:
+                bad_lengths[len(alignments)] = ", ".join(bad)
             alignments.append(
                 {
                     "name": elem.get("name"),
                     "length": length,
-                    "sta_start": float(elem.get("staStart", 0) or 0),
+                    "sta_start": number(elem.get("staStart") or "0"),
                     "elements": {k: geom.count(k) for k in sorted(set(geom))},
                     "profiles": [p.get("name") for p in children(elem, "ProfAlign")],
                 }
@@ -201,12 +225,16 @@ def summarise(path: Path) -> dict:
             findings.append(
                 {"rule": "empty-surface", "detail": f"{s['name']}: {s['points']} points, {s['faces']} faces"}
             )
-    for a in alignments:
+    for i, a in enumerate(alignments):
         if not a["profiles"]:
             findings.append(
                 {"rule": "alignment-no-profile", "detail": f"{a['name']}: no design profile (ProfAlign)"}
             )
-        if a["length"] is None:
+        if i in bad_lengths:
+            findings.append({"rule": "bad-length", "detail": f"{a['name']}: {bad_lengths[i]}"})
+        if i in length_gaps:
+            findings.append({"rule": "length-incomplete", "detail": f"{a['name']}: {length_gaps[i]}"})
+        elif a["length"] is None:
             findings.append(
                 {"rule": "length-missing", "detail": f"{a['name']}: no length attribute or segment lengths"}
             )
@@ -231,7 +259,7 @@ def key(*parts: object) -> str:
 
 def to_issues(info: dict) -> dict:
     name = Path(info["file"]).name
-    major = {"no-coordinate-system", "ambiguous-foot", "unknown-unit", "empty-surface"}
+    major = {"no-coordinate-system", "ambiguous-foot", "unknown-unit", "empty-surface", "bad-length"}
     issues = [
         {
             "id": f"LX-{n:04d}",
@@ -284,8 +312,9 @@ def main(argv: list[str] | None = None) -> int:
         for s in info["surfaces"]:
             print(f"  surface   {s['name']}: {s['points']} points, {s['faces']} faces, z {s['z_range']}")
         for a in info["alignments"]:
+            length = "-" if a["length"] is None else f"{a['length']:.3f}"
             print(
-                f"  alignment {a['name']}: {a['length']:.3f} from sta {a['sta_start']}, "
+                f"  alignment {a['name']}: {length} from sta {a['sta_start']}, "
                 f"{a['elements']}, profiles {a['profiles']}"
             )
         for n in info["pipe_networks"]:

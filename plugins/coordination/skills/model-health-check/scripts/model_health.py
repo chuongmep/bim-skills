@@ -20,8 +20,8 @@ Checks (see references/check-catalogue.md for the rationale of each):
                      GlobalId syntax); --no-validate skips it
   H12 far-from-origin  no geometry further than --max-distance (default 10 km) from 0,0,0
   H13 shape-failed   elements with a representation produce a shape (triangulation)
-  H14 storeys        no two storeys at the same elevation or with the same name, and
-                     every storey has an elevation
+  H14 storeys        within one building, no two storeys at the same elevation or with the
+                     same name, and every storey has an elevation
   H15 site-building  an IfcSite and an IfcBuilding exist; the model context has a
                      TrueNorth (missing TrueNorth is info)
 
@@ -33,7 +33,9 @@ depends on which exporter wrote the file.
 (``data.count`` elements) instead of one per element: the pattern view a reviewer needs,
 and what keeps a QA score meaningful on large models.
 
-Every issue has a stable ``data.key`` (hash of check id and element GlobalIds).
+Every issue has a stable ``data.key`` (hash of check id and element GlobalIds). The issues
+JSON lists the checks that did not run under ``skipped_checks``; ``qaqc-report`` prints them
+next to the score. A model without physical elements skips the element checks.
 
 Usage::
 
@@ -83,6 +85,7 @@ CHECKS: dict[str, dict[str, str]] = {
     "H14": {"key": "storeys", "title": "Storey names and elevations", "severity": "minor"},
     "H15": {"key": "site-building", "title": "Site, building and true north", "severity": "minor"},
 }
+ELEMENT_CHECKS = ("H04", "H05", "H06", "H07", "H08", "H09", "H12", "H13")
 GROUPABLE = ("H04", "H06", "H07", "H08", "H09", "H13")  # per-element checks (--group-by-class)
 STOREY_TOLERANCE = 0.01  # m: two storeys closer than this share an elevation
 VALIDATE_CAP = 50  # schema errors listed; the rest are counted in the note
@@ -215,15 +218,33 @@ def header_info(model: ifcopenshell.file) -> dict[str, str | None]:
     return info
 
 
+def building_id(storey: ifcopenshell.entity_instance) -> int:
+    """Step id of the IfcBuilding a storey belongs to (0 when there is none)."""
+    current, seen = uel.get_aggregate(storey), set()
+    while current is not None and current.id() not in seen:
+        if current.is_a("IfcBuilding"):
+            return current.id()
+        seen.add(current.id())
+        current = uel.get_aggregate(current)
+    return 0
+
+
 def storey_findings(model: ifcopenshell.file) -> list[dict[str, Any]]:
-    """H14: duplicate names, shared elevations and storeys without an elevation."""
+    """H14, per building: duplicate names, shared elevations and storeys without an elevation."""
+    groups: dict[int, list] = defaultdict(list)
+    for storey in model.by_type("IfcBuildingStorey"):
+        groups[building_id(storey)].append(storey)
+    return [f for storeys in groups.values() for f in building_storey_findings(model, storeys)]
+
+
+def building_storey_findings(model: ifcopenshell.file, storeys: list) -> list[dict[str, Any]]:
     import ifcopenshell.util.placement as upl
     import ifcopenshell.util.unit as uun
 
     scale = uun.calculate_unit_scale(model)
     found: list[dict[str, Any]] = []
     levels = []
-    for storey in model.by_type("IfcBuildingStorey"):
+    for storey in storeys:
         z = None
         if storey.ObjectPlacement is not None:
             try:
@@ -237,7 +258,7 @@ def storey_findings(model: ifcopenshell.file) -> list[dict[str, Any]]:
         else:
             levels.append((z, storey))
     names: dict[str, list] = defaultdict(list)
-    for storey in model.by_type("IfcBuildingStorey"):
+    for storey in storeys:
         names[(storey.Name or "").strip().lower()].append(storey)
     for _name, group in sorted(names.items()):
         if len(group) > 1:
@@ -452,6 +473,10 @@ def run_checks(
     findings["H14"].extend(storey_findings(model))
     findings["H15"].extend(site_findings(model))
 
+    if not elements:
+        for cid in ELEMENT_CHECKS:
+            notes.setdefault(cid, "no physical elements in the file")
+
     if group_by_class:
         for cid in GROUPABLE:
             if findings.get(cid):
@@ -537,6 +562,11 @@ def to_issues(result: dict[str, Any]) -> dict[str, Any]:
         "source": SOURCE,
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "models": [result["model"]],
+        "skipped_checks": [
+            {"check": c["id"], "title": c["title"], "reason": c["note"]}
+            for c in result["checks"]
+            if c["status"] == "skipped"
+        ],
         "issues": issues,
     }
 

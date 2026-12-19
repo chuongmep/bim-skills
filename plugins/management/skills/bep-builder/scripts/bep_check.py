@@ -7,18 +7,22 @@
 Checks:
 
 * ``{{placeholders}}`` left from the template (each one reported with its line numbers);
-* ``TBC`` items: ``minor`` in a pre-appointment BEP, ``major`` in a post-appointment BEP,
-  where every proposal must have become a commitment;
+* ``TBC`` / ``TBD`` / ``TBA`` items (any case): ``minor`` in a pre-appointment BEP, ``major``
+  in a post-appointment BEP, where every proposal must have become a commitment;
 * the sections of the bundled template for the BEP type (roles, delivery strategy,
   federation, exchange, CDE, mobilization, change control and so on) are present;
-* post-appointment BEP: every row of the information management roles table names a
-  person and an e-mail contact;
+* post-appointment BEP: the information management roles table has rows, and every row names
+  a person and an e-mail contact;
 * with ``--eir-csv`` (the requirements CSV from the eir-air-oir skill): Appendix A (the
   compliance matrix) is required, every ``requirement_id`` appears in it, and its
-  Compliance cell is not ``No``, ``Partial`` or blank (a ``No`` fails the BEP);
+  Compliance cell is not ``No``, ``Partial`` or blank (a ``No`` fails the BEP; a ``Yes``
+  with a reservation such as ``except`` or ``subject to`` counts as ``Partial``);
 * with ``--naming-config`` (a naming-convention config JSON): every code in the first
   column of the federation-strategy table is allowed by the config's volume /
-  functional-breakdown field.
+  functional-breakdown field; a table without readable codes is a gap too.
+
+A section runs to the next heading of the same or a higher level, so tables under
+sub-headings belong to it.
 
 The BEP type is read from the first heading (``post-appointment`` or ``pre-appointment``)
 unless ``--type`` is given.
@@ -47,7 +51,14 @@ from pathlib import Path
 from typing import Any
 
 PLACEHOLDER = re.compile(r"\{\{\s*([^}]*?)\s*\}\}")
-TBC = re.compile(r"\bTBC\b")
+TBC = re.compile(r"\bTB[CDA]\b", re.IGNORECASE)
+# A reservation after "Yes" makes the answer partial; "no exceptions" is not one.
+NO_EXCEPTION = re.compile(r"\b(?:no|without)\s+(?:any\s+)?(?:exceptions?|exclusions?|reservations?)\b")
+RESERVATION = re.compile(
+    r"\b(?:except\w*|but|subject\s+to|apart\s+from|excluding|exclusions?|reservations?|unless|"
+    r"pending|provided\s+that|partial\w*|partly|tb[cda]|not(?!\s+(?:limited|only)))\b"
+)
+NOBODY = {"", "-", "--", "?", "n/a", "na", "none", "vacant"}
 EMAIL = re.compile(r"[^@\s|]+@[^@\s|]+\.[^@\s|]+")
 FUNCTIONAL_FIELDS = ("volume", "functional")
 REQUIRED_SECTIONS = {
@@ -94,10 +105,18 @@ def read_text_any(path: Path) -> str:
 
 
 def sections(lines: list[str]) -> list[tuple[str, int, int]]:
-    """(heading text, first line index, end index) for every Markdown heading."""
-    heads = [(i, line.lstrip("#").strip()) for i, line in enumerate(lines) if line.startswith("#")]
+    """(heading text, first line index, end index) for every Markdown heading.
+
+    A section includes its sub-headings: it ends at the next heading of the same or a higher level.
+    """
+    heads = [
+        (i, len(line) - len(line.lstrip("#")), line.lstrip("#").strip())
+        for i, line in enumerate(lines)
+        if line.startswith("#")
+    ]
     return [
-        (text, i, heads[n + 1][0] if n + 1 < len(heads) else len(lines)) for n, (i, text) in enumerate(heads)
+        (text, i, next((j for j, other, _ in heads[n + 1 :] if other <= level), len(lines)))
+        for n, (i, level, text) in enumerate(heads)
     ]
 
 
@@ -129,12 +148,12 @@ def has_section(secs: list[tuple[str, int, int]], *alternatives: str) -> bool:
 def compliance_value(raw: str) -> str:
     """Classify an Appendix A compliance cell: yes, partial, no, empty or unknown."""
     value = re.sub(r"[*_`]", "", raw or "").strip().lower()
-    if not value or value in {"n/a", "na", "n.a.", "-", "tbd", "tbc"}:
+    if not value or value in {"n/a", "na", "n.a.", "-", "tbd", "tbc", "tba"}:
         return "empty"
     first = re.match(r"[a-z]+", value)
     word = first.group(0) if first else ""
     if word in {"yes", "y", "compliant", "met", "complete", "completed", "done", "satisfied"}:
-        return "yes"
+        return "partial" if RESERVATION.search(NO_EXCEPTION.sub("", value)) else "yes"
     if word in {"partial", "partially", "partly"}:
         return "partial"
     if word in {"no", "n", "not", "non", "noncompliant", "fail", "failed", "unmet"}:
@@ -240,18 +259,27 @@ def check(
                 "no-roles", "roles", "major", "No information management roles section", "add the roles table"
             )
         else:
+            role_rows = 0
             for table in tables(lines, roles[1], roles[2]):
                 header = [h.lower() for h in table[0]]
-                if "name" not in header:
+                name_cols = [i for i, h in enumerate(header) if re.search(r"\b(?:name|person)\b", h)]
+                if not name_cols:
                     continue
-                name_col = header.index("name")
-                contact_col = next(
-                    (i for i, h in enumerate(header) if h in ("contact", "e-mail", "email")), None
-                )
+                name_col = header.index("name") if "name" in header else name_cols[0]
+                contact_col = next((i for i, h in enumerate(header) if "contact" in h or "mail" in h), None)
+                role_rows += len(table) - 1
+                if contact_col is None and len(table) > 1:
+                    add(
+                        "no-contact-column",
+                        table[0][0],
+                        "minor",
+                        "Roles table has no contact column",
+                        "add a Contact column with an e-mail address per role",
+                    )
                 for row in table[1:]:
                     role = row[0] if row else "?"
                     name = row[name_col] if name_col < len(row) else ""
-                    if not name or PLACEHOLDER.search(name) or TBC.search(name):
+                    if name.lower() in NOBODY or PLACEHOLDER.search(name) or TBC.search(name):
                         add(
                             "role-name",
                             role,
@@ -268,6 +296,14 @@ def check(
                             f"No e-mail contact: {role}",
                             f"contact is '{contact}'",
                         )
+            if not role_rows:
+                add(
+                    "roles-empty",
+                    "roles",
+                    "major",
+                    "Roles table names nobody",
+                    "the roles section needs a table with a Name column and one row per role",
+                )
 
     if eir_ids:
         appendix = find_section(secs, "appendix a") or find_section(secs, "compliance")
@@ -345,11 +381,23 @@ def check(
 
     if functional is not None:
         federation = find_section(secs, "federation")
-        rows = []
+        rows: list[str] = []
         if federation is not None:
-            for table in tables(lines, federation[1], federation[2]):
-                if re.search(r"volume|functional|system|model", table[0][0], re.IGNORECASE):
-                    rows += [r[0] for r in table[1:] if r and r[0]]
+            found = tables(lines, federation[1], federation[2])
+            # Sub-sections may hold other "System" or "Model" tables: prefer the code table.
+            picked = [t for t in found if re.search(r"volume|functional", t[0][0], re.IGNORECASE)]
+            picked = picked or [t for t in found if re.search(r"system|model", t[0][0], re.IGNORECASE)]
+            rows = [re.sub(r"[*_`]", "", r[0]).strip() for t in picked for r in t[1:] if any(r)]
+            if not any(rows):
+                add(
+                    "no-volume-codes",
+                    "federation",
+                    "major",
+                    "Federation codes not readable",
+                    "the federation section needs a table with the volume / functional breakdown "
+                    "codes in its first column; no code was checked against the naming config",
+                )
+                rows = []
         for code in rows:
             if PLACEHOLDER.search(code):
                 continue
@@ -363,7 +411,7 @@ def check(
                     "bad-volume",
                     code,
                     "major",
-                    f"Federation code not in the naming convention: {code}",
+                    f"Federation code not in the naming convention: {code or '(blank)'}",
                     f"'{code}' is not allowed by the '{functional['name']}' field of the naming config",
                 )
     return issues
@@ -372,14 +420,24 @@ def check(
 def read_eir_ids(path: Path) -> list[str]:
     text = read_text_any(path)
     try:
-        dialect: Any = csv.Sniffer().sniff(text.split("\n", 1)[0], delimiters=",;\t")
+        # Only the delimiter: a header without quotes makes the sniffed dialect misread "" in the rows.
+        delimiter = csv.Sniffer().sniff(text.split("\n", 1)[0], delimiters=",;\t").delimiter
     except csv.Error:
-        dialect = csv.excel
-    reader = csv.DictReader(io.StringIO(text, newline=""), dialect=dialect)
-    if "requirement_id" not in [(h or "").strip() for h in reader.fieldnames or []]:
+        delimiter = ","
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
+    reader.fieldnames = [(h or "").strip() for h in reader.fieldnames or []]
+    if "requirement_id" not in reader.fieldnames:
         raise InputError(f"{path.name}: no 'requirement_id' column")
-    ids = [(row.get("requirement_id") or "").strip() for row in reader]
-    return [i for i in dict.fromkeys(ids) if i]
+    ids = []
+    for line_no, row in enumerate(reader, start=2):
+        rid = (row.get("requirement_id") or "").strip()
+        if rid:
+            ids.append(rid)
+        elif any(row.values()):
+            raise InputError(f"{path.name} line {line_no}: no requirement_id (run eir_req_check.py on it)")
+    if not ids:
+        raise InputError(f"{path.name}: lists no requirement IDs")
+    return list(dict.fromkeys(ids))
 
 
 def read_functional_field(path: Path) -> dict[str, Any]:
@@ -419,6 +477,8 @@ def render(issues: list[dict[str, Any]], fmt: str, source: str, bep_type: str) -
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -428,14 +488,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--naming-config", type=Path, help="naming-convention config JSON")
     parser.add_argument("--format", choices=["table", "issues"], default="table")
     args = parser.parse_args(argv)
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         text = read_text_any(args.bep)
         bep_type = args.type or detect_type(text)
         eir_ids = read_eir_ids(args.eir_csv) if args.eir_csv else []
-        if args.eir_csv and not eir_ids:
-            print(f"warning: {args.eir_csv.name} lists no requirement IDs", file=sys.stderr)
         functional = read_functional_field(args.naming_config) if args.naming_config else None
     except (InputError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)

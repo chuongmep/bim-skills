@@ -218,13 +218,13 @@ def test_run_eval_scores(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     per = {p["id"]: p for p in report["per_question"]}
     assert (per["Q001"]["passes"], per["Q001"]["wrong_confident"]) == (2, 1)
     assert (per["Q002"]["passes"], per["Q002"]["refusals"]) == (2, 1)
-    # "3,000 mm" is the wrong number in metres: the eval wants metres stated
-    assert (per["Q003"]["passes"], per["Q003"]["wrong_confident"]) == (2, 1)
+    assert (per["Q003"]["passes"], per["Q003"]["wrong_confident"]) == (3, 0)  # "3,000 mm" is 3.0 m
     assert (per["Q007"]["passes"], per["Q007"]["wrong_confident"]) == (2, 1)
     assert per["Q006"]["passes"] == 1 and "without a pass/fail verdict" in captured.err
     assert "Q005: no answers" in captured.err
-    assert report["wrong_confident"] == 3
-    assert report["pass_k"] == 0.0  # Q006 has an unscored run, so it is not correct in every run
+    assert report["wrong_confident"] == 2
+    assert report["pass_k"] == 0.125  # only Q003; Q006 has an unscored run
+    assert not per["Q006"]["pass_all"]
     assert report["mean_tool_calls"] is not None
 
 
@@ -237,7 +237,7 @@ def test_run_eval_zero_count_words(tmp_path: Path, capsys) -> None:
         "Q005,2,Zero doors.,\n"
         "Q005,3,None.,\n",
     )
-    assert run_eval.main([str(questions), str(answers), "--format", "json"]) == 0
+    assert run_eval.main([str(questions), str(answers), "--format", "json", "--allow-missing"]) == 0
     report = json.loads(capsys.readouterr().out)
     per = {p["id"]: p for p in report["per_question"]}
     assert (per["Q005"]["passes"], per["Q005"]["wrong_confident"], per["Q005"]["pass_all"]) == (

@@ -10,7 +10,8 @@ remote ``\\\\pc\\c$`` share). Flags:
 
 * ``programdata-2027``  a manifest for Revit 2027 or later in ProgramData (2027 no longer reads it)
 * ``missing-assembly``  the DLL named by ``<Assembly>`` does not exist
-* ``duplicate-id``      two manifests of one Revit year use the same ``AddInId``
+* ``duplicate-id``      two manifests for the same Revit year use one ``AddInId`` (a bundle counts
+                        for every year it targets)
 * ``framework``         the DLL targets a .NET runtime the Revit year cannot load
 * ``unreadable``        the manifest is not valid XML
 * ``bundle-year-unknown`` a ``.bundle`` manifest has no year in its path or PackageContents.xml
@@ -102,6 +103,10 @@ def year_of(path: Path) -> str:
     if any(p.lower() == "applicationplugins" for p in path.parts):
         return "bundle"
     return "?"
+
+
+def in_bundle(path: Path) -> bool:
+    return any(p.lower() == "applicationplugins" or p.lower().endswith(".bundle") for p in path.parts)
 
 
 def years_in_path(path: Path) -> list[str]:
@@ -218,10 +223,13 @@ def check(addins: list[AddIn], manifests: dict[str, Path]) -> None:
         years = a.years or ([a.year] if YEAR.match(a.year) else [])
         late_years = [year for year in years if int(year) >= 2027]
         if late_years and a.scope == "programdata":
-            first = sorted(late_years)[0]
+            if in_bundle(manifests[a.manifest]):
+                target = "%ProgramFiles%\\Autodesk\\ApplicationPlugins"
+            else:
+                target = f"%ProgramFiles%\\Autodesk\\Revit\\Addins\\{sorted(late_years)[0]}"
             a.flags.append(
                 f"programdata-2027: Revit {', '.join(sorted(late_years))} does not read ProgramData; "
-                f"install under %ProgramFiles%\\Autodesk\\Revit\\Addins\\{first}"
+                f"install under {target}"
             )
         if a.assembly:
             dll = Path(a.assembly.replace("\\", os.sep))
@@ -245,13 +253,18 @@ def check(addins: list[AddIn], manifests: dict[str, Path]) -> None:
             )
     seen: dict[tuple[str, str], list[AddIn]] = {}
     for a in addins:
-        if a.addin_id:
-            seen.setdefault((a.year, a.addin_id), []).append(a)
-    for (_year, addin_id), group in seen.items():
-        if len({g.manifest for g in group}) > 1:
-            for g in group:
-                others = sorted({x.manifest for x in group if x.manifest != g.manifest})
-                g.flags.append(f"duplicate-id: {addin_id} also in {', '.join(others)}")
+        for year in a.years or [a.year]:
+            seen.setdefault((year, a.addin_id), []).append(a)
+    for a in addins:
+        # One flag per add-in, however many years of a bundle clash.
+        others: dict[str, set[str]] = {}
+        for year in a.years or [a.year]:
+            for x in seen[(year, a.addin_id)]:
+                if a.addin_id and x.manifest != a.manifest:
+                    others.setdefault(x.manifest, set()).add(year)
+        if others:
+            shown = ", ".join(f"{m} ({', '.join(sorted(years))})" for m, years in sorted(others.items()))
+            a.flags.append(f"duplicate-id: {a.addin_id} also in {shown}")
 
 
 def check_expected(addins: list[AddIn], expect: dict[str, list[str]]) -> list[AddIn]:

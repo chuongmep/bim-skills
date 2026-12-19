@@ -41,8 +41,10 @@ uv run scripts/link_schedule.py model.ifc p6.csv --date-format %d-%b-%y --write-
 Export the tasks as CSV with `id,name,start,finish[,selector][,type][,predecessors]`
 (how to export and carry a task-id field: `ms-project`, `primavera-p6`). Dates are ISO by
 default; otherwise give a `strptime` pattern, for example P6 `01-Jan-27` is
-`--date-format %d-%b-%y`, MS Project `1/4/27` is `%m/%d/%y`. A leading weekday (`Mon `)
-and a trailing time are dropped; `--help` lists the details.
+`--date-format %d-%b-%y`, MS Project `1/4/27` is `%m/%d/%y`. A leading weekday (`Mon `),
+a trailing time and the marks P6 shows after a date, ` A` (actual) and `*` (start or finish
+constraint; Oracle P6 help, last verified: 2026-12-19), are dropped; `--help` lists the
+details.
 
 * `type`: `task` (default), `summary`, `milestone` or `loe`. Only `task` rows must have
   elements; export WBS summary rows, milestones and level-of-effort activities with their
@@ -64,12 +66,12 @@ furniture is out of scope).
 
 ## 3. Simulate
 
-* **Navisworks TimeLiner:** data sources are CSV and MPX (no scheduling software
-  needed), MS Project 2007-2013 (must be installed), Primavera P6 through Web Services,
+* **Navisworks TimeLiner:** data sources are MPX and CSV (no scheduling software
+  needed; the 2027 help names CSV only in a note, so try it in your version), MS Project 2007-2013 (must be installed), Primavera P6 through Web Services,
   Primavera PPM 6-8 and Asta Powerproject 11-12. **P6 XML and XER are not data
   sources**: export CSV from P6, or go through MS Project or MPX. Attach with rules or
   search sets that follow the same selectors; set task types (Construct, Demolish,
-  Temporary) and appearance. (Navisworks 2026 help, last verified: 2026-12-17.)
+  Temporary) and appearance. (Navisworks 2027 help, last verified: 2026-12-19.)
 * **Synchro:** import the schedule and the IFC, link by resource rules or the task-id
   property.
 * **Bonsai / IFC:** the IFC itself holds the schedule. An `IfcWorkSchedule` controls its

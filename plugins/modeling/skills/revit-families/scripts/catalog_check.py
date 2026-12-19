@@ -11,8 +11,10 @@ Flags:
   duplicate-param    the same parameter name twice in the header
   duplicate-type     the same type name on two rows
   column-count       a row with more or fewer values than the header
-  not-a-number       a non-numeric value in a numeric column (LENGTH, AREA, NUMBER...)
+  not-a-number       a non-numeric value in a numeric column (LENGTH, AREA, NUMBER...),
+                     "nan" and "inf" included
   empty-type-name    a row without a type name
+  no-types           a header but no type rows
   delimiter          the file is semicolon-separated (Excel with a European list
                      separator); Revit expects commas. The rest is checked as if commas
   decimal-comma      a numeric value written with a decimal comma ("2,5"); use a point
@@ -36,6 +38,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
 import sys
 import unicodedata
@@ -60,6 +63,14 @@ UNITS = {
 # still checked for numeric values instead of being rejected.
 NUMERIC = set(UNITS) | {"NUMBER", "INTEGER", "SLOPE", "CURRENCY", "MASS"}
 DECIMAL_COMMA = re.compile(r"^-?\d+,\d+$")
+
+
+def is_number(text: str) -> bool:
+    """A plain finite number; float() alone also accepts "nan", "inf" and "1_000"."""
+    try:
+        return math.isfinite(float(text)) and "_" not in text
+    except ValueError:
+        return False
 
 
 def read_text(path: Path) -> tuple[str, str]:
@@ -126,12 +137,11 @@ def check(path: Path) -> dict:
             add("column-count", f"row {line}: {len(row)} values, header has {len(header)}{hint}")
         for param, value in zip(params, row[1:], strict=False):  # short rows: see column-count
             value = value.strip()
-            if value and param["type"] in NUMERIC:
-                try:
-                    float(value)
-                except ValueError:
-                    rule = "decimal-comma" if DECIMAL_COMMA.match(value) else "not-a-number"
-                    add(rule, f"row {line}, {param['name']}: {value!r}")
+            if value and param["type"] in NUMERIC and not is_number(value):
+                rule = "decimal-comma" if DECIMAL_COMMA.match(value) else "not-a-number"
+                add(rule, f"row {line}, {param['name']}: {value!r}")
+    if not types:
+        add("no-types", "the catalogue has a header but no type rows")
     return {
         "file": str(path),
         "encoding": encoding,

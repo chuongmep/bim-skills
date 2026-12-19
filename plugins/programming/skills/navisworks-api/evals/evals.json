@@ -9,7 +9,7 @@
       "assertions": [
         "Walks ClashResultGroup children as well as ClashResult",
         "Converts Distance and Center to metres with UnitConversion.ScaleFactor",
-        "Builds data.key from the item GUIDs rather than result.Guid alone",
+        "Builds data.key from the GUIDs of CompositeItem1/CompositeItem2 (or an ancestor) rather than result.Guid alone",
         "Warns that Center is world metres only for shared coordinates"
       ]
     },

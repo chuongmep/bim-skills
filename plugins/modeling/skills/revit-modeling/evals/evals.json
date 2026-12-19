@@ -1,0 +1,28 @@
+{
+  "skill_name": "revit-modeling",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We want to move our workshared Revit project and its six links from 2026 to 2027. What are the steps?",
+      "expected_output": "Agree the move with all parties, sync and close, keep a copy, upgrade template, links, then host; detach and preserve worksets; new locals; check warnings.",
+      "files": [],
+      "assertions": [
+        "Says the upgrade cannot be undone and keeps a pre-upgrade copy",
+        "Upgrades the links before the host",
+        "Uses Detach and preserve worksets, then a new central",
+        "Has everyone make new local copies",
+        "Checks warnings and links afterwards"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our rooms in the MEP model do not stop at the linked architectural walls.",
+      "expected_output": "Tick Room Bounding in the link's type properties.",
+      "files": [],
+      "assertions": [
+        "Says to tick Room Bounding on the link type",
+        "Does not tell the user to copy the walls into the host model"
+      ]
+    }
+  ]
+}

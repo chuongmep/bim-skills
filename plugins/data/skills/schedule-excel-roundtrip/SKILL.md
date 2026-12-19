@@ -31,6 +31,9 @@ change: key, validate, diff, write, verify.
   parameter identity (BuiltInParameter, shared GUID) on a separate sheet without the key
   column (the diff skips it), not in a hidden row under the header, which would be read
   as data. Pass `--header-row` if the header is not row 1.
+* Headers must be unique on each sheet, and nobody may rename or delete sheets: the diff
+  matches by sheet and header name. It reports breaches as problems and does not compare
+  those columns or rows.
 * Lock the key and read-only columns (sheet protection), grey them out; data validation
   lists for parameters with fixed values (fire rating, Yes/No, phase).
 * Design rules for the workbook itself: `spreadsheet-builder`.
@@ -65,7 +68,7 @@ Instance vs type, StorageType and the return value of `Set`:
 
    It matches rows by `UniqueId` (`--key`) on every shared sheet and also reports edits to
    read-only columns (`--read-only Area` also matches `Area [m2]`; or a header ending in
-   `[RO]`), duplicate or empty keys, rows added or deleted, and columns added or removed
+   `[RO]`), duplicate or empty keys, repeated headers, and rows, columns or key sheets added or removed
    (exit 0 no differences, 1 differences, 2 bad input). Text that came back as a number
    (`'001'` -> `1`, Excel dropped the leading zeros) is a problem, not a change. `--format csv` is the import list:
    it is refused (exit 1, error on stderr) while any problem remains, so only a clean

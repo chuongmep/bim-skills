@@ -49,7 +49,8 @@ uv run scripts/usecase_score.py assets/usecase-scores.csv            # ranked ta
 uv run scripts/usecase_score.py usecases.csv --format csv --output ranked.csv
 ```
 
-Exit 1 when a score has no evidence line, 2 on a score outside 1-5.
+Exit 1 when a score has no evidence line ("TBD" and "none" count as missing), 2 on a score
+outside 1-5 or an output path that cannot be written.
 
 Good first candidates: drafting, search, triage (errors caught cheaply). Poor ones:
 outputs that carry professional liability with no practical check (structural sizing,

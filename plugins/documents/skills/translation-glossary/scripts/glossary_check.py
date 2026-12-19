@@ -30,11 +30,13 @@ comments), .pptx (text frames, tables and grouped shapes, speaker notes), .xlsx 
 cells and sheet names; formulas are skipped), .txt and .md. Matching ignores case and
 respects word boundaries, except at the edge of a term written in a script without spaces
 (Chinese, Japanese, Korean, Thai, Lao, Khmer, Myanmar), where it is a substring match.
-Glossary, source and target are normalised to Unicode NFC first,
-so text typed with decomposed accents (NFD, as some input methods and macOS file names
-produce) still matches. Target-side terms (translations and avoided terms) also match
-with the plural endings of --plural-suffixes (default ``s,es`` for an English target;
-give ``""`` to switch them off); source terms match as written.
+Glossary, source and target are normalised first (Unicode NFC, straight
+quotes and hyphens, tabs, line breaks and non-breaking spaces as a space), so decomposed
+accents and Word's automatic typography still match. Glossary rows without a term or a
+translation are named on stderr; a document without any text is an error.
+Target-side terms (translations and avoided terms) also match with the plural endings of
+--plural-suffixes (default ``s,es`` for an English target; give ``""`` to switch them
+off); source terms match as written.
 
 Examples::
 
@@ -65,14 +67,25 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 DOCX_PARTS = re.compile(r"word/(document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml")
 
 
+SPACES = {f"{W}{name}": " " for name in ("tab", "ptab", "br", "cr")} | {f"{W}noBreakHyphen": "-"}
+SKIP = {f"{W}pPr", f"{W}moveFrom"}  # tab stops; the old place of moved text
+TYPOGRAPHY = str.maketrans(
+    {"\u2018": "'", "\u2019": "'", "\u02bc": "'", "\u201c": '"', "\u201d": '"', "\u2010": "-",
+     "\u2011": "-", "\u00ad": None, "\u200b": None, "\u2060": None, "\ufeff": None}
+)  # fmt: skip
+
+
 def docx_text(path: Path) -> str:
     """Every ``w:t`` in the body, all headers and footers (first-page and even pages
     included), text boxes, footnotes, endnotes and comments. Deleted text is skipped."""
     out: list[str] = []
 
     def walk(element) -> None:
+        if element.tag in SKIP:
+            return
         if element.tag == f"{W}t" and element.text:
             out.append(element.text)
+        out.append(SPACES.get(element.tag, "\n" if element.tag == f"{W}p" else ""))
         for child in element:
             walk(child)
         if element.tag == f"{W}p":
@@ -112,7 +125,8 @@ def decode(data: bytes, path: Path) -> str:
 def read_text(path: Path) -> str:
     suffix = path.suffix.lower()
     if suffix in (".txt", ".md"):
-        return decode(path.read_bytes(), path)
+        # a wrapped line continues the sentence; a blank line ends it
+        return re.sub(r"(?<!\n)\r?\n(?!\r?\n)", " ", decode(path.read_bytes(), path))
     if suffix == ".docx":
         return docx_text(path)
     if suffix == ".xlsx":
@@ -122,7 +136,8 @@ def read_text(path: Path) -> str:
         parts = [ws.title for ws in wb.worksheets]
         for ws in wb.worksheets:
             for row in ws.iter_rows():
-                parts += [c.value for c in row if c.data_type == "s" and isinstance(c.value, str)]
+                cells = [c.value for c in row if c.data_type == "s" and isinstance(c.value, str)]
+                parts += [" ".join(value.split()) for value in cells]
         wb.close()
         return "\n".join(parts)
     from pptx import Presentation
@@ -130,14 +145,17 @@ def read_text(path: Path) -> str:
     parts = []
     for slide in Presentation(str(path)).slides:
         parts += pptx_shapes_text(slide.shapes)
-        if slide.has_notes_slide:
-            parts.append(slide.notes_slide.notes_text_frame.text)
+        notes = slide.notes_slide.notes_text_frame if slide.has_notes_slide else None
+        if notes is not None:  # None when the text box of the notes page was deleted
+            parts.append(notes.text)
     return "\n".join(parts)
 
 
-def nfc(text: str) -> str:
-    """Composed Unicode form, so 'é' typed as e + combining accent matches 'é'."""
-    return unicodedata.normalize("NFC", text)
+def plain(text: str) -> str:
+    """Text as typed on a plain keyboard, so Word's typography does not hide a match: NFC,
+    straight quotes and hyphens, every space or tab as one space, no soft hyphens."""
+    text = unicodedata.normalize("NFC", text).translate(TYPOGRAPHY)
+    return re.sub(r"[^\S\n]+", " ", text)
 
 
 PLURALS: tuple[str, ...] = ("s", "es")
@@ -154,7 +172,7 @@ NO_SPACE = re.compile(
 
 def pattern(term: str, plurals: tuple[str, ...] = (), substring: bool = False) -> re.Pattern:
     # \w is Unicode-aware, so accented letters count as word characters.
-    term = nfc(term.strip())
+    term = plain(term.strip())
     ending = "(?:" + "|".join(map(re.escape, plurals)) + ")?" if plurals else ""
     if substring:
         return re.compile(re.escape(term), re.IGNORECASE)
@@ -166,24 +184,42 @@ def pattern(term: str, plurals: tuple[str, ...] = (), substring: bool = False) -
     return re.compile(rf"{start}{re.escape(term)}{ending}{end}", re.IGNORECASE)
 
 
-def load_glossary(path: Path) -> list[dict]:
-    text = decode(path.read_bytes(), path)
+def glossary_rows(path: Path, text: str) -> list[dict]:
+    """Rows with a term and a translation; names the rows it leaves out."""
     first = text.splitlines()[0] if text.strip() else ""
     try:
         delimiter = csv.Sniffer().sniff(first, delimiters=",;\t").delimiter
     except csv.Error:
         delimiter = ","
     reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
-    if not reader.fieldnames or not {"term", "translation"} <= set(reader.fieldnames):
+    fields = [(f or "").strip().lower() for f in reader.fieldnames or []]
+    if not {"term", "translation"} <= set(fields):
         raise ValueError("glossary needs the columns term,translation[,avoid]")
+    reader.fieldnames = fields
+    rows, incomplete = [], []
+    for row in reader:
+        if any(row.get(None) or []):
+            raise ValueError(f"{path}: line {reader.line_num} has more cells than the header; "
+                             "quote cells that contain the separator")  # fmt: skip
+        row = {k: plain(v or "").strip() for k, v in row.items() if k}
+        if row["term"] and row["translation"]:
+            rows.append(row)
+        elif any(row.values()):
+            incomplete.append(str(reader.line_num))
+    if incomplete:
+        print(f"warning: {path}: no term or no translation in line(s) {', '.join(incomplete)}; "
+              "not checked", file=sys.stderr)  # fmt: skip
+    return rows
+
+
+def load_glossary(path: Path) -> list[dict]:
     return [
         {
-            "term": nfc(row["term"].strip()),
-            "translation": nfc(row["translation"].strip()),
-            "avoid": [nfc(a.strip()) for a in re.split(r"[;|]", row.get("avoid") or "") if a.strip()],
+            "term": row["term"],
+            "translation": row["translation"],
+            "avoid": [a.strip() for a in re.split(r"[;|]", row.get("avoid") or "") if a.strip()],
         }
-        for row in reader
-        if row["term"].strip()
+        for row in glossary_rows(path, decode(path.read_bytes(), path))
     ]
 
 
@@ -208,8 +244,8 @@ def check(
     compounds: bool = False,
 ) -> list[dict]:
     findings = []
-    target = nfc(target)
-    source = nfc(source) if source is not None else None
+    target = plain(target)
+    source = plain(source) if source is not None else None
     translations = [e["translation"] for e in entries if e["translation"]]
     for e in entries:
         for bad in e["avoid"]:
@@ -278,6 +314,9 @@ def main(argv: list[str] | None = None) -> int:
         entries = load_glossary(args.glossary)
         target = read_text(args.target)
         source = read_text(args.source) if args.source else None
+        for path, text in ((args.target, target), (args.source, source)):
+            if text is not None and not text.strip():
+                raise ValueError(f"{path} has no text to check (scanned pages or pictures only?)")
     except Exception as exc:  # missing file, bad CSV, unreadable document
         print(f"error: {exc}", file=sys.stderr)
         return 2

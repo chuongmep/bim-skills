@@ -62,7 +62,9 @@ Without it, use openpyxl: write formulas as strings (`"=SUM(C2:C20)"`).
 written by openpyxl has formulas and no results until the xlsx skill's recalculation runs
 or the file is opened, recalculated (Excel: Ctrl+Alt+F9) and saved in Excel or
 LibreOffice. A plain headless LibreOffice conversion may keep stale values, depending on
-its "recalculation on file load" setting.
+its "recalculation on file load" setting. XlsxWriter stores 0 as the result of every
+formula and asks Excel to recalculate on opening: open, recalculate and save such a file
+before you run `xlsx_check.py`.
 
 ## Step 3: check
 
@@ -79,12 +81,14 @@ The script reports:
 * formulas and defined names with `#REF!`;
 * links to other workbooks (in formulas, or stored external-link parts);
 * very hidden sheets (hidden sheets are noted on stderr);
-* typed numbers inside a block of formulas, down a column or across a row (overwrites);
+* typed numbers inside a block of formulas, down a column or across a row (overwrites),
+  and typed dates or text with a formula of the block on both sides;
 * formulas that break their column's or row's pattern;
 * constants other than 0 and 1 used in arithmetic inside a formula (`=A2*1.1`), once per
   copied formula with its cell range; accept conversion factors with `--allow-constants`.
 
-**`not-calculated`** means no formula has a cached value: the error checks could not run.
+**`not-calculated`** means no formula has a cached value, or every one is the 0 a library
+wrote: the error checks could not run.
 Recalculate and run again. Use `--structure-only` only when recalculating is impossible,
 and say in the handover that error values were not checked.
 
@@ -112,13 +116,22 @@ for. Hand over with:
 * the assumptions;
 * the results of the check and the hand tests.
 
+Before a workbook leaves the company, run Excel's Document Inspector (File > Info > Check for
+Issues) on a copy. It can remove comments, author metadata, hidden sheets, rows and columns;
+formulas that use them then break. It only reports links to other workbooks, embedded files
+and the cached data of pivot tables: remove those by hand, or send values or a PDF. Last
+verified: 2026-12-19 (Microsoft, "Remove hidden data and personal information by inspecting
+workbooks").
+
 ## Pitfalls
 
 * Loading with `data_only=True` and saving replaces every formula with its last value;
   keep that mode for reading only.
 * Formulas written through openpyxl use English function names and commas whatever the
-  user's locale; newer functions need the `_xlfn.` prefix (`_xlfn.XLOOKUP`) or show
-  `#NAME?`, and older Excel versions lack them.
+  user's locale. Newer functions need a prefix in the file: `_xlfn.` for `XLOOKUP` and
+  `UNIQUE`, `_xlfn._xlws.` for `FILTER` and `SORT`. Without the right prefix Excel shows
+  `#NAME?`; older versions lack these functions. Last verified: 2026-12-19 (XlsxWriter docs,
+  "Working with Formulas").
 * Dates typed as text (`01/04/2027`) sort and calculate wrongly; write real dates with a
   number format.
 * Merged cells inside a data block break sorting, filtering and Excel Tables; merge only
@@ -132,7 +145,8 @@ for. Hand over with:
 * `xlsx_check.py` has no calculation engine. It cannot find circular references, check
   that a result is right, or see an error in a formula that was never calculated.
 * Pattern checks need at least 3 formulas in a column or row. A wrong formula in a short
-  block, or a block where most formulas are wrong, is not found.
+  block, or a block where most formulas are wrong, is not found. Typed text at the edge of
+  a block, or alternating with its formulas, is taken for a label or unit.
 * It reads `.xlsx` and `.xlsm` only (not `.xls`, `.xlsb`, `.ods`), and does not check
   conditional formats, data validation rules, pivot tables, charts, Power Query or macros.
 * It loads the workbook twice in full; very large files need much memory.

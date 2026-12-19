@@ -1420,7 +1420,10 @@ def test_ifc_alignment_alb012_mm_tolerance_and_missing_axis(
     f.write(str(path))
     assert align.main([str(path), "--format", "issues"]) == 1
     issues = json.loads(capsys.readouterr().out)["issues"]
-    assert any(i["data"].get("rule_id") == "ALB021" for i in issues)
+    # ALB021 compares curve types only; the Axis comes from the IFC 4.3 concept templates
+    assert [(i["data"]["rule"], i["data"]["rule_id"]) for i in issues] == [
+        ("no-axis", "IFC 4.3 concept template")
+    ]
 
 
 def test_georef_geographic_offsets_compare_in_metres(tmp_path: Path, capsys: pytest.CaptureFixture[str]):

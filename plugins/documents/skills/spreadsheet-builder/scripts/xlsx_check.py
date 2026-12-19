@@ -14,7 +14,8 @@ Findings:
   broken-name            a defined name that points at #REF!
   external-link          formulas that point to another workbook, or a stored external link
   very-hidden-sheet      a sheet only VBA can show (hidden sheets are noted on stderr)
-  constant-in-formulas   a typed number in a column or row that is otherwise formulas
+  constant-in-formulas   a typed number, or a date or text directly between formulas, in a
+                         column or row that is otherwise formulas
   inconsistent-formula   a formula that differs from the pattern of its column or its row
                          (formulas copied down or across)
   hardcoded-constant     a number other than 0 or 1 used in arithmetic or a comparison inside
@@ -24,8 +25,10 @@ Findings:
                          range. --allow-constants 12,100,1000 accepts conversion factors
   not-calculated         no formula cell has a cached value (the workbook was written by a
                          library such as openpyxl and never recalculated): error values cannot
-                         be checked. Recalculate first, or pass --structure-only to accept a
-                         check of the formulas alone (still warned on stderr)
+                         be checked. Also reported when every cached value is 0 and the file
+                         asks for a full calculation on load: XlsxWriter stores 0 as the result
+                         of every formula. Recalculate first, or pass --structure-only to accept
+                         a check of the formulas alone (still warned on stderr)
 
 Array and dynamic-array formulas are checked like ordinary formulas. The script has no
 calculation engine: it cannot find circular references or check that a result is right.
@@ -49,8 +52,11 @@ import argparse
 import json
 import re
 import sys
+import zipfile
 from collections import Counter, defaultdict
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
+from xml.etree import ElementTree
 
 # A sheet prefix (Sheet!, 'Sheet name'!) is matched first and kept as is, so sheet names such
 # as FY2024 or Q1 are not read as cells. A cell reference must not touch a name character on
@@ -60,7 +66,9 @@ REF = re.compile(
     r"|(?<![\w.$])(?P<abs_col>\$?)(?P<col>[A-Z]{1,3})(?P<abs_row>\$?)(?P<row>\d+)(?![\w(!\[])"
 )
 STRING = re.compile(r'"[^"]*"')
-EXTERNAL = re.compile(r"\[[^\]]+\.xls[xmb]?\]|\[\d+\]", re.IGNORECASE)
+# [1]Sheet1!A1, '[1]Sheet 1'!A1 and [1]!Name are links; a table column named by a year,
+# Budget[2024], is not: no sheet name and "!" follow the bracket.
+EXTERNAL = re.compile(r"\[[^\]]+\.xls[xmb]?\]|'\[\d+\]|\[\d+\](?=[\w.]*!)", re.IGNORECASE)
 SHEET_PREFIX = re.compile(r"'(?:[^']|'')+'!|[\w.]+!")
 NUMBER = re.compile(r"(?<![\w.$:])\d+(?:\.\d+)?(?:E[+-]?\d+)?%?(?![\w.(:!])", re.IGNORECASE)
 OPERATORS = "+-*/^<>="
@@ -121,6 +129,40 @@ def formula_text(value) -> str | None:
     return None
 
 
+def between_formulas(entries: list, common: str, pos) -> set[int]:
+    """Positions of typed dates and texts that have the block's formula directly on both sides.
+
+    Headers and labels of stacked tables follow a blank, a title or a total and are left alone,
+    and so are texts that alternate with the formulas (unit columns).
+    """
+    kind = {}
+    for cell, pattern in entries:
+        if pattern is not None:
+            kind[pos(cell)] = "formula" if pattern == common else "other"
+        elif isinstance(cell.value, (int, float)) and not isinstance(cell.value, bool):
+            kind[pos(cell)] = "number"
+        else:
+            kind[pos(cell)] = "text" if isinstance(cell.value, str) else "date"
+    found: set[int] = set()
+    run: list[int] = []
+    after_formula, previous = False, None
+    for at in sorted(kind):
+        if previous is not None and at != previous + 1:
+            run, after_formula = [], False
+        if kind[at] == "formula":
+            found.update(run)
+            run, after_formula = [], True
+        elif kind[at] == "other" or not after_formula:
+            run, after_formula = [], False
+        else:
+            run.append(at)
+        previous = at
+    texts = {at for at in found if kind[at] == "text"}
+    if len(texts) * 2 >= sum(1 for k in kind.values() if k == "formula"):
+        found -= texts
+    return found
+
+
 def block_findings(groups: dict, axis: str) -> list[tuple[str, object, str]]:
     """Compare each formula with the dominant pattern of its column or row."""
     out = []
@@ -134,16 +176,41 @@ def block_findings(groups: dict, axis: str) -> list[tuple[str, object, str]]:
             continue
         where = [pos(c) for c, p in entries if p == common]
         first, last = min(where), max(where)
+        overwritten = between_formulas(entries, common, pos)
         for cell, pattern in entries:
             if not first <= pos(cell) <= last:
                 continue  # headers, inputs or totals outside the formula block
             if pattern is None:
+                typed_number = isinstance(cell.value, (int, float)) and not isinstance(cell.value, bool)
+                if not typed_number and pos(cell) not in overwritten:
+                    continue
                 detail = f"typed value {cell.value} among formulas ({axis})"
                 out.append(("constant-in-formulas", cell, detail))
             elif pattern != common:
                 detail = f"{formula_text(cell.value)} ({axis} pattern differs)"
                 out.append(("inconsistent-formula", cell, detail))
     return out
+
+
+def is_zero(value) -> bool:
+    """A cached 0, also where a date or time format makes openpyxl return it as a date or time."""
+    if isinstance(value, datetime):
+        return value.year < 1900 or value == datetime(1904, 1, 1)
+    return value in (time(0), timedelta(0)) or (value == 0 and not isinstance(value, bool))
+
+
+def asks_full_calculation(path: Path) -> bool:
+    """True when the file carries fullCalcOnLoad: its writer left the results to the next load.
+
+    Read from the XML, because openpyxl reports True for a workbook without the setting.
+    """
+    with zipfile.ZipFile(path) as zf:
+        for name in zf.namelist():
+            if re.fullmatch(r"xl/workbook\d*\.xml", name):
+                for el in ElementTree.fromstring(zf.read(name)).iter():
+                    if el.tag.rsplit("}", 1)[-1] == "calcPr":
+                        return el.get("fullCalcOnLoad") in ("1", "true")
+    return False
 
 
 def check(
@@ -183,7 +250,7 @@ def check(
         elif ws.sheet_state == "hidden":
             print(f"note: sheet {ws.title} is hidden", file=sys.stderr)
 
-    n_formulas = n_cached = 0
+    n_formulas = n_cached = n_zero = 0
     for ws in wb_f.worksheets:
         if sheets and ws.title not in sheets:
             continue
@@ -202,6 +269,8 @@ def check(
                     n_formulas += 1
                     if cached is not None:
                         n_cached += 1
+                        if is_zero(cached):
+                            n_zero += 1
                     if "#REF!" in v:
                         add("broken-reference", ws.title, cell.coordinate, v)
                     if EXTERNAL.search(v):
@@ -214,7 +283,10 @@ def check(
                         constant_groups[pattern].append((cell, v, constants))
                     columns[cell.column].append((cell, pattern))
                     rows[cell.row].append((cell, pattern))
-                elif isinstance(cell.value, (int, float)) and not isinstance(cell.value, bool):
+                elif cell.data_type != "e" and (
+                    isinstance(cell.value, (int, float, date, time, timedelta))
+                    or (isinstance(cell.value, str) and cell.value.strip())
+                ):
                     columns[cell.column].append((cell, None))
                     rows[cell.row].append((cell, None))
         # one finding per copied formula: =A2*2 ... =A7*2 (or across a row) is one assumption
@@ -227,7 +299,7 @@ def check(
         for rule, cell, detail in block_findings(columns, "column") + block_findings(rows, "row"):
             add(rule, ws.title, cell.coordinate, detail)
     if stats is not None:
-        stats.update(formulas=n_formulas, cached=n_cached)
+        stats.update(formulas=n_formulas, cached=n_cached, zero=n_zero, full_calc=asks_full_calculation(path))
     return findings
 
 
@@ -275,15 +347,27 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # zip, XML or openpyxl errors
         print(f"error: cannot read {args.workbook}: {exc}", file=sys.stderr)
         return 2
-    formulas, cached = stats.get("formulas", 0), stats.get("cached", 0)
-    if formulas and not cached:
+    formulas, cached, zero = (stats.get(k, 0) for k in ("formulas", "cached", "zero"))
+    # XlsxWriter writes 0 for every formula and asks for a calculation on load. A workbook saved
+    # by a spreadsheet application does not ask for one, so its real zeros are left alone.
+    placeholders = bool(cached) and cached == zero and stats.get("full_calc", False)
+    if formulas and (not cached or placeholders):
+        state = (
+            "hold only the 0 a library writes before calculation" if placeholders else "have no cached values"
+        )
         msg = (
-            f"{formulas} formula(s) have no cached values; error values (#DIV/0!, #REF!, ...) "
+            f"{formulas} formula(s) {state}; error values (#DIV/0!, #REF!, ...) "
             "were not checked. Recalculate (open and save in Excel or LibreOffice) and run again"
         )
         print(f"warning: {msg}", file=sys.stderr)
         if not args.structure_only:
             findings.insert(0, {"rule": "not-calculated", "sheet": "*", "cell": "*", "detail": msg})
+    elif zero and stats.get("full_calc"):
+        print(
+            f"warning: the workbook was not recalculated since a library wrote it; {zero} of {formulas} "
+            "formula(s) hold 0, which may be a placeholder: recalculate and run again",
+            file=sys.stderr,
+        )
     elif formulas and cached < formulas:
         print(
             f"warning: {formulas - cached} of {formulas} formula(s) have no cached value "

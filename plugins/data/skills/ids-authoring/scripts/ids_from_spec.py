@@ -21,14 +21,18 @@ every ``ifc_version`` of a specification:
 * errors: unknown entity or partOf entity, attribute the applicable entity does not have,
   ``Pset_``/``Qto_`` name that is not a standard set (the prefixes are reserved), property not
   in that standard set (with a did-you-mean), ``datatype`` different from the standard one,
-  unknown datatype, regex that does not compile;
-* warnings: property facet without ``datatype``, PredefinedType not in the entity's enum
-  (allowed for USERDEFINED values), ``^``/``$`` or lookarounds in a pattern, applicability
-  without an entity facet.
+  unknown datatype, IfcBoolean value other than lowercase ``true``/``false`` (or ``0``/``1``),
+  pattern that is not valid XML Schema regex (``\\b``, lazy quantifiers, lookarounds);
+* warnings: property facet without ``datatype``, standard set that does not apply to the
+  entity (``Pset_WallCommon`` on a door), PredefinedType not in the entity's enum (allowed for
+  USERDEFINED values), ``^``/``$`` in a pattern, applicability without an entity facet.
 
 Building runs the lint too and refuses to write the file on lint errors (``--no-lint`` skips
 it). The lint does not check custom property sets, classification systems or materials, and
 it cannot tell whether the requirement is the right one for the project.
+
+Unknown keys in the JSON (``predefinedType``, ``values``) are an error, exit 2: a dropped key
+would make a wider or looser check. Keys starting with ``_`` are comments.
 
 Value syntax (for attribute, property, classification, material, predefined type):
 
@@ -50,6 +54,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from elementpath.regex import RegexError, translate_pattern  # comes with ifctester (via xmlschema)
 from ifctester import ids
 
 IFC_VERSIONS = ("IFC2X3", "IFC4", "IFC4X3_ADD2")  # the IDS 1.0 XSD enumeration
@@ -74,21 +79,79 @@ def is_numeric(data_type: str | None) -> bool:
     return upper in NUMERIC_BASES or (upper.endswith("MEASURE") and upper not in NON_NUMERIC_MEASURES)
 
 
+FACET_KEYS = {
+    "entity": {"predefined_type"},
+    "attribute": {"value"},
+    "property": {"value", "datatype"},
+    "classification": {"value"},
+    "material": set(),
+    "part_of": {"relation"},
+}
+SPECIFICATION_KEYS = {
+    "name",
+    "identifier",
+    "ifc_version",
+    "description",
+    "instructions",
+    "occurs",
+    "applicability",
+    "requirements",
+}
+DOCUMENT_KEYS = {
+    "title",
+    "version",
+    "description",
+    "author",
+    "date",
+    "purpose",
+    "milestone",
+    "specifications",
+}
+VALUE_KEYS = {
+    "pattern",
+    "enumeration",
+    "min",
+    "max",
+    "min_exclusive",
+    "max_exclusive",
+    "length",
+    "min_length",
+    "max_length",
+}
+
+
+def check_keys(item, allowed: set[str], where: str) -> None:
+    """Reject keys the script would otherwise drop, which would loosen the check silently."""
+    if not isinstance(item, dict):
+        raise ValueError(f"{where}: expected an object, got {item!r}")
+    for key in item:
+        if key in allowed or key.startswith("_"):
+            continue
+        snake = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", key).lower()
+        close = difflib.get_close_matches(snake, sorted(allowed), n=1)
+        hint = f"did you mean {close[0]!r}?" if close else f"allowed: {', '.join(sorted(allowed))}"
+        raise ValueError(f"{where}: unknown key {key!r} ({hint})")
+
+
 def boolean_value(value):
-    """IDS booleans are the uppercase strings TRUE / FALSE; lower case fails conformant checkers."""
-    if isinstance(value, bool):
-        return "TRUE" if value else "FALSE"
-    if isinstance(value, str) and value.strip().lower() in ("true", "false"):
-        return value.strip().upper()
+    """IDS 1.0 booleans are the lowercase strings true / false (or 0 / 1)."""
     if isinstance(value, dict) and "enumeration" in value:
         return {**value, "enumeration": [boolean_value(v) for v in value["enumeration"]]}
-    return value
+    if value is None or isinstance(value, dict):
+        return value
+    text = str(value).strip().lower()
+    if text not in ("true", "false", "0", "1"):
+        raise ValueError(f"{value!r} is not a boolean: use true or false")
+    return {"1": "true", "0": "false"}.get(text, text)
 
 
 def restriction(value, data_type: str | None = None):
     """Convert the compact JSON value syntax into an ifctester value."""
+    if isinstance(value, bool):
+        return boolean_value(value)
     if value is None or not isinstance(value, dict):
         return value
+    check_keys(value, VALUE_KEYS, "value")
     base = "string"
     if is_numeric(data_type):
         base = "double"
@@ -118,7 +181,17 @@ def restriction(value, data_type: str | None = None):
     return ids.Restriction(options=options, base=base)
 
 
-def facet(item: dict, *, applicability: bool):
+def facet(item: dict, *, applicability: bool, where: str = "facet"):
+    kind = next((k for k in FACET_KEYS if isinstance(item, dict) and k in item), None)
+    if kind is None:
+        check_keys(item, set(FACET_KEYS), where)
+        raise ValueError(f"{where}: no facet in {item}; needs one of {', '.join(FACET_KEYS)}")
+    check_keys(item, {kind, "instructions", "cardinality", *FACET_KEYS[kind]}, f"{where} ({kind})")
+    if (applicability or kind == "entity") and item.get("cardinality", "required") != "required":
+        raise ValueError(
+            f"{where} ({kind}): IDS has no cardinality here; use it on a requirement other than "
+            'entity, or "occurs" on the specification'
+        )
     card = {} if applicability else {"cardinality": item.get("cardinality", "required")}
     instructions = item.get("instructions")
     if "entity" in item:
@@ -165,6 +238,9 @@ def facet(item: dict, *, applicability: bool):
 
 
 def build(spec: dict) -> ids.Ids:
+    check_keys(spec, DOCUMENT_KEYS, "spec")
+    if not spec.get("specifications"):
+        raise ValueError("spec: no specifications")
     document = ids.Ids(
         title=spec.get("title", "Information requirements"),
         version=spec.get("version"),
@@ -174,7 +250,10 @@ def build(spec: dict) -> ids.Ids:
         purpose=spec.get("purpose"),
         milestone=spec.get("milestone"),
     )
-    for index, spec_item in enumerate(spec.get("specifications", []), start=1):
+    for index, spec_item in enumerate(spec["specifications"], start=1):
+        check_keys(spec_item, SPECIFICATION_KEYS, f"specification {index}")
+        if not spec_item.get("applicability"):
+            raise ValueError(f"specification {index}: no applicability")
         versions = [str(v).upper() for v in spec_item.get("ifc_version", ["IFC4"])]
         unknown = [v for v in versions if v not in IFC_VERSIONS]
         if unknown:
@@ -192,14 +271,17 @@ def build(spec: dict) -> ids.Ids:
         # "optional" (default): applicable elements may be absent; "required": at least one
         # must exist; "prohibited": applicable elements must not exist.
         occurs = spec_item.get("occurs", "optional")
-        specification.minOccurs, specification.maxOccurs = {
-            "required": (1, "unbounded"),
-            "optional": (0, "unbounded"),
-            "prohibited": (0, 0),
-        }[occurs]
-        specification.applicability = [facet(f, applicability=True) for f in spec_item["applicability"]]
+        limits = {"required": (1, "unbounded"), "optional": (0, "unbounded"), "prohibited": (0, 0)}
+        if occurs not in limits:
+            raise ValueError(f"specification {index}: occurs {occurs!r} must be one of {', '.join(limits)}")
+        specification.minOccurs, specification.maxOccurs = limits[occurs]
+        specification.applicability = [
+            facet(f, applicability=True, where=f"specification {index}, applicability {n}")
+            for n, f in enumerate(spec_item["applicability"], start=1)
+        ]
         specification.requirements = [
-            facet(f, applicability=False) for f in spec_item.get("requirements", [])
+            facet(f, applicability=False, where=f"specification {index}, requirement {n}")
+            for n, f in enumerate(spec_item.get("requirements") or [], start=1)
         ]
         document.specifications.append(specification)
     return document
@@ -226,6 +308,23 @@ def _patterns(value) -> list[str]:
         pattern = value.options.get("pattern")
         return [pattern] if isinstance(pattern, str) else list(pattern or [])
     return []
+
+
+def pattern_error(pattern: str) -> str | None:
+    """Why a pattern is not valid XML Schema regex, or None. Python syntax differs in both ways."""
+    try:
+        re.compile(translate_pattern(pattern, back_references=False, lazy_quantifiers=False, anchors=False))
+    except (RegexError, re.error) as exc:
+        return str(exc)
+    return None
+
+
+TEMPLATE_CLASS = re.compile(r"\b(Ifc[A-Z]\w+)(?:/(\w+))?")  # "IfcWall", "IfcBoiler/STEAM"
+
+
+def occurrence_name(name: str) -> str:
+    """IfcDoorType and IfcDoorStyle -> IfcDoor: sets on a type also reach its occurrences."""
+    return re.sub(r"(Type|Style)$", "", name)
 
 
 class Linter:
@@ -284,7 +383,10 @@ class Linter:
                             applicable.append(decl)
                             self.predefined(version, spec.name, decl, f.predefinedType)
                 for f in [*spec.applicability, *spec.requirements]:
-                    self.facet(version, spec.name, f, applicable, f in spec.requirements)
+                    is_requirement = any(f is r for r in spec.requirements)
+                    self.facet(version, spec.name, f, applicable, is_requirement)
+                    if isinstance(f, ids.Property):
+                        self.applies(version, spec.name, f, applicable, entities)
         return self.findings
 
     def predefined(self, version, spec, decl, value) -> None:
@@ -305,18 +407,44 @@ class Linter:
                 f"{value} is not in {enum.name()} ({version}); fine only as a USERDEFINED ObjectType",
             )
 
+    def applies(self, version, spec, f, applicable, entities) -> None:
+        """Warn when a standard set is not meant for the entity: correct exports would fail."""
+        pset = _simple(f.propertySet)
+        template = self.template(version).get_by_name(pset) if pset else None
+        allowed = TEMPLATE_CLASS.findall((template and template.ApplicableEntity) or "")
+        targets = [(self.entity(version, occurrence_name(name)), kind) for name, kind in allowed]
+        targets = [(decl, kind) for decl, kind in targets if decl is not None]
+        if not applicable or not targets:
+            return
+        predefined = {(_simple(e.predefinedType) or "").upper() for e in entities} - {""}
+        for decl in applicable:
+            own = self.entity(version, occurrence_name(decl.name())) or decl
+            for target, kind in targets:
+                related = own._is(target.name()) or target._is(own.name())
+                if related and (not kind or not predefined or kind.upper() in predefined):
+                    return
+        self.add(
+            "warning",
+            "pset-not-applicable",
+            spec,
+            f"{pset} applies to {', '.join(sorted({n + ('/' + k if k else '') for n, k in allowed}))} in "
+            f"{version}, not to {', '.join(d.name() for d in applicable)}"
+            f"{' ' + '/'.join(sorted(predefined)) if predefined else ''}: "
+            "standard exports do not carry it there",
+        )
+
     def facet(self, version, spec, f, applicable, is_requirement) -> None:
-        for pattern in _patterns(getattr(f, "value", None)) + _patterns(getattr(f, "name", None)):
-            try:
-                re.compile(pattern)
-            except re.error as exc:
-                self.add("error", "invalid-pattern", spec, f"pattern {pattern!r} does not compile: {exc}")
-            if pattern.startswith("^") or pattern.endswith("$") or "(?" in pattern:
+        names = ("value", "name", "propertySet", "baseName", "system", "predefinedType")
+        for pattern in [p for name in names for p in _patterns(getattr(f, name, None))]:
+            problem = pattern_error(pattern)
+            if problem:
+                self.add("error", "invalid-pattern", spec, f"pattern {pattern!r} is not XSD regex: {problem}")
+            elif pattern.startswith("^") or pattern.endswith("$"):
                 self.add(
                     "warning",
                     "pattern-syntax",
                     spec,
-                    f"pattern {pattern!r}: XSD regex is anchored and has no ^, $ or lookarounds",
+                    f"pattern {pattern!r}: XSD regex is anchored; ^ and $ are literal characters",
                 )
         if isinstance(f, ids.Attribute):
             name = _simple(f.name)
@@ -347,6 +475,16 @@ class Linter:
                 spec,
                 f"{label} has no datatype: checkers then compare values as text",
             )
+        if datatype == "IFCBOOLEAN":
+            values = f.value.options.get("enumeration") if isinstance(f.value, ids.Restriction) else f.value
+            for value in [values] if isinstance(values, str) else values or []:
+                if value not in ("true", "false", "0", "1"):
+                    self.add(
+                        "error",
+                        "boolean-value",
+                        spec,
+                        f"{label}: boolean {value!r} must be lowercase true or false (or 0/1)",
+                    )
         if datatype and self.declaration(version, datatype) is None:
             self.add("error", "unknown-datatype", spec, f"{label}: {f.dataType} is not a type in {version}")
         if not pset or not pset.startswith(("Pset_", "Qto_")):
@@ -496,6 +634,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if any(f["level"] == "error" for f in findings) else 0
     if not args.output:
         print("error: --output is required when building", file=sys.stderr)
+        return 2
+    if args.output.resolve() == args.input.resolve():
+        print("error: --output is the input file", file=sys.stderr)
         return 2
     try:
         document = build(json.loads(read_text(args.input)))

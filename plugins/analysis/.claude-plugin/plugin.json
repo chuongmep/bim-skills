@@ -1,6 +1,6 @@
 {
   "name": "analysis",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "description": "Building performance and engineering analysis from BIM: embodied carbon from IFC, energy modelling and calibration, daylight and solar studies, green certification (LEED v5, EDGE, BREEAM), structural analysis exchange and MEP calculations, with scripts for carbon, gbXML, daylight grids, fixture flow, critical path and duct/pipe sizing.",
   "author": {
     "name": "bim-skills contributors"

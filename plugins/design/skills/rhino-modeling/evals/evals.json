@@ -1,0 +1,39 @@
+{
+  "skill_name": "rhino-modeling",
+  "evals": [
+    {
+      "id": "rm-failed-boolean",
+      "prompt": "BooleanDifference keeps failing on a facade I imported from a supplier. What do I check?",
+      "expected_output": "Checks the units and tolerance of the import against the document, runs What, ShowEdges and SelBadObjects to find naked edges and bad objects, repairs or rebuilds the faces until the solids are closed, and only then repeats the boolean. Says that changing the tolerance does not repair existing geometry.",
+      "files": [],
+      "assertions": [
+        "Uses ShowEdges or What to find open edges",
+        "Checks bad objects with SelBadObjects or Check",
+        "Compares units or tolerance of the import with the document",
+        "Says changing the tolerance does not repair existing geometry"
+      ]
+    },
+    {
+      "id": "rm-ifc-deliverable",
+      "prompt": "The client wants an IFC of our Rhino massing model by Friday. Which export settings do I use?",
+      "expected_output": "Says Rhino 8 has no built-in IFC export and Rhino 9 is not confirmed to have one, so a plug-in (VisualARQ, BEAM or GeometryGym) or a handover through Revit is needed, asks which classes and properties the client expects, and recommends closed solids and a test file before promising the date.",
+      "files": [],
+      "assertions": [
+        "Says IFC export from Rhino needs a plug-in",
+        "Names at least one plug-in or the route through Revit",
+        "Asks which IFC classes or properties the client needs"
+      ]
+    },
+    {
+      "id": "rm-navisworks",
+      "prompt": "We run Rhino 9. How do I get the model into our Navisworks clash check?",
+      "expected_output": "Exports NWD or NWC directly from Rhino 9, checks units and origin in the federated model, hides or drops what is not needed for the clash test, and mentions that Rhino 8 needs another route.",
+      "files": [],
+      "assertions": [
+        "Says Rhino 9 exports NWD or NWC directly",
+        "Checks units and origin in the federated model",
+        "Does not claim the same built-in export for Rhino 8"
+      ]
+    }
+  ]
+}

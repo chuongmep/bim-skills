@@ -1,0 +1,30 @@
+{
+  "skill_name": "technology-adoption",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We bought a new CDE for 200 users. The pilot went well. Plan the rollout and the end of the old system.",
+      "expected_output": "Stages with gates agreed with the sponsor, champions, communication plan, migration list, read-only date for the old system and dual-running budget.",
+      "files": [],
+      "assertions": [
+        "Rolls out in waves with a measurable gate between them",
+        "Sets a read-only date for the old system",
+        "Lists what is migrated, what is archived and what is lost",
+        "Budgets dual running of both systems",
+        "Says the gate thresholds are defaults to agree with the sponsor"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Six weeks after go-live, 85% of licences are activated but only 30% of people use the tool weekly. Management wants to send a reminder email. Is that right?",
+      "expected_output": "Activation is not use; the wave is below the gate, so find the cause (training, workflow gap, overload, no visible benefit) and fix it before the next wave.",
+      "files": [],
+      "assertions": [
+        "Says activated licences do not show adoption",
+        "Recommends finding the cause before sending reminders",
+        "Names at least two possible causes to check",
+        "Holds the next wave until this one has had support"
+      ]
+    }
+  ]
+}

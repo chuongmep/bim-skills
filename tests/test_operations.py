@@ -765,7 +765,8 @@ def test_ts_quality(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert ts.main([str(data), "--ranges", str(ranges), "--format", "json"]) == 1
     r = json.loads(capsys.readouterr().out)["points"]
     rules = {p: {f["rule"] for f in info["findings"]} for p, info in r.items()}
-    assert rules["T1"] == {"gap"} and r["T1"]["interval_s"] == 900
+    # T3 starts at 00:00+01:00 = 23:00Z, so T1 starts 1 h (4 intervals) after the file does
+    assert rules["T1"] == {"gap", "late-start"} and r["T1"]["interval_s"] == 900
     assert rules["T2"] == {"no-offset", "flatline"}
     assert {"duplicate-time", "non-numeric", "out-of-range"} <= rules["T3"]
     assert rules["S1"] == set() and r["S1"]["logging"] == "interval"

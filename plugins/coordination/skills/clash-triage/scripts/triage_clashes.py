@@ -39,10 +39,12 @@ Rules (all overridable with ``--rules rules.json``):
   and status.
 * **Stable keys**: every output issue has ``data.key`` (kept from the clash for single
   issues, a hash of the anchor element or cell for groups) and ``data.member_keys``. Ids
-  (``CG-0001``) are renumbered each run; use ``key`` to follow an issue across runs and as
+  (``CG-0001``) are renumbered each run, and a revision or date at the end of a model file
+  name (``STR_v2.ifc``) is left out of the hash; use ``key`` to follow an issue across runs and as
   the BCF topic GUID source.
 * **Project rules**: ``disciplines`` and ``name_overrides`` entries from ``--rules`` are
-  checked before the defaults. Name keywords match the element name (case-insensitive),
+  checked before the defaults. Every discipline they name needs a rank. Name keywords match
+  the element name (case-insensitive),
   not the model file name.
 
 Examples::
@@ -94,6 +96,11 @@ DEFAULT_RULES: dict[str, Any] = {
             "IfcReinforcingMesh",
             "IfcTendon",
             "IfcStructural",
+            "IfcBearing",
+            "IfcCaissonFoundation",
+            "IfcDeepFoundation",
+            "IfcFastener",
+            "IfcMechanicalFastener",
         ],
         "ARC": [
             "IfcWall",
@@ -108,6 +115,10 @@ DEFAULT_RULES: dict[str, Any] = {
             "IfcCurtainWall",
             "IfcFurniture",
             "IfcFurnishingElement",
+            "IfcSystemFurnitureElement",
+            "IfcShadingDevice",
+            "IfcChimney",
+            "IfcTransportElement",  # lifts and escalators: fixed shafts, services go around them
             "IfcBuildingElementProxy",
         ],
         "HVAC": [
@@ -121,7 +132,18 @@ DEFAULT_RULES: dict[str, Any] = {
             "IfcChiller",
             "IfcBoiler",
             "IfcCoolingTower",
+            "IfcSpaceHeater",
+            "IfcHumidifier",
+            "IfcCooledBeam",
+            "IfcCondenser",
+            "IfcCompressor",
+            "IfcEvaporat",
+            "IfcHeatExchanger",
+            "IfcBurner",
+            "IfcTubeBundle",
+            "IfcFilter",
         ],
+        "DRN": ["IfcDistributionChamberElement", "IfcStackTerminal"],
         "FP": ["IfcFireSuppressionTerminal"],
         "PLU": [
             "IfcPipe",
@@ -131,6 +153,7 @@ DEFAULT_RULES: dict[str, Any] = {
             "IfcTank",
             "IfcWasteTerminal",
             "IfcInterceptor",
+            "IfcLiquidTerminal",
         ],
         "ELE": [
             "IfcCableCarrier",
@@ -146,7 +169,19 @@ DEFAULT_RULES: dict[str, Any] = {
             "IfcCommunicationsAppliance",
             "IfcAlarm",
             "IfcSensor",
+            "IfcTransformer",
+            "IfcMotorConnection",
+            "IfcSolarDevice",
+            "IfcDistributionBoard",
+            "IfcAudioVisualAppliance",
+            "IfcMobileTelecommunicationsAppliance",
+            "IfcSignal",
+            "IfcActuator",
+            "IfcController",
+            "IfcUnitaryControlElement",
         ],
+        # Equipment of no single service: sits between the named services (rank 45).
+        "MEP": ["IfcFlowMeter", "IfcFlowInstrument", "IfcEngine", "IfcMedicalDevice", "IfcVibrationIsolator"],
     },
     # Element-name keywords that override the class-based discipline (case-insensitive).
     # Only applied to the classes below, to proxies and to elements without an IFC class: a
@@ -208,9 +243,12 @@ class RulesError(ValueError):
 def load_rules(path: Path | None) -> dict[str, Any]:
     rules = json.loads(json.dumps(DEFAULT_RULES))
     if path:
-        user = json.loads(path.read_text(encoding="utf-8"))
+        user = json.loads(path.read_bytes())
         if not isinstance(user, dict):
             raise RulesError("rules file must be a JSON object")
+        unknown = sorted(k for k in user if k not in rules and not k.startswith("_"))
+        if unknown:
+            raise RulesError(f"unknown key(s) {', '.join(unknown)}; known: {', '.join(rules)}")
         for key, value in user.items():
             if isinstance(value, dict) and key in ORDERED_RULES and isinstance(rules.get(key), dict):
                 rules[key] = {**value, **{k: v for k, v in rules[key].items() if k not in value}}
@@ -252,6 +290,12 @@ def validate_rules(rules: dict[str, Any]) -> None:
         for disc, words in rules[key].items():
             if not isinstance(words, list):
                 raise RulesError(f"'{key}.{disc}' must be a list")
+            # Without a rank the discipline would lose to every other one and always move.
+            if disc not in rules["ranks"]:
+                raise RulesError(f"'{key}' uses discipline '{disc}', which has no entry in 'ranks'")
+    for disc, rank in rules["ranks"].items():
+        if isinstance(rank, bool) or not isinstance(rank, (int, float)):
+            raise RulesError(f"'ranks.{disc}' must be a number")
 
 
 def model_discipline(element: dict[str, Any], rules: dict[str, Any]) -> str | None:
@@ -340,6 +384,21 @@ def severity_for(issue: dict[str, Any], rules: dict[str, Any]) -> str:
     return "minor"
 
 
+# Revision or date at the end of a model file name: STR_v2.ifc, STR-P03.ifc, STR_2026-12-01.ifc.
+# Keep this function identical in ifc_clash.py and triage_clashes.py.
+REVISION_SUFFIX = re.compile(
+    r"([-_. ]+(v|ver|r|rev|p|c)[-_. ]?\d+(\.\d+)*|[-_. ]+20\d\d-?\d\d-?\d\d)+$", re.I
+)
+
+
+def stable_model_name(name: str | None) -> str:
+    """Model file name without its revision suffix, so keys survive the next issue of a model."""
+    stem, dot, ext = str(name).rpartition(".")
+    if not dot or not ext.isalnum() or ext.isdigit():
+        stem, dot, ext = str(name), "", ""
+    return (REVISION_SUFFIX.sub("", stem) or stem) + dot + ext
+
+
 def element_key(e: dict[str, Any], owner: str = "") -> str:
     """Identity of an element. Without guid, element_id or path, a name (often a type name such
     as "Basic Wall: Generic 200mm") is not unique, so the element is keyed to its issue ``owner``.
@@ -411,11 +470,19 @@ def member_key(issue: dict[str, Any]) -> str:
     key = (issue.get("data") or {}).get("key")
     if key:
         return str(key)
-    idents = sorted(k for k, _ in issue_elements(issue))
+    stable = {**issue}
+    stable["elements"] = [
+        {**e, "model": stable_model_name(e.get("model"))} for e in issue.get("elements", [])
+    ]
+    idents = sorted(k for k, _ in issue_elements(stable))
     return hashlib.sha1("|".join(idents or [str(issue.get("id"))]).encode()).hexdigest()[:12]
 
 
-def group_key(name: str, by: str) -> str:
+def group_key(name: str, by: str, anchor: dict[str, Any] | None = None) -> str:
+    """Key of a group: the cell, or the anchor element without the revision of its model file."""
+    model = str((anchor or {}).get("model"))
+    if anchor and name.startswith(model + ":"):
+        name = stable_model_name(model) + name[len(model) :]
     return hashlib.sha1(f"group:{by}:{name}".encode()).hexdigest()[:12]
 
 
@@ -476,7 +543,7 @@ def collapse(name: str, members: list[dict[str, Any]], n: int, by: str) -> dict[
         default=None,
     )
     data = {
-        "key": group_key(name, by),
+        "key": group_key(name, by, elements.get(name)),
         "group": name,
         "grouped_by": by,
         "responsible": owner,
@@ -559,6 +626,20 @@ def triage(
     if dropped:
         print(f"warning: {dropped} non-clash issue(s) left out (category is not 'clash')", file=sys.stderr)
     annotate(issues, rules)
+    other = Counter(
+        str(e.get("ifc_class") or e.get("item_type") or "(no class)")
+        for i in issues
+        for e, disc in zip(i.get("elements", []), i["data"]["disciplines"], strict=False)
+        if disc == "OTHER"
+    )
+    if other:
+        print(
+            "warning: no discipline rule for "
+            + ", ".join(f"{cls} ({n})" for cls, n in other.most_common())
+            + ": treated as OTHER, the lowest rank, so these move for everything; add them to "
+            "'disciplines' or 'name_overrides' in --rules",
+            file=sys.stderr,
+        )
     if models:
         located = locate(issues, models)
         if located < len(issues):
@@ -582,6 +663,12 @@ def triage(
         )
         out = [collapse(name, members, n, by) for n, (name, members) in enumerate(ordered, 1)]
         out += done
+        used: set[str] = set()
+        for issue in out:  # two issues of one model loaded together: the names must tell them apart
+            data = issue["data"]
+            if data["key"] in used and data.get("grouped_by"):
+                data["key"] = group_key(data["group"], by)
+            used.add(data["key"])
     return {
         "schema": "bim-skills/issues@1",
         "source": "coordination/clash-triage",
@@ -593,6 +680,7 @@ def triage(
         # tests that ran (from clash-detection): update_tracker.py closes rows of these only.
         # Keep a present-but-empty coverage list: it means no test ran, not "no coverage".
         **({"coverage": doc["coverage"]} if doc.get("coverage") is not None else {}),
+        **({"skipped_checks": doc["skipped_checks"]} if doc.get("skipped_checks") else {}),
         "issues": out,
     }
 
@@ -643,13 +731,16 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     try:
-        doc = json.loads(args.issues.read_text(encoding="utf-8"))
+        doc = json.loads(args.issues.read_bytes())
         rules = load_rules(args.rules)
-    except (OSError, json.JSONDecodeError, RulesError) as exc:
+    except (OSError, ValueError) as exc:  # bad JSON, undecodable text, RulesError
         print(f"error: {exc}", file=sys.stderr)
         return 2
     if not isinstance(doc, dict) or doc.get("schema") != "bim-skills/issues@1":
         print("error: input is not bim-skills/issues@1 JSON", file=sys.stderr)
+        return 2
+    if not isinstance(doc.get("issues"), list):
+        print("error: input has no 'issues' list", file=sys.stderr)
         return 2
     if args.cell <= 0 or args.cell_z <= 0:
         print("error: --cell and --cell-z must be positive", file=sys.stderr)

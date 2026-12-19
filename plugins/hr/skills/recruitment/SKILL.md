@@ -101,8 +101,9 @@ Before the panel meets, run
 `uv run scripts/scorecard_summary.py <scorecards.csv...>` (`--format json`, `csv` or
 `issues` for issues@1): it prints per candidate and competency the mean, min, max and
 number of scores, the weighted mean, a no-hire flag and an incomplete flag (a competency,
-especially a must-have, with no score), and flags scores out of range, scores without
-evidence, evidence with no score, impression words ("seems", "culture fit"), unscored
+especially a must-have, with no score), and flags
+competencies a candidate has no row for although others in the same role and stage do,
+repeated rows, empty names, scores out of range, scores without evidence, evidence with no score, impression words ("seems", "culture fit"), unscored
 rows, interviewers whose mean scores differ by 2+ points on one competency (calibrate
 those first; several questions scored by one interviewer are averaged, not treated as
 rater disagreement), different questions for candidates in the same round and scores
@@ -145,8 +146,8 @@ Track in a sheet (`spreadsheet-builder`):
   method, to learn which stages predict.
 * Pass rates per stage for groups where the data is lawfully collected (voluntary,
   separated from the decision makers). A stage where one group passes at well under the
-  rate of the highest group (for example below four-fifths of it, the US EEOC rule of
-  thumb) needs review; with small numbers treat it as a signal, not proof.
+  rate of the highest group (for example below four-fifths of it: a widely used
+  screening threshold, not a legal test) needs review; with small numbers treat it as a signal, not proof.
 
 ## Limits
 
@@ -160,7 +161,8 @@ Track in a sheet (`spreadsheet-builder`):
   true, whether the questions were job-related, or whether scores were changed before
   `submitted_at` was written. Its impression-word list is English and incomplete. An
   `incomplete` candidate or a `no-score` finding must be resolved before the decision;
-  the script does not invent a score.
+  the script does not invent a score. It compares candidates only within a role and stage,
+  so a competency nobody was scored on goes unnoticed: check it against section 1.
 * Pay transparency, salary-history bans, background checks, retention periods and AI
   rules are jurisdiction-specific and change; dates above are verified 2026-12-17 only.
 

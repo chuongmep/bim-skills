@@ -49,11 +49,14 @@ uv run scripts/check_issue_set.py issue-folder/ document-register.csv
 ```
 
 It reports register lines without a file, files not on the register, two revisions of
-one document, a file-name revision that differs from the register or is missing, missing formats,
-empty (0-byte) files, Windows copies (`name (1).pdf`), and register lines with
-suitability `S0` or, with `--allowed-status S1 S2 ...`, codes outside the project list
-(exit 0 match, 1 problems, 2 bad input). `--format csv` gives the problems as a table
-for the issue log. Run it on the final folder, just before upload; then write the
+one document, a file-name revision that differs from the register, missing formats, one
+document on several conflicting register lines, register lines without a number, empty (0-byte)
+files, Windows copies (`name (1).pdf`), and register lines with suitability `S0` or, with `--allowed-status S1 S2 ...`, codes outside the project list
+(exit 0 match, 1 problems, 2 bad input). A file name without a revision is valid, because
+the revision is metadata (`naming-convention`): the script only notes how many it could not
+compare. Add `--require-revision` when the project puts the revision in the file name.
+
+`--format csv` gives the problems as a table for the issue log. Run it on the final folder, just before upload; then write the
 manifest and attach it to the transmittal:
 
 ```bash
@@ -101,8 +104,8 @@ link, not loose attachments.
 ## Limits
 
 * The script checks names, revisions, formats, sizes and duplicates against the
-  register; it does not open files, read title blocks or compare a sheet's revision
-  schedule with the register.
+  register; it compares a revision only when the file name carries one. It does not open
+  files, read title blocks or compare a sheet's revision schedule with the register.
 * Status codes are checked only against the list you pass; the script does not know
   which codes a purpose of issue allows.
 * Nothing here proves receipt: keep the acknowledgement (section 6).

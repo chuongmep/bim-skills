@@ -485,7 +485,7 @@ def test_risk_register_bad_due_date_is_reported(risk, tmp_path, capsys):
     path = tmp_path / "risks.csv"
     path.write_text(
         "id,risk,likelihood_1_5,impact_1_5,rating,owner,actions,due_date,status,last_reviewed\n"
-        "R-1,Old server,5,5,25,IT lead,Replace,31/12/2026,Open,2026-12-01\n",
+        "R-1,Old server,5,5,25,IT lead,Replace,05/06/2026,Open,2026-12-01\n",
         encoding="utf-8",
     )
     assert risk.main([str(path), "--as-of", "2026-12-17", "--format", "json"]) == 1
@@ -559,10 +559,10 @@ def test_licence_usage_ambiguous_date_warns_and_mdy_flag_fixes_it(licence, tmp_p
     usage = tmp_path / "usage.csv"
     usage.write_text("Email,Product,Last access\nann@example.com,Revit,12/01/2026\n", encoding="utf-8")
     args = [str(reg), "--usage", str(usage), "--as-of", "2026-12-17", "--idle-days", "45"]
-    # Ambiguous: read as 12 January, so the user looks idle; the warning says how to change it.
+    # Ambiguous: never guessed, so the seat is not offered for reclaiming; the finding names the option.
     assert licence.main(args) == 1
-    captured = capsys.readouterr()
-    assert "idle" in captured.out and "ambig" in captured.err
+    out = capsys.readouterr().out
+    assert "idle" not in out and "unreadable-date" in out and "ambiguous" in out and "--date-format" in out
     assert licence.main([*args, "--date-format", "mdy"]) == 0
     assert "idle" not in capsys.readouterr().out
 

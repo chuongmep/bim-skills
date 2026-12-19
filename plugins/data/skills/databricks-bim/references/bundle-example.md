@@ -14,7 +14,7 @@ bim-etl/
     bim_etl.pipeline.yml
     bim_nightly.job.yml
   src/
-    parse_ifc.py              # references/parse-task.md: --project/--revision, processed-files table
+    parse_ifc.py              # references/parse-task.md: --catalog/--project, processed-files table
     transformations/
       bronze.sql              # CREATE OR REFRESH STREAMING TABLE ... read_files(...)
       silver.sql              # materialized views with sqlite-bim columns
@@ -32,7 +32,7 @@ include:
 
 variables:
   catalog:
-    default: bim
+    description: Unity Catalog catalog for tables and volumes
 
 targets:
   dev:
@@ -40,10 +40,14 @@ targets:
     default: true
     workspace:
       profile: bim-dev
+    variables:
+      catalog: bim_dev       # development mode does not rename tables: use a separate catalog
   prod:
     mode: production
     workspace:
       profile: bim-prod
+    variables:
+      catalog: bim
 ```
 
 ## resources/bim_etl.pipeline.yml
@@ -54,7 +58,9 @@ resources:
     bim_etl:
       name: bim_etl
       catalog: ${var.catalog}
-      schema: silver           # default schema; SQL files name bronze and gold tables in full
+      schema: silver           # default schema; SQL files write schema.table, never the catalog
+      configuration:
+        bim.exports: /Volumes/${var.catalog}/raw/exports   # ${bim.exports} in the SQL files
       serverless: true
       continuous: false
       root_path: ../src
@@ -73,7 +79,7 @@ resources:
       trigger:
         pause_status: UNPAUSED
         file_arrival:                         # run when new models land
-          url: /Volumes/bim/raw/models/
+          url: /Volumes/${var.catalog}/raw/models/P001/
           min_time_between_triggers_seconds: 3600
           wait_after_last_change_seconds: 600 # let a whole upload finish first
       tasks:
@@ -81,7 +87,7 @@ resources:
           environment_key: ifc
           spark_python_task:
             python_file: ../src/parse_ifc.py
-            parameters: ["--project", "P001", "--revision", "C03"]
+            parameters: ["--project", "P001", "--catalog", "${var.catalog}"]
         - task_key: refresh_pipeline
           depends_on:
             - task_key: parse_ifc
@@ -94,6 +100,10 @@ resources:
             dependencies:
               - ifcopenshell==0.8.5             # same version as the team uses locally (<0.9)
 ```
+
+The revision is not a job parameter: it comes from the delivery folder name
+(`2026-12-16_C03`), so each delivery gets its own label. For more projects, add a job per
+project or a `for_each_task` over the project codes, and widen the trigger `url`.
 
 For a fixed time instead of file arrival, replace `trigger` with
 `schedule: {quartz_cron_expression: "0 0 2 * * ?", timezone_id: "UTC"}`.
@@ -109,7 +119,7 @@ databricks bundle deploy -t prod --profile bim-prod      # after review
 
 ## Checks before prod
 
-* The parse task skips files listed in `bim.raw.processed_files` (see
+* The parse task skips files listed in `raw.processed_files` (see
   `references/parse-task.md`); if you change the sketch, keep that list or move finished
   folders, or bronze gets duplicates.
 * The pipeline expectations show zero dropped rows on a known-good export.

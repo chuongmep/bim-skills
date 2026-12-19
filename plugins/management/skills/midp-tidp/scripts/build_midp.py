@@ -20,6 +20,7 @@ Checks performed:
 * deliverables are late: planned date passed and no actual date (``--as-of``, default today):
   ``minor`` up to 7 days, ``major`` beyond, ``critical`` once the row's milestone date
   has passed; or delivered after the planned date
+* ``actual_date`` is not in the future; one after ``--as-of`` does not count as delivered yet
 * ``forecast_date`` (optional re-plan; ``planned_date`` stays the agreed baseline) after
   the planned date, or after the milestone date
 * ``production_start`` (optional) is not after ``planned_date``
@@ -118,10 +119,11 @@ def csv_reader(path: Path) -> csv.DictReader:
     text = read_text_any(path)
     first = text.split("\n", 1)[0]
     try:
-        dialect: Any = csv.Sniffer().sniff(first, delimiters=",;\t")
+        # Only the delimiter: a header without quotes makes the sniffed dialect misread "" in the rows.
+        delimiter = csv.Sniffer().sniff(first, delimiters=",;\t").delimiter
     except csv.Error:
-        dialect = csv.excel
-    return csv.DictReader(io.StringIO(text, newline=""), dialect=dialect)
+        delimiter = ","
+    return csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
 
 
 def read_tidp(path: Path) -> list[dict[str, str]]:
@@ -158,12 +160,16 @@ def read_milestones(path: Path) -> list[dict[str, Any]]:
         raise InputError(f"{path.name}: missing required columns: {', '.join(missing)}")
     milestones = []
     for line_no, row in enumerate(reader, start=2):
-        clean = {(k or "").strip(): (v or "").strip() for k, v in row.items() if k}
+        if any(row.pop(None, None) or []):
+            raise InputError(f"{path.name} line {line_no}: more fields than the header (types need ';')")
+        clean = {(k or "").strip(): (v or "").strip() for k, v in row.items()}
         if not any(clean.values()):
             continue
         when = parse_date(clean.get("date", ""))
         if not clean.get("stage") or when is None:
             raise InputError(f"{path.name} line {line_no}: needs a stage and a YYYY-MM-DD date")
+        if any(m["stage"] == clean["stage"] for m in milestones):
+            raise InputError(f"{path.name} line {line_no}: stage '{clean['stage']}' is listed twice")
         types = [t.strip() for t in clean.get("information_types", "").split(";") if t.strip()]
         milestones.append({"stage": clean["stage"], "date": when, "types": types})
     if not milestones:
@@ -369,7 +375,17 @@ def check(
                 f"{where}: production_start {start} is after planned_date {planned}",
             )
         due = milestone_dates.get(row.get("stage", ""))
-        if planned and not actual_raw and planned < as_of:
+        if actual and actual > max(as_of, date.today()):
+            add(
+                row,
+                "data",
+                "major",
+                f"actual_date is in the future: {name}",
+                f"{where}: {actual} has not happened yet; use forecast_date for a re-planned delivery",
+            )
+        # Delivered at the reporting date: a later actual_date is still an open deliverable.
+        open_row = not actual_raw or bool(actual and actual > as_of)
+        if planned and open_row and planned < as_of:
             days = (as_of - planned).days
             if due and due < as_of:
                 severity, note = "critical", f"; milestone {row['stage']} ({due}) has passed"
@@ -386,7 +402,7 @@ def check(
         forecast = parse_date(forecast_raw) if forecast_raw else None
         if forecast_raw and forecast is None:
             add(row, "data", "major", f"Invalid forecast_date '{forecast_raw}'", f"{where}: use YYYY-MM-DD")
-        if forecast and planned and not actual_raw and forecast > planned:
+        if forecast and planned and open_row and forecast > planned:
             after_milestone = bool(due and forecast > due)
             add(
                 row,
@@ -396,7 +412,7 @@ def check(
                 f"{where}: forecast {forecast}, baseline {planned}"
                 + (f", after milestone {row['stage']} ({due})" if after_milestone else ""),
             )
-        if planned and actual and actual > planned:
+        if planned and actual and not open_row and actual > planned:
             days = (actual - planned).days
             add(
                 row,
@@ -512,7 +528,7 @@ def kpi_lines(rows: list[dict[str, str]], as_of: date) -> list[str]:
         team = stats.setdefault(row.get("task_team") or "(none)", [0, 0, 0, 0, 0])
         planned, actual = parse_date(row.get("planned_date", "")), parse_date(row.get("actual_date", ""))
         team[0] += 1
-        if actual:
+        if actual and actual <= as_of:
             team[1] += 1
             if planned and actual <= planned:
                 team[2] += 1
@@ -572,6 +588,8 @@ def to_json(issues: list[dict[str, Any]], files: list[Path]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -592,8 +610,6 @@ def main(argv: list[str] | None = None) -> int:
         help="1-based field of the container name that must equal information_type (0 = off; default 5)",
     )
     args = parser.parse_args(argv)
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     try:
         as_of = date.fromisoformat(args.as_of) if args.as_of else date.today()

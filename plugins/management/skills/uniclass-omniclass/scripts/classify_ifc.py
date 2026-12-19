@@ -17,8 +17,8 @@
 Mapping checks: codes of a system whose name contains "Uniclass" must look like a
 Uniclass code (``Pr_20_93_52``: table prefix, 1-4 pairs of digits), else exit 2. Warnings
 (stderr): IFC classes that do not exist in the model's schema, rows that match nothing,
-two different Uniclass system names (each becomes its own IfcClassification), and table
-prefixes that do not suit the IFC class (SL on a wall, EF/Ss/Pr on a space).
+occurrences that keep their own code, two different Uniclass system names (each becomes its
+own IfcClassification), and table prefixes that do not suit the IFC class (SL on a wall, EF/Ss/Pr on a space).
 
 ``--target`` decides where the reference goes:
 
@@ -36,7 +36,7 @@ created when the file has none).
 Examples::
 
     uv run scripts/classify_ifc.py list model.ifc --format csv > classification.csv
-    uv run scripts/classify_ifc.py list model.ifc --unclassified
+    uv run scripts/classify_ifc.py list model.ifc --unclassified --system Uniclass
     uv run scripts/classify_ifc.py list model.ifc --format issues > classification-issues.json
     uv run scripts/classify_ifc.py apply model.ifc --mapping m.csv --dry-run
     uv run scripts/classify_ifc.py apply model.ifc --mapping assets/example-mapping.csv \\
@@ -89,7 +89,7 @@ def classified_elements(model: ifcopenshell.file) -> list[ifcopenshell.entity_in
             elements.extend(model.by_type(spatial))
         except RuntimeError:  # class not in this schema (e.g. IfcSpatialZone in IFC2X3)
             pass
-    return [e for e in elements if not e.is_a("IfcFeatureElement")]
+    return [e for e in elements if not (e.is_a("IfcFeatureElement") or e.is_a("IfcVirtualElement"))]
 
 
 def reference_info(reference: ifcopenshell.entity_instance) -> dict[str, str]:
@@ -98,10 +98,22 @@ def reference_info(reference: ifcopenshell.entity_instance) -> dict[str, str]:
     return {"system": getattr(system, "Name", "") or "", "code": code, "title": reference.Name or ""}
 
 
-def list_rows(model: ifcopenshell.file) -> list[dict[str, Any]]:
+def own_references(obj: ifcopenshell.entity_instance, system: str) -> list[ifcopenshell.entity_instance]:
+    """References of ``system`` assigned to ``obj`` itself, not inherited from its type."""
+    return [
+        r
+        for r in ifcopenshell.util.classification.get_references(obj, should_inherit=False)
+        if r.is_a("IfcClassificationReference") and reference_info(r)["system"] == system
+    ]
+
+
+def list_rows(model: ifcopenshell.file, system: str | None = None) -> list[dict[str, Any]]:
+    """Elements with their references; ``system`` keeps only systems whose name contains it."""
     rows = []
     for element in classified_elements(model):
         refs = [reference_info(r) for r in ifcopenshell.util.classification.get_references(element)]
+        if system:
+            refs = [r for r in refs if system.lower() in r["system"].lower()]
         rows.append(
             {
                 "guid": element.GlobalId,
@@ -118,7 +130,7 @@ def issue_key(kind: str, subject: str) -> str:
     return hashlib.sha1(f"{kind}|{subject}".encode()).hexdigest()[:12]
 
 
-def to_issues(rows: list[dict[str, Any]], model_name: str) -> str:
+def to_issues(rows: list[dict[str, Any]], model_name: str, system: str | None = None) -> str:
     issues = []
     for row in rows:
         if row["references"]:
@@ -127,7 +139,7 @@ def to_issues(rows: list[dict[str, Any]], model_name: str) -> str:
             {
                 "id": f"CLS-{len(issues) + 1:04d}",
                 "title": f"Unclassified {row['ifc_class']} {row['name']}".rstrip(),
-                "description": "no classification reference on the element or its type",
+                "description": f"no {system or 'classification'} reference on the element or its type",
                 "category": "classification",
                 "severity": "minor",
                 "status": "open",
@@ -141,7 +153,9 @@ def to_issues(rows: list[dict[str, Any]], model_name: str) -> str:
                 ],
                 "labels": [],
                 "assigned_to": None,
-                "data": {"key": issue_key("unclassified", row["guid"])},
+                "data": {
+                    "key": issue_key("unclassified", row["guid"] + (f"|{system.lower()}" if system else ""))
+                },
             }
         )
     envelope = {
@@ -191,16 +205,27 @@ def read_text_any(path: Path) -> str:
 def read_mapping(path: Path) -> list[dict[str, Any]]:
     if not path.is_file():
         raise InputError(f"mapping not found: {path}")
-    reader = csv.DictReader(io.StringIO(read_text_any(path), newline=""))
+    text = read_text_any(path)
+    try:
+        # Only the delimiter: a header without quotes makes the sniffed dialect misread "" in the rows.
+        delimiter = csv.Sniffer().sniff(text.split("\n", 1)[0], delimiters=",;\t").delimiter
+    except csv.Error:
+        delimiter = ","
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
+    reader.fieldnames = [(h or "").strip() for h in reader.fieldnames or []]
     needed = {"ifc_class", "code", "system"}
-    missing = needed - set(reader.fieldnames or [])
+    missing = needed - set(reader.fieldnames)
     if missing:
         raise InputError(f"mapping is missing columns: {', '.join(sorted(missing))}")
     mapping = []
     bad_codes = []
     for line_no, row in enumerate(reader, start=2):
-        if not (row.get("ifc_class") and row.get("code")):
+        if any(row.pop(None, None) or []):
+            raise InputError(f"mapping row {line_no}: more fields than the header (an unquoted delimiter?)")
+        if not any((v or "").strip() for v in row.values()):
             continue
+        if not ((row.get("ifc_class") or "").strip() and (row.get("code") or "").strip()):
+            raise InputError(f"mapping row {line_no}: needs both ifc_class and code")
         pattern = (row.get("name_pattern") or "").strip()
         rule = {
             "row": line_no,
@@ -363,9 +388,12 @@ def apply_mapping(
 ) -> dict[str, int]:
     """Add classification references in place on ``model``; return counters per element.
 
-    With ``overwrite`` the target's existing references in the rule's system are replaced.
-    ``classified`` counts elements that now carry the code (directly or through their type),
-    ``types`` the type objects written, ``untyped`` the elements skipped by ``target="types"``.
+    With ``overwrite`` the target's existing references in the rule's system are replaced, and
+    removed from the occurrences when the target is their type (a code on an occurrence
+    overrides the one on its type). ``classified`` counts elements that now carry the code
+    (directly or through their type), ``own_code`` occurrences that keep another code of their
+    own although their type was classified, ``types`` the type objects written, ``untyped``
+    the elements skipped by ``target="types"``.
     """
     if target not in TARGETS:
         raise InputError(f"unknown target {target!r}; use one of {', '.join(TARGETS)}")
@@ -377,8 +405,28 @@ def apply_mapping(
     for reference in model.by_type("IfcClassificationReference"):
         info = reference_info(reference)
         references.setdefault((info["system"], info["code"]), reference)
-    stats = {"classified": 0, "skipped_existing": 0, "unmatched": 0, "untyped": 0, "types": 0}
+    stats = {"classified": 0, "skipped_existing": 0, "unmatched": 0, "untyped": 0, "types": 0, "own_code": 0}
     done: dict[tuple[int, str], str] = {}  # (object id, system) -> outcome in this run
+
+    def detach(old: ifcopenshell.entity_instance, obj: ifcopenshell.entity_instance) -> None:
+        nonlocal references
+        if set(ifcopenshell.util.element.get_referenced_elements(old)) <= {obj}:
+            # remove_reference deletes a reference it orphans; forget it while it is still valid
+            references = {k: v for k, v in references.items() if v != old}
+        ifcopenshell.api.classification.remove_reference(model, reference=old, products=[obj])
+
+    def count_inherited(
+        element: ifcopenshell.entity_instance, obj: ifcopenshell.entity_instance, rule: dict[str, Any]
+    ) -> None:
+        """Count ``element`` under the classified ``obj``, its type or itself."""
+        own = [] if element == obj else own_references(element, rule["system"])
+        if overwrite:
+            for old in own:
+                detach(old, element)
+        elif any(reference_info(r)["code"] != rule["code"] for r in own):
+            stats["own_code"] += 1
+            return
+        stats["classified"] += 1
 
     for element in classified_elements(model):
         obj, name = target_of(element, target)
@@ -391,14 +439,13 @@ def apply_mapping(
             continue
         seen = done.get((obj.id(), rule["system"]))
         if seen is not None:  # a type already handled for an earlier occurrence
-            stats[seen] += 1
+            if seen == "classified":
+                count_inherited(element, obj, rule)
+            else:
+                stats[seen] += 1
             continue
         key = (rule["system"], rule["code"])
-        same_system = [
-            r
-            for r in ifcopenshell.util.classification.get_references(obj, should_inherit=False)
-            if reference_info(r)["system"] == rule["system"]
-        ]
+        same_system = own_references(obj, rule["system"])
         if same_system and not overwrite:
             stats["skipped_existing"] += 1
             done[(obj.id(), rule["system"])] = "skipped_existing"
@@ -406,10 +453,7 @@ def apply_mapping(
         for old in same_system:
             if references.get(key) == old:
                 continue  # already carries the target reference
-            if set(ifcopenshell.util.element.get_referenced_elements(old)) <= {obj}:
-                # remove_reference deletes a reference it orphans; forget it while it is still valid
-                references = {k: v for k, v in references.items() if v != old}
-            ifcopenshell.api.classification.remove_reference(model, reference=old, products=[obj])
+            detach(old, obj)
         system = systems.get(rule["system"])
         if system is None:
             system = add_system(model, rule["system"], rule.get("edition") or edition, source)
@@ -429,11 +473,13 @@ def apply_mapping(
         if obj.is_a("IfcTypeObject"):
             stats["types"] += 1
         done[(obj.id(), rule["system"])] = "classified"
-        stats["classified"] += 1
+        count_inherited(element, obj, rule)
     return stats
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -446,6 +492,9 @@ def main(argv: list[str] | None = None) -> int:
         default="table",
         help="issues = bim-skills issues@1 JSON, one issue per unclassified element",
     )
+    lst.add_argument(
+        "--system", help="only count references of systems whose name contains this, e.g. Uniclass"
+    )
     lst.add_argument("--unclassified", action="store_true", help="only show elements without a reference")
     app = sub.add_parser("apply", help="apply a mapping CSV and write a new IFC file")
     app.add_argument("model", type=Path)
@@ -454,7 +503,9 @@ def main(argv: list[str] | None = None) -> int:
     app.add_argument("--in-place", action="store_true", help="overwrite the input model")
     app.add_argument("--dry-run", action="store_true", help="report hits per mapping row; write nothing")
     app.add_argument(
-        "--overwrite", action="store_true", help="also classify elements that already have a code"
+        "--overwrite",
+        action="store_true",
+        help="replace existing codes of the same system, also those on occurrences of a classified type",
     )
     app.add_argument(
         "--target",
@@ -467,21 +518,26 @@ def main(argv: list[str] | None = None) -> int:
         "--source", default="", help="classification publisher (default: NBS, CSI/CSC or unknown)"
     )
     args = parser.parse_args(argv)
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     try:
         if not args.model.is_file():
             raise InputError(f"model not found: {args.model}")
         model = ifcopenshell.open(str(args.model))
         if args.command == "list":
-            rows = list_rows(model)
+            rows = list_rows(model, args.system)
+            if args.system and not any(r["references"] for r in rows):
+                names = sorted({c.Name for c in model.by_type("IfcClassification") if c.Name})
+                print(
+                    f"warning: no reference to a system named like '{args.system}' "
+                    f"(systems in the model: {', '.join(names) or 'none'})",
+                    file=sys.stderr,
+                )
             if not rows:
                 print("warning: the model has no elements or spaces to classify", file=sys.stderr)
             if args.unclassified:
                 rows = [r for r in rows if not r["references"]]
             if args.format == "issues":
-                print(to_issues(rows, args.model.name))
+                print(to_issues(rows, args.model.name, args.system))
             else:
                 print(render_list(rows, args.format))
             return 1 if any(not r["references"] for r in rows) else 0
@@ -506,6 +562,12 @@ def main(argv: list[str] | None = None) -> int:
                     "matched no element",
                     file=sys.stderr,
                 )
+        if stats["own_code"]:
+            print(
+                f"warning: {stats['own_code']} occurrences keep their own code, which overrides the one "
+                "on their type (--overwrite replaces it)",
+                file=sys.stderr,
+            )
         if args.dry_run:
             print("Row | IFC class | Pattern | Code | Hits")
             for rule in mapping:
@@ -528,7 +590,7 @@ def main(argv: list[str] | None = None) -> int:
             f"{stats['skipped_existing']} already classified, {stats['unmatched']} without a matching rule"
             f"{untyped}"
         )
-        if stats["classified"] == 0 and stats["skipped_existing"] == 0:
+        if not (stats["classified"] or stats["skipped_existing"] or stats["own_code"]):
             print("warning: no element matched the mapping", file=sys.stderr)
         return 0
     except (InputError, OSError, re.error, RuntimeError) as exc:

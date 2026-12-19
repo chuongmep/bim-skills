@@ -13,7 +13,8 @@ Factors CSV: ``material,unit,factor[,density][,source][,module][,biogenic]``
   ``m2`` (factor x area) or ``item`` (factor per element).
 * ``factor``: kgCO2e per unit, taken from an EPD or a database, with the ``source`` noted.
 * ``module``: life-cycle module of the factor (``A1-A3``, ``A4``, ``A5``, ``C3``...); totals are
-  reported per module. Module D rows are reported as ``module_d_kgCO2e``, never in the total.
+  reported per module. ``D``, ``D1`` and ``D2`` rows are reported as ``module_d_kgCO2e``, never in
+  the total. An unknown label, or one that mixes D with A-C, is an input error.
 * ``biogenic``: biogenic carbon per unit (kgCO2e, usually negative), reported as its own line
   and never added to the total.
 
@@ -34,7 +35,10 @@ Only leaf elements are counted: an aggregate (IfcCurtainWall, IfcStair, IfcRoof,
 IfcElementAssembly...) that is decomposed into parts is skipped and its parts are counted,
 so nothing is counted twice. Skipped aggregates are listed under ``aggregates_skipped``.
 
-Findings: no-material, no-factor, no-quantity. Warning ``module-gap`` (does not change the
+Findings: no-material, no-factor, no-quantity, and two about the split: ``assumed-split`` (a
+constituent set with a missing fraction, a material list, a profile set or layers without
+thickness: the volume was divided equally, which is a guess) and ``fraction-sum`` (constituent
+fractions that do not add up to 1). Warning ``module-gap`` (does not change the
 exit code): a material lacks a module that other materials have, so that module's total
 is short. ``by_material`` gives the source of each module (``{"A1-A3": "EPD x", ...}``).
 ``--elements-csv`` writes one row per element
@@ -56,6 +60,8 @@ import argparse
 import csv
 import fnmatch
 import json
+import math
+import re
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -79,6 +85,37 @@ UNIT_TYPE = {
 }
 
 
+_STAGE = r"(?:A[0-5](?:\.\d|[AW])?|B[1-8](?:\.\d)?|C[1-4]|[ABC])"
+_MODULE_D = r"D[12]?"
+MODULE_LABEL = re.compile(rf"{_STAGE}(?:[-+,/&]{_STAGE})*|{_MODULE_D}(?:[-+,/&]{_MODULE_D})*")
+
+
+def module_label(text: str) -> str:
+    """Canonical EN 15978 module label (``a1-a3`` -> ``A1-A3``); ValueError when not one.
+
+    A label that mixes D with A-C is refused: module D is never part of the A-C total.
+    """
+    label = re.sub(r"\s+", "", text.upper()).replace("\u2013", "-").replace("\u2014", "-")
+    label = re.sub(r"^MODULES?", "", label)
+    label = re.sub(r"^([ABC])(\d)-(\d)$", r"\1\2-\1\3", label)
+    if label in ("", "UNSPECIFIED"):
+        return "unspecified"
+    if not MODULE_LABEL.fullmatch(label):
+        raise ValueError(f"unknown module {text!r} (use A1-A3, A4, B6.1, C3-C4, D, D1 or D2; keep D apart)")
+    return label
+
+
+def is_module_d(label: str) -> bool:
+    return label.startswith("D")
+
+
+def finite(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f"{text} is not a finite number")
+    return value
+
+
 def load_factors(path: Path) -> list[dict]:
     with path.open(encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.DictReader(fh))
@@ -91,7 +128,10 @@ def load_factors(path: Path) -> list[dict]:
         if unit not in UNITS:
             raise ValueError(f"line {i}: unit must be one of {', '.join(sorted(UNITS))}")
         pattern = (row["material"] or "").strip().lower()
-        module = (row.get("module") or "").strip() or "unspecified"
+        try:
+            module = module_label(row.get("module") or "")
+        except ValueError as exc:
+            raise ValueError(f"line {i}: {exc}") from None
         if (pattern, module) in seen:
             raise ValueError(f"line {i}: {pattern!r} has two factors for module {module}")
         seen.add((pattern, module))
@@ -102,11 +142,11 @@ def load_factors(path: Path) -> list[dict]:
                 {
                     "pattern": pattern,
                     "unit": unit,
-                    "factor": float(row["factor"]),
-                    "density": float(density) if density else None,
+                    "factor": finite(row["factor"]),
+                    "density": finite(density) if density else None,
                     "source": (row.get("source") or "").strip(),
                     "module": module,
-                    "biogenic": float(biogenic) if biogenic else 0.0,
+                    "biogenic": finite(biogenic) if biogenic else 0.0,
                 }
             )
         except (TypeError, ValueError):
@@ -159,42 +199,44 @@ def _name(material) -> str:
     return (material.Name if material is not None else None) or "(unnamed material)"
 
 
-def materials_of(element) -> list[tuple[str, float, float]]:
-    """(material name, share of the element volume, share of the element area).
+def materials_of(element) -> tuple[list[tuple[str, float, float]], str | None]:
+    """(material name, share of the element volume, share of the element area), and a problem.
 
+    The problem is ``assumed-split`` when the model gives no shares and the parts are
+    divided equally, ``fraction-sum`` when the given fractions do not add up to 1.
     Layers each cover the whole element area; constituents and profiles share it.
     """
     import ifcopenshell.util.element as ue
 
     mat = ue.get_material(element, should_inherit=True)
     if mat is None:
-        return []
+        return [], None
     if mat.is_a("IfcMaterialLayerSetUsage"):
         mat = mat.ForLayerSet
     if mat.is_a("IfcMaterialProfileSetUsage"):
         mat = mat.ForProfileSet
     if mat.is_a("IfcMaterial"):
-        return [(_name(mat), 1.0, 1.0)]
+        return [(_name(mat), 1.0, 1.0)], None
     if mat.is_a("IfcMaterialLayerSet"):
         layers = [(_name(la.Material), la.LayerThickness or 0.0) for la in mat.MaterialLayers or []]
-        if not layers:
-            return []
         total = sum(t for _, t in layers)
-        return [(n, t / total if total else 1 / len(layers), 1.0) for n, t in layers]
+        if total:
+            return [(n, t / total, 1.0) for n, t in layers], None
+        return [(n, 1 / len(layers), 1.0) for n, _ in layers], "assumed-split"
     if mat.is_a("IfcMaterialConstituentSet"):
         parts = [(_name(c.Material), c.Fraction) for c in mat.MaterialConstituents or []]
-        if not parts:
-            return []
-        if all(f for _, f in parts):
-            return [(n, float(f), float(f)) for n, f in parts]
-        return [(n, 1 / len(parts), 1 / len(parts)) for n, _ in parts]
+        total = sum(f or 0.0 for _, f in parts)
+        if total and all(f is not None for _, f in parts):
+            problem = None if abs(total - 1) <= 0.01 else "fraction-sum"
+            return [(n, float(f), float(f)) for n, f in parts], problem
+        return [(n, 1 / len(parts), 1 / len(parts)) for n, _ in parts], "assumed-split"
     if mat.is_a("IfcMaterialProfileSet"):
         profs = [_name(p.Material) for p in mat.MaterialProfiles or []]
-        return [(n, 1 / len(profs), 1 / len(profs)) for n in profs]
+        return [(n, 1 / len(profs), 1 / len(profs)) for n in profs], "assumed-split"
     if mat.is_a("IfcMaterialList"):
         mats = mat.Materials or []
-        return [(_name(m), 1 / len(mats), 1 / len(mats)) for m in mats]
-    return []
+        return [(_name(m), 1 / len(mats), 1 / len(mats)) for m in mats], "assumed-split"
+    return [], None
 
 
 def si_quantities(model, element, scales: dict[str, float]) -> dict[str, float]:
@@ -262,6 +304,7 @@ def assess(
     by_module: dict[str, float] = defaultdict(float)
     biogenic: dict[str, float] = defaultdict(float)
     module_d: dict[str, float] = defaultdict(float)
+    module_d_by_module: dict[str, float] = defaultdict(float)
     findings: dict[str, set] = defaultdict(set)
     not_assessed: dict[str, set] = defaultdict(set)
     sources: dict[str, dict[str, str]] = defaultdict(dict)
@@ -285,7 +328,9 @@ def assess(
         if is_aggregate(element):
             skipped.append(label)  # its parts are counted instead
             continue
-        parts = materials_of(element)
+        parts, split_problem = materials_of(element)
+        if split_problem == "assumed-split" and len({name for name, _, _ in parts}) < 2:
+            split_problem = None  # one material: an equal split changes nothing
         if not parts:
             gaps["no-material"].add(label)
             continue
@@ -318,8 +363,12 @@ def assess(
                     gaps["no-quantity"].add(f"{label} ({name}, needs {row['unit']})")
                     continue
                 kg = qty * row["factor"]
-                if row["module"].upper() == "D":  # beyond the boundary: never in the A-C total
+                uses_split = row["unit"] in ("m3", "kg") or (row["unit"] == "m2" and area_share != 1.0)
+                if split_problem and uses_split:
+                    gaps[split_problem].add(f"{label} ({', '.join(n for n, _, _ in parts)})")
+                if is_module_d(row["module"]):  # beyond the boundary: never in the A-C total
                     module_d[name] += kg
+                    module_d_by_module[row["module"]] += kg
                     continue
                 by_material[name] += kg
                 by_class[element.is_a()] += kg
@@ -365,6 +414,7 @@ def assess(
         "biogenic_kgCO2e": round(sum(biogenic.values()), 3),
         "biogenic_by_material": {k: round(v, 3) for k, v in sorted(biogenic.items())},
         "module_d_kgCO2e": round(sum(module_d.values()), 3),
+        "module_d_by_module": {k: round(v, 3) for k, v in sorted(module_d_by_module.items())},
         "module_d_by_material": {k: round(v, 3) for k, v in sorted(module_d.items())},
         "aggregates_skipped": sorted(skipped),
         "findings": [{"rule": r, "detail": sorted(v)} for r, v in sorted(findings.items())],
@@ -450,7 +500,8 @@ def main(argv: list[str] | None = None) -> int:
         if result["biogenic_by_material"]:
             print(f"  biogenic carbon (not in the total): {result['biogenic_kgCO2e']:,.1f} kgCO2e")
         if result["module_d_by_material"]:
-            print(f"  module D (not in the total): {result['module_d_kgCO2e']:,.1f} kgCO2e")
+            for module, kg in result["module_d_by_module"].items():
+                print(f"  module {module} (not in the total): {kg:,.1f} kgCO2e")
         if result["aggregates_skipped"]:
             print(f"  aggregates counted through their parts: {len(result['aggregates_skipped'])}")
         for f in result["findings"]:

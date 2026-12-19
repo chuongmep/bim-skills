@@ -1,0 +1,40 @@
+{
+  "skill_name": "databricks-bim",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Set up a nightly Databricks pipeline for the IFC files of project P001 with a dev and a prod target. Testing must not touch the production tables.",
+      "expected_output": "A bundle with a parse task and a pipeline, a separate catalog per target, SQL with schema.table names, and the revision taken from the delivery folder name.",
+      "files": [],
+      "assertions": [
+        "Gives dev and prod different catalogs",
+        "Says development mode does not rename tables",
+        "Does not hard-code the catalog in the pipeline SQL",
+        "Takes the revision from the folder name, not from a fixed job parameter",
+        "Runs databricks bundle validate before deploy"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "gold.completeness shows IsExternal for doors but FireRating is missing from the result, although every door has an empty FireRating. Why?",
+      "expected_output": "A WHERE filter on non-empty values drops the group; count filled values with a CASE inside the aggregate so that 0 % rows stay.",
+      "files": [],
+      "assertions": [
+        "Explains that filtering out empty values before GROUP BY removes the row",
+        "Gives SQL that counts filled values conditionally and returns 0 %",
+        "Says a property that no element carries needs a list of required properties"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Element counts in silver.elements are higher than in our sqlite-bim export of the same model. What should I check?",
+      "expected_output": "Whether the parse task excludes IfcFeatureElement and IfcVirtualElement as sqlite-bim does, and whether bronze holds the same file twice.",
+      "files": [],
+      "assertions": [
+        "Checks that openings (IfcFeatureElement) and IfcVirtualElement are excluded",
+        "Checks for duplicate rows on project, model, revision and guid",
+        "Compares the same model and revision on both sides"
+      ]
+    }
+  ]
+}

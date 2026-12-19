@@ -26,7 +26,9 @@ area: the strip volume is reported on its own (``topsoil_strip``), and cut and f
 computed from the stripped ground, so topsoil is not counted as cut and the fill includes
 replacing it. With a boundary, cells are kept or dropped by their centre point, so the
 compared area differs from the polygon area by up to about one cell along the edge; the
-script reports both areas and the difference in percent.
+script reports both areas and the difference in percent. It also samples how much of the
+polygon both surfaces cover (``boundary_coverage_percent``): below 99 % the volumes miss
+part of the boundary, which is an exit code 1.
 
 The grid has (width / cell) x (height / cell) cells and runs in pure Python: about a
 million cells take tens of seconds. Use a coarser cell or a boundary for large sites.
@@ -38,7 +40,8 @@ Examples::
     uv run scripts/cut_fill.py eg.xml fg.xml --boundary stage1.csv --grid-csv cells.csv
     uv run scripts/cut_fill.py eg.xml fg.xml --cell 2 --check-convergence
 
-Exit codes: 0 computed, 1 the surfaces do not overlap, 2 usage or read error.
+Exit codes: 0 computed, 1 the surfaces do not overlap or do not cover the boundary, 2 usage
+or read error (also a linearUnit that is not a LandXML unit).
 Standard library only.
 """
 
@@ -64,8 +67,10 @@ LINEAR_UNITS = {
     "centimeter": 0.01,
     "kilometer": 1000.0,
     "foot": 0.3048,
-    "usSurveyFoot": 1200 / 3937,
+    "USSurveyFoot": 1200 / 3937,
+    "usSurveyFoot": 1200 / 3937,  # not the schema spelling, but seen in files
     "inch": 0.0254,
+    "mile": 1609.344,
 }
 
 
@@ -169,14 +174,16 @@ def load_boundary(path: Path) -> list[tuple[float, float]]:
     """Polygon vertices from a CSV of easting,northing rows (a header row is skipped)."""
     poly = []
     with path.open(newline="", encoding="utf-8-sig") as fh:
-        for row in csv.reader(fh):
-            if len(row) < 2 or not row[0].strip():
-                continue
+        for n, row in enumerate(r for r in csv.reader(fh) if any(c.strip() for c in r)):
             try:
-                poly.append((float(row[0]), float(row[1])))
-            except ValueError:
-                if poly:
-                    raise ValueError(f"{path}: bad boundary row {row}") from None
+                vertex = float(row[0]), float(row[1])
+            except (ValueError, IndexError):
+                if n == 0 and not any(c.isdigit() for cell in row[:2] for c in cell):
+                    continue  # header row
+                raise ValueError(f"{path}: bad boundary row {row}") from None
+            if not all(map(math.isfinite, vertex)):
+                raise ValueError(f"{path}: bad boundary row {row}")
+            poly.append(vertex)
     if len(poly) < 3:
         raise ValueError(f"{path}: a boundary needs at least 3 vertices")
     return poly
@@ -195,6 +202,21 @@ def polygon_area(poly: list[tuple[float, float]]) -> float:
     return (
         abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1], strict=True))) / 2
     )
+
+
+def coverage(eg: Tin, fg: Tin, boundary: list[tuple[float, float]], n: int = 100) -> float | None:
+    """Share of the boundary polygon (0-1) where both surfaces exist, on an n x n sample grid."""
+    x0, x1 = min(p[0] for p in boundary), max(p[0] for p in boundary)
+    y0, y1 = min(p[1] for p in boundary), max(p[1] for p in boundary)
+    total = hits = 0
+    for i in range(n):
+        x = x0 + (i + 0.5) * (x1 - x0) / n
+        for j in range(n):
+            y = y0 + (j + 0.5) * (y1 - y0) / n
+            if inside(x, y, boundary):
+                total += 1
+                hits += eg.z(x, y) is not None and fg.z(x, y) is not None
+    return hits / total if total else None
 
 
 def volumes(
@@ -254,8 +276,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    if args.cell <= 0 or args.strip_depth < 0:
-        print("error: --cell must be positive and --strip-depth not negative", file=sys.stderr)
+    if min(args.cell, args.swell, args.fill_factor) <= 0 or args.strip_depth < 0:
+        print(
+            "error: --cell, --swell and --fill-factor must be positive, --strip-depth not negative",
+            file=sys.stderr,
+        )
         return 2
     try:
         eg_name, eg, eg_unit = load_surface(args.existing, args.existing_surface)
@@ -270,6 +295,19 @@ def main(argv: list[str] | None = None) -> int:
     unit = eg_unit or fg_unit
     if not unit:
         print("warning: no Units element; volumes are in cubic file units", file=sys.stderr)
+    elif unit not in LINEAR_UNITS:
+        print(f"error: linear unit {unit!r} is not a LandXML unit", file=sys.stderr)
+        return 2
+    elif not (eg_unit and fg_unit):
+        print(f"warning: only one file declares a unit; assuming {unit} for both", file=sys.stderr)
+    covered = coverage(eg, fg, boundary) if boundary else None
+    partial = covered is not None and covered < 0.99
+    if partial:
+        print(
+            f"warning: the overlap of both surfaces covers only {100 * covered:.1f} % of the boundary: "
+            "the volumes miss the rest",
+            file=sys.stderr,
+        )
     cells: list | None = [] if args.grid_csv else None
     v = volumes(eg, fg, args.cell, boundary, cells, args.strip_depth)
     if args.grid_csv:
@@ -295,6 +333,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         if boundary and polygon_area(boundary)
         else None,
+        "boundary_coverage_percent": None if covered is None else round(100 * covered, 2),
         "strip_depth": args.strip_depth,
         "topsoil_strip": round(v["strip"], 3),
         "cut_bank": round(v["cut"], 3),
@@ -318,8 +357,6 @@ def main(argv: list[str] | None = None) -> int:
         ):
             result[f"{k}_m3"] = round(result[k] * mpu**3, 3)
         result["balance_m3"] = round(result["balance"] * mpu**3, 3)
-    elif unit:
-        print(f"warning: linear unit {unit!r} not known; no *_m3 fields", file=sys.stderr)
     if args.check_convergence:
         half = volumes(eg, fg, args.cell / 2, boundary, None, args.strip_depth)
         change = {k: round(100 * (half[k] - v[k]) / v[k], 3) if v[k] else None for k in ("cut", "fill")}
@@ -354,7 +391,7 @@ def main(argv: list[str] | None = None) -> int:
         if "convergence" in result:
             c = result["convergence"]["change_percent"]
             print(f"  at cell {args.cell / 2}: cut {c['cut']} %, fill {c['fill']} % change")
-    return 0 if v["area"] > 0 else 1
+    return 0 if v["area"] > 0 and not partial else 1
 
 
 if __name__ == "__main__":

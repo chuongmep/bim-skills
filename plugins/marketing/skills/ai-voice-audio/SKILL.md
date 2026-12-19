@@ -1,6 +1,6 @@
 ---
 name: ai-voice-audio
-description: "Uses open-source voice and audio AI locally - speech-to-text and subtitles with Whisper or WhisperX, text-to-speech voice-overs (Kokoro, F5-TTS, Coqui TTS, Bark), voice conversion (RVC) and voice cloning (OpenVoice), with model choice by hardware and accuracy, code versus weights licences, consent and EU AI Act Art. 50 disclosure. Use when the user transcribes recordings or meetings, makes subtitles, generates a voice-over, clones or converts a voice, or picks an audio AI model. Not for loudness targets, subtitle rules or editing the video (video-production), or turning transcripts into minutes (meeting-notes)."
+description: "Uses open-source voice and audio AI locally - speech-to-text and subtitles with Whisper or WhisperX, text-to-speech voice-overs (Kokoro, F5-TTS, Coqui TTS, Bark), voice conversion (RVC) and voice cloning (OpenVoice, Chatterbox), with model choice by hardware and accuracy, code versus weights licences, consent and EU AI Act Art. 50 disclosure. Use when the user transcribes recordings or meetings, makes subtitles, generates a voice-over, clones or converts a voice, or picks an audio AI model. Not for loudness targets, subtitle rules or editing the video (video-production), or turning transcripts into minutes (meeting-notes)."
 license: MIT
 compatibility: "Runs open-source models locally with Python; a CUDA GPU is strongly recommended."
 ---
@@ -14,12 +14,10 @@ compatibility: "Runs open-source models locally with Python; a CUDA GPU is stron
   consent record with the project.
 * EU AI Act: a deployer who publishes a deepfake (for example a cloned voice of a real
   person) must disclose it (Art. 50(4)); providers of generative systems must mark output
-  as machine-generated (Art. 50(2)). Art. 50 has applied since 2026-08-02; the Digital
-  Omnibus (Regulation (EU) 2026/1744) gave generative systems already on the market until
-  2026-12-02 for the 50(2) marking. Read the Commission guidance and the rules where the
-  content is published.
-  Last verified: 2026-12-17 (secondary sources; the 50(2) date was not checked against
-  the Official Journal text).
+  as machine-generated (Art. 50(2)). Both apply now: the transition for generative systems
+  already on the market ended on 2026-12-02 (Regulation (EU) 2026/1744). Read the Commission
+  guidance and the rules where the content is published.
+  Last verified: 2026-12-19 (Official Journal text of Regulation (EU) 2026/1744).
 * Licences: check **code and model weights separately** (section 2): several projects
   have permissive code and non-commercial weights.
 * Confidential recordings and scripts stay local. Online TTS (for example `edge-tts`,
@@ -27,8 +25,8 @@ compatibility: "Runs open-source models locally with Python; a CUDA GPU is stron
 
 ## 2. Tool map
 
-Licences as read on 2026-12-17; "check" marks entries not re-verified then. Read the model
-card of the exact checkpoint before commercial use.
+Licences as read on 2026-12-17 (OpenVoice, Chatterbox: 2026-12-19); "check" marks entries
+not re-verified then. Read the model card of the exact checkpoint before commercial use.
 
 | Task | Tool | Code | Weights | Commercial voice-over? | Notes |
 |---|---|---|---|---|---|
@@ -39,7 +37,8 @@ card of the exact checkpoint before commercial use.
 | TTS toolkit, many models | Coqui TTS fork (github.com/idiap/coqui-ai-TTS) | MPL-2.0 | Per model; **XTTS-v2: Coqui Public Model License (non-commercial)** | XTTS-v2: **No** | Coqui the company closed in early 2024; a commercial XTTS licence is likely unobtainable (check) |
 | Expressive speech, laughs, effects | Bark (github.com/suno-ai/bark) | MIT | MIT | Yes | README unchanged since 2023; short clips per call, output varies per run |
 | Voice conversion | RVC (github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) | MIT | Your trained voice; base models: check | With a consented, self-trained voice | Keeps timing and intonation of the source |
-| Cloning with tone and style control | OpenVoice V2 (github.com/myshell-ai/OpenVoice) | MIT | MIT (check) | Yes (check) | Multilingual |
+| Cloning with tone and style control | OpenVoice V2 (github.com/myshell-ai/OpenVoice) | MIT | MIT | Yes, with consent | Multilingual |
+| Cloning from a short clip | Chatterbox (huggingface.co/ResembleAI/chatterbox) | MIT | MIT | Yes, with consent | English and 23-language variants; check the card of the exact checkpoint |
 
 ## 3. Transcripts and subtitles (Whisper)
 

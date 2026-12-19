@@ -36,11 +36,13 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 | Entity | Tags (Haystack 4) |
 |---|---|
 | Site | `id:@siteA site dis:"Site A" tz:"New_York"` |
-| Floor / room | `id:@f3 floor siteRef:@siteA`, `id:@r301 space siteRef:@siteA floorRef:@f3` |
+| Floor / room | `id:@f3 floor space floorNum:3 siteRef:@siteA`, `id:@r301 room space siteRef:@siteA spaceRef:@f3` |
 | Equipment | `id:@ahu1 equip ahu siteRef:@siteA` |
 | Point | `id:@ahu1-sat discharge air temp sensor point kind:"Number" unit:"°C" equipRef:@ahu1 siteRef:@siteA` |
 
-`equipRef`, `siteRef` and `spaceRef` are the relationships; marker tags make the type.
+`equipRef`, `siteRef` and `spaceRef` are the relationships; marker tags make the type. A
+room points at its floor with `spaceRef` (there is no `floorRef` def; project-haystack.org,
+last verified: 2026-12-19).
 
 ## 2. Core concepts (Brick)
 

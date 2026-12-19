@@ -30,6 +30,10 @@ compare it between submissions of the same model with the same checks, weights a
 Inputs written by this script (``source: coordination/qaqc-report``, the ``--merged``
 file) are skipped with a warning, so a rerun on ``out/*.json`` does not count twice.
 
+Checks that an input lists under ``skipped_checks``, and clash tests whose ``coverage`` shows
+untested elements, are printed next to the score as not checked. An unknown severity is an
+input error; an unknown status counts as open, with a warning.
+
 Exit codes: 0 report written, 1 open issues at or above ``--fail-on``, 2 usage or input error.
 """
 
@@ -48,6 +52,7 @@ from typing import Any
 SEVERITIES = ["critical", "major", "minor", "info"]
 DEFAULT_WEIGHTS = {"critical": 10.0, "major": 5.0, "minor": 2.0, "info": 0.0}
 OPEN_STATUSES = {"open", "in-progress"}
+STATUSES = OPEN_STATUSES | {"resolved", "closed"}
 GRADES = [(90, "A"), (75, "B"), (60, "C"), (40, "D"), (0, "F")]
 SELF_SOURCE = "coordination/qaqc-report"
 SCORE_MODES = ("pattern", "density", "issue")
@@ -69,28 +74,68 @@ def parse_weights(text: str | None) -> dict[str, float]:
     return weights
 
 
-def load_issue_files(paths: list[Path]) -> tuple[list[dict[str, Any]], list[str], list[str]]:
+def not_checked(data: dict[str, Any], source: str) -> list[dict[str, str]]:
+    """What an input says it did not check: skipped checks and untested clash elements."""
+    found = [
+        {
+            "source": str(s.get("source") or source),
+            "check": str(s.get("check") or "-"),
+            "title": str(s.get("title") or ""),
+            "reason": str(s.get("reason") or ""),
+        }
+        for s in data.get("skipped_checks") or []
+    ]
+    for c in data.get("coverage") or []:
+        selected, tested = c.get("selected") or 0, c.get("tested") or 0
+        if tested < selected or not tested:
+            reason = f"tested {tested} of {selected} elements"
+            found.append(
+                {"source": source, "check": str(c.get("test")), "title": "clash test", "reason": reason}
+            )
+    return found
+
+
+def load_issue_files(
+    paths: list[Path],
+) -> tuple[list[dict[str, Any]], list[str], list[str], list[dict[str, str]]]:
     issues: list[dict[str, Any]] = []
     sources: list[str] = []
     models: list[str] = []
+    skipped: list[dict[str, str]] = []
+    read: set[Path] = set()
     for path in paths:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if data.get("schema") != "bim-skills/issues@1":
+        if path.resolve() in read:
+            print(f"warning: {path} is given twice; read once", file=sys.stderr)
+            continue
+        read.add(path.resolve())
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        if not isinstance(data, dict) or data.get("schema") != "bim-skills/issues@1":
             raise ValueError(f"{path} is not a bim-skills/issues@1 file")
         source = data.get("source", path.stem)
         if source == SELF_SOURCE:
             print(f"warning: skipped {path}: it is a qaqc-report output (--merged)", file=sys.stderr)
             continue
         sources.append(source)
+        skipped.extend(not_checked(data, source))
         models.extend(m for m in data.get("models", []) if m not in models)
         for issue in data.get("issues", []):
             issue = dict(issue)
-            issue.setdefault("severity", "minor")
-            issue.setdefault("status", "open")
+            issue["severity"] = str(issue.get("severity") or "minor").lower()
+            if issue["severity"] not in SEVERITIES:
+                raise ValueError(f"{path}: {issue.get('id')}: unknown severity {issue['severity']!r}")
+            issue["status"] = str(issue.get("status") or "open").lower()
+            if issue["status"] not in STATUSES:
+                print(
+                    f"warning: {path}: {issue.get('id')}: unknown status {issue['status']!r} counted as open",
+                    file=sys.stderr,
+                )
+                issue["status"] = "open"
             issue.setdefault("category", "other")
             issue["_source"] = source
             issues.append(issue)
-    return issues, sources, models
+    if not sources:
+        raise ValueError("no check results in the input; nothing to score")
+    return issues, sources, models, skipped
 
 
 def fingerprint(issue: dict[str, Any]) -> tuple | None:
@@ -229,6 +274,17 @@ def sorted_issues(issues: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(issues, key=lambda i: (order.get(i["severity"], 9), i["category"], i.get("id", "")))
 
 
+def skipped_lines(skipped: list[dict[str, str]]) -> list[str]:
+    if not skipped:
+        return []
+    return [
+        "**Not checked** (the score does not cover these):",
+        "",
+        *(f"- {s['check']} {s['title']} ({s['source']}): {s['reason']}" for s in skipped),
+        "",
+    ]
+
+
 def render_markdown(meta: dict[str, Any], summary: dict[str, Any], issues: list[dict[str, Any]]) -> str:
     def cell(text: Any) -> str:
         return str(text if text is not None else "").replace("|", "\\|").replace("\n", " ")
@@ -250,6 +306,7 @@ def render_markdown(meta: dict[str, Any], summary: dict[str, Any], issues: list[
             else ""
         ),
         "",
+        *skipped_lines(meta["skipped"]),
         "| Category | " + " | ".join(SEVERITIES) + " |",
         "|---|" + "---:|" * len(SEVERITIES),
     ]
@@ -341,6 +398,12 @@ def render_html(meta: dict[str, Any], summary: dict[str, Any], issues: list[dict
         "</tr>"
         for i in sorted_issues(issues)
     )
+    skipped = "".join(
+        f"<li>{e(s['check'])} {e(s['title'])} ({e(s['source'])}): {e(s['reason'])}</li>"
+        for s in meta["skipped"]
+    )
+    if skipped:
+        skipped = f"<p><b>Not checked</b> (the score does not cover these):</p><ul>{skipped}</ul>"
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -349,6 +412,7 @@ def render_html(meta: dict[str, Any], summary: dict[str, Any], issues: list[dict
 <p class="meta">Project: {e(meta["project"] or "-")} &middot; Models: {e(", ".join(meta["models"]) or "-")}
 &middot; Generated: {e(meta["generated"])}<br>Checks: {e(", ".join(meta["sources"]))}</p>
 <div class="cards">{"".join(cards)}</div>
+{skipped}
 <h2>Open issues by category</h2>
 <table><thead><tr><th>Category</th>{"".join(f'<th class="n">{s}</th>' for s in SEVERITIES)}</tr></thead>
 <tbody>{matrix_rows}</tbody></table>
@@ -397,7 +461,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         weights = parse_weights(args.weights)
-        issues, sources, models = load_issue_files(args.inputs)
+        issues, sources, models, skipped = load_issue_files(args.inputs)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -407,6 +471,7 @@ def main(argv: list[str] | None = None) -> int:
         "project": args.project,
         "models": models,
         "sources": sources,
+        "skipped": skipped,
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "weights": weights,
     }
@@ -431,6 +496,7 @@ def main(argv: list[str] | None = None) -> int:
             "source": "coordination/qaqc-report",
             "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "models": models,
+            "skipped_checks": skipped,
             "issues": [
                 {k: v for k, v in i.items() if k != "_source"}
                 | {
@@ -450,6 +516,8 @@ def main(argv: list[str] | None = None) -> int:
         f"Score {summary['score']}/100 (grade {summary['grade']}, {args.score_mode} mode): "
         f"{summary['open']} open issues in {len(summary['patterns'])} pattern(s) ({sev})"
     )
+    if skipped:
+        print(f"{len(skipped)} check(s) not run or partial: {', '.join(s['check'] for s in skipped)}")
     if summary["overlaps"]:
         print(
             f"note: {summary['overlaps']} finding(s) reported by more than one check were scored once",

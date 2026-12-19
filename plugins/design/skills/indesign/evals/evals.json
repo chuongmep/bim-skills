@@ -1,0 +1,29 @@
+{
+  "skill_name": "indesign",
+  "evals": [
+    {
+      "id": "id-anonymous-entry",
+      "prompt": "Our competition panel must be anonymous, A1 landscape, max 20 MB. Here is the exported PDF. The office is called Studio Name. Is it ready to upload?",
+      "expected_output": "Runs pdf_preflight.py with --size 841x594, --max-mb 20, --anonymous and --forbid \"Studio Name\", reports each finding, says that names inside images, outlined text and metadata of placed images are not covered and need a look by eye, and gives the fix for each finding.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/pdf_preflight.py with --anonymous and --forbid",
+        "Passes the size 841x594 and the 20 MB limit",
+        "Says names in images or outlined text need a check by eye",
+        "Does not call the file ready while there are findings"
+      ]
+    },
+    {
+      "id": "id-printer-package",
+      "prompt": "The printer asks for the InDesign package of our portfolio, with fonts. Can I just send it?",
+      "expected_output": "Runs live preflight first (links, overset text, effective ppi), then explains that Package does not copy Adobe Fonts and that font licences may forbid passing font files on, and offers a PDF/X-4 with the output intent the printer names as the alternative.",
+      "files": [],
+      "assertions": [
+        "Says Adobe Fonts are not copied by Package",
+        "Says to check the font licence before sending font files",
+        "Offers a PDF/X file as the alternative",
+        "Runs preflight before packaging"
+      ]
+    }
+  ]
+}

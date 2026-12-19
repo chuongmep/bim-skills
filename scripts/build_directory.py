@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CODE_SUFFIXES = {".py", ".cs", ".iss", ".ps1", ".sh", ".bat", ".cmd", ".js", ".ts", ".vb", ".lsp"}
+CODE_SUFFIXES = {".py", ".cs", ".iss", ".ps1", ".sh", ".bat", ".cmd", ".js", ".ts", ".vb", ".lsp", ".tmdl"}
 ALLOWED_SUFFIXES = {".md", ".txt", ".json", ".yml", ".yaml", ".csv", ".xml", ".ids", ".png", ".svg"}
 IMAGE_SUFFIXES = {".png", ".svg"}
 NOTE = (

@@ -43,7 +43,8 @@ uv run scripts/schedule_compare.py source.xer converted.xer --format json > comp
 ```
 
 `scripts/schedule_compare.py` checks steps 1-7 below. Use `--match code` when IDs survived
-the move and `--match name` across tools where IDs change (duplicate names are not paired;
+the move (two MSPDI files are matched by Unique ID, because the ID is a row number) and
+`--match name` across tools where IDs change (duplicate names are not paired;
 rename them or check `unmatched_duplicates` by hand). Exit code 0 means no differences.
 For two updates of one schedule use `--mode update` (owner: `schedule-updating`). Flags:
 `--help`.

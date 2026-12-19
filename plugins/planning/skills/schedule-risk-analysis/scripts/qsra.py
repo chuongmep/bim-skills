@@ -9,7 +9,9 @@ Each iteration samples every open activity's remaining duration from a triangula
 distribution, optionally adds risk events (probability x impact on an activity), and runs
 a forward and backward pass (the same CPM approximation as cpm_calc.py in
 scheduling-fundamentals: working days from the data date, FS/SS/FF/SF with lags, completed
-work dropped, in-progress work starting at the data date, no constraints, no holidays).
+work dropped except for the part of its lags still running, in-progress work starting at the
+data date with links into it ignored, no constraints, no holidays). Codes are P6 Activity
+IDs; for MSPDI they are Unique IDs (UID), not row numbers, so a CSV stays valid when rows move.
 The finish is the latest open-end activity (one with no successor) unless --finish names
 a milestone; a finish on the --target date counts as meeting it.
 
@@ -21,7 +23,9 @@ Duration ranges:
                         uncertainty; a common starting point is 0.95,1.0,1.25)
 Risk events:
   --risks risks.csv     columns: id, code, probability (0-1), min, most_likely, max (days
-                        added to the activity's duration when the risk occurs)
+                        added to the activity's duration when the risk occurs). Rows with
+                        one id are one event: it hits all of its activities or none in an
+                        iteration (one probability), with an impact sampled per row
 
 Limits: durations are sampled independently (no correlation), which narrows the spread;
 add correlation by widening ranges of related work or run a full tool (see SKILL.md).
@@ -42,6 +46,7 @@ import argparse
 import csv
 import io
 import json
+import math
 import random
 import re
 import sys
@@ -58,21 +63,24 @@ EPS = 1e-6
 
 
 def num(value: str | None) -> float | None:
-    try:
-        return float(value) if value not in (None, "") else None
-    except ValueError:
+    if value is None or not value.strip():
         return None
+    try:
+        return float(value)
+    except ValueError as exc:
+        raise ValueError(f"cannot read the number {value!r} (decimal point expected)") from exc
 
 
 def date(value: str | None) -> datetime | None:
+    value = (value or "").strip()
     if not value:
         return None
-    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M"):
         try:
             return datetime.strptime(value[:19] if "T" in value else value, fmt)
         except ValueError:
             continue
-    return None
+    raise ValueError(f"cannot read the date {value!r} (YYYY-MM-DD HH:MM expected)")
 
 
 def read_text(path: Path) -> str:
@@ -138,6 +146,8 @@ def read_xer(path: Path, project: str | None) -> dict:
                 "hpd": hpd,
                 "hard": t.get("cstr_type") in HARD_P6 or t.get("cstr_type2") in HARD_P6,
                 "tool_finish": date(t.get("early_end_date")),
+                "act_start": date(t.get("act_start_date")),
+                "act_end": date(t.get("act_end_date")),
             }
         )
     by_id = {a["id"]: a for a in acts}
@@ -156,13 +166,18 @@ def read_xer(path: Path, project: str | None) -> dict:
 
 
 def iso_hours(value: str | None) -> float | None:
-    m = re.fullmatch(r"-?PT(\d+(?:\.\d+)?)H(\d+(?:\.\d+)?)M(\d+(?:\.\d+)?)S", value or "")
-    if not m:
+    if value is None or not value.strip():
         return None
-    return float(m[1]) + float(m[2]) / 60 + float(m[3]) / 3600
+    part = r"(\d+(?:\.\d+)?)"
+    m = re.fullmatch(rf"(-?)P(?:{part}D)?(?:T(?:{part}H)?(?:{part}M)?(?:{part}S)?)?", value.strip())
+    if not m or not any(m.groups()[1:]):
+        raise ValueError(f"cannot read the duration {value!r} (PT8H0M0S expected)")
+    days, hours, minutes, seconds = (float(x or 0) for x in m.groups()[1:])
+    total = days * 24 + hours + minutes / 60 + seconds / 3600
+    return -total if m[1] else total
 
 
-def read_msp(path: Path) -> dict:
+def read_msp(path: Path, workweek: int = 5) -> dict:
     root = ET.parse(path).getroot()
     if root.tag.rsplit("}", 1)[-1] != "Project":
         raise ValueError("root element is not a Microsoft Project XML Project")
@@ -192,7 +207,7 @@ def read_msp(path: Path) -> dict:
         acts.append(
             {
                 "id": uid,
-                "code": text(t, "ID"),
+                "code": uid,  # Unique ID survives row moves; ID renumbers between updates
                 "name": text(t, "Name"),
                 "milestone": text(t, "Milestone") == "1",
                 "complete": pct >= 100,
@@ -201,23 +216,34 @@ def read_msp(path: Path) -> dict:
                 "hpd": hpd,
                 "hard": text(t, "ConstraintType") in HARD_MSP,
                 "tool_finish": date(text(t, "Finish")),
+                "total_days": (iso_hours(text(t, "Duration")) or 0.0) / hpd,
+                "act_start": date(text(t, "ActualStart")),
+                "act_end": date(text(t, "ActualFinish")),
             }
         )
         for link in t.findall(q("PredecessorLink")):
-            lag_format = int(num(text(link, "LagFormat")) or 7)
-            lag = (num(text(link, "LinkLag")) or 0.0) / 600 / hpd  # tenths of a minute -> days
-            if lag_format % 32 in (4, 6, 8, 10, 12):
-                lag = lag * hpd / 24  # elapsed time -> working days (approximation)
+            lag_format = int(num(text(link, "LagFormat")) or 7) % 32  # +32 marks an estimated lag
+            raw = num(text(link, "LinkLag")) or 0.0
+            lag, lag_share = raw / 600 / hpd, None  # tenths of a minute -> days
+            if lag_format in (4, 6, 8, 10, 12):
+                lag = raw / 600 / 24 * workweek / 7  # elapsed time -> calendar days -> working days
+            elif lag_format in (19, 20):
+                lag, lag_share = 0.0, raw / 100  # percent of the predecessor's duration
             rels.append(
                 {
                     "pred": text(link, "PredecessorUID"),
                     "succ": uid,
                     "type": MSP_LINK.get(text(link, "Type") or "1", "FS"),
                     "lag": lag,
+                    "lag_share": lag_share,
                 }
             )
-    ids = {a["id"] for a in acts}
-    rels = [r for r in rels if r["pred"] in ids]
+    by_id = {a["id"]: a for a in acts}
+    rels = [r for r in rels if r["pred"] in by_id]
+    for r in rels:
+        share = r.pop("lag_share")
+        if share is not None:
+            r["lag"] = share * by_id[r["pred"]]["total_days"]
     return {
         "format": "MSPDI",
         "data_date": date(text(root, "StatusDate")),
@@ -226,13 +252,59 @@ def read_msp(path: Path) -> dict:
     }
 
 
-def read(path: Path, project: str | None) -> dict:
-    return read_xer(path, project) if path.suffix.lower() == ".xer" else read_msp(path)
+def read(path: Path, project: str | None, workweek: int = 5) -> dict:
+    return read_xer(path, project) if path.suffix.lower() == ".xer" else read_msp(path, workweek)
 
 
-def network(s: dict) -> tuple[dict, list[dict], list[str]]:
+def day_used(moment: datetime, workweek: int) -> float:
+    """Share of that day's shift already gone: 0 up to 09:00 or on a day off, 1 from 16:00."""
+    if moment.weekday() >= workweek:
+        return 0.0
+    return min(max((moment.hour + moment.minute / 60 - 9) / 7, 0.0), 1.0)
+
+
+def workdays_between(start: datetime, end: datetime, workweek: int) -> float:
+    if start > end:
+        return -workdays_between(end, start, workweek)
+    count = sum(
+        (start + timedelta(days=n)).weekday() < workweek for n in range((end.date() - start.date()).days)
+    )
+    return count + day_used(end, workweek) - day_used(start, workweek)
+
+
+def hold_for_lags(s: dict, acts: dict, workweek: int) -> None:
+    """Hold open activities back by the lag still running after a completed predecessor.
+
+    The lag counts from the actual finish (FS, FF) or actual start (SS, SF). Sets floor_start
+    and floor_finish (working days after the data date) on the activities, and lists the lags
+    in s["remaining_lags"]; those without an actual date or data date go to s["unknown_lags"].
+    """
+    every = {a["id"]: a for a in s["activities"]}
+    for a in acts.values():
+        a["floor_start"], a["floor_finish"] = 0.0, 0.0
+    s["remaining_lags"], s["unknown_lags"] = [], []
+    for r in s["relationships"]:
+        succ = acts.get(r["succ"])
+        if r["pred"] in acts or succ is None or succ["started"] or r["lag"] <= EPS:
+            continue
+        pred = every[r["pred"]]
+        actual = pred["act_start"] if r["type"] in ("SS", "SF") else pred["act_end"]
+        if not actual or not s["data_date"]:
+            s["unknown_lags"].append(f"{pred['code']}->{succ['code']}")
+            continue
+        left = r["lag"] - workdays_between(actual, s["data_date"], workweek)
+        if left > EPS:
+            side = "floor_finish" if r["type"] in ("FF", "SF") else "floor_start"
+            succ[side] = max(succ[side], left)
+            s["remaining_lags"].append(
+                {"pred": pred["code"], "succ": succ["code"], "type": r["type"], "days": round(left, 2)}
+            )
+
+
+def network(s: dict, workweek: int = 5) -> tuple[dict, list[dict], list[str]]:
     """Open activities, the links between them and a topological order (ValueError on a loop)."""
     acts = {a["id"]: a for a in s["activities"] if not a["complete"]}
+    hold_for_lags(s, acts, workweek)
     rels = [r for r in s["relationships"] if r["pred"] in acts and r["succ"] in acts]
     indeg = {i: 0 for i in acts}
     out: dict[str, list[dict]] = {i: [] for i in acts}
@@ -259,14 +331,46 @@ def end_candidates(acts: dict, rels: list[dict]) -> list[str]:
 
     A dangling activity that has only an SS/FF successor is not an open end; its finish
     does not drive the project. With several open ends the latest of them is the finish.
+    An unfinished activity whose FS/FF links all go to started work (out of sequence) is an
+    open end too: those links are not used, and its own finish still has to happen.
     """
     has_successor = {r["pred"] for r in rels}
-    ends = [i for i in acts if i not in has_successor]
+    by_finish = [r for r in rels if r["type"] in ("FS", "FF")]
+    used = {r["pred"] for r in by_finish if not acts[r["succ"]]["started"]}
+    ignored = {r["pred"] for r in by_finish} - used
+    ends = [i for i in acts if i not in has_successor or i in ignored]
     return ends or list(acts)
 
 
-def cpm(acts: dict, rels: list[dict], order: list[str], dur: dict, finish_id: str | None = None) -> dict:
-    """Forward and backward pass; returns ES, EF, LS, LF, TF and the driving predecessors."""
+def leading_to(acts: dict, rels: list[dict], end: str) -> set[str]:
+    """The activity and every open activity with a path of used links to it."""
+    preds: dict[str, list[str]] = {}
+    for r in rels:
+        if not acts[r["succ"]]["started"]:
+            preds.setdefault(r["succ"], []).append(r["pred"])
+    seen, stack = set(), [end]
+    while stack:
+        i = stack.pop()
+        if i not in seen:
+            seen.add(i)
+            stack.extend(preds.get(i, []))
+    return seen
+
+
+def cpm(
+    acts: dict,
+    rels: list[dict],
+    order: list[str],
+    dur: dict,
+    finish_id: str | None = None,
+    scope: set[str] | None = None,
+) -> dict:
+    """Forward and backward pass; returns ES, EF, LS, LF, TF and the driving predecessors.
+
+    Links into started work are used in neither pass. With scope (the activities leading to
+    an interim finish) the backward pass stays inside it; other activities get TF None.
+    """
+    rels = [r for r in rels if not acts[r["succ"]]["started"]]
     preds: dict[str, list[dict]] = {i: [] for i in acts}
     succs: dict[str, list[dict]] = {i: [] for i in acts}
     for r in rels:
@@ -277,6 +381,7 @@ def cpm(acts: dict, rels: list[dict], order: list[str], dur: dict, finish_id: st
         d = dur[i]
         start = 0.0
         if not acts[i]["started"]:  # started work begins at the data date
+            start = max(start, acts[i]["floor_start"], acts[i]["floor_finish"] - d)
             for r in preds[i]:
                 p = r["pred"]
                 start = max(
@@ -292,10 +397,14 @@ def cpm(acts: dict, rels: list[dict], order: list[str], dur: dict, finish_id: st
     finish = ef[finish_id] if finish_id else max(ef.values(), default=0.0)
     lf, ls = {}, {}
     for i in reversed(order):
+        if scope is not None and i not in scope:
+            continue
         d = dur[i]
         late = finish
         for r in succs[i]:
             j = r["succ"]
+            if j not in ls:
+                continue
             late = min(
                 late,
                 {
@@ -306,14 +415,13 @@ def cpm(acts: dict, rels: list[dict], order: list[str], dur: dict, finish_id: st
                 }.get(r["type"], ls[j] - r["lag"]),
             )
         lf[i], ls[i] = late, late - d
-    tf = {i: ls[i] - es[i] for i in acts}
+    tf = {i: ls[i] - es[i] if i in ls else None for i in acts}
     driving = {}
     for i in acts:
         driving[i] = [
             r["pred"]
             for r in preds[i]
-            if not acts[i]["started"]
-            and abs(
+            if abs(
                 {
                     "FS": ef[r["pred"]] + r["lag"],
                     "SS": es[r["pred"]] + r["lag"],
@@ -340,7 +448,13 @@ def driving_path(res: dict, end: str) -> list[str]:
 
 
 def add_workdays(start: datetime, days: float, workweek: int) -> datetime:
-    whole = int(-(-days // 1)) if days > EPS else 0
+    """The day on which the work ends. A data date early in a working day leaves that day
+    to work in: one day of work from Monday 08:00 ends on Monday, from 17:00 on Tuesday."""
+    if days <= EPS:
+        return start
+    whole = math.ceil(days + day_used(start, workweek) - EPS)
+    if start.weekday() < workweek:
+        whole -= 1  # the data date itself is the first day
     current = start
     while whole > 0:
         current += timedelta(days=1)
@@ -350,8 +464,17 @@ def add_workdays(start: datetime, days: float, workweek: int) -> datetime:
 
 
 def read_csv(path: Path) -> list[dict]:
-    rows = list(csv.DictReader(io.StringIO(read_text(path))))
-    return [{(k or "").strip().lower(): (v or "").strip() for k, v in r.items()} for r in rows]
+    rows = []
+    reader = csv.DictReader(io.StringIO(read_text(path)))
+    if "code" not in [(f or "").strip().lower() for f in reader.fieldnames or []]:
+        raise ValueError(f"{path}: no 'code' column (comma-separated with a header expected)")
+    for r in reader:
+        if None in r:
+            raise ValueError(f"{path} line {reader.line_num}: more cells than the header")
+        row = {(k or "").strip().lower(): (v or "").strip() for k, v in r.items()}
+        if any(row.values()):
+            rows.append({**row, "line": reader.line_num})
+    return rows
 
 
 def triple(row: dict, keys: tuple[str, str, str], where: str) -> tuple[float, float, float]:
@@ -393,7 +516,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--finish",
         metavar="CODE",
-        help="activity ID of the finish milestone (default: latest open-end finish)",
+        help="activity ID (MSPDI: Unique ID) of the finish milestone (default: latest open-end finish)",
     )
     parser.add_argument("--workweek", type=int, choices=[5, 6, 7], default=5, help="days per week for dates")
     parser.add_argument("--top", type=int, default=15, help="activities to list by criticality index")
@@ -422,19 +545,22 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {path} not found", file=sys.stderr)
             return 2
     try:
-        s = read(args.schedule, args.project)
+        s = read(args.schedule, args.project, args.workweek)
         if target and not s["data_date"]:
             raise ValueError("--target needs a data date / status date in the schedule")
-        acts, rels, order = network(s)
+        acts, rels, order = network(s, args.workweek)
         if not acts:
             raise ValueError("no open activities to schedule")
         by_code = {a["code"]: i for i, a in acts.items()}
         dur = {i: a["days"] for i, a in acts.items()}
         ranges = {i: (dur[i] * default[0], dur[i] * default[1], dur[i] * default[2]) for i in acts}
-        unknown = []
+        unknown, ranged = [], set()
         if args.ranges:
-            for n, row in enumerate(read_csv(args.ranges), 2):
-                code = row.get("code", "")
+            for row in read_csv(args.ranges):
+                n, code = row["line"], row["code"]
+                if code in ranged:
+                    raise ValueError(f"{args.ranges} line {n}: second range for {code!r}")
+                ranged.add(code)
                 if code not in by_code:
                     unknown.append(code)
                     continue
@@ -444,13 +570,10 @@ def main(argv: list[str] | None = None) -> int:
                     ranges[i] = (dur[i] * f[0], dur[i] * f[1], dur[i] * f[2])
                 else:
                     ranges[i] = triple(row, ("min", "most_likely", "max"), f"{args.ranges} line {n}")
-        risks = []
+        risks: dict[str, dict] = {}  # one event per id, with one impact per activity
         if args.risks:
-            for n, row in enumerate(read_csv(args.risks), 2):
-                code = row.get("code", "")
-                if code not in by_code:
-                    unknown.append(code)
-                    continue
+            for row in read_csv(args.risks):
+                n, code = row["line"], row["code"]
                 try:
                     prob = float(row.get("probability", ""))
                 except ValueError as exc:
@@ -458,7 +581,18 @@ def main(argv: list[str] | None = None) -> int:
                 if not 0 <= prob <= 1:
                     raise ValueError(f"{args.risks} line {n}: probability must be between 0 and 1")
                 impact = triple(row, ("min", "most_likely", "max"), f"{args.risks} line {n}")
-                risks.append((row.get("id") or f"R{n}", by_code[code], prob, impact))
+                rid = row.get("id") or f"line {n}"
+                risk = risks.setdefault(rid, {"prob": prob, "codes": set(), "impacts": []})
+                if risk["prob"] != prob:
+                    raise ValueError(f"{args.risks} line {n}: risk {rid!r} has two probabilities")
+                if code in risk["codes"]:
+                    raise ValueError(f"{args.risks} line {n}: risk {rid!r} lists {code!r} twice")
+                risk["codes"].add(code)
+                if code in by_code:
+                    risk["impacts"].append((by_code[code], impact))
+                else:
+                    unknown.append(code)
+            risks = {rid: risk for rid, risk in risks.items() if risk["impacts"]}
     except (OSError, ET.ParseError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -475,6 +609,12 @@ def main(argv: list[str] | None = None) -> int:
     hard = sum(a["hard"] for a in acts.values())
     if hard:
         print(f"warning: {hard} hard constraint(s) ignored; constrained dates hide risk", file=sys.stderr)
+    if s["unknown_lags"]:
+        print(
+            f"warning: {len(s['unknown_lags'])} lag(s) after completed activities ignored, no actual date "
+            f"or data date to measure them from: {', '.join(s['unknown_lags'][:10])}",
+            file=sys.stderr,
+        )
     finish_id = by_code.get(args.finish) if args.finish else None
     if args.finish and finish_id is None:
         print(f"error: --finish {args.finish!r} is not an open activity", file=sys.stderr)
@@ -488,13 +628,14 @@ def main(argv: list[str] | None = None) -> int:
         base = cpm(acts, rels, order, dur, end)
     rng = random.Random(args.seed)
     finishes, critical = [], dict.fromkeys(acts, 0)
-    risk_hits = {r[0]: 0 for r in risks}
+    risk_hits = dict.fromkeys(risks, 0)
     for _ in range(args.iterations):
         sample = {i: (rng.triangular(lo, hi, ml) if hi > lo else ml) for i, (lo, ml, hi) in ranges.items()}
-        for rid, i, prob, (lo, ml, hi) in risks:
-            if rng.random() < prob:
-                sample[i] += rng.triangular(lo, hi, ml) if hi > lo else ml
+        for rid, risk in risks.items():
+            if rng.random() < risk["prob"]:
                 risk_hits[rid] += 1
+                for i, (lo, ml, hi) in risk["impacts"]:
+                    sample[i] += rng.triangular(lo, hi, ml) if hi > lo else ml
         res = cpm(acts, rels, order, sample, finish_id)
         if finish_id:
             iter_end = finish_id
@@ -506,7 +647,8 @@ def main(argv: list[str] | None = None) -> int:
             critical[i] += 1
     dd = s["data_date"]
     to_date = lambda d: add_workdays(dd, d, args.workweek).date().isoformat() if dd else None  # noqa: E731
-    pct = {f"P{p}": round(percentile(finishes, p), 1) for p in (10, 50, 80, 90)}
+    exact = {f"P{p}": percentile(finishes, p) for p in (10, 50, 80, 90)}
+    pct = {k: round(v, 1) for k, v in exact.items()}
     result = {
         "format": s["format"],
         "data_date": dd.isoformat() if dd else None,
@@ -519,7 +661,7 @@ def main(argv: list[str] | None = None) -> int:
             100 * sum(f <= base["ef"][end] + 1e-9 for f in finishes) / len(finishes), 1
         ),
         "percentiles_workdays": pct,
-        "percentile_dates": {k: to_date(v) for k, v in pct.items()},
+        "percentile_dates": {k: to_date(v) for k, v in exact.items()},
         "mean_workdays": round(sum(finishes) / len(finishes), 1),
         "criticality_index": [
             {"code": acts[i]["code"], "name": acts[i]["name"], "pct": round(100 * n / args.iterations, 1)}
@@ -528,6 +670,7 @@ def main(argv: list[str] | None = None) -> int:
             ]
             if n
         ],
+        "remaining_lags": s["remaining_lags"],
         "risk_occurrence_pct": {k: round(100 * v / args.iterations, 1) for k, v in risk_hits.items()},
     }
     if target and dd:

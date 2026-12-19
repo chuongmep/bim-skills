@@ -70,6 +70,7 @@ the manager; weekly contact for the first month.
 | Step | Owner | Detail |
 |---|---|---|
 | Exit recorded | HR | Date, notice, last working day, written acknowledgement |
+| Data hold check | HR, legal | Open grievance, investigation or claim? Suspend deletion of mailbox, files, chat and device before any account is removed or wiped, and tell IT; record who lifts the hold |
 | Handover | Manager | Open work, contacts, files, shared-vault entries, recorded in `knowledge-management` |
 | Ownership transfer | Manager, IT | Files in the leaver's personal cloud storage and mailbox, owned automations, before the account is deleted |
 | Communication | Manager | Clients and team told who takes over what, agreed wording |
@@ -78,7 +79,7 @@ the manager; weekly contact for the first month.
 | Reminders | HR | Confidentiality, IP and any restrictive covenants, in writing |
 | Exit interview | HR | Reasons, what to keep and change; see below |
 | Final pay | HR, payroll | Pay to last day, unused leave, deductions, severance where due, documents owed (deadlines: local law) |
-| Records | HR | Archive, retention rule applied (`hr-policy`) |
+| Records | HR | Archive, retention rule applied (`hr-policy`) unless a data hold is open |
 
 **Involuntary exits.** Prepare access removal, the letter, the handover plan and the
 equipment collection before the meeting; remove access during or right after it. Do not

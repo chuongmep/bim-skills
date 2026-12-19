@@ -33,6 +33,7 @@
       "assertions": [
         "The answer runs run_eval.py",
         "The answer reports the wrong-but-confident count",
+        "Questions without an answer row are reported as missing and count as failures",
         "A numeric answer to the cost question Q007 is counted as a failure"
       ]
     }

@@ -9,6 +9,10 @@ The tracker has the columns of ``assets/credit-tracker.csv`` (at least ``system`
 * ``bad-status``: status is not Yes, Maybe or No;
 * ``prerequisite-not-yes``: a prerequisite (``points_available`` = ``required``) is not Yes;
 * ``yes-incomplete``: a Yes credit without an owner, evidence or due date;
+* ``points-over-available``: ``points_targeted`` is above ``points_available`` (``6``, ``1-3``,
+  ``1-4 of 1-7``: the upper value of the row's own range; ``required`` is 0). Only the available
+  points count in the totals;
+* ``bad-points``, ``bad-date``: a cell whose text is not a number, range or YYYY-MM-DD date;
 * ``overdue``: a due date (YYYY-MM-DD) before ``--today`` on a Yes or Maybe credit;
 * ``stale-check``: ``last_checked`` older than ``--stale-months`` (default 12): the guide or
   the addenda may have changed;
@@ -36,6 +40,8 @@ import argparse
 import csv
 import io
 import json
+import math
+import re
 import sys
 import unicodedata
 from collections import defaultdict
@@ -68,6 +74,15 @@ def parse_date(text: str) -> date | None:
         return None
 
 
+def max_points(text: str) -> float | None:
+    """Upper value of ``6``, ``1-3`` or ``1-4 of 1-7`` (here 4), 0 for ``required``."""
+    if text.lower() == "required":
+        return 0.0
+    num = r"\d+(?:\.\d+)?"
+    m = re.fullmatch(rf"(?:up to\s+|{num}\s*(?:-|\u2013|to)\s*)?({num})(?:\s+of\s+.*)?", text, re.I)
+    return float(m.group(1)) if m else None
+
+
 def months_between(a: date, b: date) -> int:
     return (b.year - a.year) * 12 + (b.month - a.month)
 
@@ -89,9 +104,18 @@ def check(rows: list[dict], args: argparse.Namespace) -> dict:
         points_text = get("points_targeted")
         try:
             points = float(points_text) if points_text else 0.0
+            if not math.isfinite(points) or points < 0:
+                raise ValueError
         except ValueError:
             findings["bad-points"].append(f"{label}: {points_text!r}")
             points = 0.0
+        available_text = get("points_available")
+        available = max_points(available_text) if available_text else None
+        if available_text and available is None:
+            findings["bad-points"].append(f"{label}: points_available {available_text!r}")
+        if available is not None and points > available:
+            findings["points-over-available"].append(f"{label}: {points:g} of {available:g}")
+            points = available
         totals[key]["credits"] += 1
         if status in ("yes", "maybe"):
             totals[key][status] += points
@@ -107,6 +131,8 @@ def check(rows: list[dict], args: argparse.Namespace) -> dict:
         if due and due < args.today and status in ("yes", "maybe"):
             findings["overdue"].append(f"{label}: due {due.isoformat()}")
         checked = parse_date(get("last_checked"))
+        if get("last_checked") and checked is None:
+            findings["bad-date"].append(f"{label}: last_checked {get('last_checked')!r}")
         if checked and months_between(checked, args.today) > args.stale_months:
             findings["stale-check"].append(f"{label}: last checked {checked.isoformat()}")
         if (
@@ -116,6 +142,8 @@ def check(rows: list[dict], args: argparse.Namespace) -> dict:
         ):
             findings["evidence-missing"].append(f"{label}: {get('evidence_path')}")
     target = args.target_points or (LEED_LEVELS[args.target_level] if args.target_level else None)
+    if args.target_level and not any(key.upper().startswith("LEED") for key in totals):
+        print("warning: --target-level not checked, the tracker has no LEED rows", file=sys.stderr)
     if target is not None:
         for key, t in totals.items():
             if args.target_level and not key.upper().startswith("LEED"):

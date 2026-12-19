@@ -1,0 +1,28 @@
+{
+  "skill_name": "bricscad-bim",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Which IFC version should BricsCAD BIM export for coordination with Revit users, and can it write IFC 4.3?",
+      "expected_output": "IFC4 Reference View (certified) or IFC2x3 if asked; IFC4x3 exists for civil data and is not certified.",
+      "files": [],
+      "assertions": [
+        "Recommends IFC4 Reference View, or IFC2x3 when the receiver needs it",
+        "Says IFC4x3 export exists and is meant for civil or infrastructure data",
+        "Does not call IFC4 Design Transfer View or IFC4x3 certified"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "After BIMIFY a sloped parapet became a slab, and some solids have no storey. We export IFC tomorrow.",
+      "expected_output": "Review in the Structure panel, reclassify with BIMCLASSIFY, assign spatial locations, then export and check.",
+      "files": [],
+      "assertions": [
+        "Says to review the BIMIFY result element by element or in the Structure panel",
+        "Uses BIMCLASSIFY to correct the class",
+        "Says to assign a building and storey before export",
+        "Says to check the exported IFC"
+      ]
+    }
+  ]
+}

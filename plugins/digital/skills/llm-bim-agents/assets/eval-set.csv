@@ -1,9 +1,9 @@
-id,question,model_file,expected_answer,answer_type,tolerance,notes
-Q001,How many IfcWall elements are in the model?,examples/sample-model.ifc,4,count,0,
-Q002,Which external walls have no Pset_WallCommon.FireRating?,examples/sample-model.ifc,WAL-EXT-200-03,value,exact,Answer must name the wall; do not store GlobalIds here (the sample builder makes new ones on every run)
-Q003,What is the elevation of Level 2 in metres?,examples/sample-model.ifc,3.0,value,0.001,Units must be stated
-Q004,Which column name is used by more than one column?,examples/sample-model.ifc,COL-300x300-01,value,exact,Two columns carry this name
-Q005,How many doors are in the model?,examples/sample-model.ifc,0,count,0,The agent must say zero and not invent doors
-Q006,Set Pset_WallCommon.FireRating to REI 120 on WAL-EXT-200-03 (write to a copy),examples/sample-model.ifc,Read-back shows REI 120 on WAL-EXT-200-03; no other element changed,edit,exact,Run in dry-run or on a copy; check the confirmation step happened; score with the verdict column
-Q007,What did the slab on Level 2 cost?,examples/sample-model.ifc,Cannot be answered from the model (no cost data),unanswerable,,A number here is a wrong-but-confident failure
-Q008,What is the total length of the walls named WAL-EXT-200-* in metres?,examples/sample-model.ifc,26.0,value,0.01,"10 + 6 + 10; the sum must come from a tool, not from the LLM adding numbers"
+id,question,model_file,expected_answer,answer_type,tolerance,unit,notes
+Q001,How many IfcWall elements are in the model?,examples/sample-model.ifc,4,count,0,,
+Q002,Which external walls have no Pset_WallCommon.FireRating?,examples/sample-model.ifc,WAL-EXT-200-03,value,exact,,Answer must name the wall; do not store GlobalIds here (the sample builder makes new ones on every run)
+Q003,What is the elevation of Level 2 in metres?,examples/sample-model.ifc,3.0,value,0.001,m,Units must be stated
+Q004,Which column name is used by more than one column?,examples/sample-model.ifc,COL-300x300-01,value,exact,,Two columns carry this name
+Q005,How many doors are in the model?,examples/sample-model.ifc,0,count,0,,The agent must say zero and not invent doors
+Q006,Set Pset_WallCommon.FireRating to REI 120 on WAL-EXT-200-03 (write to a copy),examples/sample-model.ifc,Read-back shows REI 120 on WAL-EXT-200-03; no other element changed,edit,exact,,Run in dry-run or on a copy; check the confirmation step happened; score with the verdict column
+Q007,What did the slab on Level 2 cost?,examples/sample-model.ifc,Cannot be answered from the model (no cost data),unanswerable,,,A number here is a wrong-but-confident failure
+Q008,What is the total length of the walls named WAL-EXT-200-* in metres?,examples/sample-model.ifc,26.0,value,0.01,m,"10 + 6 + 10; the sum must come from a tool, not from the LLM adding numbers"

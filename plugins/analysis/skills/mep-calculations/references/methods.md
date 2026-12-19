@@ -37,9 +37,10 @@ Often missed on the critical path: duct leakage (by the specified airtightness c
 system effect at fan inlets and outlets add pressure that fitting tables do not show;
 filters are sized at their design (dirty) pressure drop, not clean. A rectangular duct of
 the same equivalent diameter as a round one carries the same flow at the same friction
-but at a lower velocity: check noise against the velocity, cost and insulation against the
-perimeter. Hot water at 60-80 °C has about a third of the kinematic viscosity of water at
-20 °C, so its friction is lower; glycol mixtures are more viscous and denser.
+but at a lower velocity, so its fitting losses need the real velocity (`width_mm,height_mm` in
+`critical_path.py`): check noise against the velocity, cost and insulation against the
+perimeter. Compared with water at 20 °C, the kinematic viscosity is about half at
+60 °C and about a third at 80 °C, so the friction of hot water is lower; glycol mixtures are more viscous and denser.
 
 ## Cable sizing (IEC 60364-5-52 approach)
 

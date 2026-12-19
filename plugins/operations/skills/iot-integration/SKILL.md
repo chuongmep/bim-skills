@@ -56,7 +56,8 @@ read-only access is possible.
   (`code,point_type`, e.g. `SAT,Supply_Air_Temperature_Sensor`) and `--equip-map`
   (`code,asset`) map codes. Status per row: `ok`, `parsed` (no point map: type unchecked),
   `unparsed`, `unknown-point`, `unknown-equip`, `duplicate-name` (one name on two objects,
-  a common mapping fault). Exit code 1 for anything but ok/parsed. `--ignore-case` when the
+  a common mapping fault; with `--ede` per device, because BACnet object names are unique
+  within a device only: key points on device instance + name). Exit code 1 for anything but ok/parsed. `--ignore-case` when the
   BMS mixes cases.
 * Link each point to its asset (asset tag, IFC GlobalId) and space; store the mapping in
   the semantic model (`brick-haystack`).
@@ -67,15 +68,21 @@ read-only access is possible.
 
 ```bash
 uv run scripts/ts_quality.py trends.csv --ranges ranges.csv --format issues > ts.issues.json
+uv run scripts/ts_quality.py trends.csv --from 2026-01-01T00:00Z --to 2026-02-01T00:00Z --steady "_SP$"
 ```
 
-Input: `point_id,timestamp,value` (ISO 8601 or epoch seconds) and optional
-`point_id,min,max` ranges. Per point it reports `no-offset` (local times without UTC
+Input: `point_id,timestamp,value` (ISO 8601, or epoch seconds or milliseconds) and optional
+`point_id,min,max` ranges. Per point it gives the % complete and reports `bad-timestamp`
+(unreadable, such as `13/01/2026`: convert to ISO 8601), `late-start` and `stopped` (silent at
+the start or end of the period), `no-readings` (a point of `--ranges` without rows), `no-offset` (local times without UTC
 offset), `duplicate-time`, `gap` (step over 3× the median interval), `flatline` (same
-value for 6 h or more; 0/1 status points skipped), `out-of-range` and `non-numeric`, and
+value for 6 h or more; 0/1 status points skipped; give setpoints and modes to `--steady`), `out-of-range` and `non-numeric`, and
 whether logging is `interval` or `irregular` (COV or broken trends). Exit code 1 on
 findings.
 
+* A dead sensor has no gap, only an end: compare each point's last reading with the end of the
+  period. The period defaults to the first and last reading in the file: give `--from`/`--to`
+  for an export of one point or one gateway, where everything may have stopped together.
 * Store UTC plus the site time zone; convert units at ingestion (°F/°C, W/kW).
 * **COV vs interval:** averaging change-of-value logs as if they were interval samples
   weights the busy hours. Resample to a fixed interval (last value carried forward) first.

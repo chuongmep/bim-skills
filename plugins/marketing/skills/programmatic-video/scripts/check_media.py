@@ -64,6 +64,13 @@ def rate(text: str | None) -> Fraction | None:
     return value if value > 0 else None
 
 
+def number(text: object) -> float | None:
+    try:
+        return float(str(text))
+    except ValueError:
+        return None
+
+
 def parse_loudness(stderr: str) -> dict[str, float] | None:
     """Integrated loudness, loudness range and true peak from ffmpeg ebur128 output."""
     match = SUMMARY.search(stderr)
@@ -146,6 +153,8 @@ def check(
                 f"frame rate looks variable (r_frame_rate {float(real):.3f}, average {float(avg):.3f}); "
                 "convert to constant before editing or uploading",
             )
+        elif not real or not avg:
+            add("frame-rate-unknown", "minor", "ffprobe gives no frame rate: constant rate not checked")
     elif preset != "any":
         add("no-video", "major", f"no video stream, preset {preset} expects video")
     if audio is None:
@@ -173,22 +182,27 @@ def check(
             peak = loudness.get("true_peak_dbtp")
             if peak is not None and peak > max_peak:
                 add("true-peak", "major", f"true peak {peak:.1f} dBTP, max {max_peak:g} dBTP", **loudness)
-    duration = float(fmt.get("duration") or 0)
-    if min_duration is not None and duration < min_duration:
+    duration = number(fmt.get("duration"))
+    if duration is None and (min_duration is not None or max_duration is not None):
+        add("duration-unknown", "minor", "ffprobe gives no duration: duration limits not checked")
+    if duration is not None and min_duration is not None and duration < min_duration:
         add(
             "duration",
             "major",
             f"duration {duration:.1f} s, minimum {min_duration:g} s",
             seconds=duration,
         )
-    if max_duration is not None and duration > max_duration:
+    if duration is not None and max_duration is not None and duration > max_duration:
         add(
             "duration",
             "major",
             f"duration {duration:.1f} s, maximum {max_duration:g} s",
             seconds=duration,
         )
-    size_mb = int(fmt.get("size") or 0) / 1_000_000
+    size = number(fmt.get("size"))
+    size_mb = (size or 0) / 1_000_000
+    if max_size_mb is not None and size is None:
+        add("file-size-unknown", "minor", "ffprobe gives no file size: size limit not checked")
     if max_size_mb is not None and size_mb > max_size_mb:
         add("file-size", "minor", f"{size_mb:.1f} MB, maximum {max_size_mb:g} MB", megabytes=size_mb)
     for item in found:

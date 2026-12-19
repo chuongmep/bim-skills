@@ -1,0 +1,39 @@
+{
+  "skill_name": "cad-interop",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "An OBJ from the landscape designer comes into our mm model and a 3 m wall is 3 units high. Can I just scale it by 1000?",
+      "expected_output": "OBJ carries no unit; the file is probably in metres; confirm with the sender or a known dimension, then apply and record the factor, and check one coordinate and the up axis.",
+      "files": [],
+      "assertions": [
+        "Says OBJ stores no unit",
+        "Identifies metres as the likely source unit (factor 1000)",
+        "Asks to confirm with the sender or a second known dimension before scaling",
+        "Says to record the factor used"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We export 80 Revit sheets to DWG and the client gets hundreds of extra xref files and backgrounds that do not overlay. What is wrong in our export?",
+      "expected_output": "Views on sheets are exported as xrefs while that option is ticked; mixed internal and shared coordinates break the overlay; use one saved export setup and check the result.",
+      "files": [],
+      "assertions": [
+        "Names the 'Export views on sheets and links as external references' option",
+        "Names mixed internal and shared coordinates as the cause of the misalignment",
+        "Recommends one saved export setup for all sheets"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "The contractor has AutoCAD 2016 and cannot open our DWG, whose header says AC1032. What do we send?",
+      "expected_output": "AC1032 is the 2018 format; save down to the 2013 format (AC1027), which AutoCAD 2013-2017 uses, for example with SAVEAS or the ODA File Converter.",
+      "files": [],
+      "assertions": [
+        "Says AC1032 is the AutoCAD 2018 format",
+        "Recommends the 2013 format (AC1027) or older",
+        "Names SAVEAS or the ODA File Converter"
+      ]
+    }
+  ]
+}

@@ -17,11 +17,13 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 | Tender / construction | Priced bill of quantities, change control | 2 to 1: contract basis |
 
 The class follows **how mature the project definition is**, not the accuracy you hope for.
-AACE accuracy ranges (Recommended Practice 18R-97) show how the range narrows from Class 5
-to Class 1; they are indicative, not targets, and depend on the project's risk. The
-published numbers are behind AACE's paywall and secondary sources disagree, so this skill
-quotes none (unverified, last verified: 2026-12-17): use the ranges the client or the
-estimating standard sets, and state class and range on every estimate.
+Accuracy ranges narrow from Class 5 to Class 1, are skewed (more overrun than underrun),
+and are indicative, not targets. AACE publishes them per sector, on top of the generic RP
+17R-97: **56R-08 for building and general construction**, 18R-97 for process plants (titles
+from the AACE library index, last verified: 2026-12-19). Do not use a process-plant table for a building,
+or mix it with ASTM E2516, which gives other numbers. The RPs are paid documents, so this
+skill quotes no values: take the ranges from the edition the client or the estimating
+standard names, and put class, range and source on every estimate.
 
 ## Structure
 
@@ -74,8 +76,9 @@ uv run scripts/cost_from_qto.py qto.csv rates.csv --adjustments adj.csv --format
   `key,quantity,code,description,unit,rate,source,date[,currency]`: `key` is the value of
   the takeoff column named by `--key`, `quantity` the takeoff column to price. A key may
   have several rows (concrete per m³, formwork per m²).
-* Findings (exit 1): `unmapped`, `unit-mismatch`, `no-quantity`, `no-source`,
-  `unused-rate`, `zero-rate` (0 is a placeholder: the line stays unpriced),
+* Findings (exit 1): `unmapped`, `unit-mismatch`, `no-quantity`, `incomplete-quantity`
+  (`missing_*`, `count_missing` or an empty cell in the takeoff: the line is priced but
+  short), `no-source`, `unused-rate`, `duplicate-rate` (both rows are priced), `zero-rate` (0 is a placeholder: the line stays unpriced),
   `mixed-currency`, and with `--base-date` `stale-rate` (older than `--max-age` months,
   default 12) and `bad-rate-date`. Output has `subtotals` per key, the currency and the
   base date.
@@ -83,8 +86,11 @@ uv run scripts/cost_from_qto.py qto.csv rates.csv --adjustments adj.csv --format
   `base` is `measured` (preliminaries) or `running` (measured plus the lines above:
   contingency, escalation).
 * Numbers: `1,5` and `1,234` are refused (`1,234` is 1.234 or 1234 depending on the
-  locale, a factor of 1000); give `--decimal-comma` or `--thousands-comma`. `1,234.5` and
-  `1,234,567` are read as thousands.
+  locale, a factor of 1000). `qto_from_ifc.py` and `--out` always write decimal points, so
+  name only the file that uses a comma: `--decimal-comma-in rates` (or `qto`,
+  `adjustments`, `compare`). `--decimal-comma` is for takeoff, rates and adjustments all in
+  decimal comma; `--thousands-comma` reads `1,234` as 1234. `1,234.5` and `1,234,567` need no
+  flag. Text in a priced cell (`n/a`) stops the run.
 
 ## Report
 

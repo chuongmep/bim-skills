@@ -86,7 +86,7 @@ uv run scripts/grid_passing.py ase.csv --spaces rooms.csv --threshold 250 --comp
 
 The `TOTAL` line is area-weighted over all spaces, which is what LEED v4.1 and v5 score
 (not the mean of the space percentages); `--scale leed-v4.1|leed-v5` turns it into
-points. It warns and exits 1 when points fall in no space (`--allow-outside` to report
+points, and is refused on an ASE run (`--compare gt` or `--max-percent`). It warns and exits 1 when points fall in no space (`--allow-outside` to report
 only), a space fails, or a space in `--spaces` has no grid points. A zero-point space
 cannot be assessed: it is listed in `empty_spaces`, counts as failing when a target is
 given, and no LEED points are awarded from an incomplete grid.
