@@ -1,0 +1,41 @@
+{
+  "skill_name": "llm-bim-agents",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We tested our Revit MCP agent once on each of 20 questions and got 18 right. Is it ready for the project teams?",
+      "expected_output": "Says one run per question is not enough: run each question 3-5 times, report pass^k and wrong-but-confident answers separately, pin model and server versions; score with scripts/run_eval.py.",
+      "files": [],
+      "assertions": [
+        "The answer asks for several runs per question (3 or more)",
+        "The answer distinguishes wrong-but-confident answers from refusals",
+        "The answer mentions pass^k or all-runs-correct consistency",
+        "The answer refers to run_eval.py or an equivalent scoring step"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Design the tools for an MCP server that answers quantity questions on Revit 2027 models. Which server should we start from, and how do we make the totals reliable?",
+      "expected_output": "Recommends evaluating the Autodesk Revit Public MCP Server (Read-Tools first) before third-party servers, and designs a summarise/aggregate tool so sums and unit conversions happen in the server, not in the LLM; handles instead of session state.",
+      "files": [],
+      "assertions": [
+        "The answer names the Autodesk Revit Public MCP Server and that it is a Tech Preview",
+        "The answer says aggregation or unit conversion happens in a tool, not by the LLM",
+        "The answer does not recommend a repository that has no licence",
+        "The answer states Revit internal length units are feet or that units must be stated in tool descriptions"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Score these agent answers against the sample eval set.",
+      "expected_output": "Runs scripts/run_eval.py on assets/eval-set.csv and the answers file and reports pass rate, pass^k and wrong-but-confident count.",
+      "files": ["assets/eval-set.csv"],
+      "assertions": [
+        "The answer runs run_eval.py",
+        "The answer reports the wrong-but-confident count",
+        "Questions without an answer row are reported as missing and count as failures",
+        "A numeric answer to the cost question Q007 is counted as a failure"
+      ]
+    }
+  ]
+}

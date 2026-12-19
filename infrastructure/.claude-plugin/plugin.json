@@ -1,0 +1,23 @@
+{
+  "name": "infrastructure",
+  "version": "0.10.2",
+  "description": "IT infrastructure for AEC offices: DevOps and CI/CD, IT support for BIM/CAD workstations, help desk, software deployment, licence management, CDE administration, workstation standards, and backup and security.",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "keywords": [
+    "it",
+    "devops",
+    "ci-cd",
+    "it-support",
+    "help-desk",
+    "deployment",
+    "licensing",
+    "cde",
+    "workstations",
+    "backup",
+    "security"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "skill_name": "technical-writing",
+  "evals": [
+    {
+      "id": "release-notes",
+      "prompt": "Write release notes for version 2.0 from this changelog of commits.",
+      "expected_output": "User-facing notes grouped Added/Changed/Deprecated/Removed/Fixed/Security, breaking changes first with migration steps.",
+      "files": [],
+      "assertions": [
+        "Entries are grouped under Keep a Changelog headings (Added, Changed, Deprecated, Removed, Fixed, Security) where they apply",
+        "Breaking changes come first and each has migration steps",
+        "Entries describe user-facing changes, not commit messages"
+      ]
+    },
+    {
+      "id": "runbook",
+      "prompt": "Write a runbook for restoring the database from last night's backup.",
+      "expected_output": "Trigger, impact, permissions, duration, irreversible steps marked, rollback, verification, last tested date or 'untested'.",
+      "files": [],
+      "assertions": [
+        "The runbook says who may run it and the expected duration",
+        "Steps that cannot be undone are marked",
+        "There is a verification step and a rollback or escalation path",
+        "The runbook states when it was last tested, or that it is untested"
+      ]
+    }
+  ]
+}

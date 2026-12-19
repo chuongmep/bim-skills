@@ -1,0 +1,60 @@
+{
+  "name": "Sample project naming rules v1",
+  "description": "Element and type naming for the bim-skills sample model. Adapt the patterns to your BIM Execution Plan.",
+  "file_name": {
+    "pattern": "^[A-Z0-9]{2,6}-[A-Z0-9]{3,6}-[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z]{1,2}-\\d{4,6}$",
+    "description": "ISO 19650-2 (UK NA) container name: Project (2-6)-Originator (3-6)-Volume-Level-Type-Role-Number, e.g. PRJ01-ABC-ZZ-XX-M3-A-0001; field lengths as in the naming-convention skill",
+    "severity": "minor"
+  },
+  "rules": [
+    {
+      "ifc_class": "IfcWallType",
+      "pattern": "^WAL-(EXT|INT)-\\d{3}$",
+      "description": "WAL-<EXT|INT>-<thickness mm>"
+    },
+    {
+      "ifc_class": "IfcWall",
+      "pattern": "^WAL-(EXT|INT)-\\d{3}-\\d{2}$",
+      "description": "WAL-<EXT|INT>-<thickness mm>-<nn>",
+      "severity": "minor"
+    },
+    {
+      "ifc_class": "IfcColumn",
+      "pattern": "^COL-\\d{3}x\\d{3}-\\d{2}$",
+      "description": "COL-<width>x<depth mm>-<nn>",
+      "unique": true
+    },
+    {
+      "ifc_class": "IfcBeam",
+      "pattern": "^BEA-\\d{3}x\\d{3}-\\d{2}$",
+      "description": "BEA-<width>x<depth mm>-<nn>",
+      "unique": true
+    },
+    {
+      "ifc_class": "IfcSlab",
+      "pattern": "^SLB-\\d{3}-L\\d+$",
+      "description": "SLB-<thickness mm>-L<level>"
+    },
+    {
+      "ifc_class": "IfcDuctSegment",
+      "pattern": "^DUC-\\d{3}x\\d{3}-\\d{2}$",
+      "description": "DUC-<width>x<height mm>-<nn>"
+    },
+    {
+      "ifc_class": "IfcFurniture",
+      "pattern": "^FUR-[A-Z]{2,4}-\\d{2}$",
+      "description": "FUR-<code>-<nn>"
+    },
+    {
+      "ifc_class": "IfcBuildingStorey",
+      "pattern": "^Level \\d+$",
+      "description": "Level <n>"
+    },
+    {
+      "ifc_class": "IfcSpace",
+      "pattern": "^\\d{3}$",
+      "description": "three-digit room number (Revit exports Room Number to IfcSpace.Name and Room Name to LongName)",
+      "unique": true
+    }
+  ]
+}

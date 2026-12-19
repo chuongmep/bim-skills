@@ -1,0 +1,38 @@
+{
+  "skill_name": "energy-modeling",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check this gbXML from Revit before I run EnergyPlus: model.xml. Also tell me the WWR per facade.",
+      "expected_output": "Runs gbxml_check.py, explains each finding (adjacency, dangling references, openings larger than walls), reports WWR per orientation, and lists what the script cannot check (closed volumes, overlaps).",
+      "files": [],
+      "assertions": [
+        "Runs scripts/gbxml_check.py on model.xml",
+        "Reports WWR per orientation and in total",
+        "Explains what each finding means for the simulation",
+        "Says what the script does not check (closed volumes, overlapping surfaces, schedules)"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our calibrated model has monthly bills and simulated values in calib.csv. Does it meet ASHRAE Guideline 14?",
+      "expected_output": "Runs calibration_stats.py --interval monthly, reports CV(RMSE) and NMBE against 15 % and \u00b15 %, notes the 2023 edition thresholds are unverified and the n-p convention.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/calibration_stats.py with --interval monthly",
+        "Compares CV(RMSE) with 15 % and NMBE with plus or minus 5 %",
+        "Mentions that the 2023 edition thresholds should be checked"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "The energy model predicts 95 kWh/m2/yr. Can we promise the owner that operating cost?",
+      "expected_output": "Explains the performance gap: compliance models use standard assumptions and are not forecasts of metered use; recommends caveats and calibration after occupancy.",
+      "files": [],
+      "assertions": [
+        "Explains the performance gap between design models and metered use",
+        "Does not present the modelled EUI as a guaranteed operating figure"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "skill_name": "allplan",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Our Allplan IFC export is missing the roof walls and shows several free-form parts as IfcBuildingElementProxy. Why?",
+      "expected_output": "Points to a drawing file outside the building structure and to missing IFC object types; fixes both and checks the IFC.",
+      "files": [],
+      "assertions": [
+        "Says to check that the drawing file is assigned to a storey in the building structure",
+        "Says to set the IFC object type (and predefined type) on the free-form parts",
+        "Says to check the exported IFC again before sharing"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Can Allplan 2026 export IFC 4.3, and should we use it to coordinate an office building?",
+      "expected_output": "Yes, it exports IFC 4.3; for building coordination IFC4 Reference View is the default unless the receiver needs 4.3.",
+      "files": [],
+      "assertions": [
+        "Says Allplan 2026 can export IFC 4.3",
+        "Recommends IFC4 Reference View for coordination",
+        "Makes the choice depend on what the receiver needs or can read"
+      ]
+    }
+  ]
+}

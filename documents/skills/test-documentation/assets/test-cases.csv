@@ -1,0 +1,3 @@
+id,title,requirement,preconditions,steps,expected,priority,type,result
+TC-LOGIN-001,Signs in with a valid account,REQ-001,User account exists and is active,1. Open the sign-in page 2. Enter the user name and password 3. Select Sign in,The home page opens and shows the user's name,high,positive,
+TC-LOGIN-002,Rejects a wrong password,REQ-001;REQ-002,User account exists,1. Open the sign-in page 2. Enter the user name and a wrong password 3. Select Sign in,"The message ""Wrong user name or password"" appears; no session is created",high,negative,

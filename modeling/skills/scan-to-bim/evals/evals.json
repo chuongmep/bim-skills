@@ -1,0 +1,29 @@
+{
+  "skill_name": "scan-to-bim",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The client asks for a 'scan to BIM model, LOD 300' of a 1920s office building. What do we have to agree before we quote?",
+      "expected_output": "Lists areas, elements, LOD per element, measured and represented LOA, idealised or as-is with a deviation threshold, hidden items and deliverables, to be written into the brief or BEP.",
+      "files": [],
+      "assertions": [
+        "Asks for LOD per element or category instead of one LOD for the model",
+        "Asks for LOA, measured and represented",
+        "Asks for the idealised or as-is rule with a deviation threshold",
+        "Covers hidden or unscanned items and how they are flagged",
+        "Says to put the agreement in the brief or BEP"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our deviation heat map shows the Revit walls 25 mm off the cloud on one side and -25 mm on the other, but measured by hand they fit. What could be wrong?",
+      "expected_output": "Signed cloud-to-mesh distances depend on consistent normals, which Revit exports can flip; also check that mesh and cloud share coordinates with one known point; use the absolute distance until normals are checked.",
+      "files": [],
+      "assertions": [
+        "Mentions flipped or inconsistent mesh normals",
+        "Suggests the absolute distance until normals are checked",
+        "Says to check one known point in both the mesh and the cloud"
+      ]
+    }
+  ]
+}

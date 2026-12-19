@@ -1,0 +1,21 @@
+{
+  "name": "management",
+  "version": "0.10.2",
+  "description": "Information management: ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming and classification.",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "keywords": [
+    "management",
+    "information-management",
+    "iso-19650",
+    "bep",
+    "eir",
+    "midp",
+    "naming",
+    "uniclass",
+    "omniclass"
+  ]
+}

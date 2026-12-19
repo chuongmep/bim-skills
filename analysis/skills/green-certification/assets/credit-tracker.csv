@@ -1,0 +1,10 @@
+system,version,guide_edition,credit_code,credit_name,points_available,points_targeted,status,review_phase,owner,evidence,evidence_path,data_source,bim_property,due,last_checked,notes
+LEED,v5 BD+C NC,Reference Guide Nov 2025,MRp2,Quantify and Assess Embodied Carbon,required,,Yes,design,,A1-A3 report of structure enclosure and hardscape + top three hotspots,,embodied-carbon,CPset_Sustainability.EPDReference,,2026-12-17,
+LEED,v5 BD+C NC,Reference Guide Nov 2025,EAp2,Minimum Energy Efficiency,required,,Yes,design,,Energy model report (90.1-2019 with addendum cr or 90.1-2022),,energy-modeling,,,2026-12-17,90.1-2022 only for projects registered on or after 1 Jan 2028
+LEED,v5 BD+C NC,Reference Guide Nov 2025,MRc2,Reduce Embodied Carbon,6,,Maybe,design,,WBLCA or EPD-based reduction,,embodied-carbon,CPset_Sustainability.EPDReference,,2026-12-17,8 points for Core and Shell
+LEED,v5 BD+C NC,Reference Guide Nov 2025,EQc2,Occupant Experience (daylight simulation path),1-4 of 1-7,,Maybe,design,,sDA/ASE study to LM-83-23,,daylight-solar,,,2026-12-17,
+LEED,v4.1 BD+C NC,v4.1 guide + addenda at registration,EAc2,Optimize Energy Performance,,,Maybe,design,,Energy model report,,energy-modeling,,,2026-12-17,registration under v4/v4.1 closes 30 Jun 2027
+LEED,v4.1 BD+C NC,v4.1 guide + addenda at registration,EQc7,Daylight,1-3,,Maybe,design,,Daylight study (LM-83-12),,daylight-solar,,,2026-12-17,
+EDGE,(check 3 or 4),,EEM,Energy efficiency measures,,,Yes,design,,EDGE app export,,Model areas + specification,,,,
+EDGE,(check 3 or 4),,WEM,Water efficiency measures,,,Yes,design,,Fixture schedule,,Plumbing fixture schedule,CPset_Sustainability.FlowRate,,,
+EDGE,(check 3 or 4),,MEM,Materials efficiency measures,,,Yes,design,,Materials schedule + EPDs,,Model quantities,CPset_Sustainability.EPDReference,,,

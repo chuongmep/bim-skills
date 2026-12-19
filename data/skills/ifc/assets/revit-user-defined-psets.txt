@@ -1,0 +1,31 @@
+#
+# Revit IFC exporter - user-defined property sets (example).
+# Columns are separated by TABs, not spaces.
+#
+# PropertySet:	<Pset name>	<I = instance | T = type>	<IFC classes, comma separated>
+# 	<IFC property name>	<IFC data type>	<Revit parameter name (optional)>
+#
+# Replace the Revit parameter names on the right with the parameters used in your
+# template. Keep standard buildingSMART names (Pset_*) for standard properties and
+# put company data in your own prefix (here ACME_).
+#
+PropertySet:	Pset_WallCommon	I	IfcWall
+	Reference	Identifier	Type Mark
+	IsExternal	Boolean	Function_IsExternal
+	LoadBearing	Boolean	Structural
+	FireRating	Label	Fire Rating
+	AcousticRating	Label	Acoustic Rating
+	ThermalTransmittance	ThermalTransmittance	Heat Transfer Coefficient (U)
+PropertySet:	Pset_DoorCommon	I	IfcDoor
+	Reference	Identifier	Type Mark
+	FireRating	Label	Fire Rating
+	IsExternal	Boolean	Function_IsExternal
+	HandicapAccessible	Boolean	Accessible
+PropertySet:	Pset_ManufacturerTypeInformation	T	IfcDistributionElement,IfcDoor,IfcWindow,IfcFurniture
+	Manufacturer	Label	Manufacturer
+	ModelReference	Label	Model
+	ModelLabel	Label	Model
+PropertySet:	ACME_Common	I	IfcElement
+	ACME_Zone	Label	Zone
+	ACME_Package	Label	Work Package
+	ACME_Status	Label	Phase Created

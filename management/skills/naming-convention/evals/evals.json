@@ -1,0 +1,27 @@
+{
+  "skill_name": "naming-convention",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Validate PRJ1-ABC-ZZ-Z1L02-M3-A-0001. Our information standard follows the 2021 UK National Annex.",
+      "expected_output": "Runs the validator with --edition 2021 and reports the structure as valid; notes that the default pre-2021 config would reject the spatial code Z1L02, and that form M3 is a pre-2021 code (2021 uses M for model), to be confirmed against the project standard.",
+      "files": [],
+      "assertions": [
+        "Uses --edition 2021 or a project config",
+        "Explains the 2021 field names (functional breakdown, spatial breakdown, form, discipline)",
+        "Says that M3 is not in the 2021 Form list as reproduced in the reference, and to confirm with the project standard"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Check register.csv: container names, status and revision, and whether any number is used twice.",
+      "expected_output": "Runs validate --register with --status-col and --revision-col, reports invalid names, bad status/revision pairs and duplicate IDs, and asks whether the CSV is a revision history (--allow-history).",
+      "files": [],
+      "assertions": [
+        "Passes --status-col and --revision-col",
+        "Reports duplicate container IDs",
+        "Mentions --allow-history for revision histories"
+      ]
+    }
+  ]
+}

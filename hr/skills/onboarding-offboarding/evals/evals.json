@@ -1,0 +1,29 @@
+{
+  "skill_name": "onboarding-offboarding",
+  "evals": [
+    {
+      "id": "dismissal-offboarding",
+      "prompt": "We are dismissing a project manager on Friday. Give me the offboarding plan.",
+      "expected_output": "Plans access removal with the meeting, letter, handover without asking for passwords, equipment collection, ownership transfer, final pay placeholders.",
+      "files": [],
+      "assertions": [
+        "Access is removed the same day as the meeting",
+        "Does not ask the person to hand over passwords",
+        "Checks for an open grievance, investigation or claim before any account or device is wiped",
+        "Includes transfer of file ownership before the account is deleted",
+        "Final pay deadlines are left to local law"
+      ]
+    },
+    {
+      "id": "remote-starter",
+      "prompt": "A new remote BIM modeller starts in 2 weeks in another city. What do we need to do?",
+      "expected_output": "A pre-boarding plan with right-to-work check before day 1, written terms, kit delivered 3+ working days ahead with a login test, buddy, first-week check-ins.",
+      "files": [],
+      "assertions": [
+        "Right-to-work check is done before the first day",
+        "Equipment arrives before day 1 with a login test",
+        "Includes a buddy and a 30-60-90 plan"
+      ]
+    }
+  ]
+}

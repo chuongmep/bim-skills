@@ -1,0 +1,40 @@
+{
+  "skill_name": "photoshop",
+  "evals": [
+    {
+      "id": "ps-people-in-render",
+      "prompt": "The people I added to my street render look like giants, or they float. How do I fix that?",
+      "expected_output": "Sets the horizon line at the camera eye height and puts the heads of standing people on it at every distance, checks a person against a door at the same depth, adds contact shadows matching the sun direction, and works with Smart Objects and masks on separate layers.",
+      "files": [],
+      "assertions": [
+        "Uses the horizon line or camera eye height to place heads",
+        "Checks scale against a door or other known element at the same depth",
+        "Adds a contact shadow that matches the light direction",
+        "Keeps the edit non-destructive (Smart Object, mask or separate layer)"
+      ]
+    },
+    {
+      "id": "ps-generative-fill-client",
+      "prompt": "Can I use Generative Fill to replace the sky and add a floor to the building in a client render?",
+      "expected_output": "Allows the sky, with a sun direction that matches the render, and refuses the extra floor: generative tools must not change the architecture, so the model is changed and rendered again. Recommends Firefly for delivered work, says to check the terms of a partner model, to record the model used and to label the image as AI-assisted.",
+      "files": [],
+      "assertions": [
+        "Says not to add the floor with Generative Fill",
+        "Says the sky must match the sun direction or time of day of the render",
+        "Addresses the terms of the model used (Firefly or partner model)",
+        "Requires an AI-assisted label"
+      ]
+    },
+    {
+      "id": "ps-a1-resolution",
+      "prompt": "My render is 3000 px wide and has to go on an A1 landscape board at 150 ppi. Is that enough?",
+      "expected_output": "Computes about 4970 px for 841 mm at 150 ppi, says 3000 px gives about 90 ppi at full width, recommends rendering again at that size instead of upscaling, and asks whether the image fills the full width of the board.",
+      "files": [],
+      "assertions": [
+        "Computes about 5000 px for the A1 width at 150 ppi",
+        "Says 3000 px is not enough at full width (about 90 ppi)",
+        "Recommends rendering again instead of upscaling"
+      ]
+    }
+  ]
+}

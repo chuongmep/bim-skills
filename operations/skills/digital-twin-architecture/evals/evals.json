@@ -1,0 +1,28 @@
+{
+  "skill_name": "digital-twin-architecture",
+  "evals": [
+    {
+      "id": "scoring",
+      "prompt": "We scored three twin platforms in scoring.csv. Which one should we pick?",
+      "expected_output": "Runs twin_scoring.py; reports ruled-out platforms, the leader, and whether the ranking is stable under the weight swing; recommends the PoC exit test.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/twin_scoring.py scoring.csv",
+        "Names platforms ruled out on a must criterion",
+        "Says whether the leader is stable under +/-5 point weight changes",
+        "Recommends deciding by PoC (with an exit test) if unstable"
+      ]
+    },
+    {
+      "id": "twinmaker",
+      "prompt": "Is AWS IoT TwinMaker still a safe choice for a new twin?",
+      "expected_output": "Says no end-of-life notice was found but its status is unverified; check the AWS lifecycle page; notes IoT Analytics and IoT Events ended.",
+      "files": [],
+      "assertions": [
+        "Does not claim TwinMaker is discontinued as a fact",
+        "Points to the AWS product lifecycle page",
+        "Mentions AWS ended IoT Analytics and IoT Events"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "skill_name": "ids-authoring",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write an IDS that requires every external wall to have a fire rating like REI 60.",
+      "expected_output": "A JSON spec and an .ids built with ids_from_spec.py, lint clean, with FireRating as IfcLabel and IsExternal as IfcBoolean, plus advice on the applicability trap.",
+      "files": [],
+      "assertions": [
+        "Builds the file with scripts/ids_from_spec.py (lint and XSD both pass)",
+        "Uses datatype IfcLabel for FireRating and IfcBoolean for IsExternal",
+        "Uses an XSD regex without ^ or $ (e.g. REI [0-9]+)",
+        "Warns that a property in applicability skips walls that lack IsExternal"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review this IDS: entity IfcWal, Pset_WallCommon.FireRatin typed IfcLabel, IsExternal typed IfcLabel.",
+      "expected_output": "Lint findings: unknown entity IFCWAL, FireRatin not in Pset_WallCommon (did you mean FireRating), IsExternal is IfcBoolean; corrected spec.",
+      "files": [],
+      "assertions": [
+        "Runs ids_from_spec.py --lint (not only --check)",
+        "Reports all three errors",
+        "Gives the corrected names and datatype",
+        "Explains that XSD-valid does not mean correct"
+      ]
+    }
+  ]
+}

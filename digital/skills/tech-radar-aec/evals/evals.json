@@ -1,0 +1,40 @@
+{
+  "skill_name": "tech-radar-aec",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Set up our first technology radar. We want quadrants Tools, Platforms, Techniques, Standards and Data, and we will publish it with build-your-own-radar. Give me the CSV for six starter entries.",
+      "expected_output": "Explains that build-your-own-radar needs exactly four quadrants (merge Data into another quadrant or drop it) and gives a CSV with the BYOR columns whose entries cover all four quadrants.",
+      "files": [],
+      "assertions": [
+        "The answer says the renderer accepts exactly four quadrants and does not produce a five-quadrant CSV",
+        "The CSV header contains name, ring, quadrant, isNew and description",
+        "The CSV uses exactly four distinct quadrant values and at most four distinct ring values",
+        "Every entry has a ring from Adopt, Trial, Assess or Hold",
+        "The answer mentions that a Standards quadrant needs a self-hosted BYOR or that the hosted app accepts only its own names"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "A vendor emailed a glossy brochure for an AI scheduling tool and says three big contractors use it. Can we put it in Trial on the radar this quarter?",
+      "expected_output": "Says a brochure is a lead, not evidence; the tool can go to Assess with an owner; Trial needs an owner, a pilot plan and passing gate scores (security not 1, exit plan if lock-in is 1).",
+      "files": [],
+      "assertions": [
+        "The answer does not place the tool in Trial or Adopt",
+        "The answer names the evidence needed for Trial (owner and pilot plan)",
+        "The answer mentions scoring security or data location before Trial"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Here is our radar register; check it and export it for zalando tech-radar.",
+      "expected_output": "Runs scripts/radar_export.py on the register with --format zalando, reports the issues it found (if any) and returns JSON with quadrant and ring indexes and moved values.",
+      "files": ["assets/radar-register.csv"],
+      "assertions": [
+        "The answer runs radar_export.py rather than converting by hand",
+        "The JSON entries use integer quadrant and ring indexes from 0 to 3",
+        "AI drawing takeoff has moved = 2 only if the export date falls in 2026-Q4, and Cloud CDE with model viewer has moved = 0"
+      ]
+    }
+  ]
+}

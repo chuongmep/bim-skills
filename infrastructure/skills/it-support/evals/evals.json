@@ -1,0 +1,27 @@
+{
+  "skill_name": "it-support",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Since the Revit 2026.5 update one user's add-ins throw errors at start-up; Revit itself works.",
+      "expected_output": "Links the symptom to the .NET 10 runtime change, isolates the add-in, checks the vendor's .NET 10 build, runs addin_inventory.py, before any rollback.",
+      "files": [],
+      "assertions": [
+        "Mentions the .NET 8 to .NET 10 runtime change in the .5 update",
+        "Isolates add-ins (start without them, re-enable in halves)",
+        "Asks for the add-in vendor's .NET 10 build before rolling Revit back"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Revit crashes every time anyone opens Tower_Central.rvt, on every machine.",
+      "expected_output": "Recognises a model problem from the scope pattern and routes to the BIM manager / revit-model-health instead of reinstalling.",
+      "files": [],
+      "assertions": [
+        "Uses the scope pattern (one file, many machines) to point at the model",
+        "Does not recommend reinstalling Revit as the fix",
+        "Routes to revit-model-health or the BIM manager"
+      ]
+    }
+  ]
+}

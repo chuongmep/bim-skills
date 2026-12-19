@@ -1,0 +1,3 @@
+kpi,goal,type,definition,unit,baseline,baseline_date,target,target_date,source,owner,frequency,status
+Projects delivered to the firm BIM standard,G1,leading,Share of active projects whose models pass the standard check at each milestone,%,,,,,QA/QC reports,BIM manager,quarterly,
+Rework hours from coordination errors,G2,lagging,Hours booked to rework caused by clashes or model errors,hours per project,,,,,Timesheets,Operations director,quarterly,

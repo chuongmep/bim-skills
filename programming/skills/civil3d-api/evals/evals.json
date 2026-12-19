@@ -1,0 +1,28 @@
+{
+  "skill_name": "civil3d-api",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write a C# command that lists every alignment in the drawing with its length.",
+      "expected_output": "Loops CivilDocument.GetAlignmentIds() once (it returns sited and site-less alignments), opens each in a transaction, prints name and length in drawing units.",
+      "files": [],
+      "assertions": [
+        "Uses civilDoc.GetAlignmentIds() once",
+        "Does not also loop over sites' alignments (that would count sited alignments twice)",
+        "Opens objects through an AutoCAD transaction",
+        "States that lengths are in drawing units and checks db.Insunits or the Civil unit settings"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Export all COGO points to CSV for the surveyor.",
+      "expected_output": "CSV with InvariantCulture numbers, UTF-8 BOM, descriptions quoted with inner quotes doubled, and a note on the coordinate system code.",
+      "files": [],
+      "assertions": [
+        "Formats numbers with CultureInfo.InvariantCulture",
+        "Quotes the description and doubles inner quotes",
+        "Checks the drawing's coordinate system code before calling values easting/northing"
+      ]
+    }
+  ]
+}

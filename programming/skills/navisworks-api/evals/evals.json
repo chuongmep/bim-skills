@@ -1,0 +1,28 @@
+{
+  "skill_name": "navisworks-api",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Export the results of the clash test 'STR vs MEP' from my Navisworks plug-in to the issues JSON so they go into BCF.",
+      "expected_output": "Code that walks ClashResult and groups, converts to metres, maps statuses, and builds data.key from the test name and the two item GUIDs (fallback result.Guid).",
+      "files": [],
+      "assertions": [
+        "Walks ClashResultGroup children as well as ClashResult",
+        "Converts Distance and Center to metres with UnitConversion.ScaleFactor",
+        "Builds data.key from the GUIDs of CompositeItem1/CompositeItem2 (or an ancestor) rather than result.Guid alone",
+        "Warns that Center is world metres only for shared coordinates"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Can I run our Navisworks Automation federation job as a Windows service on the build server?",
+      "expected_output": "No: Automation starts a full licensed Navisworks and needs an interactive session; run it as a scheduled task under a logged-in user, one job at a time.",
+      "files": [],
+      "assertions": [
+        "Says Automation cannot run as a Windows service",
+        "Says it needs a licence and an interactive session",
+        "Recommends one job at a time"
+      ]
+    }
+  ]
+}

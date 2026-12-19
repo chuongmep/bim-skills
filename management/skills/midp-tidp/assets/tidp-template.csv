@@ -1,0 +1,4 @@
+container_name,title,task_team,responsible,stage,information_type,loin_ref,suitability,production_start,planned_date,forecast_date,actual_date,predecessor,notes
+PRJ1-ARC-ZZ-ZZ-M3-A-0001,Architectural federated model,Architecture,J. Doe,3,M3,LOIN-ARC-03,S4,2027-02-01,2027-03-15,,,,
+PRJ1-ARC-ZZ-01-DR-A-0101,Level 01 general arrangement plan,Architecture,J. Doe,3,DR,LOIN-ARC-03,S4,2027-03-08,2027-03-22,,,PRJ1-ARC-ZZ-ZZ-M3-A-0001,
+PRJ1-ARC-ZZ-ZZ-SP-A-0001,Architectural outline specification,Architecture,A. Smith,3,SP,,S4,2027-03-01,2027-03-29,,,,

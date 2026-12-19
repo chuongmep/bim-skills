@@ -1,0 +1,28 @@
+{
+  "skill_name": "license-management",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Our Autodesk renewal is in February. Here is licence-register.csv and the seat usage export. What should we do this month?",
+      "expected_output": "Runs licence_usage_report.py with the usage export, lists idle users, reminders and notice deadlines, and proposes reclaiming before buying.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/licence_usage_report.py with --usage",
+        "Lists idle users to reclaim before buying more",
+        "Checks auto-renewal notice deadlines",
+        "Says terms are contract-specific and must be checked"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Bentley sent us an invoice for extra usage last quarter. Why?",
+      "expected_output": "Explains usage-based licensing (SES logs launches; peak above entitlement billed as Term Licenses), how to check the usage report and prevent it, and to check the agreement for the exact counting rule.",
+      "files": [],
+      "assertions": [
+        "Explains that use above the entitled quantity is billed after the period",
+        "Points to the Bentley usage report and access control or alerts",
+        "Says the exact counting rule depends on the agreement"
+      ]
+    }
+  ]
+}

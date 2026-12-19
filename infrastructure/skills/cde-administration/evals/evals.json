@@ -1,0 +1,27 @@
+{
+  "skill_name": "cde-administration",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Quarterly access review for project 2417: here are the ACC member export and our project directory.",
+      "expected_output": "Runs cde_access_review.py with the internal domain, lists members not in the directory, past end date, individual grants and external admins, and proposes removals.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/cde_access_review.py with --internal-domain or --internal-company",
+        "Lists each finding with the member and the action",
+        "Prefers role or company grants over individual ones"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Close and archive project 2203 on ACC, which uses Revit Cloud Worksharing.",
+      "expected_output": "Freeze, confirm published set, export files and reports, download cloud models as detached with links, verify counts and samples, then remove users.",
+      "files": [],
+      "assertions": [
+        "Freezes the project before exporting",
+        "Downloads cloud worksharing models as detached models including links",
+        "Verifies the export (file counts, open samples) before removing users"
+      ]
+    }
+  ]
+}

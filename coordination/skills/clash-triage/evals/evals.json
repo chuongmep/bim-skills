@@ -1,0 +1,25 @@
+{
+  "skill_name": "clash-triage",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Triage clashes.json and tell me who must fix what.",
+      "expected_output": "Runs triage_clashes.py (optionally --locate with the models); groups by responsible discipline and severity; beams/columns flagged for structural review.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/triage_clashes.py",
+        "Ranks by discipline and severity, not by clash count alone",
+        "Mentions structural review for beam/column clashes"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Can triage tell whether an opening was already agreed?",
+      "expected_output": "No: the script sees classes, names and depths, not design intent; agreed openings stay clashes until modelled or approved.",
+      "files": [],
+      "assertions": [
+        "States the design-intent limit"
+      ]
+    }
+  ]
+}

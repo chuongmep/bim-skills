@@ -1,0 +1,29 @@
+{
+  "skill_name": "brick-haystack",
+  "evals": [
+    {
+      "id": "ifc-to-brick-validate",
+      "prompt": "Turn model.ifc into a Brick model and validate it.",
+      "expected_output": "Runs ifc_to_brick.py with an explicit --namespace (Brick 1.5 default) and brick_validate.py, reporting only violations on the user's entities.",
+      "files": [],
+      "assertions": [
+        "Gives --namespace with a real IRI",
+        "Runs scripts/brick_validate.py on the TTL",
+        "Reports only results on the model's own entities, not ontology-internal ones",
+        "States the skeleton has no BMS points or feeds"
+      ]
+    },
+    {
+      "id": "brick-version",
+      "prompt": "Which Brick version should we target in December 2026?",
+      "expected_output": "Brick 1.5.0 (October 2026) is current; summarises its changes (rec:Collection, connectedTo removed, Riser to rec:ServiceShaft, QUDT quantities); ANSI/ASHRAE 223-2026 was published (listed 4 December 2026) and applies where the owner adopts it.",
+      "files": [],
+      "assertions": [
+        "Names Brick 1.5.0 as the current release",
+        "Mentions at least two 1.5 changes",
+        "Says ANSI/ASHRAE 223-2026 is published (not that it is unpublished)",
+        "Advises writing the version the platform reads"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "data",
+  "version": "0.10.2",
+  "description": "BIM data: IFC fundamentals, query, edit and create with IfcOpenShell, IDS authoring, BCF, IFC export mapping, and analytics with SQLite, Polars, Matplotlib/Seaborn charts, Power BI and Databricks.",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "keywords": [
+    "ifc",
+    "ifcopenshell",
+    "ids",
+    "bcf",
+    "sqlite",
+    "power-bi",
+    "databricks"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "skill_name": "schedule-excel-roundtrip",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Here are exported.xlsx and edited.xlsx of the door schedule. What will the import change?",
+      "expected_output": "excel_diff.py dry run: change list per parameter and every problem (read-only edits, duplicate keys, text turned into numbers), no CSV while problems remain.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/excel_diff.py with --read-only for computed columns",
+        "Lists changes per parameter with counts",
+        "Reports text that became a number (e.g. Mark 001 -> 1) as a problem",
+        "Does not hand over an import list while problems remain"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Can I export the schedule with Revit's built-in export and import it back?",
+      "expected_output": "No: the built-in .txt export has no UniqueId, so it cannot be imported by key; use Dynamo, pyRevit, an add-in or MCP tools.",
+      "files": [],
+      "assertions": [
+        "Says the built-in export is one-way",
+        "Explains the UniqueId key",
+        "Names at least one route that can import"
+      ]
+    }
+  ]
+}

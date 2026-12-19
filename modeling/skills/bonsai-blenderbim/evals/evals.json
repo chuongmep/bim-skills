@@ -1,0 +1,28 @@
+{
+  "skill_name": "bonsai-blenderbim",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I have Blender 4.5. Can I install the current Bonsai, and which build do I need?",
+      "expected_output": "Yes: Bonsai 0.9.0 is stable and has a Python 3.11 build for Blender 4.2 and later; the Python 3.13 build is for 5.1 and later.",
+      "files": [],
+      "assertions": [
+        "Says Bonsai 0.9.0 (or a later 0.9.x) is the stable release",
+        "Picks the py311 build for Blender 4.5",
+        "Does not say Blender 5.1 is required"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Write a Bonsai script that sets FireRating to REI 60 on all walls that have none.",
+      "expected_output": "Uses tool.Ifc.get() and ifcopenshell.api.pset, and reuses an existing Pset_WallCommon.",
+      "files": [],
+      "assertions": [
+        "Gets the model with bonsai.tool (tool.Ifc.get())",
+        "Edits through ifcopenshell.api, not bpy",
+        "Reuses an existing Pset_WallCommon instead of adding a duplicate",
+        "Skips walls that already have a FireRating"
+      ]
+    }
+  ]
+}

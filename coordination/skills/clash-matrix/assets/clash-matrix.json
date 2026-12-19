@@ -1,0 +1,176 @@
+{
+  "schema": "bim-skills/clash-config@1",
+  "description": "Starter clash matrix for a building project. Runs as-is with ifc_clash.py --config, and then every test runs on every loaded file. With one file per discipline, restrict each set to its model, e.g. \"a\": {\"query\": \"IfcBeam, IfcColumn\", \"models\": [\"*STR*\"]}, and set the tolerances from your BEP. A test whose 'models' globs match no loaded file is skipped (logged on stderr). Run test 10 (duplicates) per model, not on a large federation. 'severity' is a starting value; clash-triage recomputes it. Tests 11-14 are the clearance cells of the discipline matrix, shipped with enabled false: switch them on from developed design (they report many results until hard clashes are fixed). Test 15 finds every service crossing a wall with a FireRating: each hit needs an opening with a firestop detail, or is a clash (openings already modelled are cut from the wall and do not show). Test 16 (disabled) needs zone solids modelled as proxies named ZONE-... (ceiling void, headroom over escape routes, equipment access); switch it on when they exist. Tests 17 and 18 repeat 01-03 and 15 for IFC2X3 models, which have no IfcDuctSegment, IfcPipeSegment or IfcCableCarrierSegment; they are skipped when no loaded model is IFC2X3.",
+  "defaults": {
+    "tolerance": 0.01,
+    "clearance": 0.05
+  },
+  "tests": [
+    {
+      "name": "01 STR x HVAC (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcBeam, IfcColumn, IfcSlab, IfcFooting, IfcMember"},
+      "b": {"query": "IfcDuctSegment, IfcDuctFitting, IfcAirTerminal"},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["STR", "HVAC"]
+    },
+    {
+      "name": "02 STR x PLU/FP (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcBeam, IfcColumn, IfcSlab, IfcFooting, IfcMember"},
+      "b": {"query": "IfcPipeSegment, IfcPipeFitting, IfcValve, IfcFireSuppressionTerminal"},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["STR", "PLU"]
+    },
+    {
+      "name": "03 STR x ELE (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcBeam, IfcColumn, IfcSlab, IfcMember"},
+      "b": {"query": "IfcCableCarrierSegment, IfcCableCarrierFitting, IfcLightFixture"},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["STR", "ELE"]
+    },
+    {
+      "name": "04 ARC x STR (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcDoor, IfcWindow, IfcStair, IfcRamp, IfcRailing, IfcCurtainWall"},
+      "b": {"query": "IfcBeam, IfcColumn, IfcMember"},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["ARC", "STR"]
+    },
+    {
+      "name": "05 ARC x MEP (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcDoor, IfcWindow, IfcStair + IfcCovering, PredefinedType=CEILING"},
+      "b": {"query": "IfcDuctSegment, IfcPipeSegment, IfcCableCarrierSegment"},
+      "tolerance": 0.01,
+      "severity": "minor",
+      "labels": ["ARC", "MEP"]
+    },
+    {
+      "name": "06 HVAC x PLU (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcDuctSegment, IfcDuctFitting"},
+      "b": {"query": "IfcPipeSegment, IfcPipeFitting"},
+      "tolerance": 0.005,
+      "severity": "major",
+      "labels": ["HVAC", "PLU"]
+    },
+    {
+      "name": "07 HVAC x ELE (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcDuctSegment, IfcDuctFitting"},
+      "b": {"query": "IfcCableCarrierSegment, IfcCableCarrierFitting"},
+      "tolerance": 0.005,
+      "severity": "major",
+      "labels": ["HVAC", "ELE"]
+    },
+    {
+      "name": "08 PLU x ELE (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcPipeSegment, IfcPipeFitting"},
+      "b": {"query": "IfcCableCarrierSegment, IfcCableCarrierFitting"},
+      "tolerance": 0.005,
+      "severity": "major",
+      "labels": ["PLU", "ELE"]
+    },
+    {
+      "name": "09 MEP x slab soffit (clearance 50 mm)",
+      "mode": "clearance",
+      "a": {"query": "IfcDuctSegment, IfcPipeSegment, IfcCableCarrierSegment"},
+      "b": {"query": "IfcSlab, IfcBeam"},
+      "clearance": 0.05,
+      "severity": "minor",
+      "labels": ["MEP", "STR", "clearance"]
+    },
+    {
+      "name": "11 STR x PLU/DRN (clearance 25 mm)",
+      "mode": "clearance",
+      "enabled": false,
+      "a": {"query": "IfcBeam, IfcColumn, IfcSlab, IfcMember"},
+      "b": {"query": "IfcPipeSegment, IfcPipeFitting"},
+      "clearance": 0.025,
+      "severity": "minor",
+      "labels": ["STR", "PLU", "clearance"]
+    },
+    {
+      "name": "12 HVAC x PLU/DRN (clearance 25 mm)",
+      "mode": "clearance",
+      "enabled": false,
+      "a": {"query": "IfcDuctSegment, IfcDuctFitting"},
+      "b": {"query": "IfcPipeSegment, IfcPipeFitting"},
+      "clearance": 0.025,
+      "severity": "minor",
+      "labels": ["HVAC", "PLU", "clearance"]
+    },
+    {
+      "name": "13 HVAC x ELE (clearance 50 mm)",
+      "mode": "clearance",
+      "enabled": false,
+      "a": {"query": "IfcDuctSegment, IfcDuctFitting"},
+      "b": {"query": "IfcCableCarrierSegment, IfcCableCarrierFitting"},
+      "clearance": 0.05,
+      "severity": "minor",
+      "labels": ["HVAC", "ELE", "clearance"]
+    },
+    {
+      "name": "14 PLU x ELE (clearance 50 mm)",
+      "mode": "clearance",
+      "enabled": false,
+      "a": {"query": "IfcPipeSegment, IfcPipeFitting"},
+      "b": {"query": "IfcCableCarrierSegment, IfcCableCarrierFitting"},
+      "clearance": 0.05,
+      "severity": "minor",
+      "labels": ["PLU", "ELE", "clearance"]
+    },
+    {
+      "name": "15 MEP x fire-rated walls (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcWall, Pset_WallCommon.FireRating != NULL"},
+      "b": {"query": "IfcDuctSegment, IfcPipeSegment, IfcCableCarrierSegment"},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["ARC", "MEP", "firestopping"]
+    },
+    {
+      "name": "16 MEP x zones (ceiling void, headroom, access)",
+      "mode": "intersection",
+      "enabled": false,
+      "a": {"query": "IfcBuildingElementProxy, Name=/ZONE-.*/"},
+      "b": {"query": "IfcDuctSegment, IfcDuctFitting, IfcPipeSegment, IfcPipeFitting, IfcCableCarrierSegment, IfcUnitaryEquipment"},
+      "tolerance": 0.0,
+      "severity": "major",
+      "labels": ["MEP", "zone", "clearance"]
+    },
+    {
+      "name": "17 STR x MEP in IFC2X3 models (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcBeam, IfcColumn, IfcSlab, IfcFooting, IfcMember"},
+      "b": {"query": "IfcFlowSegment, IfcFlowFitting, IfcFlowTerminal", "schemas": ["IFC2X3"]},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["STR", "MEP"]
+    },
+    {
+      "name": "18 MEP in IFC2X3 models x fire-rated walls (hard)",
+      "mode": "intersection",
+      "a": {"query": "IfcWall, Pset_WallCommon.FireRating != NULL"},
+      "b": {"query": "IfcFlowSegment, IfcFlowFitting", "schemas": ["IFC2X3"]},
+      "tolerance": 0.01,
+      "severity": "major",
+      "labels": ["ARC", "MEP", "firestopping"]
+    },
+    {
+      "name": "10 Duplicates (all disciplines)",
+      "mode": "duplicates",
+      "a": {"query": "IfcElement"},
+      "dup_tolerance": 0.001,
+      "severity": "major",
+      "labels": ["model-health"]
+    }
+  ]
+}

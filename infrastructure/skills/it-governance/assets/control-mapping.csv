@@ -1,0 +1,4 @@
+framework,framework_control,our_control,policy,evidence,owner,status,last_tested,notes
+NIST CSF 2.0,PR.AA (identity management and access control),MFA on remote access e-mail CDE and admin accounts,Access control and MFA policy,Entra ID MFA registration report (monthly),IT lead,Implemented,2026-12-01,Phishing-resistant MFA for admins planned Q1
+NIST CSF 2.0,RC.RP (incident recovery plan execution),Quarterly isolated restore test,Backup policy,restore-test-log.csv,IT lead,Partial,2026-11-20,Last server restore missed the RTO
+ISO/IEC 27001:2022,A.5.15 Access control,Joiner mover leaver checklist,Access control and MFA policy,Leaver tickets with completed checklist,Service desk lead,Implemented,2026-10-15,

@@ -1,0 +1,48 @@
+{
+  "schema": "IFC4",
+  "project": "Two-storey office",
+  "site": "Default Site",
+  "building": "Block A",
+  "length_unit": "mm",
+  "storeys": [
+    {
+      "name": "Level 1",
+      "elevation": 0.0,
+      "height": 3.5,
+      "walls": [
+        {"name": "WAL-EXT-01", "type": "WAL-EXT-250", "start": [0, 0], "end": [12, 0], "thickness": 0.25,
+         "psets": {"Pset_WallCommon": {"IsExternal": true, "LoadBearing": true, "FireRating": "REI 90"}}},
+        {"name": "WAL-EXT-02", "type": "WAL-EXT-250", "start": [12, 0], "end": [12, 8], "thickness": 0.25,
+         "psets": {"Pset_WallCommon": {"IsExternal": true, "LoadBearing": true, "FireRating": "REI 90"}}},
+        {"name": "WAL-EXT-03", "type": "WAL-EXT-250", "start": [12, 8], "end": [0, 8], "thickness": 0.25,
+         "psets": {"Pset_WallCommon": {"IsExternal": true, "LoadBearing": true, "FireRating": "REI 90"}}},
+        {"name": "WAL-EXT-04", "type": "WAL-EXT-250", "start": [0, 8], "end": [0, 0], "thickness": 0.25,
+         "psets": {"Pset_WallCommon": {"IsExternal": true, "LoadBearing": true, "FireRating": "REI 90"}}},
+        {"name": "WAL-INT-01", "type": "WAL-INT-100", "start": [6, 0], "end": [6, 8], "thickness": 0.1,
+         "psets": {"Pset_WallCommon": {"IsExternal": false, "LoadBearing": false}}}
+      ],
+      "slabs": [
+        {"name": "SLB-GF", "type": "SLB-200", "outline": [[0, 0], [12, 0], [12, 8], [0, 8]], "thickness": 0.2}
+      ],
+      "columns": [
+        {"name": "COL-01", "type": "COL-300x300", "at": [3, 4], "size": [0.3, 0.3]},
+        {"name": "COL-02", "type": "COL-300x300", "at": [9, 4], "size": [0.3, 0.3]}
+      ],
+      "beams": [
+        {"name": "BEA-01", "type": "BEA-300x600", "start": [0, 4], "end": [12, 4], "size": [0.3, 0.6], "top": 3.5}
+      ],
+      "spaces": [
+        {"name": "101", "long_name": "Open Office", "outline": [[0.125, 0.125], [5.95, 0.125], [5.95, 7.875], [0.125, 7.875]], "height": 2.8},
+        {"name": "102", "long_name": "Meeting Room", "outline": [[6.05, 0.125], [11.875, 0.125], [11.875, 7.875], [6.05, 7.875]], "height": 2.8}
+      ]
+    },
+    {
+      "name": "Level 2",
+      "elevation": 3.5,
+      "height": 3.5,
+      "slabs": [
+        {"name": "SLB-L2", "type": "SLB-200", "outline": [[0, 0], [12, 0], [12, 8], [0, 8]], "thickness": 0.2}
+      ]
+    }
+  ]
+}

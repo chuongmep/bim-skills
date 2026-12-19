@@ -1,0 +1,29 @@
+{
+  "skill_name": "template-setup",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Upgrade our office Revit template from 2026 to 2027.",
+      "expected_output": "Save as a new file, upgrade families and title blocks, purge, audit and compact, check new defaults, run the sample project, write release notes.",
+      "files": [],
+      "assertions": [
+        "Keeps the old template and saves a new file",
+        "Upgrades the library families and title blocks too",
+        "Tests with a sample project before release",
+        "Writes release notes or a version number"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Can I use Transfer Project Standards to bring our worksets and door families into a live project?",
+      "expected_output": "No: it does not move worksets or loadable families; load families from the library and create worksets by hand or script; test on a copy.",
+      "files": [],
+      "assertions": [
+        "Says it does not transfer worksets",
+        "Says it does not transfer loadable families",
+        "Gives another route for both",
+        "Warns that it can overwrite same-named types or says to test on a copy"
+      ]
+    }
+  ]
+}

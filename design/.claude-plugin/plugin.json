@@ -1,0 +1,29 @@
+{
+  "name": "design",
+  "version": "0.10.2",
+  "description": "Design, presentation and design checks: Grasshopper, Rhino.Inside.Revit, computational design, Rhino modelling, render engines, AI rendering, presentation graphics in Illustrator, Photoshop and InDesign, interface design for AEC tools, area measurement and building code analysis.",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "keywords": [
+    "design",
+    "grasshopper",
+    "rhino",
+    "computational-design",
+    "rendering",
+    "enscape",
+    "twinmotion",
+    "lumion",
+    "v-ray",
+    "ai-render",
+    "illustrator",
+    "photoshop",
+    "indesign",
+    "area-calculation",
+    "building-codes",
+    "ui-ux",
+    "web-ui"
+  ]
+}

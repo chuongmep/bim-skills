@@ -1,0 +1,28 @@
+{
+  "skill_name": "microstation-openroads",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "A survey DGN referenced into our MicroStation design file appears about 3.28 times too big. How do we fix it?",
+      "expected_output": "Metre/foot mismatch in working units: check the units of both files and the seed file, correct them, reference coincident world.",
+      "files": [],
+      "assertions": [
+        "Identifies a feet/metres mismatch",
+        "Says to check the working units in both DGNs",
+        "Says to start files from the project seed",
+        "Does not scale the survey geometry as the first fix"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Can the contractor edit our OpenRoads corridor in the iModel and send it back?",
+      "expected_output": "No: authoring stays in the DGN; the iModel is for review; changes in it are not written back.",
+      "files": [],
+      "assertions": [
+        "Says authoring stays in the DGN / OpenRoads",
+        "Says changes in the iModel are not written back to the DGN",
+        "Offers a route for comments or issues, or editing in OpenRoads with the same version"
+      ]
+    }
+  ]
+}

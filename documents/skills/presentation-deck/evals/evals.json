@@ -1,0 +1,30 @@
+{
+  "skill_name": "presentation-deck",
+  "evals": [
+    {
+      "id": "status-deck-template",
+      "prompt": "Make a 6-slide project status deck on our template.potx for the steering board.",
+      "expected_output": "Inspects the template, uses only its layouts, sentence titles, one message per slide, runs check with --template and renders slides before handover.",
+      "files": [],
+      "assertions": [
+        "The answer runs template_inspect.py on the template before building",
+        "Every slide title is a sentence that states the message",
+        "template_inspect.py check --template reports no layout-not-in-template, font-not-in-theme or slide-size-mismatch",
+        "Slides are rendered (deck_render.py or soffice) and looked at, or the answer says why not",
+        "No invented logos or brand colours"
+      ]
+    },
+    {
+      "id": "external-send",
+      "prompt": "We send this deck to a customer by email. Anything to clean?",
+      "expected_output": "Runs check --external, reports hidden slides, speaker notes and comments, alt text and file size.",
+      "files": [],
+      "assertions": [
+        "The answer runs or names 'template_inspect.py check ... --external'",
+        "Speaker notes and hidden slides are reviewed before sending",
+        "Missing alt text is reported",
+        "Fonts: embed them or send a PDF as well"
+      ]
+    }
+  ]
+}

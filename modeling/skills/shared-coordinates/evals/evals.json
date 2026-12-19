@@ -1,0 +1,32 @@
+{
+  "skill_name": "shared-coordinates",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Set up shared coordinates for a building 3 km from the survey control in a UTM zone, Revit architecture and structure.",
+      "expected_output": "Writes the strategy: CRS, height datum, survey point, PBP, grid north angle; keeps geometry near origin; acquire/specify coordinates; pins; marker model; check record; notes no scale factor in Revit.",
+      "files": [],
+      "assertions": [
+        "Says to keep geometry near the internal origin and not move it 3 km",
+        "Uses Acquire or Specify Coordinates",
+        "Says to pin the base points",
+        "Proposes a coordination marker model",
+        "Says Revit stores no scale factor (grid vs ground agreed with the surveyor)",
+        "Asks for the angle to grid north, not geodetic north"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "In Revit 2027 a colleague dragged the survey point and now all shared coordinates are wrong. Does the clip still matter?",
+      "expected_output": "Yes: the survey point still has a clip; dragging it clipped moves the survey coordinate system. Restore with the surveyed values through Specify or Acquire Coordinates, then pin.",
+      "files": [],
+      "assertions": [
+        "Says the survey point still has a clipped/unclipped state",
+        "Says moving it clipped shifts the survey coordinate system against the model",
+        "Says moving it unclipped only changes the reference point",
+        "Restores with Specify or Acquire Coordinates, or undo, and checks a known point",
+        "Says to pin the point afterwards"
+      ]
+    }
+  ]
+}

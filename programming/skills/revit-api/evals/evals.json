@@ -1,0 +1,42 @@
+{
+  "skill_name": "revit-api",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review this Revit add-in method and list the bugs:\n\n```csharp\npublic void SetMark(Document doc, Element e) {\n  int id = e.Id.IntegerValue;\n  var p = e.LookupParameter(\"Mark\");\n  p.Set(\"A-\" + id);\n  var len = e.LookupParameter(\"Length\").AsDouble() * 304.8;\n}\n```",
+      "expected_output": "A review table (file:line | rule | severity | fix) that flags IntegerValue (removed in 2026), LookupParameter by name, the missing IsReadOnly check, unchecked Set result and null parameter, the missing transaction, and the hard-coded 304.8 factor instead of UnitUtils.",
+      "files": [],
+      "assertions": [
+        "Flags ElementId.IntegerValue as removed in Revit 2026 and proposes ElementId.Value (long)",
+        "Flags LookupParameter(\"Mark\") and proposes BuiltInParameter.ALL_MODEL_MARK or a GUID",
+        "Says to check IsReadOnly (Parameter.Set throws on a read-only parameter) and the bool Set returns, and that p can be null",
+        "Says the change needs a Transaction",
+        "Replaces * 304.8 with UnitUtils.ConvertFromInternalUnits and UnitTypeId.Millimeters",
+        "Findings are in a table with a line reference, rule, severity and fix"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our MSI installs the add-in for all users into C:\\ProgramData\\Autodesk\\Revit\\Addins\\2027 but Revit 2027 does not load it. Why?",
+      "expected_output": "Explains that Revit 2027 no longer reads ProgramData for all-users add-ins; the folder is C:\\Program Files\\Autodesk\\Revit\\Addins\\2027; 2026 and earlier still use ProgramData; suggests Application.AllUsersAddinsLocation and addin_manifest_check.py.",
+      "files": [],
+      "assertions": [
+        "States that Revit 2027 stopped loading all-users add-ins from %ProgramData%",
+        "Gives C:\\Program Files\\Autodesk\\Revit\\Addins\\2027 as the new all-users folder",
+        "Says 2026 and earlier keep the ProgramData folder, so the installer must choose per year",
+        "Suggests running scripts/addin_manifest_check.py or reading Application.AllUsersAddinsLocation"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "We ship one add-in for Revit 2025, 2026 and 2027. Should the 2025 and 2026 builds target .NET 10 now that 2025.5 and 2026.5 run on .NET 10?",
+      "expected_output": "Recommends keeping the .NET 8 build for 2025 and 2026 (it loads on the .5 updates unless hit by a breaking change), .NET 10 only for 2027, because a .NET 10 build does not load on base 2025/2026.",
+      "files": [],
+      "assertions": [
+        "Says a .NET 10 build does not load on Revit 2025/2026 before the .5 update",
+        "Recommends the .NET 8 build for 2025 and 2026 and testing it on 2025.5/2026.5",
+        "Recommends .NET 10 for Revit 2027"
+      ]
+    }
+  ]
+}

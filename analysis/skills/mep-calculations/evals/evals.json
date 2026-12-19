@@ -1,0 +1,36 @@
+{
+  "skill_name": "mep-calculations",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Size the heating water pipe for 3 l/s at 80 C, steel, max 1.5 m/s and 250 Pa/m.",
+      "expected_output": "Runs mep_sizing.py pipe --flow 3 --fluid water-80c --max-velocity 1.5 --max-dp 250 and reports size, velocity, pressure drop and regime.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/mep_sizing.py pipe with --fluid water-80c",
+        "Reports the chosen size with velocity in m/s and pressure drop in Pa/m",
+        "Says the values are checked against project criteria, not code values"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "What is the design flow on the drain serving one WC (DU 2.0) in an office, K = 0.5?",
+      "expected_output": "Applies EN 12056-2: 0.5*sqrt(2) = 0.71 l/s is below the largest DU, so the design flow is 2.0 l/s; can run fixture_flow.py.",
+      "files": [],
+      "assertions": [
+        "Gives a design flow of 2.0 l/s, not 0.71 l/s",
+        "Explains the largest-appliance minimum rule"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Final circuit drop is 2.8 % at 4 % limit. The sub-main has 1.6 %. Is it OK?",
+      "expected_output": "Explains the limit applies from the origin: 2.8 + 1.6 = 4.4 % exceeds 4 %, so it fails.",
+      "files": [],
+      "assertions": [
+        "Adds the upstream drop to the final circuit drop",
+        "Concludes the 4 % limit is exceeded"
+      ]
+    }
+  ]
+}

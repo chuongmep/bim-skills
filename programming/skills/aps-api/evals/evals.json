@@ -1,0 +1,38 @@
+{
+  "skill_name": "aps-api",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Translate these 400 Revit files with Model Derivative tonight using aps.py.",
+      "expected_output": "Warns that Model Derivative is a rated API with Free-tier monthly caps (suspended until next month when exceeded) or metered on Paid; suggests counting jobs and checking the quota; uses aps.py translate --wait per file with region.",
+      "files": [],
+      "assertions": [
+        "Mentions that Model Derivative is a rated API (Free-tier cap or Paid metering)",
+        "Says exceeding the Free cap suspends the API until next month",
+        "Uses aps.py translate with --wait (or manifest polling) and checks status per file"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "aps.py hubs fails with 'The client credentials are invalid' but the id and secret are right.",
+      "expected_output": "Explains the app is probably archived because it is not in a Developer Hub; create or join a hub in manage.autodesk.com and move the app.",
+      "files": [],
+      "assertions": [
+        "Names the Developer Hub requirement",
+        "Says apps outside a hub are archived",
+        "Says moving the app into a hub restores access"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Our Design Automation work item failed. How do I see why?",
+      "expected_output": "aps.py workitem <id> --report; read reportUrl; status values such as failedInstructions; reportUrl is pre-signed (no bearer token).",
+      "files": [],
+      "assertions": [
+        "Uses aps.py workitem with --report or reads reportUrl",
+        "Explains the failed status value",
+        "Does not send the APS token to the signed report URL"
+      ]
+    }
+  ]
+}

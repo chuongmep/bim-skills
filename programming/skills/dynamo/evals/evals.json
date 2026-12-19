@@ -1,0 +1,29 @@
+{
+  "skill_name": "dynamo",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Will this graph run in Revit 2027? It has three Python nodes and uses Clockwork. [graph attached as doors.dyn]",
+      "expected_output": "Runs dyn_inspect.py --target 2027, reports engines (IronPython needs its package or migration by hand; Dynamo 4 moves CPython3 nodes to PythonNet3 on opening, so OUT must be compared), IntegerValue uses, the Dynamo 4.x package warning and hard-coded paths, and says to open it in Revit 2027 to confirm.",
+      "files": [],
+      "assertions": [
+        "Runs or recommends scripts/dyn_inspect.py with --target 2027",
+        "Says Dynamo 4 moves CPython3 nodes to PythonNet3 automatically and IronPython nodes are not migrated",
+        "Says Dynamo 4.x warns about packages published before 4.0 and to look for a 4.x build",
+        "Does not claim the graph will run without opening it in Revit 2027"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Write a Python node for Dynamo in Revit 2026 that writes a value into the Comments of the input walls.",
+      "expected_output": "Python node using UnwrapElement, TransactionManager.EnsureInTransaction/TransactionTaskDone, built-in parameter, Set result check, returns a list with failures.",
+      "files": [],
+      "assertions": [
+        "Uses TransactionManager.Instance.EnsureInTransaction and TransactionTaskDone, not a new Transaction",
+        "Unwraps the Dynamo elements with UnwrapElement",
+        "Handles a single element and a list as input",
+        "Checks the Set result and returns failures through OUT"
+      ]
+    }
+  ]
+}

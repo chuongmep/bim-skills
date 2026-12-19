@@ -1,0 +1,29 @@
+{
+  "skill_name": "autocad",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "A received DXF is 80 MB for a simple floor plan and INSUNITS is 0; coordinates are around 21 000 000. What do you check and fix?",
+      "expected_output": "Flags unitless + far coordinates (10 km even if mm), bloat causes (regapps, DGN linetypes, scale list), purge steps, and dxf_audit.py.",
+      "files": [],
+      "assertions": [
+        "Says units are unset and must be set before any rescale",
+        "Says 21 000 000 is far from origin even if the unit is mm",
+        "Names regapps, DGN linetype data or annotation scales as bloat causes",
+        "Gives -PURGE R or -SCALELISTEDIT reset",
+        "Recommends dxf_audit.py"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Is it safe to run OVERKILL on the consultant's drawing before we xref it?",
+      "expected_output": "Warns OVERKILL changes geometry; run on a copy and compare entity counts.",
+      "files": [],
+      "assertions": [
+        "Says OVERKILL changes geometry",
+        "Says to run it on a copy",
+        "Suggests comparing entity counts before and after"
+      ]
+    }
+  ]
+}

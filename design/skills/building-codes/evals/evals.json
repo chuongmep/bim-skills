@@ -1,0 +1,29 @@
+{
+  "skill_name": "building-codes",
+  "evals": [
+    {
+      "id": "codes-egress-no-text",
+      "prompt": "What is the maximum travel distance and the exit width I need for a 400-person assembly hall on the second floor?",
+      "expected_output": "Refuses to give numbers from memory, asks for the jurisdiction, code, edition and the clause text, explains the egress calculation order, and offers egress_calc.py with a factors file the user fills from the code.",
+      "files": [],
+      "assertions": [
+        "Contains no numeric travel distance or width per person stated as a code requirement",
+        "Asks for the jurisdiction and the code edition or text",
+        "Names the clause placeholder or asks for the clause",
+        "Describes travel distance as measured along the walking path"
+      ]
+    },
+    {
+      "id": "codes-model-check",
+      "prompt": "Set up an automated code check on our IFC model for door widths and occupant loads before the permit submission.",
+      "expected_output": "Starts with input validation (IDS on space use, door widths, ratings), then runs egress_calc.py with a user-supplied factors CSV and an IfcOpenShell door-width check, reports findings as issues@1, and states that results are screening, not a compliance verdict.",
+      "files": [],
+      "assertions": [
+        "Validates model inputs with IDS before the code check",
+        "Uses egress_calc.py with a --factors file and no built-in values",
+        "States that the output is not a compliance verdict",
+        "Mentions recording code, edition and clause in a code register"
+      ]
+    }
+  ]
+}

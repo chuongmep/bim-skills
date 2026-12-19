@@ -1,0 +1,28 @@
+{
+  "name": "programming",
+  "version": "0.10.2",
+  "description": "Programming against BIM and CAD tools, one skill per API: Revit (add-ins, API checklist, lookup, testing, deployment), Rhino (RhinoCommon, rhino3dm, MCP), AutoCAD (.NET, AutoLISP, ezdxf), Civil 3D (.NET, Dynamo), Navisworks (.NET, Clash API, automation) and Autodesk Platform Services (APS: auth, Data Management, Model Derivative, Viewer, Forma/ACC, AEC Data Model, Design Automation).",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "keywords": [
+    "programming",
+    "api",
+    "revit-api",
+    "rhinocommon",
+    "autocad",
+    "civil3d",
+    "navisworks",
+    "csharp",
+    "dotnet",
+    "autolisp",
+    "aps",
+    "forge",
+    "autodesk-forma",
+    "acc",
+    "model-derivative",
+    "design-automation"
+  ]
+}

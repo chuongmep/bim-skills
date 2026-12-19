@@ -1,0 +1,22 @@
+{
+  "name": "documents",
+  "version": "0.10.2",
+  "description": "Office work on an organisation's own templates: Word documents, PowerPoint decks, Excel workbooks, work emails, diagrams and glossary-checked translations, each with a final quality check.",
+  "author": {
+    "name": "bim-skills contributors"
+  },
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "keywords": [
+    "documents",
+    "docx",
+    "pptx",
+    "xlsx",
+    "excel",
+    "email",
+    "diagrams",
+    "mermaid",
+    "translation",
+    "template"
+  ]
+}

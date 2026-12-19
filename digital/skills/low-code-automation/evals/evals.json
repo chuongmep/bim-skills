@@ -1,0 +1,41 @@
+{
+  "skill_name": "low-code-automation",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Every night we want to export 40 Revit models on our file server to IFC and post a report in Teams. Can Power Automate do it?",
+      "expected_output": "Power Automate can trigger and report but cannot run Revit; on-premises models need a licensed Revit workstation or VM with a batch tool, cloud models the Automation API.",
+      "files": [],
+      "assertions": [
+        "Says the flow tool triggers and reports but does not export the models itself",
+        "Says desktop Revit has no supported headless mode",
+        "Names a batch route for models on a file server (licensed workstation or VM with a batch tool)",
+        "Asks to check that the Revit licence allows unattended use",
+        "Logs the result per model"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Check our flow register. One flow sends staff sick-leave records (data_class 'Restricted; Internal') through Zapier, its off switch is 'TBD' and it runs as j.doe@automation-partner.com.",
+      "expected_output": "Flags Restricted data on an external platform as critical, the missing off switch and the personal account; proposes a fix for each; uses flow_register_check.py.",
+      "files": [],
+      "assertions": [
+        "Flags Restricted data on Zapier as the most severe finding",
+        "Treats the off switch 'TBD' as missing",
+        "Treats j.doe@automation-partner.com as a personal account",
+        "Runs or names flow_register_check.py"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "After last month's Revit update our Dynamo package stopped loading on some machines. Why?",
+      "expected_output": "Asks for the exact build; explains that 2026.5 moved from .NET 8 to .NET 10; tests the package on the exact build and asks its author for an update.",
+      "files": [],
+      "assertions": [
+        "Asks for or checks the exact Revit build on working and failing machines",
+        "Names the .NET runtime change in a point update (2026.5 on .NET 10) as a possible cause",
+        "Does not say that every Revit 2026 build runs on .NET 8"
+      ]
+    }
+  ]
+}

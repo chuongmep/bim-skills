@@ -1,0 +1,30 @@
+{
+  "skill_name": "navisworks-clash",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Convert the Navisworks Clash Detective XML report assets/sample-clash-report.xml to issues JSON for triage.",
+      "expected_output": "Runs navisworks_xml_to_issues.py, reports 3 results in two tests (STR vs MEP hard: 1 new, 1 active; MEP clearance: 1 resolved), keeps the clash GUID as data.key, maps status new/active to open and resolved to resolved, and notes the report's units drive the conversion.",
+      "files": [
+        "plugins/coordination/skills/navisworks-clash/assets/sample-clash-report.xml"
+      ],
+      "assertions": [
+        "Runs scripts/navisworks_xml_to_issues.py with the sample XML",
+        "Reports the two tests and the result counts",
+        "Maps Navisworks status values to issues status values",
+        "Says the report units attribute scales clash points and distances"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our exported Clash Detective XML says units=\"ft-in\" and the clash points look wrong against the IFC model. What should we check?",
+      "expected_output": "Explains that ft-in is read as decimal feet (unverified), recommends checking one clash point against the IFC/BCF coordinates, exporting in metres where possible or passing --units after confirming the actual values, and noting clash points are in NWF coordinates.",
+      "files": [],
+      "assertions": [
+        "Warns that ft-in is read as decimal feet and is unverified",
+        "Recommends checking a clash point against the model before publishing BCF",
+        "Mentions --units override and NWF versus IFC coordinates"
+      ]
+    }
+  ]
+}

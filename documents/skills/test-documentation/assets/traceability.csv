@@ -1,0 +1,3 @@
+requirement_id,requirement,source,priority
+REQ-001,A registered user can sign in with user name and password,Specification 3.1,high
+REQ-002,A failed sign-in shows a message that does not reveal which field was wrong,Security policy 2.4,high

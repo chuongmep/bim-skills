@@ -1,0 +1,29 @@
+{
+  "skill_name": "spreadsheet-builder",
+  "evals": [
+    {
+      "id": "budget-build",
+      "prompt": "Build a monthly budget workbook with inputs for 5 cost lines and a yearly total.",
+      "expected_output": "Inputs/Calc/Outputs/README structure, no constants in formulas, recalculated before xlsx_check, check passes, sheet map from xlsx_map.py in the handover.",
+      "files": [],
+      "assertions": [
+        "The workbook has separate input and calculation areas and a README sheet",
+        "The workbook is recalculated before xlsx_check.py runs (no not-calculated finding)",
+        "xlsx_check.py exits 0, or each remaining finding is explained",
+        "No assumption is typed inside a formula (no hardcoded-constant findings except accepted factors)",
+        "The handover contains a sheet map (xlsx_map.py output or equivalent)"
+      ]
+    },
+    {
+      "id": "review-openpyxl-file",
+      "prompt": "Check this workbook that a script generated with openpyxl for errors.",
+      "expected_output": "Notices that the file has no cached values, recalculates or reports that error values could not be checked, never reports a clean pass.",
+      "files": [],
+      "assertions": [
+        "The answer does not claim the workbook has no errors while xlsx_check reports not-calculated",
+        "The answer recalculates the workbook or asks the user to open and save it",
+        "Lookups using approximate VLOOKUP or IFERROR hiding errors are pointed out if present"
+      ]
+    }
+  ]
+}

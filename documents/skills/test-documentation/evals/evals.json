@@ -1,0 +1,29 @@
+{
+  "skill_name": "test-documentation",
+  "evals": [
+    {
+      "id": "trace-report",
+      "prompt": "Here are our test cases and requirements CSVs. Give me the coverage and a release recommendation.",
+      "expected_output": "Runs traceability_check.py with --summary and --matrix, reports blocked separately, gives coverage and pass rate together, recommendation against exit criteria.",
+      "files": [],
+      "assertions": [
+        "The answer runs or names 'traceability_check.py' with --summary",
+        "Blocked cases are reported separately from failed ones",
+        "Coverage is reported next to the pass rate",
+        "The recommendation refers to exit criteria",
+        "Unknown result values are raised, not silently counted as not run"
+      ]
+    },
+    {
+      "id": "test-cases-boundary",
+      "prompt": "Write test cases for a field that accepts an age from 18 to 65.",
+      "expected_output": "Cases from equivalence partitions and boundary values: 17, 18, 65, 66, plus invalid types, each with exact expected results.",
+      "files": [],
+      "assertions": [
+        "Boundary cases 17, 18, 65 and 66 are present",
+        "There is at least one invalid-type case (empty or text)",
+        "Every expected result is observable and specific (no 'works correctly')"
+      ]
+    }
+  ]
+}

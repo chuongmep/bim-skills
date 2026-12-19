@@ -1,0 +1,29 @@
+{
+  "skill_name": "sketchup",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Our client wants an IFC 4.3 export from SketchUp 2026 with walls as IfcWall. Can we deliver that?",
+      "expected_output": "No IFC 4.3: SketchUp writes IFC4 or IFC2x3. Walls need classification; offer IFC4 and check it.",
+      "files": [],
+      "assertions": [
+        "Says SketchUp does not export IFC 4.3",
+        "Offers IFC4 (or IFC2x3)",
+        "Says to classify the wall groups or components before export",
+        "Says to check the exported file"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "This SketchUp model I received has edges that vanish when I switch tags off, and it is 400 MB. Clean it up.",
+      "expected_output": "Moves raw geometry to Untagged, groups loose geometry, purges unused items, replaces repeats by components, in an ordered list.",
+      "files": [],
+      "assertions": [
+        "Says raw edges and faces belong on Untagged",
+        "Includes Purge Unused",
+        "Says to group loose geometry",
+        "Gives the steps in an order"
+      ]
+    }
+  ]
+}

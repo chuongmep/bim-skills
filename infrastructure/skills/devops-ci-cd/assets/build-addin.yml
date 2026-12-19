@@ -1,0 +1,114 @@
+# Build, test and release a Revit add-in for several Revit versions.
+# Copy to .github/workflows/build-addin.yml and adjust the names marked TODO.
+# Assumes a Nice3point.Revit.Sdk project where the configuration name sets the Revit
+# version (see the revit-api skill, scaffold reference).
+# Pin every action to a full commit SHA before use (major tags shown for reading; majors
+# checked 2026-12: checkout v7, setup-dotnet v6, upload-artifact v7, download-artifact v8,
+# azure/login v3, azure/artifact-signing-action v2, actions/attest-build-provenance v4).
+# Do not run this on a self-hosted runner for a public repository: fork PRs run their code.
+name: build-addin
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - revit: "2024"            # net48
+            configuration: Release.R24
+          # Revit 2026.5 (Aug 2026) and 2025.5 (release unconfirmed) run on .NET 10; the API
+          # did not change. Keep net8.0-windows while users are on pre-.5 updates and test
+          # on the .5 build; switch to net10.0-windows once every machine is on .5.
+          # .NET 8 reached end of support on 2026-11-10. (Checked 2026-12-19.)
+          - revit: "2025"            # net8.0-windows until all on 2025.5, then net10.0-windows
+            configuration: Release.R25
+          - revit: "2026"            # net8.0-windows until all on 2026.5, then net10.0-windows
+            configuration: Release.R26
+          - revit: "2027"            # net10.0-windows
+            configuration: Release.R27
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      # The configuration sets the target framework, so restore needs it too (else NETSDK1005).
+      - name: Restore
+        run: dotnet restore -p:Configuration=${{ matrix.configuration }}
+      # MSBuild rejects "v1.2.3": strip the leading v of the tag. Other builds get a
+      # unique pre-release version so PR artefacts are told apart.
+      - name: Version
+        shell: pwsh
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          $v = if ($env:REF_TYPE -eq 'tag') { $env:REF_NAME -replace '^v', '' } else { "0.0.0-ci.$env:RUN_NUMBER" }
+          "VERSION=$v" >> $env:GITHUB_ENV
+      - name: Build
+        run: dotnet build --no-restore -c ${{ matrix.configuration }} -p:Version=${{ env.VERSION }}
+      - name: Unit tests (no Revit needed)
+        run: dotnet test --no-build -c ${{ matrix.configuration }} --filter "Category!=Revit"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: addin-revit-${{ matrix.revit }}
+          # TODO: the add-in's own output or publish folder. A "**/bin/..." glob also
+          # picks up the test project's assemblies.
+          path: "src/MyAddin/bin/${{ matrix.configuration }}/**"
+          retention-days: 14
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: windows-2025             # the signing action runs on Windows x64 only
+    environment: production           # named approver required in repo settings
+    permissions:
+      contents: write
+      id-token: write                 # OIDC to Azure and for the attestation
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # Microsoft Artifact Signing (formerly Trusted Signing). The identity needs the
+      # "Artifact Signing Certificate Profile Signer" role on the certificate profile.
+      - name: Sign
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: https://weu.codesigning.azure.net/   # TODO: your region's endpoint
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files-folder: dist
+          files-folder-filter: dll,exe,msi
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Package
+        run: Compress-Archive -Path dist/* -DestinationPath addin-${{ github.ref_name }}.zip
+      # Build provenance: lets users and clients verify the zip came from this workflow
+      # (gh attestation verify addin-vX.Y.Z.zip --repo owner/repo).
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: addin-${{ github.ref_name }}.zip
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create ${{ github.ref_name }} addin-${{ github.ref_name }}.zip --repo ${{ github.repository }} --generate-notes

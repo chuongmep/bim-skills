@@ -1,0 +1,40 @@
+{
+  "skill_name": "speckle",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check that the Revit model we sent to Speckle arrived complete.",
+      "expected_output": "speckle_inventory.py on the model URL with SPECKLE_TOKEN from the environment: counts per speckle_type, elements without properties or applicationId, units; compared with the Revit element count.",
+      "files": [],
+      "assertions": [
+        "Runs scripts/speckle_inventory.py with the token in SPECKLE_TOKEN, never on the command line",
+        "Compares the counts with the source model",
+        "Reports elements without properties and their share",
+        "Records the version id received"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our team still uses the Speckle v2 Revit connector. Is that fine for a new project?",
+      "expected_output": "No: v2 connectors and Manager are retired; install v3, and re-publish v2 data with v3.",
+      "files": [],
+      "assertions": [
+        "States that v2 connectors are retired",
+        "Recommends v3 connectors",
+        "Warns against mixing generations"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Our inventory script calls operations.receive(version.referenced_object, transport) and fails on models published by a 2026.9 Speckle connector. How should we load the version?",
+      "expected_output": "A 2026.9 version is a bundle with no root object: use operations.receive3(account, project_id, model_id, version_id) and iterate model.objects; install specklepy[bundle]==2026.9.3 on Python 3.11+; keep the legacy receive path only for unconverted pre-2026.9 versions.",
+      "files": [],
+      "assertions": [
+        "States that a 2026.9 version is a bundle with no root object and that referenced_object is a bundle reference, not a content hash",
+        "Uses operations.receive3(account, project_id, model_id, version_id) instead of operations.receive(referenced_object)",
+        "Requires the bundle extra (specklepy[bundle]==2026.9.3) and Python 3.11 or newer",
+        "Keeps the legacy receive path only for unconverted pre-2026.9 versions"
+      ]
+    }
+  ]
+}

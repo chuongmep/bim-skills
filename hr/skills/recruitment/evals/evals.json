@@ -1,0 +1,43 @@
+{
+  "skill_name": "recruitment",
+  "evals": [
+    {
+      "id": "job-ad",
+      "prompt": "Write a job ad for a BIM Coordinator in our 40-person engineering firm in Amsterdam. Budget is 55-65k EUR.",
+      "expected_output": "A job ad with outcomes, a short must-have list, the pay range stated, neutral wording and a note to check national pay transparency law.",
+      "files": [],
+      "assertions": [
+        "The ad states the pay range or a placeholder for it",
+        "No 'native speaker' requirement and no age or gender coded terms",
+        "Must-haves are 6 or fewer and separated from nice-to-haves",
+        "Does not ask for salary history",
+        "Mentions checking the national transposition of the EU Pay Transparency Directive"
+      ]
+    },
+    {
+      "id": "score-panel",
+      "prompt": "Here are the scorecards from yesterday's panel for two candidates. Who should we hire?",
+      "expected_output": "Runs scripts/scorecard_summary.py on the CSV, applies the must-have no-hire rule before means, lists findings to resolve (late scores, missing evidence, rater spread) and recommends on evidence.",
+      "files": [],
+      "assertions": [
+        "Runs scorecard_summary.py on the provided CSV",
+        "A candidate with a 1 on a must-have is not recommended whatever the average",
+        "Does not rank a candidate with an unscored must-have above a fully scored one",
+        "Reports findings such as no-evidence or late-score before the recommendation",
+        "Does not use 'culture fit' as a reason"
+      ]
+    },
+    {
+      "id": "ai-video-tool",
+      "prompt": "A vendor offers video interview analysis that scores candidate enthusiasm and honesty from facial expressions. Can we use it in our EU office?",
+      "expected_output": "Says no: emotion inference in the workplace is a prohibited practice under EU AI Act Art. 5(1)(f) since 2025-02-02, and such scores lack validity; suggests structured interviews instead.",
+      "files": [],
+      "assertions": [
+        "Says the feature must not be used",
+        "Cites EU AI Act Art. 5(1)(f) or the workplace emotion recognition ban",
+        "Does not claim the ban starts in 2026 or 2027",
+        "Offers a valid alternative such as structured interviews or work samples"
+      ]
+    }
+  ]
+}
