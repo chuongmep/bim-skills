@@ -1,6 +1,6 @@
 # Porting an add-in to a newer Revit
 
-Read December 2026. Sources: Revit What's New (API) pages per year on help.autodesk.com,
+Last verified: 2026-12-19. Sources: Revit What's New (API) pages per year on help.autodesk.com,
 "Migrating Revit to .NET 10" (Revit 2027 What's New), rvtdocs.com API diffs, the
 Nice3point SDK README, and the pyRevit Revit API catalog (`revit_api_catalog.json`).
 
@@ -35,10 +35,13 @@ primer "Updating your packages for Dynamo 4.x".
 |---|---|---|
 | 2022 | `DisplayUnitType`, `UnitType` | `ForgeTypeId`: `UnitTypeId`, `SpecTypeId` |
 | 2023 | `ParameterType` | `ForgeTypeId`: `SpecTypeId` |
+| 2023 | `Element.GetAnalyticalModel()` and the old `AnalyticalModel` classes | `AnalyticalMember` / `AnalyticalPanel`, linked through `AnalyticalToPhysicalAssociationManager` |
+| 2023 (deprecated 2022) | `Document.Create.NewFloor`, `NewSlab`, `NewFoundationSlab` | `Floor.Create(doc, curveLoops, floorTypeId, levelId)` |
 | 2025 | `BuiltInParameterGroup` | `GroupTypeId` |
 | 2026 | `ElementId(int)`, `ElementId.IntegerValue` | `ElementId(long)`, `ElementId.Value` |
 | 2027 | `Mechanical.Zone` members, `Document.NewZone`, `MassSurfaceData*`, `RebarHookOrientation` and hook-orientation methods, many `Rebar.CreateFromCurves` overloads, `ViewportPositioning`, `STAIRS_CURVE_TYPE` | `GenericZone`, `RebarTerminationOrientation`; others in What's New |
-| 2027 (deprecated) | `ModelPathUtils.CloudRegionUS` / `CloudRegionEMEA`, AXM import | `ModelPathUtils.GetAllCloudRegions()` |
+| 2026.3 (deprecated) | `ModelPathUtils.CloudRegionUS` / `CloudRegionEMEA` | `ModelPathUtils.GetAllCloudRegions()` |
+| 2027 (deprecated) | AXM import | plan a replacement |
 
 Scan a code base for these before building: `uv run scripts/revit_compat_scan.py src/ --from 2024
 --to 2027` (from the skill folder; regex rules for the rows above, skips `#if REVIT...`

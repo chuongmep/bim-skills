@@ -14,7 +14,10 @@ Examples::
 
     uv run scripts/acc_batch.py in/ --script run.scr --out out/
     uv run scripts/acc_batch.py in/ --script c3d.scr --product C3D --version 2027 --format json
-    uv run scripts/acc_batch.py a.dwg b.dwg --script audit.scr --no-save-check --isolate
+    uv run scripts/acc_batch.py a.dwg b.dwg --script audit.scr --out out/ --no-save-check --isolate
+
+The copies keep the drawing's file name, so two drawings with the same name (in different
+folders) are refused before anything runs: batch them into separate --out folders.
 
 Windows only for real runs (accoreconsole ships with AutoCAD and its verticals).
 
@@ -96,23 +99,38 @@ def find_accoreconsole(version: int, explicit: str | None) -> Path | None:
 
 
 def collect(inputs: list[Path]) -> list[Path]:
-    files: list[Path] = []
+    """The drawings to run, each once. ValueError on a bad input or two drawings with one name."""
+    files: dict[Path, Path] = {}  # resolved path -> path as given
     for path in inputs:
         if path.is_dir():
-            files += sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() == ".dwg")
+            found = sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() == ".dwg")
+            if not found:
+                print(f"warning: no .dwg files in {path}", file=sys.stderr)
         elif path.is_file() and path.suffix.lower() == ".dwg":
-            files.append(path)
-    return files
+            found = [path]
+        else:
+            raise ValueError(f"{path} is not an existing .dwg file or folder")
+        for p in found:
+            files.setdefault(p.resolve(), p)
+    by_name: dict[str, Path] = {}
+    for p in files.values():
+        other = by_name.setdefault(p.name.casefold(), p)
+        if other is not p:
+            raise ValueError(
+                f"{other} and {p} have the same name and would overwrite each other in --out; "
+                "run them separately with different --out folders"
+            )
+    return list(files.values())
 
 
-def run_batch(args: argparse.Namespace, acc: Path, runner: Runner) -> list[dict]:
+def run_batch(args: argparse.Namespace, sources: list[Path], acc: Path, runner: Runner) -> list[dict]:
     out = Path(args.out)
     logs = out / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     patterns = [re.compile(p, re.I) for p in ERROR_PATTERNS + (args.error_pattern or [])]
     results = []
     profile_root = Path(tempfile.mkdtemp(prefix="acc_batch_")) if args.isolate else None
-    for source in collect(args.inputs):
+    for source in sources:
         copy = out / source.name
         if copy.resolve() == source.resolve():
             results.append({"file": source.name, "status": "error", "detail": "--out is the input folder"})
@@ -180,7 +198,7 @@ def main(argv: list[str] | None = None, runner: Runner | None = None) -> int:
         return 2
     try:
         script = read_script(args.script)
-    except OSError as err:
+    except (OSError, UnicodeDecodeError) as err:
         print(f"error: cannot read {args.script}: {err}", file=sys.stderr)
         return 2
     if not script.endswith(("\n", "\r")):
@@ -192,7 +210,12 @@ def main(argv: list[str] | None = None, runner: Runner | None = None) -> int:
             "warning: no SAVE/QSAVE/SAVEAS in the script; pass --no-save-check if that is intended",
             file=sys.stderr,
         )
-    if not collect(args.inputs):
+    try:
+        sources = collect(args.inputs)
+    except (OSError, ValueError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+    if not sources:
         print("error: no .dwg files in the inputs", file=sys.stderr)
         return 2
     acc = find_accoreconsole(args.version, args.accoreconsole)
@@ -202,7 +225,11 @@ def main(argv: list[str] | None = None, runner: Runner | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-    results = run_batch(args, acc or Path("accoreconsole.exe"), runner or run_process)
+    try:
+        results = run_batch(args, sources, acc or Path("accoreconsole.exe"), runner or run_process)
+    except OSError as err:  # unreadable drawing, --out not writable, accoreconsole does not start
+        print(f"error: {err}", file=sys.stderr)
+        return 2
 
     if args.format == "json":
         print(json.dumps(results, indent=2, ensure_ascii=False))

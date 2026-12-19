@@ -30,12 +30,13 @@ uv run scripts/dyn_inspect.py "Place doors.dyn" --target 2027
 uv run scripts/dyn_inspect.py graphs/ --target 2026 --format issues > dynamo.issues.json
 ```
 
-[scripts/dyn_inspect.py](scripts/dyn_inspect.py) lists the saved Dynamo version, every
-Python node and its engine, packages and versions, Player inputs and stored bindings, and
-flags engines missing in the target year's Dynamo, `.IntegerValue` without a fallback,
-hard-coded paths and ids, and Dynamo 1.x XML graphs. Exit 1 when a major finding blocks
-the target year. Run it before an upgrade and before handing graphs over; then open
-the graph in the target Revit, because it cannot run the code or check package builds.
+[scripts/dyn_inspect.py](scripts/dyn_inspect.py) (pass custom nodes, `.dyf`, too) lists the
+saved Dynamo version, every Python node and its engine, packages and versions, Player inputs and
+stored bindings, and flags engines missing in the target year's Dynamo (for 2027 also CPython3),
+`.IntegerValue` without a fallback, hard-coded paths and ids, and Dynamo 1.x XML graphs. Exit 1
+when a major finding blocks the target year. Run it before an upgrade and before handing graphs
+over; then open the graph in the target Revit, because it cannot run the code or check package
+builds.
 
 ## Lists, lacing and replication
 
@@ -51,10 +52,11 @@ bugs are lacing or level bugs; check `List.Count` and Watch nodes on a small tes
 
 ## Python nodes
 
-Default engine for new nodes: **CPython3** in Dynamo 2.13-3.6 (Revit 2023-2026),
-**PythonNet3** in Dynamo 4.0 (Revit and Civil 3D 2027). IronPython2/3 are packages.
-Existing nodes keep their engine. Table per host version and the CPython3 → PythonNet3
-migration (lists, enums, `List[ElementId]`): [references/python-engines.md](references/python-engines.md).
+Default engine for new nodes: **CPython3** in Dynamo 2.13-3.7 (Revit 2023-2026), **PythonNet3**
+in Dynamo 4 (Revit and Civil 3D 2027). IronPython2/3 are packages. Dynamo 4 moves CPython3 nodes
+to PythonNet3 when it opens a graph (see Packages). Table per host version and the CPython3 →
+PythonNet3 migration (lists, enums, `List[ElementId]`):
+[references/python-engines.md](references/python-engines.md).
 
 ```python
 import clr
@@ -115,9 +117,11 @@ OUT = wall.ToDSType(False)   # False: Dynamo owns it, so element binding updates
   before 4.0. It may still work (the warning is a caution, not a block), but those builds
   target .NET 8: prefer a 4.x build and test the graph (Dynamo developer primer,
   "Updating your packages for Dynamo 4.x"; last verified: 2026-12-17).
-* Nodes are not migrated between engines when you upgrade: each IronPython or CPython3
-  node keeps its engine until you switch it by hand (right-click the node or the Python
-  editor's engine list) and re-test it.
+* Dynamo 4 (Revit and Civil 3D 2027) has no CPython3 engine: when it opens a graph it moves
+  every CPython3 node, also inside custom nodes, to PythonNet3, shows how many were changed
+  and saves a copy of the original. IronPython nodes are not migrated: they need the
+  IronPython package or a switch by hand. Run the opened graph on a small model and compare
+  `OUT` with the old result before you save over a copy that older Revit versions share.
 * Prefer maintained packages with releases for your Dynamo version; an abandoned one
   breaks on the next Revit upgrade, so replace it with OOTB nodes or Python.
 

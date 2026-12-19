@@ -3,7 +3,7 @@
 Curated from [Awesome-Dynamo](https://github.com/chuongmep/Awesome-Dynamo)
 ([book](https://chuongmep.github.io/Awesome-Dynamo/intro.html)), which has more links per
 topic. Check that a package or sample targets your Dynamo version and Python engine
-(CPython3) before using it.
+([python-engines.md](python-engines.md)) before using it.
 
 ## Official
 
@@ -24,7 +24,7 @@ topic. Check that a package or sample targets your Dynamo version and Python eng
 |---|---|
 | [Dynamo Python Primer](https://dynamopythonprimer.gitbook.io/dynamo-python-primer/) | Python in Dynamo, Revit API from Python |
 | [Python templates (Primer)](https://primer.dynamobim.org/10_Custom-Nodes/10-6_Python-Templates.html) | Set a default Python node template |
-| [Access to Python 3 modules](https://github.com/DynamoDS/Dynamo/wiki/Access-to-Python-3-modules-(Workaround)) | Add pip packages to CPython3 |
+| [Access to Python 3 modules](https://github.com/DynamoDS/Dynamo/wiki/Access-to-Python-3-modules-(Workaround)) | Add pip packages to CPython3 (Dynamo 2.x-3.x) |
 | [Customizing the Python 3 installation](https://github.com/DynamoDS/Dynamo/wiki/Customizing-Dynamo%27s-Python-3-installation) | Point Dynamo at another Python |
 | [Dynamo-Python (giobel)](https://giobel.github.io/Dynamo-Python/) | Revit API snippets |
 | [Dynamo-Python-Samples (Cyril Poupin)](https://github.com/Cyril-Pop/Dynamo-Python-Samples) | Samples, many CPython3 |
@@ -54,13 +54,12 @@ Repositories:
 | Repository | Use |
 |---|---|
 | [DynamoDS/DynamoSamples](https://github.com/DynamoDS/DynamoSamples) | Official, maintained samples: Zero-Touch, NodeModel, view extensions |
-| [DynamoDS/ZeroTouchEssentials](https://github.com/DynamoDS/ZeroTouchEssentials) | Small Zero-Touch examples (defaults, multiple returns, documentation); archived 2018, concepts still apply |
 | [DynamoDS/Dynamo](https://github.com/DynamoDS/Dynamo) | Core source; [wiki](https://github.com/DynamoDS/Dynamo/wiki) has dev notes |
 | [DynamoDS/DynamoRevit](https://github.com/DynamoDS/DynamoRevit) | Revit node library source: how built-in Revit nodes wrap elements |
 | [DynamoDS/DynamoPrimerNew](https://github.com/DynamoDS/DynamoPrimerNew) | Source of Primer 2, including the developer primer |
 | [alvpickmans/DynamoDevelopment-London-Hackathon-2019](https://github.com/alvpickmans/DynamoDevelopment-London-Hackathon-2019) | Hackathon workshop source |
 | [alvpickmans/Dynamo-Dev-Starter-Kit](https://github.com/alvpickmans/Dynamo-Dev-Starter-Kit) | Visual Studio templates for Zero-Touch and explicit nodes |
-| [DynamoDS/DynamoText](https://github.com/DynamoDS/DynamoText), [DynamoDS/DynamoPack](https://github.com/DynamoDS/DynamoPack) | Small real Zero-Touch libraries to read |
+| [DynamoDS/DynamoText](https://github.com/DynamoDS/DynamoText) | Small real Zero-Touch library to read |
 | [DynamoDS/RevitTestFramework](https://github.com/DynamoDS/RevitTestFramework) | Run tests inside Revit |
 
 Reference the `DynamoVisualProgramming.*` NuGet packages (for example
@@ -92,13 +91,13 @@ Packages in the skill). Widely used, open source:
 ## Running graphs outside Dynamo
 
 Ribbon and launcher tools that run `.dyn` files for end users:
-[Dyno](http://prorubim.com/en/tools/dyno/), [Nonica](https://nonica.io/),
+[Nonica](https://nonica.io/),
 [Orkestra](https://www.orkestra.online/). For a full button toolbar, see `pyrevit`.
 
 ## Learning
 
 * Courses: [DiRoots Dynamo basic course](https://diroots.com/e-learning/dynamo-courses/dynamo-for-revit-basic-course/),
-  [Learn Dynamo](https://learndynamo.com), [Dynamo Nodes](https://dynamonodes.com).
+  [Dynamo Nodes](https://dynamonodes.com).
 * Video: [DynamoBIM](https://www.youtube.com/channel/UCsTIj3LQmIeOaWl4SVCidZw/videos),
   [Dynamo Office Hours](https://www.youtube.com/playlist?list=PLdlF7MirPEC2yNFTGymESd3t7Xosfk9c2),
   [Aussie BIM Guru](https://www.youtube.com/channel/UCry22yTdpgEDdzIZig7NSMQ).

@@ -96,7 +96,8 @@ compatibility: "Needs AutoCAD on Windows and the .NET SDK to build plug-ins. acc
 
 Run [scripts/acc_batch.py](scripts/acc_batch.py) instead of writing the loop again (Windows,
 standard library). It copies each DWG to `--out` (never touches the source), runs
-accoreconsole, decodes the UTF-16 log, flags error lines and drawings that were not saved:
+accoreconsole, decodes the UTF-16 log, flags error lines and drawings that were not saved.
+Two drawings with the same name are refused (exit 2): run each folder with its own `--out`.
 
 ```bash
 uv run scripts/acc_batch.py in/ --script run.scr --out out/ --version 2027

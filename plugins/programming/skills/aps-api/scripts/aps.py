@@ -191,7 +191,12 @@ def cmd_token(client: Client, args: argparse.Namespace) -> Any:
 
 
 def cmd_urn(client: Client, args: argparse.Namespace) -> Any:
-    return {"urn": urn_of(args.id)} if not args.decode else {"id": id_of(args.id)}
+    if not args.decode:
+        return {"urn": urn_of(args.id)}
+    try:
+        return {"id": id_of(args.id)}
+    except ValueError as err:
+        raise ApsError(f"{args.id!r} is not a base64url URN ({err})") from err
 
 
 def _row(item: dict, *fields: str) -> dict:
@@ -456,9 +461,12 @@ def cmd_graphql(client: Client, args: argparse.Namespace) -> Any:
             variables[name] = value
     if args.vars_json:
         try:
-            variables.update(json.loads(Path(args.vars_json).read_text(encoding="utf-8")))
-        except json.JSONDecodeError as err:
+            loaded = json.loads(Path(args.vars_json).read_text(encoding="utf-8"))
+        except ValueError as err:
             raise ApsError(f"--vars-json {args.vars_json}: not valid JSON ({err})") from err
+        if not isinstance(loaded, dict):
+            raise ApsError(f"--vars-json {args.vars_json}: expected an object of variables")
+        variables.update(loaded)
     headers = {"Region": client.region} if client.region != "US" else {}
     result = client.call(
         "POST",
@@ -810,7 +818,11 @@ def main(argv: list[str] | None = None, client: Client | None = None) -> int:
         return 2
 
     failed = False
-    if args.command in {"translate", "manifest"} and isinstance(result, dict) and "derivatives" in result:
+    if (
+        args.command in {"translate", "manifest"}
+        and isinstance(result, dict)
+        and (args.wait or "derivatives" in result)
+    ):
         for line in _messages(result):
             print(line, file=sys.stderr)
         failed = args.wait and result.get("status") != "success"

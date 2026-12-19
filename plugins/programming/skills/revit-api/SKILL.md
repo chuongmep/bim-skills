@@ -62,8 +62,8 @@ and lock it in with a test from [references/testing.md](references/testing.md).
       instance of that type.
 - [ ] Checked `StorageType` before reading or writing (`Double`, `Integer` incl. Yes/No
       0/1, `String`, `ElementId`, `None`) and used the matching `As...`/`Set` overload.
-- [ ] Checked `IsReadOnly`, and the **`bool` returned by `Set`/`SetValueString`**: a
-      failed set does not throw.
+- [ ] Checked `IsReadOnly` first (`Set` throws on a read-only parameter), then the **`bool`
+      returned by `Set`/`SetValueString`**: `false` means the value was not set.
 - [ ] `AsDouble()` for calculations, `AsValueString()` only for display (it is formatted,
       rounded and localised).
 - [ ] Handled a missing parameter (`null`): not bound to this category, or on the type.
@@ -110,8 +110,8 @@ and lock it in with a test from [references/testing.md](references/testing.md).
 - [ ] Family documents (`doc.IsFamilyDocument`) use `FamilyManager` for parameters, and
       values are set per `FamilyType`.
 - [ ] Cloud models (Forma/ACC, BIM 360): path from `ModelPathUtils.ConvertCloudGUIDsToCloudPath(region,
-      projectGuid, modelGuid)`, with `region` from `ModelPathUtils.GetAllCloudRegions()` in
-      Revit 2027 (the `CloudRegionUS`/`CloudRegionEMEA` constants are deprecated), opened with `app.OpenDocumentFile(path, options, callback)`;
+      projectGuid, modelGuid)`, with `region` from `ModelPathUtils.GetAllCloudRegions()` from
+      Revit 2026.3 (which deprecates the `CloudRegionUS`/`CloudRegionEMEA` constants), opened with `app.OpenDocumentFile(path, options, callback)`;
       workshared ones saved by `SynchronizeWithCentral`, non-workshared by `SaveCloudModel()`,
       never by `Save()`/`SaveAs()` to a local path.
 - [ ] `IUpdater` (Dynamic Model Update): registered once in `OnStartup` with a stable

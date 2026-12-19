@@ -35,8 +35,8 @@ on the next click.
 Before pushing an extension, run
 [scripts/pyrevit_ext_lint.py](scripts/pyrevit_ext_lint.py):
 `uv run scripts/pyrevit_ext_lint.py MyExt.extension` (missing scripts and icons, invalid
-`bundle.yaml`, children outside `layout`, `IntegerValue` without a fallback, engine
-conflicts; exit 1 on findings, `--format issues` for issues@1).
+`bundle.yaml`, children outside `layout`, `IntegerValue` without a fallback in any `.py`,
+`lib/` included, engine conflicts; exit 1 on findings, `--format issues` for issues@1).
 
 ## Script skeleton
 
@@ -99,8 +99,9 @@ CLI (`pyrevit run`, `clones`, `caches`):
   does, and old `clr.AddReference` names can fail. Re-test every DLL after each update;
   ship one build per framework or limit the button with
   `min_revit_version`/`max_revit_version` in `bundle.yaml`.
-* The pyRevit release that first supports Revit 2027 is not confirmed here (unverified):
-  check the pyRevit release notes before rolling 2027 out to a team.
+* Revit 2027 is supported from pyRevit 6.0 (February 2026), but use 6.4 or later: it fixes the
+  all-users add-in path for 2027. 7.1 was qualified on Revit 2023-2027 (GitHub release
+  notes; last verified: 2026-12-19).
 * Test each button on every Revit year you support, for example
   `pyrevit run script.py model.rvt --revit=2024` and again with `--revit=2026`.
 * pyRevit ships a static Revit API compatibility checker in its repository

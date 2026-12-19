@@ -71,8 +71,9 @@ tr.Commit();
   `AlignmentStyles["Proposed"]`). Fail with a clear message if the template lacks one;
   never create styles silently.
 * **Creating objects:** use the static `Create` methods (for example
-  `Alignment.Create(civilDoc, name, siteId, layerName, styleName, labelSetName)`), then
-  set the properties in the same transaction.
+  `Alignment.Create(civilDoc, name, siteName, layerName, styleName, labelSetName)`, names
+  only, `""` = siteless) or the overload with four `ObjectId`s (`ObjectId.Null` = siteless),
+  never a mix; then set the properties in the same transaction.
 * **Dependent objects:** after you change an alignment, profile or surface, rebuild the
   corridors that use it (`Corridor.Rebuild()`) and check that data shortcuts are up to
   date. Rebuilds are slow: do them once, at the end.
@@ -98,7 +99,7 @@ foreach (ObjectId nid in civilDoc.GetPipeNetworkIds())
 
 | Object | Entry calls |
 |---|---|
-| COGO points | `civilDoc.CogoPoints` (ids; `Add(point3d, description, useDescriptionKey)`); `CogoPoint.PointNumber`, `Easting`, `Northing`, `Elevation`, `RawDescription` |
+| COGO points | `civilDoc.CogoPoints` (ids; `Add(point3d, description, useNextPointNumSetting)`; for description keys `Add(point3d, description, useDescriptionKey, matchOnParams, useNextPointNumSetting)`); `CogoPoint.PointNumber`, `Easting`, `Northing`, `Elevation`, `RawDescription` |
 | Point groups | `civilDoc.PointGroups` (`Add(name)`, `PointGroup.GetPointNumbers()`, `Update()`) |
 | Feature lines | `FeatureLine.Create(name, polylineId, siteId)`; `site.GetFeatureLineIds()`; `GetPoints(FeatureLinePointType.AllPoints)` |
 | TIN surfaces | `TinSurface.Create(db, name)`; `AddVertices(points)`; `BreaklinesDefinition.AddStandardBreaklines(...)`; `PointGroupsDefinition.AddPointGroup(id)`; `Rebuild()` |
@@ -126,16 +127,16 @@ and the object handle) so they can go on to BCF.
 
 ## Headless batch
 
-Use the batch script `acc_batch.py` of the `autocad-api` skill with `--product C3D` so
-the Civil 3D objects load (its SKILL.md has the command). If Civil objects still come up as proxies, the forum
-practice is to load `AecBase.dbx` with `/ld` (see `references/accoreconsole.md` there;
+Use the batch script `acc_batch.py` of the `autocad-api` skill with `--product C3D` so the Civil
+3D objects load (its SKILL.md has the command). If Civil objects still come up as proxies, the
+forum practice is to load `AecBase.dbx` with `/ld` (see `references/accoreconsole.md` there;
 unverified, confirm on your release). Only core assemblies load: no UI calls.
 
 ## Dynamo for Civil 3D
 
 * Use the built-in Civil 3D nodes first, then a package, then a Python node.
 * Python engine: CPython3 by default up to Civil 3D 2026, **PythonNet3** in Civil 3D 2027
-  (Dynamo 4.0). Table and migration notes: `references/python-engines.md` in the `dynamo`
+  (Dynamo 4). Table and migration notes: `references/python-engines.md` in the `dynamo`
   skill. Lock the document and use one transaction, as in C#:
 
 ```python
@@ -165,7 +166,7 @@ OUT = names
 * The .NET API does not cover everything in the UI: data-shortcut references cannot be
   edited (change the source drawing), many grading, quantity takeoff and style internals
   are not exposed, and label styles and their text components are only partly exposed.
-  Set labels and styles up in the template (DWT), not in code.
+  Set them up in the template (DWT), not in code.
 * Corridors cannot be built from nothing: you need an existing assembly, and custom
   subassemblies come from Subassembly Composer (`.pkt`) or a .NET subassembly project.
 * The COM API fills a few gaps, but parts of it are deprecated: check each member for

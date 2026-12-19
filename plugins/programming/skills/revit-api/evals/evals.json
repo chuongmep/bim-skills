@@ -4,12 +4,12 @@
     {
       "id": 1,
       "prompt": "Review this Revit add-in method and list the bugs:\n\n```csharp\npublic void SetMark(Document doc, Element e) {\n  int id = e.Id.IntegerValue;\n  var p = e.LookupParameter(\"Mark\");\n  p.Set(\"A-\" + id);\n  var len = e.LookupParameter(\"Length\").AsDouble() * 304.8;\n}\n```",
-      "expected_output": "A review table (file:line | rule | severity | fix) that flags IntegerValue (removed in 2026), LookupParameter by name, the unchecked Set result and null parameter, the missing transaction, and the hard-coded 304.8 factor instead of UnitUtils.",
+      "expected_output": "A review table (file:line | rule | severity | fix) that flags IntegerValue (removed in 2026), LookupParameter by name, the missing IsReadOnly check, unchecked Set result and null parameter, the missing transaction, and the hard-coded 304.8 factor instead of UnitUtils.",
       "files": [],
       "assertions": [
         "Flags ElementId.IntegerValue as removed in Revit 2026 and proposes ElementId.Value (long)",
         "Flags LookupParameter(\"Mark\") and proposes BuiltInParameter.ALL_MODEL_MARK or a GUID",
-        "Says Parameter.Set returns false instead of throwing and must be checked, and that p can be null",
+        "Says to check IsReadOnly (Parameter.Set throws on a read-only parameter) and the bool Set returns, and that p can be null",
         "Says the change needs a Transaction",
         "Replaces * 304.8 with UnitUtils.ConvertFromInternalUnits and UnitTypeId.Millimeters",
         "Findings are in a table with a line reference, rule, severity and fix"
