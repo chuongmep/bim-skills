@@ -25,12 +25,16 @@ Limits: the charts show what the exporter wrote (missing Psets look like empty d
 ``diff`` matches GlobalIds only (no property changes: use model-diff), and counts are model
 based, not a bill of quantities.
 
+``completeness`` warns on stderr when a named property or class occurs nowhere in the input
+(a typo looks like 0 %), and when ``--class`` names a class that needs ``--all-classes``.
+
 Exit codes: 0 chart or table written, 2 bad input or nothing matched the filters.
 """
 
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import sqlite3
 import sys
@@ -159,6 +163,29 @@ def counts(frames: dict[str, pl.DataFrame], by: str | None, all_classes: bool = 
             )
         )
     return data.sort(["elements", *keys], descending=[True, *([False] * len(keys))])
+
+
+def warn_unknown(
+    frames: dict[str, pl.DataFrame],
+    properties: list[str] | None,
+    classes: list[str] | None,
+    all_classes: bool,
+) -> None:
+    """Name filters that can only give 0 % or drop out: typos, and classes left out by default."""
+    props = frames["properties"].select(pl.concat_str("pset", pl.lit("."), "name").unique()).to_series()
+    present = {
+        "property": (properties or [], props.drop_nulls().to_list()),
+        "class": (classes or [], frames["elements"]["ifc_class"].drop_nulls().unique().to_list()),
+    }
+    for label, (wanted, known) in present.items():
+        for name in wanted:
+            if name in known:
+                if label == "class" and not all_classes and name in SPATIAL_CLASSES | NON_PHYSICAL_CLASSES:
+                    print(f"warning: {name} is left out by default; add --all-classes", file=sys.stderr)
+                continue
+            close = difflib.get_close_matches(name, known, n=1, cutoff=0.8)
+            hint = f"; did you mean {close[0]}?" if close else ""
+            print(f"warning: {label} {name} is on no element in the input{hint}", file=sys.stderr)
 
 
 def completeness(
@@ -409,6 +436,7 @@ def main(argv: list[str] | None = None) -> int:
             title = args.title or "Elements per IFC class" + (f" and {args.by}" if args.by else "")
             note = source_note(frames)
         elif args.chart == "completeness":
+            warn_unknown(frames, args.properties, args.classes, args.all_classes)
             data = completeness(frames, args.properties, args.pset, args.classes, args.top, args.all_classes)
             title = args.title or "Property completeness by IFC class"
             note = source_note(frames)

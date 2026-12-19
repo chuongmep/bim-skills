@@ -17,9 +17,10 @@ Columns are IfcOpenShell value queries: attribute names (``Name``, ``Tag``,
 ``storey.Name``, ``container.Name``, ``material.Name``, ``class``, ``id``.
 
 ``--si`` converts quantity columns (``Qto_WallBaseQuantities.NetVolume``) to SI with the
-file's unit for that quantity kind (LENGTHUNIT, AREAUNIT, VOLUMEUNIT, MASSUNIT). Without
-it, quantities are printed as stored in the file; the converted columns and their SI units
-are listed on stderr (column names stay the same, so scripts reading the JSON keep working).
+quantity's own ``Unit``, else the file's unit for that kind (LENGTHUNIT, AREAUNIT,
+VOLUMEUNIT, MASSUNIT). Without it, quantities are printed as stored in the file; the
+converted columns and their SI units are listed on stderr (column names stay the same,
+so scripts reading the JSON keep working).
 Property values (``Pset_DoorCommon.Width`` style measures in a Pset) are never converted.
 
 Exit codes: 0 done (also when nothing matches), 2 bad input (missing file, unknown IFC class,
@@ -123,7 +124,10 @@ def quantity_factor(
                 unit_type = QUANTITY_UNITS.get(q.is_a())
                 if unit_type and units is not None:
                     units[column] = SI_UNIT[unit_type]
-                return factors[unit_type] if unit_type else None
+                if unit_type is None:
+                    return None
+                own_unit = getattr(q, "Unit", None)  # overrides the project unit
+                return factors[unit_type] if own_unit is None else unit_to_si(own_unit)
     return None
 
 
@@ -208,6 +212,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.ifc.is_file():
         print(f"error: {args.ifc} not found", file=sys.stderr)
+        return 2
+    if args.output and args.output.resolve() == args.ifc.resolve():
+        print("error: --output is the input IFC file", file=sys.stderr)
         return 2
     columns = args.columns or DEFAULT_COLUMNS
     if args.group_by and args.group_by not in columns:

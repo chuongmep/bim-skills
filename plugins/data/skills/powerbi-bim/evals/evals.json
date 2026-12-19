@@ -1,0 +1,39 @@
+{
+  "skill_name": "powerbi-bim",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I export our IFC model to CSV every week. Plan a Power BI report that shows property completeness by class and refreshes online without a gateway.",
+      "expected_output": "CSV files in a SharePoint folder as the source, a star schema with elements as the dimension and properties as the fact, and a Completeness % measure with its denominator explained.",
+      "files": [],
+      "assertions": [
+        "Recommends CSV in SharePoint or OneDrive and says it refreshes without a gateway",
+        "Uses elements as a dimension and properties as a fact, related one-to-many in a single direction",
+        "Gives a Completeness % measure that divides filled elements by all elements",
+        "Puts the data date or model revision in the report"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "My DAX measure for issues closed per week counts them by the date they were raised. The tracker has raised and closed columns.",
+      "expected_output": "An inactive relationship from Date to tracker[closed], used with USERELATIONSHIP in the measure, next to the active one on raised.",
+      "files": [],
+      "assertions": [
+        "Adds an inactive relationship between the Date table and tracker[closed]",
+        "Uses USERELATIONSHIP in the measure",
+        "Keeps the relationship on tracker[raised] active"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Our semantic model is about 4 GB in memory. Will it run and refresh on an F8 capacity?",
+      "expected_output": "No: F8 allows 3 GB per model, and a refresh can need more than twice the model size, so use a larger SKU (F32 or above) or shrink the model.",
+      "files": [],
+      "assertions": [
+        "States the 3 GB limit for F8",
+        "Says a refresh can need more than twice the model size",
+        "Names a larger SKU or a way to shrink the model"
+      ]
+    }
+  ]
+}

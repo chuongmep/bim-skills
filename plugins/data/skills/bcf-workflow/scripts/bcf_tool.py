@@ -94,7 +94,9 @@ def _xml(root: ET.Element) -> bytes:
 
 CAMERA_OFFSET = (-4.0, -4.0, 3.0)  # eye relative to the issue location, metres
 CAMERA_DISTANCE = math.sqrt(sum(o * o for o in CAMERA_OFFSET))
-KEY_LINE = re.compile(r"\n*key: (\S+)\s*$")
+# "key: ..." as from-issues writes it: on its own last line (may hold spaces), or one word when
+# another tool joined the lines. Free text such as "Door key: missing in room 3" is not a key.
+KEY_LINE = re.compile(r"(?:(?:\A|\n)\s*key: ([^\n]+?)|\n*key: (\S+))\s*\Z")
 
 
 def issue_key(issue: dict, source: str) -> tuple[str | None, bool]:
@@ -413,7 +415,7 @@ def to_issues(topics: list[dict], source: Path) -> dict:
         match = ID_PREFIX.match(description)  # from-issues stores the original id as "[ID] ..."
         data = {"bcf_guid": topic["guid"], "bcf_status": topic["status"], "comments": topic["comments"]}
         if key_match:
-            data["key"] = key_match.group(1)
+            data["key"] = key_match.group(1) or key_match.group(2)
         issues.append(
             {
                 "id": match.group(1) if match else topic["guid"],

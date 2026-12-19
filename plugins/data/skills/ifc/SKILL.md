@@ -111,6 +111,7 @@ stripping it.
   (it measures mass from grams). Tested on 0.8.5 and 0.9.0.post1, last verified: 2026-12-17.
 * Property values of measure types (`IfcLengthMeasure`, `IfcAreaMeasure`) inside a `Pset_`
   are in the project's units too: a door `Width` property in a mm export is 900.
+* A quantity or property can carry its own `Unit`, which overrides the project unit.
 * Check `PLANEANGLEUNIT` (degrees or radians).
 * IFC2X3 exports from imperial projects often use conversion-based units (feet, inches);
   always read units instead of assuming mm or m.
@@ -125,8 +126,11 @@ stripping it.
   hold several ports per element. A plain `IfcElement` selector still includes
   `IfcOpeningElement`; `ifc_query.py "IfcElement"` therefore counts openings unless you
   filter them (`!IfcOpeningElement` or attributes).
-* Select `IfcWall`, never `IfcWallStandardCase`: it is deprecated in IFC4 and removed in
-  IFC4X3, and `IfcWall` already includes subclasses.
+* Select `IfcWall`, never `IfcWallStandardCase`: it is deprecated since IFC4 (still in the
+  IFC4X3 schema), and `IfcWall` already includes subclasses.
+* One `IfcPropertySet` can serve many elements, and editing it changes all of them.
+  `ifc_bulk_edit.py` copies it for the selected elements first; in your own Python call
+  `ifcopenshell.api.pset.unshare_pset`.
 * Empty `Qto_*` sums: many exporters omit quantities unless "export base quantities" is
   on. Check that the sets exist before reporting a total.
 * Avoid the `ePset_`/`EPset_` prefix for custom sets: Revit's exporter uses it for its own.

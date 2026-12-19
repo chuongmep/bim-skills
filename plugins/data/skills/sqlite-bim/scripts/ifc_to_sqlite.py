@@ -11,7 +11,8 @@ elements: ``IfcFeatureElement`` (openings, projections, voiding features) and
 in SI (m, m2, m3, kg, s), each converted with the file's own unit for its kind
 (LENGTHUNIT, AREAUNIT, VOLUMEUNIT, MASSUNIT, TIMEUNIT); the raw value and the factor are
 kept. Properties keep their IFC measure type (``measure_type``); length, area, volume and
-mass measures also get ``num_si``, because a ``Width`` property in a Revit mm export is
+mass measures also get ``num_si`` (from the property's own ``Unit``, else the project
+unit; empty when that unit cannot be converted), because a ``Width`` property in a Revit mm export is
 900, not 0.9. Enumerated and list values are joined with "; ", complex properties are
 flattened to ``Complex.Sub``. ``models`` records the authoring tool, the header time stamp
 and the SHA-256 of each file, so a table can be traced back to the exact file. Power BI,
@@ -34,6 +35,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -95,12 +97,12 @@ def flatten(name: str, value, out: dict) -> None:
         out[name] = value
 
 
-def measure_types(pset) -> dict[str, str]:
-    """Property name -> IFC measure type of its single value (IfcLengthMeasure, IfcLabel ...)."""
-    types: dict[str, str] = {}
+def measure_types(pset) -> dict[str, tuple]:
+    """Property name -> (IFC measure type of its single value, the property's own Unit or None)."""
+    types: dict[str, tuple] = {}
     for prop in getattr(pset, "HasProperties", None) or []:
         if prop.is_a("IfcPropertySingleValue") and prop.NominalValue is not None:
-            types[prop.Name] = prop.NominalValue.is_a()
+            types[prop.Name] = (prop.NominalValue.is_a(), prop.Unit)
     return types
 
 
@@ -154,6 +156,18 @@ def project_factors(ifc) -> dict[str, float]:
         if unit_type in factors:
             factors[unit_type] = unit_factor(unit)
     return factors
+
+
+def property_factor(measure: str | None, unit, factors: dict[str, float]) -> float | None:
+    """SI factor of a property value: its own Unit first, then the project unit; None if unknown."""
+    unit_type = MEASURE_UNITS.get(measure or "")
+    if unit_type is None:
+        return None
+    if unit is None:
+        return factors[unit_type]
+    if unit.is_a() in ("IfcSIUnit", "IfcConversionBasedUnit") and unit.UnitType == unit_type:
+        return unit_factor(unit)
+    return None  # derived or context-dependent unit: a wrong SI value is worse than none
 
 
 def find_storey(el):
@@ -271,17 +285,17 @@ def export_model(con: sqlite3.Connection, path: Path, model_name: str) -> int:
                     if name != "id":
                         flatten(name, value, values)
                 for name, value in values.items():
-                    rows[(pset, name)] = (value, source, types.get(name))
+                    rows[(pset, name)] = (value, source, *types.get(name, (None, None)))
             qtys.update(quantity_rows(owner, factors))
         con.executemany(
             "INSERT INTO quantities VALUES (?,?,?,?,?,?,?,?,?)",
             [(model_name, guid, qset, name, *v) for (qset, name), v in qtys.items()],
         )
         prop_rows = []
-        for (pset, name), (v, src, mtype) in rows.items():
+        for (pset, name), (v, src, mtype, unit) in rows.items():
             num = as_number(v)
-            unit_type = MEASURE_UNITS.get(mtype or "")
-            num_si = num * factors[unit_type] if num is not None and unit_type else None
+            factor = property_factor(mtype, unit, factors)
+            num_si = num * factor if num is not None and factor is not None else None
             prop_rows.append((model_name, guid, pset, name, text_value(v), num, src, mtype, num_si))
         con.executemany("INSERT INTO properties VALUES (?,?,?,?,?,?,?,?,?)", prop_rows)
         for material in eu.get_materials(el):
@@ -335,18 +349,18 @@ def main(argv: list[str] | None = None) -> int:
         if not args.overwrite:
             print(f"error: {args.csv} already has CSV files; use --overwrite", file=sys.stderr)
             return 2
-    if args.output.exists():
-        if not args.overwrite:
-            print(f"error: {args.output} exists; use --overwrite", file=sys.stderr)
-            return 2
-        try:
-            args.output.unlink()
-        except OSError as exc:
-            print(f"error: cannot replace {args.output}: {exc}", file=sys.stderr)
-            return 2
+    if args.output.resolve() in {p.resolve() for p in args.models}:
+        print(f"error: --output {args.output} is an input model", file=sys.stderr)
+        return 2
+    if args.output.exists() and not args.overwrite:
+        print(f"error: {args.output} exists; use --overwrite", file=sys.stderr)
+        return 2
+    # Build next to the target and swap at the end, so a failed export keeps the old database.
+    partial = args.output.with_name(f"{args.output.name}.{os.getpid()}.partial")
     try:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        con = sqlite3.connect(args.output)
+        partial.unlink(missing_ok=True)
+        con = sqlite3.connect(partial)
     except (OSError, sqlite3.Error) as exc:
         print(f"error: cannot write {args.output}: {exc}", file=sys.stderr)
         return 2
@@ -357,19 +371,27 @@ def main(argv: list[str] | None = None) -> int:
                 count = export_model(con, path, name)
             except Exception as exc:  # IfcOpenShell raises various errors on broken files
                 print(f"error: cannot read {path}: {exc}", file=sys.stderr)
-                con.close()
-                args.output.unlink(missing_ok=True)
                 return 2
             print(f"{path.name}: {count} elements", file=sys.stderr)
         con.commit()
-        if args.csv:
-            try:
-                write_csv(con, args.csv)
-            except OSError as exc:
-                print(f"error: cannot write CSV files to {args.csv}: {exc}", file=sys.stderr)
-                return 2
+        con.close()
+        try:
+            os.replace(partial, args.output)
+        except OSError as exc:
+            print(f"error: cannot replace {args.output}: {exc}", file=sys.stderr)
+            return 2
     finally:
         con.close()
+        partial.unlink(missing_ok=True)
+    if args.csv:
+        con = sqlite3.connect(args.output)
+        try:
+            write_csv(con, args.csv)
+        except OSError as exc:
+            print(f"error: cannot write CSV files to {args.csv}: {exc}", file=sys.stderr)
+            return 2
+        finally:
+            con.close()
     print(f"wrote {args.output}", file=sys.stderr)
     return 0
 

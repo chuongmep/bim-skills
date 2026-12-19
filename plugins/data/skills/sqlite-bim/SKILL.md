@@ -19,7 +19,7 @@ uv run scripts/ifc_to_sqlite.py model.ifc -o model.sqlite --csv out/ --overwrite
 ```
 
 The output folder is created if missing. An existing SQLite file or CSV set is not
-replaced without `--overwrite`.
+replaced without `--overwrite`, and a failed export leaves the old database in place.
 
 | Table / view | Grain | Key columns |
 |---|---|---|
@@ -31,8 +31,8 @@ replaced without `--overwrite`.
 | `v_counts`, `v_props` | Views | Counts by class and storey; elements joined to properties |
 
 Instance values override type values. `quantities.value` is already SI:
-each quantity is converted with the file's own unit for its kind (LENGTHUNIT, AREAUNIT,
-VOLUMEUNIT, MASSUNIT), never with the length factor squared or cubed. A Revit export in
+each quantity is converted with its own `Unit`, else the file's unit for its kind (LENGTHUNIT,
+AREAUNIT, VOLUMEUNIT, MASSUNIT), never with the length factor squared or cubed. A Revit export in
 mm has `length_unit_m = 0.001` but `area_unit_m2 = volume_unit_m3 = 1`.
 
 ## 2. Query recipes
@@ -89,8 +89,8 @@ is `model-diff`.
 
 * `quantities.value` is SI and safe to sum across models; filter on `kind` or `unit` so
   lengths and areas never land in one sum. `raw_value * factor = value`.
-* `properties.num` is stored as written, in the project's units: a door `Width` property
-  in a mm export is 900. Use `num_si` (filled for length, area, volume and mass measures)
+* `properties.num` is stored as written, in the property's own unit or the project's: a door
+  `Width` property in a mm export is 900. Use `num_si` (filled for length, area, volume and mass measures)
   and filter on `measure_type` before summing; other measure types are not converted.
 
 ## Pitfalls
@@ -113,7 +113,8 @@ is `model-diff`.
   classification references, material layer thicknesses (only material names).
 * Elements that reuse a GlobalId keep only the first copy (see Pitfalls).
 * `num_si` covers length, area, volume and mass measures only; angles, thermal, flow and
-  other measures stay in the file's units.
+  other measures stay in the file's units. It is empty when the property's own unit is not a
+  plain unit of that kind.
 * The ATTACH diff sees added and removed GlobalIds only, not changed values (`model-diff`).
 
 ## Resources

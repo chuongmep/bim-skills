@@ -1,0 +1,26 @@
+createOrReplace
+
+	ref table elements
+
+		/// Distinct model elements
+		measure Elements = DISTINCTCOUNT ( elements[ElementKey] )
+			formatString: #,##0
+
+		/// Elements with a non-empty value for the selected property
+		measure Filled = CALCULATE ( DISTINCTCOUNT ( properties[ElementKey] ), NOT ISBLANK ( properties[value] ), properties[value] <> "" )
+			formatString: #,##0
+
+		/// Slice by one property name and by class
+		measure 'Completeness %' = DIVIDE ( [Filled], [Elements] )
+			formatString: 0.0%
+
+	ref table issues
+
+		/// Statuses of bim-skills/issues@1
+		measure 'Open Issues' = CALCULATE ( COUNTROWS ( issues ), issues[status] IN { "open", "in-progress" } )
+			formatString: #,##0
+
+	ref table quantities
+
+		measure 'Net Volume m3' = CALCULATE ( SUM ( quantities[value] ), quantities[name] = "NetVolume", quantities[unit] = "m3" )
+			formatString: #,##0.00

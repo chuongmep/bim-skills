@@ -11,6 +11,10 @@ workbooks share. Reports, per sheet:
 * edits to read-only columns (``--read-only NAME``, which also matches ``NAME [unit]``, or a
   header ending in ``[RO]``);
 * duplicate or empty keys in the edited workbook;
+* repeated headers and cells without a header: those columns cannot be matched, so they are
+  not compared;
+* sheets with the key column that were renamed, deleted or added: matched by sheet name, so
+  their rows are not compared;
 * rows added in the edited workbook (keys that were not exported) and rows deleted;
 * text that came back as a number (``'001'`` -> ``1``): Excel converts numeric-looking text
   and drops leading zeros, so Marks, room numbers and codes would be written back wrong.
@@ -111,15 +115,46 @@ def text_became_number(before: Any, after: Any) -> bool:
     )
 
 
+NO_HEADER = "(no header, column "
+
+
+def header_labels(rows: list[list[Any]], header_row: int) -> list[str]:
+    """Header texts; a column that holds data under an empty header is named by its letter."""
+    from openpyxl.utils import get_column_letter
+
+    body = rows[header_row:]
+    labels = [str(h).strip() if h is not None else "" for h in rows[header_row - 1]]
+    width = max([len(labels), *(len(row) for row in body)])
+    labels += [""] * (width - len(labels))
+    for i, label in enumerate(labels):
+        if not label and any(i < len(row) and norm(row[i]) is not None for row in body):
+            labels[i] = f"{NO_HEADER}{get_column_letter(i + 1)})"
+    return labels
+
+
+def has_key(rows: list[list[Any]], key: str, header_row: int) -> bool:
+    return len(rows) >= header_row and key in header_labels(rows, header_row)
+
+
 def table(rows: list[list[Any]], key: str, header_row: int, sheet: str) -> tuple[list[str], dict, list[dict]]:
     if len(rows) < header_row:
         return [], {}, []
-    header = [str(h).strip() if h is not None else "" for h in rows[header_row - 1]]
+    header = header_labels(rows, header_row)
     if key not in header:
         raise NoKeyColumn(f"sheet {sheet!r} has no key column {key!r} in row {header_row}")
     k = header.index(key)
     records: dict[str, dict[str, Any]] = {}
     problems: list[dict] = []
+    repeated = {h for h in header if h and header.count(h) > 1}
+    for name in sorted(repeated):
+        problems.append(
+            {
+                "sheet": sheet,
+                "key": "",
+                "parameter": name,
+                "problem": f"header used by {header.count(name)} columns; they were not compared",
+            }
+        )
     for n, row in enumerate(rows[header_row:], start=header_row + 1):
         if all(norm(v) is None for v in row):
             continue
@@ -150,6 +185,14 @@ def compare(
     if not shared:
         raise InputError("the two workbooks share no sheet name")
     compared = 0
+    for sheet in old:
+        if sheet not in new and has_key(old[sheet], key, header_row):
+            text = "sheet missing (renamed or deleted); its rows were not compared"
+            problems.append({"sheet": sheet, "key": "", "parameter": key, "problem": text})
+    for sheet in new:
+        if sheet not in old and has_key(new[sheet], key, header_row):
+            text = "sheet not in export (renamed or added); its rows were not compared"
+            problems.append({"sheet": sheet, "key": "", "parameter": key, "problem": text})
     for sheet in shared:
         try:
             header_a, a, probs_a = table(old[sheet], key, header_row, sheet)
@@ -169,11 +212,25 @@ def compare(
             problems.append({"sheet": sheet, "key": ident, "parameter": key, "problem": "row not in export"})
         for ident in sorted(set(a) - set(b)):
             problems.append({"sheet": sheet, "key": ident, "parameter": key, "problem": "row deleted"})
-        columns = [h for h in header_a if h and h != key and h in header_b]
+        columns = [
+            h
+            for h in header_a
+            if h and h != key and h in header_b and header_a.count(h) == header_b.count(h) == 1
+        ]
         for ident in sorted(set(a) & set(b)):
             for col in columns:
                 before, after = a[ident].get(col), b[ident].get(col)
                 if same(before, after):
+                    continue
+                if col.startswith(NO_HEADER):
+                    problems.append(
+                        {
+                            "sheet": sheet,
+                            "key": ident,
+                            "parameter": col,
+                            "problem": f"edited, but the column has no header: {before!r} -> {after!r}",
+                        }
+                    )
                     continue
                 if text_became_number(before, after):
                     problems.append(
@@ -259,8 +316,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.format == "csv" and problems:
         print(
-            f"error: {len(problems)} problem(s) (read-only edits, duplicate keys, added or deleted rows);"
-            " no CSV written. Review them with --format table, fix the workbook, then re-run.",
+            f"error: {len(problems)} problem(s) (such as read-only edits, duplicate keys or headers,"
+            " deleted rows or sheets); no CSV written. Review them with --format table, fix the workbook,"
+            " then re-run.",
             file=sys.stderr,
         )
         return 1
