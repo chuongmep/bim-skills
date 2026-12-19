@@ -21,8 +21,9 @@ The ``total`` line is area-weighted over all spaces (points meeting / all points
 regular grid): the figure LEED v4.1 and v5 score, which is not the mean of the space
 percentages (also given, as ``mean_of_spaces``). ``--scale leed-v4.1`` or ``leed-v5``
 turns the total into points (v4.1: 40/55/75 % for 1/2/3; v5: 40/55/65/75 % for 1-4, IES
-LM-83-23; last verified 2026-12-17 on LEEDuser). The scale only reads sDA; ASE is a separate
-run. The grid must be regular: with an irregular grid the share of points is not the
+LM-83-23; last verified 2026-12-17 on LEEDuser). The scale only reads sDA (threshold 50 on
+a grid of % of hours): it is refused with ``--compare gt`` or ``--max-percent``, which are for
+ASE, a separate run. The grid must be regular: with an irregular grid the share of points is not the
 share of area.
 
 Every space in ``--spaces`` must have at least one grid point. A space with no grid
@@ -44,6 +45,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -58,9 +60,12 @@ def read_csv(path: Path) -> list[dict[str, str]]:
 
 def number(row: dict[str, str], key: str, line: int, name: str) -> float:
     try:
-        return float(row[key])
+        value = float(row[key])
+        if not math.isfinite(value):
+            raise ValueError
+        return value
     except (KeyError, TypeError, ValueError):
-        raise ValueError(f"{name} line {line}: column {key!r} must be a number") from None
+        raise ValueError(f"{name} line {line}: column {key!r} must be a finite number") from None
 
 
 Ring = list[tuple[float, float]]
@@ -170,6 +175,10 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     try:
+        if args.scale and (args.compare == "gt" or args.max_percent is not None):
+            raise ValueError("--scale scores sDA, not an ASE run (--compare gt, --max-percent)")
+        if args.scale and args.threshold != 50:
+            print("warning: LEED scores sDA with --threshold 50 on a grid of % of hours", file=sys.stderr)
         rows = read_csv(args.grid)
         polygons = read_polygons(args.spaces) if args.spaces else {}
         if not polygons and args.space not in rows[0]:

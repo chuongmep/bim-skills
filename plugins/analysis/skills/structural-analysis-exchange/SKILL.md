@@ -43,7 +43,7 @@ compatibility: "Scripts need uv and Python 3.10+; dependencies install on first 
 | Dlubal RFEM / RSTAB | Dlubal's Revit add-on, or SAF |
 | Tekla Structures analysis model | Direct links per analysis application, file export, or the Open API; supported applications: Tekla user assistance "About analysis applications" for your version (checked 2026-12 for Tekla Structures 2025) |
 | Tekla Structural Designer | Integration with Revit and Tekla Structures |
-| SCIA and others | **SAF** (Structural Analysis Format, an open Excel-based exchange format; the current specification version is unverified: check saf.guide), or vendor links |
+| SCIA and others | **SAF** (Structural Analysis Format, an open Excel-based exchange format; specification 2.2.0, last verified: 2026-12-19, saf.guide), or vendor links |
 | Several tools | **Speckle** connectors (Revit, CSI, Tekla, others) as a neutral hub (`speckle`; which analysis properties each connector carries is unverified: test) |
 | Any (IFC) | IFC2x3 with the **Structural Analysis View** MVD, or IFC4 `IfcStructuralAnalysisModel` with members, connections and loads. IFC4 has no certified analysis MVD and few tools read IFC4 analysis entities |
 
@@ -74,9 +74,10 @@ combinations, and design parameters (buckling and effective lengths, design grou
    ```
 
    It lists every count that changed and member names found in only one file. `--deep`
-   also compares each curve member found in both files: profile and material names,
+   also compares the curve members found in both files: profile and material names,
    length and end-node positions (within `--tol` m), boundary-condition names on its
-   connections, and the point-force totals per load group (exit 1 on any difference).
+   connections, and the point-force totals per load group (exit 1 on any difference). It
+   ends with a `not compared` list: check those items by hand.
    `--format issues` gives issues JSON for `bcf-workflow`. For native links, compare the
    counts in each tool's model summary.
 2. A few key members by hand: section, material, length, end releases.
@@ -96,13 +97,14 @@ checks after the structural model updates the BIM.
 ## Limits
 
 * `structural_counts.py` reads IFC only, not native links (Robot, CSiXRevit, midas). It
-  matches members by name (unnamed members are only counted), compares curve members
+  compares curve members
   only (not surface members' thickness or openings), reads node positions from vertex
   representations, and sums point forces only: curve and surface action totals must be
   checked in the analysis tool.
-* Curve members and load groups with the same Name are kept apart by their GlobalId
-  (``B1 [guid]``) instead of overwriting each other; give members unique names if you
-  want name-to-name matching across files.
+* Members that share a name, or have none, are matched by GlobalId, then by equal section,
+  material, releases and geometry; the rest are listed as `members without an equal`, without
+  saying which became which. Unique names give a field-by-field result. Load groups that
+  share a name are matched by GlobalId only, so new GlobalIds show as differences.
 * A clean IFC count does not mean the receiving tool imported the entities: open the
   model there and check its own summary.
 * `IfcStructuralLoadCase` appears twice in the counts (as an entity and as

@@ -27,7 +27,10 @@ Examples::
 
 Batch CSV columns: ``id,length`` and ``current`` or ``power``, optional ``size,phases,voltage,
 pf,conductor,insulation,r_ohm_km`` (``r_ohm_km`` is the catalogue resistance of that row's
-size; ``--r-ohm-km`` is refused with ``--batch``).
+size). An empty cell takes the value of the flag (``--phases``, ``--voltage``, ``--pf``,
+``--conductor``, ``--insulation``); flags that describe one circuit (``--current``, ``--power``,
+``--length``, ``--size``, ``--r-ohm-km``) are refused with ``--batch``. Without a size, ``--limit``
+is required: the size is picked to meet it.
 
 Exit codes: 0 all within the limit (or no limit), 1 a circuit exceeds the limit or no size
 meets it, 2 usage or input error.
@@ -47,6 +50,16 @@ ALPHA = {"cu": 0.00393, "al": 0.00403}  # 1/K
 TEMP = {"pvc": 70.0, "xlpe": 90.0}  # conductor operating temperature, C
 RHO_ANNEX_G = {"cu": 0.0225, "al": 0.036}  # IEC 60364-5-52 Annex G, 1.25 x rho20
 SIZES_MM2 = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300, 400, 500, 630]
+
+
+def finite(value, name: str) -> float:
+    try:
+        x = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a number, not {value!r}") from None
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be a finite number")
+    return x
 
 
 def resistance_ohm_m(size_mm2: float, conductor: str, insulation: str, method: str = "temperature") -> float:
@@ -78,19 +91,19 @@ def circuit(
     phases = int(spec.get("phases") or 3)
     if phases not in (1, 3):
         raise ValueError("phases must be 1 or 3")
-    voltage = float(spec.get("voltage") or (400 if phases == 3 else 230))
-    pf = float(spec.get("pf") or 0.85)
+    voltage = finite(spec.get("voltage") or (400 if phases == 3 else 230), "voltage")
+    pf = finite(spec.get("pf") or 0.85, "pf")
     conductor = (spec.get("conductor") or "cu").lower()
     insulation = (spec.get("insulation") or "pvc").lower()
     if conductor not in RHO20 or insulation not in TEMP:
         raise ValueError("conductor must be cu or al, insulation pvc or xlpe")
-    length = float(spec["length"])
+    length = finite(spec["length"], "length")
     if not 0 < pf <= 1 or length <= 0 or voltage <= 0:
         raise ValueError("pf must be in (0, 1], length and voltage positive")
     if spec.get("current"):
-        current = float(spec["current"])
+        current = finite(spec["current"], "current")
     elif spec.get("power"):
-        watts = float(spec["power"]) * 1000
+        watts = finite(spec["power"], "power") * 1000
         current = watts / ((math.sqrt(3) if phases == 3 else 1.0) * voltage * pf)
     else:
         raise ValueError("give current (A) or power (kW)")
@@ -98,12 +111,19 @@ def circuit(
         raise ValueError("current or power must be positive")
     x = x_mohm_m / 1000
     if spec.get("r_ohm_km"):
-        r_ohm_km = float(spec["r_ohm_km"])
+        r_ohm_km = finite(spec["r_ohm_km"], "r_ohm_km")
         if r_ohm_km <= 0:
             raise ValueError("r_ohm_km must be positive")
         if not spec.get("size"):
             raise ValueError("r_ohm_km needs the size it belongs to")
-    sizes = [float(spec["size"])] if spec.get("size") else SIZES_MM2
+    if spec.get("size") in (None, ""):
+        if limit is None:
+            raise ValueError("give a size, or --limit so that the smallest size meeting it can be picked")
+        sizes = SIZES_MM2
+    else:
+        sizes = [finite(spec["size"], "size")]
+        if sizes[0] <= 0:
+            raise ValueError("size must be positive")
     out = {
         "id": spec.get("id", ""),
         "current_a": round(current, 2),
@@ -133,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--power", type=float, help="load, kW (current is derived with --pf)")
     parser.add_argument("--length", type=float, help="route length, m (one way)")
     parser.add_argument(
-        "--size", type=float, help="cross-section, mm2 (omit to pick the smallest that passes)"
+        "--size", type=float, help="cross-section, mm2 (omit to pick the smallest that meets --limit)"
     )
     parser.add_argument("--phases", type=int, choices=[1, 3], default=3)
     parser.add_argument("--voltage", type=float, help="V; default 400 (three-phase) or 230 (single-phase)")
@@ -158,6 +178,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.batch and args.r_ohm_km is not None:
             raise ValueError("--r-ohm-km applies to one size: in --batch give an r_ohm_km column per row")
+        if args.batch:
+            for flag in ("current", "power", "length", "size"):
+                if getattr(args, flag) is not None:
+                    raise ValueError(f"--{flag} describes one circuit: in --batch give a {flag} column")
+        if args.limit is not None and not args.limit > 0:
+            raise ValueError("--limit must be positive")
+        if args.r_ohm_km is not None and not args.r_ohm_km > 0:
+            raise ValueError("--r-ohm-km must be positive")
         if args.r_ohm_km is not None and args.size is None:
             raise ValueError("--r-ohm-km needs --size")
         if args.batch:
@@ -165,6 +193,12 @@ def main(argv: list[str] | None = None) -> int:
                 specs = list(csv.DictReader(fh))
             if not specs or "length" not in specs[0]:
                 raise ValueError("batch CSV needs at least the columns id,length,current or power")
+            for spec in specs:
+                own_phases = (spec.get("phases") or "").strip()
+                if args.voltage is not None and own_phases not in ("", str(args.phases)):
+                    spec["mixed_voltage"] = not (spec.get("voltage") or "").strip()
+                for key in ("phases", "voltage", "pf", "conductor", "insulation"):
+                    spec[key] = (spec.get(key) or "").strip() or getattr(args, key)
         else:
             if args.length is None:
                 raise ValueError("--length is required (or use --batch)")
@@ -181,13 +215,17 @@ def main(argv: list[str] | None = None) -> int:
                     "insulation": args.insulation,
                 }
             ]
-        results = []
+        results, errors = [], []
         for n, spec in enumerate(specs, start=2):
             try:
+                if spec.pop("mixed_voltage", False):
+                    raise ValueError("--voltage is for --phases rows only: give this row a voltage")
                 results.append(circuit(spec, args.limit, args.x_mohm_m, args.r_ohm_km, args.rho))
             except (KeyError, ValueError) as exc:
                 where = f"line {n}: " if args.batch else ""
-                raise ValueError(f"{where}{exc}") from None
+                errors.append(f"{where}{exc}")
+        if errors:
+            raise ValueError("; ".join(errors))
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
