@@ -70,10 +70,10 @@ tr.Commit();
 * **Styles:** look them up by name in `civilDoc.Styles` (for example
   `AlignmentStyles["Proposed"]`). Fail with a clear message if the template lacks one;
   never create styles silently.
-* **Creating objects:** use the static `Create` methods (for example
-  `Alignment.Create(civilDoc, name, siteName, layerName, styleName, labelSetName)`, names
-  only, `""` = siteless) or the overload with four `ObjectId`s (`ObjectId.Null` = siteless),
-  never a mix; then set the properties in the same transaction.
+* **Creating objects:** use the static `Create` methods (for example `Alignment.Create(civilDoc,
+  name, siteName, layerName, styleName, labelSetName)`, names only, `""` = siteless) or the
+  overload with four `ObjectId`s (`ObjectId.Null` = siteless), never a mix; then set the
+  properties in the same transaction.
 * **Dependent objects:** after you change an alignment, profile or surface, rebuild the
   corridors that use it (`Corridor.Rebuild()`) and check that data shortcuts are up to
   date. Rebuilds are slow: do them once, at the end.
@@ -163,10 +163,10 @@ OUT = names
 
 ## Limits
 
-* The .NET API does not cover everything in the UI: data-shortcut references cannot be
-  edited (change the source drawing), many grading, quantity takeoff and style internals
-  are not exposed, and label styles and their text components are only partly exposed.
-  Set them up in the template (DWT), not in code.
+* The .NET API does not cover everything in the UI: data-shortcut references cannot be edited
+  (change the source drawing), many grading, quantity takeoff and style internals are not exposed,
+  and label styles and their text components are only partly exposed. Set them up in the template
+  (DWT), not in code.
 * Corridors cannot be built from nothing: you need an existing assembly, and custom
   subassemblies come from Subassembly Composer (`.pkt`) or a .NET subassembly project.
 * The COM API fills a few gaps, but parts of it are deprecated: check each member for
