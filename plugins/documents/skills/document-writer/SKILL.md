@@ -82,12 +82,17 @@ uv run scripts/docx_template.py release-check report.docx                      #
 `check` reports styles not in the template, bold body text used as headings, skipped or
 empty headings (also custom heading styles with an outline level, and headings inside
 tables and text boxes), leftover placeholders and an empty Title property. Fix them.
+On stderr it names other [bracketed] text, such as `[ISO 9001]` or a label in another
+language (`[Projektname]`): decide for each whether it is a placeholder.
 
 `release-check` lists what the reader must not see: tracked changes, comments, hidden
-text, personal metadata (author, last modified by, company, manager), pictures without
-alt text, tables without a repeating header row, no proofing language, direct formatting
-on body text, and fields that will not refresh. Accept or reject tracked changes only
-with the user's decision. `--allow-metadata` skips the metadata the user wants to keep.
+text (set directly or by a style), personal metadata (author, last modified by, company,
+manager, reviewer names, custom properties, path of the attached template), links to
+local or network files, pictures without alt text, tables without a repeating header row,
+no proofing language, direct formatting on body text, and fields that will not refresh.
+Accept or reject tracked changes only with the user's decision. `--allow-metadata` skips
+all personal metadata when the user wants to keep it (document control often uses custom
+properties); read the list once before you use it.
 Then:
 
 1. Update the fields: contents, cross-references, page numbers (Word: Ctrl+A, F9).
@@ -111,7 +116,8 @@ Then:
   run `.docm` macros. Page breaks, widows and the contents page are only right after
   Word (or LibreOffice) has laid the document out: open it and look.
 * `check` reads the main body only for headings and styles (paragraphs in tables and
-  text boxes included); headers and footers are read for placeholders.
+  text boxes included); headers, footers (first and even pages too) and notes are read for
+  placeholders.
 * `release-check` reads the package XML: it cannot see text that is white on white,
   covered by a shape, or inside embedded objects (an embedded workbook keeps its own
   data and metadata).

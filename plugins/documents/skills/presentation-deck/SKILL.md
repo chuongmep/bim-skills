@@ -95,11 +95,12 @@ Content rules:
    ```
 
    It reports layouts not in the template, a different slide size, theme fonts that
-   differ from the template's, empty placeholders, fonts and RGB colours outside the
-   theme, sample slides left over, duplicate slide titles, pictures and charts without
-   alt text, and text that probably overflows. Use `--external` before the deck leaves
-   the company: it adds hidden slides and speaker notes, which the recipient of the file
-   can read. Delete comments too.
+   differ from the template's, empty placeholders, placeholder text (`[CLIENT NAME]`,
+   `TBD`), fonts and RGB colours outside the theme, sample slides left over, missing and
+   duplicate slide titles, pictures and charts without alt text, and text that probably
+   overflows; text in tables counts. Use `--external` before the deck leaves the company:
+   it adds what the recipient of the file can read, namely hidden slides, speaker notes,
+   comments and personal metadata (`--allow-metadata` skips the metadata).
 
 2. Render every slide and look at each one, for overflow, overlaps and substituted fonts:
 
@@ -108,9 +109,10 @@ Content rules:
    ```
 
    `scripts/deck_render.py` writes the PDF, one PNG per slide and `contact-sheet.png`
-   (all slides in a numbered grid), and lists fonts the PDF did not embed, which are
-   often fonts LibreOffice substituted. Check that the logo and footer come from the
-   master.
+   (numbered with the deck's slide numbers), and lists fonts that the PDF did not embed or
+   that the deck does not name (`Carlito` for Calibri): probably substitutes. LibreOffice
+   leaves hidden slides out, so the PNG numbers can differ from the slide numbers; the
+   script warns. Check that the logo and footer come from the master.
 3. Check that the numbers match their sources, and that dates and names are right.
 4. If the template fonts are not standard on the presenter's machine, embed them
    (PowerPoint: Options, Save, "Embed fonts in the file") or send a PDF as well.
@@ -137,7 +139,10 @@ Content rules:
   widths (double for East Asian characters), line spacing and the stored autofit scale,
   not real glyph metrics. Only a render proves the fit, and PowerPoint's autofit may
   shrink text again when the file is opened.
-* The colour check sees RGB colours set on text runs, not shape fills, pictures or chart
-  series.
+* The font, colour and placeholder checks read text in shapes and tables, not chart text,
+  SmartArt, notes or the master; the colour check sees RGB colours set on text runs, not
+  fills or chart series. The data workbook behind a native chart is not checked.
+* The font comparison in `deck_render.py` goes by name. It reports a script fallback font
+  (for example for East Asian text) as well, and is done for `.pptx` only.
 * LibreOffice renders differently from PowerPoint (line breaks, fonts, some effects).
   Confirm doubtful slides in PowerPoint.
