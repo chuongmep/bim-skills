@@ -46,8 +46,9 @@ Copy [assets/tier-matrix.md](assets/tier-matrix.md) to record the firm's tiers w
 * Windows 11 only, on a release the software vendors support (check each vendor's system
   requirements; current BIM releases may not support Windows 10 at all). Keep machines on
   a release still in servicing: for Enterprise and Education, 24H2 ends 2027-10-12, 25H2
-  ends 2028-10-10, 23H2 ended 2026-11-10; Home and Pro get 24 months instead of 36 (Last
-  verified: 2026-12-17,
+  ends 2028-10-10, 26H2 (September 2026) ends 2029-10-09, 23H2 ended 2026-11-10. Home and
+  Pro get 24 months instead of 36: 24H2 has ended, 25H2 ends 2027-10-12, 26H2 2028-10-10.
+  26H1 ships only on new devices and is not an upgrade target (Last verified: 2026-12-19,
   https://learn.microsoft.com/windows/release-health/windows11-release-information). Windows 10
   reached end of support on 2025-10-14; keep a Windows 10 machine only under paid
   Extended Security Updates (commercial ESU runs at most three years, to October 2028,

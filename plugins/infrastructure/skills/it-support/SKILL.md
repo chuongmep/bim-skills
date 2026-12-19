@@ -77,7 +77,7 @@ Fix via the vendor's documented tools and portals only. Never edit licence files
 2. Re-enable in halves until the culprit is found.
 3. Check the add-in version matches the host version; update or remove it; report to the add-in owner.
 
-After a Revit 2025.5 or 2026.5 update (runtime .NET 8 to .NET 10, no API change), an add-in that fails to load or throws at start usually ships a dependency without .NET 10 support. Ask the add-in vendor for its .NET 10 build before rolling Revit back (Last verified: 2026-12-17, https://blog.autodesk.io/autodesk-desktop-products-2025-2026-net-10-updates/).
+After an update to Revit 2026.5, or 2025.5 once installed (runtime .NET 8 to .NET 10, no API change; release status and other Autodesk products: `devops-ci-cd`), an add-in that fails to load or throws at start usually ships a dependency without .NET 10 support. Ask the add-in vendor for its .NET 10 build before rolling Revit back (Last verified: 2026-12-19, https://blog.autodesk.io/autodesk-desktop-products-2025-2026-net-10-updates/).
 
 ## 6. Profile and cache resets
 

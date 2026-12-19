@@ -108,16 +108,20 @@ uv run scripts/sla_report.py tickets.csv --sla P1=0.25:8 --sla P2=1:24
 
 The CSV needs `id, priority, category, created, first_response, resolved` and may have
 `reopened` (yes/no or a count), `csat` (1-5) and `summary` (comma, semicolon or tab
-separated). Times are ISO dates or date-times; the default targets are the table above in
+separated). Times are ISO, `1 Dec 2026 09:00` or slash dates: DD/MM or MM/DD is inferred
+from the file, and a file where every slash date is ambiguous stops with exit `2` until you
+pass `--date-format dmy` or `mdy`. Times without a zone are in this machine's zone, or in
+`--tz +08:00`. The default targets are the table above in
 clock hours (first response:resolution; P3 8:72, P4 16:240): override with `--sla`. It
 reports % within SLA per priority, backlog by age, top categories, reopen rate, average
-CSAT and problem candidates (3 or more tickets in one category in 30 days). Every ticket
-created by `--as-of` counts in the first-response percentage, so a missing first response
-is a breach and is reported as `unanswered`; an open ticket past its resolution target
+CSAT and problem candidates (3 or more tickets in one category in 30 days). A missing first
+response is reported as `unanswered` and is a breach once its target has passed; an open ticket past its resolution target
 appears as `open_past_target` and counts against the resolution percentage. It counts
 clock hours, not business hours, and does not know when the clock was paused: treat it as
-a trend, and use the ticketing tool for contract reporting. Exit `0`; `2` on a missing
-column or unreadable file.
+a trend, and use the ticketing tool for contract reporting. Tickets it cannot count
+(unreadable times, a response before creation, a repeated id) and CSAT outside 1-5 are
+listed under `NOT COUNTED` with exit `1`: fix them before quoting the numbers. Exit `0` when
+everything was counted, `2` on a missing column or unreadable file.
 
 ## 10. Joiners, movers and leavers (IT access)
 
@@ -134,8 +138,12 @@ and person for each line.
 | 5 | VPN, remote access, Wi-Fi certificates | Enrol | Revoke |
 | 6 | Shared vaults, admin and service accounts | Grant only what the role needs | Rotate any shared secret the person knew |
 | 7 | Vendor portals, cloud and AI tools outside SSO | Add from the AI and SaaS registers | Remove; transfer ownership of flows and files (`low-code-automation`) |
-| 8 | Devices and phone | Issue from the asset register, enrolled in Intune/SCCM | Collect; wipe; update the asset register |
+| 8 | Devices and phone | Issue from the asset register, enrolled in Intune/SCCM | Collect; check for a data hold; wipe; update the asset register |
 | 9 | Building access | Badge | Disable badge |
+
+**Data hold before deletion.** Disable access on time, but before deleting any account or
+mailbox or wiping a device (row 8), ask HR or legal whether a data hold applies and record
+the answer in the ticket; `onboarding-offboarding` owns the rule.
 
 **Verify identity first.** Before any password reset, MFA reset, new device enrolment
 or access change asked for by phone, chat or e-mail, call the person back on the number

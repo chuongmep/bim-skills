@@ -62,8 +62,11 @@ Grant by **role and company**, not individual. Least privilege; no shared logins
   `name`, `company`, `granted_via` = user, role or company); `directory.csv` is the
   project directory (`email`, `company`, `role`, `end_date`). It flags members not in the
   directory, members past their end date, rights granted to a person instead of a role or
-  company, and external members with admin or Manage rights. Exit `1` when anything is
-  flagged. Column names of platform exports differ: rename the header row first.
+  company, and external members with admin, manage, control or owner rights. An end date it
+  cannot read, a member without an e-mail and a person listed twice with different end dates
+  are findings too. Slash dates: the order is inferred from dates such as `31/10/2026`; pass
+  `--date-format dmy` or `mdy` when all are ambiguous. Exit `1` when anything is flagged.
+  Column names of platform exports differ: rename the header row first.
 
 ## 5. Naming and metadata enforcement
 
@@ -72,7 +75,7 @@ Grant by **role and company**, not individual. Least privilege; no shared logins
 
 ## 6. Audit logs
 
-Activity logs on most platforms are kept for a limited time and their export is partial (some leave out views or downloads by viewers): export them monthly for projects with security requirements. Retention per platform and plan: unverified here, check the current admin documentation. Investigate bulk downloads by leavers and permission changes outside admins.
+Activity logs on most platforms are kept for a limited time and their export is partial (some leave out views or downloads by viewers): export them monthly for projects with security requirements. Autodesk Forma (formerly ACC): the project activity log loads the last 31 days by default, goes back at most 12 months, exports as a report, and covers Admin, Data Management, Issues and Sheets only (Last verified: 2026-12-19, https://help.autodesk.com/cloudhelp/ENU/Docs-Admin/files/project-administration/project-activity-log/Project_Admin_Activity_Log_FAQs.html). Other platforms: unverified here, check the current admin documentation. Investigate bulk downloads by leavers and permission changes outside admins.
 
 ## 7. Project close
 
