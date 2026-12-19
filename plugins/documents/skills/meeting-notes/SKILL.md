@@ -88,8 +88,13 @@ uv run scripts/action_log.py actions.csv new-m08.csv --output actions.csv      #
 
 `scripts/action_log.py` reads one or more CSV logs (columns `id`, `action`, `owner`,
 `due`, `status`; later files update earlier rows with the same ID) and reports actions
-without an owner or due date, owners that are a team or company (`--team-words` adds
-your own), overdue open actions, unknown statuses and duplicate IDs inside one file.
+without an ID, text, owner or due date, owners that are a team or company (`--team-words`
+adds your own), overdue open actions, unknown statuses and colliding IDs.
+
+An ID may only ever mean one action. When the same ID arrives with a different action text
+(`id-conflict`) or twice in one file, `--output` writes nothing and exits 2: give the new
+action its own ID. Use `--force` only when the text was reworded for the same action.
+
 Run it before each meeting and put the overdue list at the top of the agenda.
 
 ## 5. Send

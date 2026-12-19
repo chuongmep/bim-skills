@@ -234,7 +234,7 @@ def test_traceability_blocked_and_unknown_results(tmp_path: Path, capsys) -> Non
     assert trace.main(args) == 1
     out = json.loads(capsys.readouterr().out)
     assert [(f["rule"], f["id"]) for f in out["findings"]] == [("unknown-result", "TC-3")]
-    rows = matrix.read_text(encoding="utf-8").splitlines()
+    rows = matrix.read_text(encoding="utf-8-sig").splitlines()
     assert rows[0] == "requirement_id,source,test_cases,results,status"
     assert rows[1].endswith(",blocked")  # blocked is not failing
     assert rows[2].endswith(",unknown result")
@@ -411,7 +411,7 @@ def test_action_log_checks_and_merges(tmp_path: Path, capsys) -> None:
     assert actions.main(args) == 1
     found = {(f["rule"], f["id"]) for f in json.loads(capsys.readouterr().out)["findings"]}
     assert ("overdue", "M07-A1") not in found
-    rows = merged.read_text(encoding="utf-8").splitlines()
+    rows = merged.read_text(encoding="utf-8-sig").splitlines()
     assert rows[0] == "id,action,owner,due,status,notes"
     assert rows[1] == "M07-A1,Send proposal,Anna Lee,2027-03-01,done,"
     assert rows[-1] == "M08-A1,Prüfen,Zoë Ng,2027-04-02,open,"

@@ -14,24 +14,29 @@ The problem and the forces at play: requirements, constraints, facts. No solutio
 - DRIVER_1 (e.g. operating cost, team skills, latency target)
 - DRIVER_2
 
-## Options considered
+## Considered options
 
-| Option | Pros | Cons |
-|---|---|---|
-| OPTION_A | ... | ... |
-| OPTION_B | ... | ... |
+- OPTION_A
+- OPTION_B
 
-## Decision
+## Decision outcome
 
 The chosen option and the main reason, in one or two sentences, tied to the drivers.
 
-## Consequences
+### Consequences
 
 - Positive: ...
 - Negative or accepted risks: ...
 - Follow-up work: ...
 
-## Confirmation
+### Confirmation
 
 How compliance with the decision is checked (review checklist, test, architecture
 fitness function) and by whom.
+
+## Pros and cons of the options
+
+| Option | Pros | Cons |
+|---|---|---|
+| OPTION_A | ... | ... |
+| OPTION_B | ... | ... |

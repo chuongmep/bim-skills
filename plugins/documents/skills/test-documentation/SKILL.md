@@ -75,11 +75,11 @@ uv run scripts/traceability_check.py test-cases.csv --requirements traceability.
 ```
 
 Exit 1 lists requirements with no test case, test cases with no or an unknown requirement,
-duplicate IDs, and results that are not pass, fail, blocked or not run (`unknown-result`:
+rows without an ID (still counted), duplicate IDs, and results that are not pass, fail, blocked or not run (`unknown-result`:
 decide what "Passed with remarks" means and rename it). `matrix.csv` keeps the
 requirement's own columns and adds its test cases, results and status: failing, blocked,
-unknown result, not run, passed or not covered. `--summary` gives the counts and the
-coverage and pass percentages for the reports. CSV files saved by Excel in any locale
+unknown result, not run, passed or not covered. `--summary` gives the counts per result
+and status and the coverage and pass percentages for the reports. CSV files saved by Excel in any locale
 (`;` separator, cp1252 or UTF-16) are read.
 
 ## 4. Bug report

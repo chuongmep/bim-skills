@@ -18,6 +18,8 @@ Findings:
   requirement-not-tested    a requirement that no test case points to
   test-without-requirement  a test case with an empty requirement column
   unknown-requirement       a test case points to an ID that is not in the requirements list
+  missing-id                a filled row without an ID; it still counts in the matrix and the
+                            summary (a requirement without an ID as not covered)
   duplicate-id              the same requirement or test case ID appears twice
   unknown-result            a result that is not one of the values above
                             (e.g. "Passed with remarks"): decide what it means and rename it
@@ -30,7 +32,8 @@ columns, its test cases, their results and a status. Status precedence: failing 
 blocked (any blocked), unknown result, not run, passed (all pass), not covered (no test).
 
 ``--summary`` adds counts for a test status or completion report: results by kind,
-requirements covered and passed, and their percentages.
+requirements by status, and the covered and passed percentages. ``--matrix`` is written
+as UTF-8 with BOM, so Excel shows accents.
 
 Examples::
 
@@ -79,6 +82,19 @@ def decode(data: bytes, path: Path) -> str:
     raise ValueError(f"{path}: cannot decode the file (save it as UTF-8 CSV)")
 
 
+def check_cells(path: Path, reader: csv.DictReader) -> list[tuple[int, dict]]:
+    """(line number, row) pairs; a value outside the named columns means shifted cells."""
+    rows = []
+    for row in reader:
+        if any(v for v in row.get(None) or []) or (row.get("") or "").strip():
+            raise ValueError(
+                f"{path}: line {reader.line_num} has a value outside the named columns; "
+                "quote cells that contain the separator"
+            )
+        rows.append((reader.line_num, {k.strip().lower(): (v or "").strip() for k, v in row.items() if k}))
+    return rows
+
+
 def read_csv(path: Path) -> tuple[list[str], list[dict]]:
     text = unicodedata.normalize("NFC", decode(path.read_bytes(), path))
     first = text.splitlines()[0] if text.strip() else ""
@@ -87,7 +103,10 @@ def read_csv(path: Path) -> tuple[list[str], list[dict]]:
     except csv.Error:
         delimiter = ","
     reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
-    rows = [{k.strip().lower(): (v or "").strip() for k, v in row.items() if k} for row in reader]
+    rows = []
+    for line, row in check_cells(path, reader):
+        if any(row.values()):
+            rows.append({**row, "_line": line})
     return [f.strip().lower() for f in reader.fieldnames or []], rows
 
 
@@ -101,18 +120,28 @@ def load(requirements: Path, tests: Path) -> tuple[list[dict], list[dict], list[
     if not {"id", "requirement"} <= set(test_fields):
         raise ValueError(f"{tests}: needs the columns id and requirement (found: {', '.join(test_fields)})")
     for row in reqs:
-        row["_id"] = row[key]
+        row["_no_id"] = not row[key]
+        row["_id"] = row[key] or f"(no id, line {row['_line']})"
+    if cases and "result" not in test_fields:
+        print(f"warning: {tests} has no result column; every case counts as not run", file=sys.stderr)
     for row in cases:
+        row["_no_id"] = not row["id"]
+        row["id"] = row["id"] or f"(no id, line {row['_line']})"
         row["_reqs"] = [r.strip() for r in SPLIT.split(row["requirement"]) if r.strip()]
         raw = row.get("result", "")
         row["_result"] = RESULTS.get(" ".join(raw.lower().split()), "unknown")
     extra = [f for f in req_fields if f != key]
-    return [r for r in reqs if r["_id"]], [c for c in cases if c["id"]], extra
+    return reqs, cases, extra
 
 
 def check(reqs: list[dict], cases: list[dict]) -> list[dict]:
     findings = []
-    known = {r["_id"] for r in reqs}
+    for kind, rows in (("requirement", reqs), ("test case", cases)):
+        for row in rows:
+            if row["_no_id"]:
+                findings.append({"rule": "missing-id", "id": row["_id" if rows is reqs else "id"],
+                                 "detail": f"{kind} without an ID"})  # fmt: skip
+    known = {r["_id"] for r in reqs if not r["_no_id"]}
     for kind, ids in (("requirement", [r["_id"] for r in reqs]), ("test case", [c["id"] for c in cases])):
         for value, n in Counter(ids).items():
             if n > 1:
@@ -139,7 +168,7 @@ def check(reqs: list[dict], cases: list[dict]) -> list[dict]:
                     {"rule": "unknown-requirement", "id": case["id"], "detail": f"points to {req}"}
                 )
     for req in reqs:
-        if req["_id"] not in covered:
+        if req["_id"] not in covered and not req["_no_id"]:
             findings.append({"rule": "requirement-not-tested", "id": req["_id"], "detail": "no test case"})
     return findings
 
@@ -185,6 +214,8 @@ def summary(reqs: list[dict], cases: list[dict]) -> dict:
         "passed": statuses["passed"],
         "failing": statuses["failing"],
         "blocked": statuses["blocked"],
+        "unknown_result": statuses["unknown result"],
+        "not_run": statuses["not run"],
         "coverage_pct": pct(covered),
         "passed_pct": pct(statuses["passed"]),
     }
@@ -214,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     findings = check(reqs, cases)
     if args.matrix:
         rows = matrix(reqs, cases, extra)
-        with open(args.matrix, "w", encoding="utf-8", newline="") as fh:
+        with open(args.matrix, "w", encoding="utf-8-sig", newline="") as fh:
             writer = csv.DictWriter(
                 fh, fieldnames=["requirement_id", *extra, "test_cases", "results", "status"]
             )

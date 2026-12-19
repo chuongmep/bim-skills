@@ -60,6 +60,9 @@ render a block that contains only `info`; it shows the version (e.g. `v12.2.0`).
 * **Accessibility:** give every diagram that goes into a document `accTitle:` and
   `accDescr:` lines. Screen readers read them, and they force you to state what the
   diagram says. In a Word or PowerPoint file, put the same text in the image's alt text.
+  `mindmap`, `sankey`, `block`, `kanban`, `venn`, `ishikawa` and `eventmodeling` have no
+  such lines: adding them is a syntax error or draws them as nodes, so use only the alt
+  text there. Last verified: 2026-12-19 (Mermaid 12.2 and 13.0 parsers).
 
 ```mermaid
 flowchart TD
@@ -83,8 +86,8 @@ npx -y @mermaid-js/mermaid-cli -i diagram.mmd -o diagram.svg   # one diagram; fa
 ```
 
 Run `scripts/mermaid_check.py` first when a document holds several diagrams: it lists the
-static mistakes below (`end` node ids, unquoted labels with brackets, over 15 nodes, no
-`accTitle`, v13-only keywords) per block with its line number, and with `--render` also
+static mistakes below (`end` node ids, unquoted labels with brackets in any shape, over 15
+nodes, `accTitle` missing or not supported, v13-only keywords) per block with its line number, and with `--render` also
 renders each block with `mmdc` if it is installed.
 
 * Render every diagram before handing it over, and look at the result. Check for
@@ -106,8 +109,9 @@ updated later.
 
 ## Pitfalls
 
-* Labels with parentheses, brackets or quotes break Mermaid parsing; quote the label
-  (`A["Review (draft)"]`).
+* Labels with parentheses, brackets, `|` or quotes break Mermaid parsing; quote the label
+  with no space before the quote (`A["Review (draft)"]`, `A{"Approved (yes)?"}`,
+  `-->|"yes (late)"|`) and write a quote inside it as `#quot;`.
 * A node id written `end` in lower case breaks a flowchart; capitalise it or use another
   id.
 * In a swimlane, a `direction` set inside a subgraph is ignored once its nodes link to
