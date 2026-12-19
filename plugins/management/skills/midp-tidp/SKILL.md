@@ -78,7 +78,8 @@ TIDPs, `suitability` is a known code (UK NA by default, S5 rejected), `informati
 equals the type/form field of the name (5th field; `--type-field 0` turns it off),
 `production_start` not after `planned_date`, predecessors exist, are planned no later than
 their successor and form no cycle, every row has a `stage` when the TIDPs use that column,
-**late** (planned date passed with no actual date: `minor` up to 7 days, `major` beyond,
+`actual_date` not in the future, **late** (planned date passed with no actual date:
+`minor` up to 7 days, `major` beyond,
 `critical` once the row's milestone has passed), **delivered late** (actual after planned)
 and **forecast after plan**. The Markdown report starts with KPIs per task team: delivered,
 on time, delivered late and overdue (not delivered). A CSV that already has a
@@ -133,7 +134,8 @@ coordination) appear as predecessors; every container has one accountable person
 * TIDPs saved from Excel with locale dates (`01/04/2027`) fail the ISO date check; format
   the date columns as `YYYY-MM-DD` before saving the CSV.
 * Without `--as-of` lateness is judged against today; give the reporting date for a
-  period report so re-runs give the same answer.
+  period report so re-runs give the same answer. An `actual_date` after `--as-of` counts
+  as not delivered yet.
 * The default `--name-pattern` is the UK National Annex structure; for another
   convention pass its regex, or every row is flagged.
 * `stage` values must match the milestones file exactly (`3`, not `Stage 3`), and

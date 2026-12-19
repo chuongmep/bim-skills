@@ -4,10 +4,10 @@ Summary of the container naming scheme in the UK National Annex (NA) to BS EN IS
 in our own words. The NA text is copyrighted: buy it from BSI for the authoritative tables.
 The project information standard may extend or restrict everything below.
 
-Last verified: 2026-12-17. Sources: UK BIM Framework, *Guidance Part 2* Edition 6
+Last verified: 2026-12-19 (2021 code lists), 2026-12-17 (the rest). Sources: UK BIM Framework, *Guidance Part 2* Edition 6
 (February 2021), section 3 "About the 2021 National Annex" (field names and the removal of
-recommended field lengths, checked against its table of contents); code-list changes from
-secondary sources only, marked unverified below.
+recommended field lengths, checked against its table of contents); for the 2021 code lists,
+the UK Department for Education *Projects Information Standard* (below).
 
 ## Two editions in use
 
@@ -36,16 +36,28 @@ Field lengths:
 Both editions: hyphen `-` delimiter, upper-case letters A-Z, digits and the hyphen only, no
 spaces. The container ID applies to files; status and revision are metadata (below).
 
-**Unverified (2021 code lists):** secondary sources report that the 2021 annex revised the
-Form and Discipline code lists (for example single-character form codes, `X` meaning "not
-discipline-specific" instead of "subcontractor", `H` deprecated). We could not check these
-against the annex text, so no 2021 code list is bundled. Load the lists from your licensed
-copy of the NA or from the project information standard into `codes`.
+## 2021 code lists
+
+As reproduced in the UK Department for Education
+[*Projects Information Standard*](https://assets.publishing.service.gov.uk/media/698f239543eb912f2e15b3ea/ER-DFE-XX-XX-T-X-0003-Projects_Information_Standard-A-C01.docx)
+(C01), which cites NA.3.6 and NA.3.7. Checked against that document, not the annex text:
+confirm with your licensed copy.
+
+* **Form** (one character): D drawing, G diagram, I image, L list, M model, T textual,
+  V video/audio. The old two-character codes (`DR`, `M3`, `SP`) are not in this list.
+* **Discipline:** A architecture, B building surveying, C civil, D demolition, E electrical,
+  F facilities/asset management, G ground engineering, H highways and transport,
+  L landscape, M mechanical, O other, P public health, Q quantity surveying, R project
+  management, S structural, T town planning and building control, W water, X not
+  discipline-specific, Y topographical surveying, Z multiple disciplines. I, J, K, N, U and
+  V are spare: a project may assign them.
+
+`naming-config-2021.json` holds these as `reference_codes` (warning only).
 
 ## Pre-2021 code lists
 
 The Type and Role lists below are the pre-2021 lists as widely published. **Do not use
-them for a project on the 2021 annex** without checking: several codes changed meaning.
+them for a project on the 2021 annex**: several codes changed meaning (`D`, `H`, `W`, `X`).
 
 ### Type codes
 
@@ -100,4 +112,4 @@ project's information standard.
 | `PRJ1-ABC-ZZ-01-DR-A-0001` | Project PRJ1, originator ABC, all volumes, level 01, drawing, architect, number 0001 |
 | `PRJ1-XYZ-B1-ZZ-M3-S-0001` | Structural 3D model of volume B1 covering all levels |
 | `PRJ1-ABC-ZZ-XX-SP-M-0003` | Mechanical specification, no specific level |
-| `PRJ1-ABC-ZZ-Z1L02-M3-A-0001` | 2021 edition only: spatial breakdown zone 1, level 02 (fails the pre-2021 config) |
+| `PRJ1-ABC-ZZ-Z1L02-M-A-0001` | 2021 edition only: model, architecture, spatial breakdown zone 1, level 02 (fails the pre-2021 config) |

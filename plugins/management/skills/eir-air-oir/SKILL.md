@@ -69,10 +69,11 @@ Templates: [assets/oir-template.md](assets/oir-template.md),
    [scripts/eir_req_check.py](scripts/eir_req_check.py) flags missing or duplicate IDs,
    empty stage / element group / spec / method / acceptor, thresholds that are not a
    number with a unit (`minimal clashes`), unknown check methods, and IDS checks whose
-   `.ids` file is not named or not found. Thresholds that start with an optional limit or
-   comparator, a number and a unit pass, including the template wording `100 % of
-   applicable specifications pass`, `0 open critical clashes`, `<= 25 mm`, `≤ 25 mm`,
-   `>= 2 hours` and `<= 15 kWh/m2/yr`; `minimal clashes` or `5 approximately` fail.
+   `.ids` file is not named or not found (`project.ids / spec "Walls stage 3"` is fine).
+   Thresholds that start with an optional limit, comparator or tolerance sign, a number
+   and a unit pass: `100 % of applicable specifications pass`, `0 open critical clashes`,
+   `<= 25 mm`, `+/- 25 mm`, `>= 2 hours`, `<= 15 kWh/m2/yr`. `minimal clashes`,
+   `5 approximately`, a bare `25` and `90 % where possible` fail.
 8. **Before issuing**: run the ISO 19650-5 security triage. If a security management plan
    is needed, the EIR states access restrictions per container. List the information
    protocol items (licences and permitted use, liability for reliance, confidentiality,

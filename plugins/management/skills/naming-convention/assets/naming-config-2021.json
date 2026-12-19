@@ -1,5 +1,5 @@
 {
-  "$comment": "Container naming rules in the shape of the 2021 UK National Annex to BS EN ISO 19650-2 (fields project, originator, functional breakdown, spatial breakdown, form, discipline, number). The 2021 annex removed the recommended field lengths, so the patterns accept any length of A-Z and 0-9: set lengths and load code lists from your project information standard. The Form and Discipline code lists of the 2021 annex are NOT bundled (not verified against the annex text); add them as 'codes' from your licensed copy or the project standard. Status codes and revision rules are the same as in naming-config.json.",
+  "$comment": "Container naming rules in the shape of the 2021 UK National Annex to BS EN ISO 19650-2 (fields project, originator, functional breakdown, spatial breakdown, form, discipline, number). The 2021 annex removed the recommended field lengths, so the patterns accept any length of A-Z and 0-9: set lengths and load code lists from your project information standard. 'reference_codes' on form and discipline are the annex lists as reproduced in a published government standard (source in references/uk-na-fields.md), not checked against the annex text: other codes only give a warning. To enforce a list, put it in 'codes'. Status codes and revision rules are the same as in naming-config.json.",
   "edition": "2021",
   "delimiter": "-",
   "strip_extension": true,
@@ -9,8 +9,17 @@
     {"name": "originator", "required": true, "pattern": "^[A-Z0-9]+$", "description": "Originator identifier, unique per organisation"},
     {"name": "functional", "aliases": ["volume"], "required": true, "pattern": "^[A-Z0-9]+$", "description": "Functional breakdown (was volume/system): agreed in the federation strategy; ZZ = all, XX = not applicable"},
     {"name": "spatial", "aliases": ["level"], "required": true, "pattern": "^[A-Z0-9]+$", "description": "Spatial breakdown (was level/location): may combine zone and level, e.g. Z1L02; ZZ = multiple, XX = not applicable"},
-    {"name": "form", "aliases": ["type"], "required": true, "pattern": "^[A-Z0-9]+$", "description": "Form of the information container (was type); load the project's code list"},
-    {"name": "discipline", "aliases": ["role"], "required": true, "pattern": "^[A-Z0-9]+$", "description": "Discipline (was role), a technical activity, not a job title; load the project's code list"},
+    {"name": "form", "aliases": ["type"], "required": true, "pattern": "^[A-Z0-9]+$", "description": "Form of the information container (was type)",
+     "reference_codes": {"D": "Drawing", "G": "Diagram", "I": "Image", "L": "List", "M": "Model", "T": "Textual", "V": "Video or audio"}},
+    {"name": "discipline", "aliases": ["role"], "required": true, "pattern": "^[A-Z0-9]+$", "description": "Discipline (was role), a technical activity, not a job title",
+      "reference_codes": {
+        "A": "Architecture", "B": "Building surveying", "C": "Civil engineering", "D": "Demolition",
+        "E": "Electrical", "F": "Facilities and asset management", "G": "Ground engineering",
+        "H": "Highways and transport", "L": "Landscape", "M": "Mechanical", "O": "Other",
+        "P": "Public health", "Q": "Quantity surveying", "R": "Project management", "S": "Structural",
+        "T": "Town planning and building control", "W": "Water", "X": "Not discipline-specific",
+        "Y": "Topographical surveying", "Z": "Multiple disciplines"
+      }},
     {"name": "number", "required": true, "pattern": "^[0-9]+$", "description": "Sequential number; width set by the project, zero-padded"}
   ],
   "status_codes": {

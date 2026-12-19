@@ -44,7 +44,7 @@
 * Information standard and methods to be used: {{references}}
 * CDE to be used: {{platform provided by appointing party / delivery team}}, states and
   approval workflow: {{...}}
-* Coordination and issue management: {{BCF 3.0, meeting cadence}}
+* Coordination and issue management: {{BCF 2.1 (3.0 when every tool in the chain supports it), meeting cadence}}
 * Security requirements (ISO 19650-5): {{triage outcome; security management plan reference or "not required"; access restrictions per container}}
 * Information protocol (appointment document, legal input needed): {{licences and permitted use, liability for reliance, confidentiality, intellectual property}}
 * Health and safety information (ISO 19650-6): {{...}}
@@ -66,7 +66,7 @@ Provided by the appointing party with the invitation to tender (ISO 19650-2, 5.1
 
 | Topic | Requirement |
 |---|---|
-| Exchange formats | {{IFC 4 ADD2 TC1 Reference View (buildings) or IFC 4.3 ADD2, ISO 16739-1:2024 (infrastructure), with the IDS file; BCF 3.0; COBie; PDF}} |
+| Exchange formats | {{IFC 4 ADD2 TC1 Reference View (buildings) or IFC 4.3 ADD2, ISO 16739-1:2024 (infrastructure), with the IDS file; BCF 2.1 (3.0 when every tool in the chain supports it); COBie; PDF}} |
 | Native formats | {{if required, with software version and reason}} |
 | Coordinates | {{CRS, project origin, survey point}} |
 | Units | {{SI, mm}} |

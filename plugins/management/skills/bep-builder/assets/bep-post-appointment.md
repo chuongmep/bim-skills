@@ -97,7 +97,7 @@ Build the matrix with the `lod-loin-guide` skill; reference the IDS files from `
 | Exchange | Format and version | MVD / spec | Frequency | Recipient |
 |---|---|---|---|---|
 | Discipline models | IFC {{4 ADD2 TC1 / 4.3 ADD2, as the EIR states}} | {{4: Reference View; 4.3: exchange requirement; IDS file for both}} | {{weekly}} | {{all}} |
-| Issues | BCF {{3.0 (2.1 if a tool requires it)}} | - | as raised | {{all}} |
+| Issues | BCF {{2.1 (3.0 when every tool in the chain supports it)}} | - | as raised | {{all}} |
 | Asset data | COBie {{version}} | - | handover | appointing party |
 | Drawings | PDF | - | per milestone | appointing party |
 
