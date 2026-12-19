@@ -1,6 +1,6 @@
 {
   "name": "management",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "description": "Information management: ISO 19650, BEP, EIR/AIR/OIR, MIDP/TIDP, naming and classification.",
   "author": {
     "name": "bim-skills contributors"

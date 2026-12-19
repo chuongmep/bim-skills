@@ -5,6 +5,62 @@ each plugin is versioned on its own in `.claude-plugin/marketplace.json`.
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-19
+
+Fixes from a third full review (75 high, 128 medium and 48 low findings), most severe first.
+All 16 plugins move to 0.10.2. Most scripts now refuse or report input they used to ignore,
+so a file that passed before can exit 1 or 2: the changes to check are listed first.
+
+### Changed behaviour
+
+* **Bad input is never read as empty.** Across the plugins, unreadable numbers and dates,
+  unknown statuses, labels and config keys, duplicate ids and rows longer than the header are
+  findings (exit 1) or bad input (exit 2). The rule is now in `docs/conventions.md`, with its
+  companion: edit only what was selected.
+* **IDS booleans are lower case.** `ids_from_spec.py` writes `true`/`false` as IDS 1.0
+  requires. `ids_validate.py` rejects `TRUE`/`FALSE`, because IfcTester 0.8 reads `FALSE` as
+  true. Regenerate IDS files made with earlier versions.
+* **Issue keys.** Clash keys no longer include a revision or date at the end of the model file
+  name, so a new revision keeps its tracker rows and BCF topics. Files named that way get new
+  keys once.
+* `qsra.py` and `cpm_calc.py` use MSPDI Unique IDs, not row numbers, and take the data date's
+  time of day into account.
+* CSV scripts in `infrastructure` take `--date-format`; an ambiguous date such as
+  `05/06/2026` is no longer guessed. `sla_report.py` takes `--tz`.
+* `cost_from_qto.py` has `--decimal-comma-in` per file; `cobie_check.py` fails on empty
+  Manufacturer, ModelNumber and SerialNumber (`--stage design` for early drops).
+* `control_overlay.py`: `--min-recall` applies to `corrected_recall`, default 0.7.
+* `render_batch.py` logs dry runs to `validate-log.csv`, not to the real log.
+* `update_tracker.py` reopens an accepted group when new clashes join it, and stores the
+  members in a `member_keys` column.
+
+### Fixed
+
+* `ifc_bulk_edit.py` and `progress_to_ifc.py` copy shared property sets before editing, so
+  elements that were not selected keep their values.
+* Planning: finish dates no longer land one working day late when the data date is at the
+  start of the day; remaining lags, percent lags and deleted baseline work are counted.
+* Carbon: module D is split into D1/D2 and never mixed into A-C totals; `carbon_from_ifc.py`
+  reports assumed material splits. ICE v4.1 figures were removed (the licence has ended).
+* Georeferencing: `Scale` 0 and incomplete IFC2X3 map conversions are refused in the civil,
+  construction and coordination scripts; combined factors are only given for conformal CRSs.
+* Coordination: a clash test with no usable geometry, and an IDS that applies to nothing, no
+  longer look like a pass. Reports print what was not checked.
+* Deviation, quantity, COBie, occupancy, sensor, LandXML, sheet-issue and licence checks no
+  longer pass on missing or unreadable data.
+* `email_auth_check.py` follows RFC 9989 (tree walk, `np`, `psd`; `pct` is obsolete).
+* Office checks find leftover placeholders, personal metadata and uncalculated workbooks
+  they used to miss. `action_log.py` does not write over rows with a conflicting id.
+* Add-in CI template builds again (NETSDK1005).
+* Facts: Revit 2026.5 and .NET 10, removed Revit API calls per year, Bonsai 0.9.0,
+  FreeCAD 26.3, IFC support in Tekla, BricsCAD and Vectorworks, Revit survey point clip.
+
+### Added
+
+* Output evals for the 31 skills that had none; every skill now has them.
+* `skipped_checks` and `coverage` are documented as optional fields of `issues@1`.
+* `bim-measures.tmdl` for Power BI, and an edge-case test file for each plugin.
+
 ## [0.10.1] - 2026-12-17
 
 Fixes from the full audit of v0.10.0 (16 P0 and 38 P1 findings, most severe first). All 16
