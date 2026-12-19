@@ -37,9 +37,10 @@ check numbers. Quantities (IfcQuantityLength/Area/Volume/Weight) are converted t
 (m, m2, m3, kg) with the file's own unit for that kind before the range check; property
 values are compared as stored.
 
-A class name that exists in no IFC schema (a typo such as ``IfcWal``) is an input error
-(exit 2). A class from another schema, or with no elements, is reported on stderr. When
-nothing at all was checked the run fails: a QA gate must not pass on zero checks.
+A class name that exists in no IFC schema (a typo such as ``IfcWal``) and an unknown key in
+the requirements file are input errors (exit 2). A class from another
+schema, or with no elements, is reported on stderr. When nothing at all was checked the run
+fails: a QA gate must not pass on zero checks. ``--min-percent`` compares the unrounded value.
 
 Usage::
 
@@ -58,6 +59,7 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -86,6 +88,41 @@ class RequirementsError(ValueError):
 def finding_key(*parts: Any) -> str:
     """Stable identity of a finding across runs (conventions: issues data.key)."""
     return hashlib.sha1("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:12]
+
+
+def read_text(path: Path) -> str:
+    """UTF-8 (with or without BOM), UTF-16 with BOM, else cp1252; NFC-normalised."""
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = raw.decode("utf-16")
+    else:
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            try:
+                text = raw.decode("cp1252")
+            except UnicodeDecodeError as exc:
+                raise RequirementsError(f"{path}: cannot decode as UTF-8, UTF-16 or cp1252") from exc
+    return unicodedata.normalize("NFC", text)
+
+
+def check_keys(obj: Any, known: set[str], where: str) -> None:
+    """An unknown key is a typo that would silently drop a rule; ``_`` and note keys are free."""
+    if not isinstance(obj, dict):
+        raise RequirementsError(f"{where} must be an object")
+    extra = [
+        k for k in obj if k not in known | {"description", "comment", "note"} and k[:1] not in ("_", "$")
+    ]
+    if extra:
+        raise RequirementsError(f"{where}: unknown key(s) {', '.join(map(repr, extra))} (typo?)")
+
+
+def percent(passed: int, total: int) -> float | None:
+    """One decimal, but 100.0 only when nothing is missing (2499 of 2500 is 99.9)."""
+    if not total:
+        return None
+    value = round(100 * passed / total, 1)
+    return 99.9 if value == 100 and passed < total else value
 
 
 def known_in(cls: str) -> list[str]:
@@ -234,7 +271,12 @@ def evaluate(model_path: Path, requirements: dict[str, Any]) -> dict[str, Any]:
     gaps = []
     total_checks = total_pass = 0
 
+    skipped = []
+    check_keys(requirements, {"name", "requirements"}, "requirements file")
     for req in requirements.get("requirements", []):
+        check_keys(req, {"name", "ifc_class", "attributes", "properties", "classification"}, "requirement")
+        for p in req.get("properties", []):
+            check_keys(p, {"pset", "name", "level", "allowed", "pattern", "min", "max"}, "property")
         cls = req["ifc_class"]
         schemas = known_in(cls)
         if not schemas:
@@ -243,12 +285,14 @@ def evaluate(model_path: Path, requirements: dict[str, Any]) -> dict[str, Any]:
             elements = model.by_type(cls)
         except RuntimeError:
             elements = []
+            skipped.append({"check": cls, "title": "completeness", "reason": f"not in {model.schema}"})
             print(
                 f"warning: {cls} does not exist in {model.schema} (only {', '.join(schemas)}); skipped",
                 file=sys.stderr,
             )
         else:
             if not elements:
+                skipped.append({"check": cls, "title": "completeness", "reason": "no elements in the model"})
                 print(f"warning: no {cls} elements in {name}; nothing checked for it", file=sys.stderr)
         attrs = req.get("attributes", [])
         props = req.get("properties", [])
@@ -272,7 +316,15 @@ def evaluate(model_path: Path, requirements: dict[str, Any]) -> dict[str, Any]:
                     f"property level {p.get('level')!r} must be one of {', '.join(LEVELS)}"
                 )
         per_field = {a: 0 for a in attrs}
-        per_field.update({f"{p['pset']}.{p['name']}": 0 for p in props})
+        prop_fields = []
+        for p in props:
+            field = base = f"{p['pset']}.{p['name']}"
+            n = 1
+            while field in per_field:  # one property with two rules, e.g. per level
+                n += 1
+                field = f"{base} (rule {n})"
+            per_field[field] = 0
+            prop_fields.append(field)
         if classification is not None:
             per_field[class_field] = 0
         n_checks = n_pass = 0
@@ -287,8 +339,7 @@ def evaluate(model_path: Path, requirements: dict[str, Any]) -> dict[str, Any]:
                 else:
                     n_pass += 1
                     per_field[attr] += 1
-            for p in props:
-                key = f"{p['pset']}.{p['name']}"
+            for p, key in zip(props, prop_fields, strict=True):
                 value = property_value(e, p)
                 factor = (
                     quantity_factor(e, p["pset"], p["name"], factors)
@@ -333,21 +384,20 @@ def evaluate(model_path: Path, requirements: dict[str, Any]) -> dict[str, Any]:
                 "elements": len(elements),
                 "checks": n_checks,
                 "passed": n_pass,
-                "percent": round(100 * n_pass / n_checks, 1) if n_checks else None,
-                "fields": {
-                    k: round(100 * v / len(elements), 1) if elements else None for k, v in per_field.items()
-                },
+                "percent": percent(n_pass, n_checks),
+                "fields": {k: percent(v, len(elements)) for k, v in per_field.items()},
             }
         )
 
     return {
         "model": name,
         "requirements": requirements.get("name"),
-        "overall_percent": round(100 * total_pass / total_checks, 1) if total_checks else None,
+        "overall_percent": percent(total_pass, total_checks),
         "checks": total_checks,
         "passed": total_pass,
         "classes": classes,
         "gaps": gaps,
+        "skipped": skipped,
     }
 
 
@@ -380,6 +430,7 @@ def to_issues(result: dict[str, Any], severity: str) -> dict[str, Any]:
         "source": SOURCE,
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "models": [result["model"]],
+        "skipped_checks": result["skipped"],
         "issues": issues,
     }
 
@@ -429,7 +480,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {path} not found", file=sys.stderr)
             return 2
     try:
-        requirements = json.loads(args.requirements.read_text(encoding="utf-8"))
+        requirements = json.loads(read_text(args.requirements))
         result = evaluate(args.model, requirements)
     except (KeyError, TypeError, json.JSONDecodeError, re.error, RequirementsError) as exc:
         print(f"error: invalid requirements file: {exc}", file=sys.stderr)
@@ -456,7 +507,8 @@ def main(argv: list[str] | None = None) -> int:
         print("warning: no element matched any requirement; nothing was checked", file=sys.stderr)
         return 1
     if args.min_percent is not None:
-        return 0 if result["overall_percent"] >= args.min_percent else 1
+        # The unrounded value: 2499 of 2500 is not 100 %.
+        return 0 if 100 * result["passed"] / result["checks"] >= args.min_percent else 1
     return 1 if result["gaps"] else 0
 
 

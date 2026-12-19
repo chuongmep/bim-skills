@@ -52,7 +52,7 @@ final report and the `bcf-workflow` skill can turn into BCF topics.
 | H11 | File valid against the schema (`ifcopenshell.validate`, first 50 errors) | major | exporter bug, hand or script edits |
 | H12 | No geometry further than `--max-distance` (10 km) from 0,0,0 | minor | map coordinates in placements instead of georeferencing |
 | H13 | A representation produces a shape | minor | broken BRep, unsupported geometry, silently dropped by viewers |
-| H14 | Storeys: no duplicate names, no two at the same elevation, every storey has an elevation | minor | unused or copied levels exported as storeys |
+| H14 | Storeys, per `IfcBuilding`: no duplicate names, no two at the same elevation, every storey has an elevation | minor | unused or copied levels exported as storeys |
 | H15 | IfcSite and IfcBuilding exist; model context has TrueNorth (missing north is `info`) | minor | hand-built or partial exports |
 
 Rationale, false positives and fixes per check: [references/check-catalogue.md](references/check-catalogue.md).
@@ -83,7 +83,8 @@ Rationale, false positives and fixes per check: [references/check-catalogue.md](
 - H02 `info` for site latitude/longitude only is not georeferencing: Revit always writes
   it. Only IfcMapConversion to an IfcProjectedCRS passes.
 - Geometry (H05, H12, H13) and H11 are the slow parts. On models over ~200 MB start
-  with `--no-geometry` and `--no-validate`, and say which checks were skipped.
+  with `--no-geometry` and `--no-validate`. The skipped checks go into the issues JSON
+  (`skipped_checks`) and `qaqc-report` prints them next to the score.
 
 ## Limits
 

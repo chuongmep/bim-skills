@@ -25,8 +25,9 @@ uv run scripts/check_completeness.py model.ifc --requirements req.json --min-per
 ```
 
 Exit `0` = all requirements met (or overall % reaches `--min-percent`), `1` = gaps or
-nothing checked, `2` = bad input. A class name that is in no IFC schema (`IfcWal`) exits 2;
-a class from another schema or with no elements is reported on stderr, and a run with zero
+nothing checked, `2` = bad input. The gate uses the exact value: 2499 of 2500 prints
+99.9 % and fails `--min-percent 100`. A class name that is in no IFC schema (`IfcWal`) or an
+unknown key in the requirements file (`alowed`) exits 2; a class from another schema or with no elements is reported on stderr, and a run with zero
 checks fails even with `--min-percent`, so a typo cannot pass a QA gate.
 
 ## Requirements file

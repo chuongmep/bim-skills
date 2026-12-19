@@ -584,9 +584,11 @@ def test_issue_set_against_register(tmp_path, capsys):
     one.write_text("document_number,revision\nPRJ-ABC-ZZ-01-DR-A-0003,P01\n", encoding="utf-8")
     assert tool.main([str(clean), str(one)]) == 0
     capsys.readouterr()
-    # A file with no revision suffix is not a match for a register line that names a revision.
+    # The revision is metadata: a name without it is a problem only with --require-revision.
     (clean / "PRJ-ABC-ZZ-01-DR-A-0003-P01.pdf").rename(clean / "PRJ-ABC-ZZ-01-DR-A-0003.pdf")
-    assert tool.main([str(clean), str(one), "--format", "json"]) == 1
+    assert tool.main([str(clean), str(one)]) == 0
+    capsys.readouterr()
+    assert tool.main([str(clean), str(one), "--format", "json", "--require-revision"]) == 1
     problems = json.loads(capsys.readouterr().out)
     assert any(p["problem"] == "revision missing in file name, register says P01" for p in problems)
     assert tool.main([str(clean), str(tmp_path / "missing.csv")]) == 2

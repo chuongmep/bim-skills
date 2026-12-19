@@ -20,5 +20,5 @@ Use the `bim-auditor` agent if it is available; otherwise follow the pipeline in
    (default `pattern` score mode).
 
 Finish with the score, the blocking findings grouped by pattern, which checks were skipped
-for lack of project rules, and the report paths.
+for lack of project rules, the report's "Not checked" list, and the report paths.
 Do not modify the model.

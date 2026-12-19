@@ -29,8 +29,9 @@ and a tracker that carries actions to the next meeting.
    It matches rows by `data.key` (stable across runs; ids such as `CG-0001` are
    renumbered), adds new issues, marks rows whose key disappeared as `resolved` with the
    run date in `closed`, reopens `resolved` rows that come back, keeps a status people
-   typed (`in-progress`) and never reopens accepted clashes (`approved`, or `closed` with
-   a `decision`). It keeps `decision`, `due`, `assigned_to` and `notes`, fills `area` from
+   typed (`in-progress`) and does not reopen accepted clashes (`approved`, or `closed` with
+   a `decision`) unless new clashes joined an accepted group: then the row reopens, with a
+   note and a warning. It keeps `decision`, `due`, `assigned_to` and `notes`, fills `area` from
    `clash-triage --locate`, prints opened / closed / reopened / open / overdue / average
    open age, and appends that line with the number of models and tests to
    `<tracker name>-history.csv` next to the tracker (`clash-tracker-history.csv` for
@@ -40,6 +41,8 @@ and a tracker that carries actions to the next meeting.
    which tests ran. A present but **empty** coverage list (every test skipped) closes
    nothing; navisworks or older runs have neither, so every missing key is closed and the
    script names the tests without issues — check that they really ran.
+   Exit 1: written, but the tracker has dates that are not `YYYY-MM-DD` or unknown status
+   labels (named on stderr). Exit 2: bad input, for example one key on two rows.
 4. Fill `assets/agenda.md`: one line per decision needed, owner, time box.
 5. Send the agenda, the tracker and the viewpoints/BCF at least one working day before.
 
@@ -50,6 +53,8 @@ and a tracker that carries actions to the next meeting.
 * Anything without a decision becomes an action ("ARC to confirm ceiling height by ...").
 * A decision needs the person with authority for it (lead designer, discipline lead), not
   the coordinator. Write that person's name next to each decision in the minutes.
+* Approve single clashes (`clash-triage --group-by none`), not groups: the decision then
+  covers exactly what was reviewed.
 * Approve false positives explicitly: set the row to `approved` with the reason in
   `decision` (it stays approved in later runs), list it under "Approved (accepted)
   clashes" in the minutes, and change the clash matrix so it stops appearing.
@@ -74,11 +79,14 @@ and a tracker that carries actions to the next meeting.
 | `severity` | critical, major, minor, info |
 | `responsible` | discipline or company |
 | `assigned_to` | person |
-| `status` | open, in-progress, resolved, closed, approved (accepted clash, never reopened) |
+| `status` | open, in-progress, resolved, closed, approved (accepted clash, stays accepted) |
 | `raised` / `due` / `closed` | ISO dates (YYYY-MM-DD) |
 | `decision` | what was agreed |
 | `bcf_guid` | BCF topic GUID if published |
 | `notes` | anything else |
+| `member_keys` | written by the script: the clashes in the row when it was last updated or accepted; do not edit |
+
+Your own extra columns are kept.
 
 ## Progress metrics
 
@@ -109,5 +117,8 @@ area or discipline.
 * A group's key follows its anchor element, so grouped triage output can close one row
   and open another for the same problem. Use `clash-triage --group-by none` for exactly
   one row per clash.
+* A group keeps its key when new clashes join it. The script reopens an accepted group only
+  if `member_keys` is filled; for a tracker from before that column it warns once, so check
+  those groups by hand.
 * A false positive left as `resolved` reopens when it comes back. Set it to `approved`
   with the reason in `decision`, and fix the clash matrix.
