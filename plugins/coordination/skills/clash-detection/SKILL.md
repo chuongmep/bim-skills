@@ -38,18 +38,22 @@ uv run scripts/ifc_clash.py *.ifc --config clash-matrix.json --format issues --o
 PowerShell does not expand `*.ifc` for native programs: list the files
 (`ARC.ifc STR.ifc MEP.ifc`) or use `(Get-ChildItem *.ifc).FullName`.
 
-Exit code `0` = no clashes, `1` = clashes found or every test skipped (nothing checked),
-`2` = bad input (also a class name no loaded schema declares, e.g. `IfcWal`). Progress
-goes to stderr. `federation_check.py` exits 1 when the models do not line up.
+Exit code `0` = no clashes, `1` = clashes found or something was not checked (every test
+skipped, a set without any shape, the services of an IFC2X3 model no test selects; see the
+`NOT CHECKED` lines), `2` = bad input (also a class name no IFC schema declares, e.g.
+`IfcWal`, or a misspelt config key). Progress goes to stderr. `federation_check.py` exits 1 when the models do not line up.
 
 ## Federation check (run it first)
 
 Clashes between models that are not aligned are fiction. `federation_check.py` compares
-every model with the first: F01 schema, F02 `IfcMapConversion` (same CRS, eastings,
-northings and height in metres, rotation and effective scale `Scale x map unit / project
-unit`, present in all or none), F03 element placement extents
-overlap (allowing `--gap`, 50 m), F04 storeys of the same name at the same elevation
-(`--storey-tolerance`, 10 mm). The table also prints each model's originating
+every model with the first: F01 schema, F02 `IfcMapConversion` or the IFC2X3
+`ePSet_MapConversion` (same CRS, eastings, northings and height in metres, rotation and
+effective scale `Scale x map unit / project unit`, present in all or none), F03 element
+placement extents overlap (allowing `--gap`, 50 m), F04 storeys of the same name at the same
+elevation (`--storey-tolerance`, 10 mm; without a common name, by elevation only), F05
+intersections of grid axes with the same tags (`--grid-tolerance`, 10 mm). `OK` names only
+what was compared. Read the `Not compared` lines: without a common grid, a horizontal shift
+inside the gap does not show, so compare one grid intersection (for example A/1) by hand. The table also prints each model's originating
 application, exporter version, MVD and length unit. `ifc_clash.py` federates models in
 their own engineering coordinates and does **not** apply `IfcMapConversion`: export every
 model with the same coordinate base (Revit: shared coordinates) or fix it at the source.
@@ -62,7 +66,11 @@ model with the same coordinate base (Revit: shared coordinates) or fix it at the
   subclasses.
 * `--a-models` / `--b-models` restrict a set to model files whose **file name** matches a
   glob (`"*MEP*"`). This is how you clash discipline against discipline when both models
-  contain similar classes.
+  contain similar classes. Models with the same file name are told apart by their folder.
+* IFC2X3 has no `IfcDuctSegment`, `IfcPipeSegment` or `IfcCableCarrierSegment`: services are
+  `IfcFlowSegment`, `IfcFlowFitting` and `IfcFlowTerminal`. A class the model's schema lacks
+  selects nothing there (warning on stderr). Give IFC2X3 models their own sets
+  (`"schemas": ["IFC2X3"]` in the config) or ask for IFC4.
 * Without `--b` the A set is checked against itself. Each pair is reported once, also when
   the A and B sets overlap (`--a IfcElement --b IfcBeam`).
 * A test whose model globs or query match nothing is logged as `skipped` on stderr; when
@@ -117,9 +125,10 @@ model with the same coordinate base (Revit: shared coordinates) or fix it at the
 }
 ```
 
-`a`/`b` are either a selector string or `{"query", "models"}`. Per-test keys: `mode`,
-`tolerance`, `clearance`, `dup_tolerance`, `collision`, `include_spaces`, `severity`,
-`labels`, `enabled`. A ready-made matrix lives in the `clash-matrix` skill
+`a`/`b` are either a selector string or `{"query", "models", "schemas"}`. Per-test keys:
+`name` (unique), `mode`, `tolerance`, `clearance`, `dup_tolerance` (metres), `collision`,
+`include_spaces`, `severity`, `labels`, `enabled`, `description`. Other keys are an input
+error unless they start with `_`. A ready-made matrix lives in the `clash-matrix` skill
 (`assets/clash-matrix.json`).
 
 ## Output
@@ -127,7 +136,9 @@ model with the same coordinate base (Revit: shared coordinates) or fix it at the
 * `--format table` (default): one line per clash plus a count per test.
 * `--format json`: raw results with `p1`, `p2`, `distance`, `clash_type`
   (`protrusion`, `pierce`, `collision`, `clearance`, `duplicate`) and a stable `key`
-  (hash of test name + GUIDs) to track the same clash across runs.
+  (hash of test name, model file names and GUIDs) to track the same clash across runs. A
+  revision or date at the end of the file name (`STR_v2.ifc`, `STR-P03.ifc`,
+  `STR_2026-12-01.ifc`) is left out; any other rename of a model changes its keys.
 * `--format issues`: bim-skills issues JSON (`bim-skills/issues@1`). `location` is the
   midpoint of `p1`/`p2` in metres, `data.distance` is the depth (intersection) or the
   measured gap (clearance). A top-level `coverage` list gives, per test, the elements
@@ -135,7 +146,8 @@ model with the same coordinate base (Revit: shared coordinates) or fix it at the
   `clash-triage`, then to BCF.
 * Every test logs `tested M of N selected element(s)` on stderr. When M < N the missing
   elements (named in the log) were not checked: "no clash" is not proven for them. Fix
-  their geometry (`model-health-check` H13) or check them by eye.
+  their geometry (`model-health-check` H13) or check them by eye. A test with a whole set
+  without shapes is left out of `coverage`, so the tracker does not close its rows.
 
 ## Workflow
 
@@ -178,4 +190,5 @@ BEP tolerances. Triage, publishing and the meeting follow `clash-triage` and
 `uv run scripts/ifc_clash.py <repo>/examples/sample-model.ifc --a IfcBeam --b IfcDuctSegment`
 reports one pierce clash (0.300 m) between `BEA-300x500-01` and `DUC-400x300-01`, and
 `--mode duplicates` reports the duplicated column `COL-300x300-01`.
-`federation_check.py` on the sample and a copy of it prints `OK`.
+`federation_check.py` on the sample and a copy of it prints `OK` with two `Not compared`
+lines (the sample has no grid and no map conversion).

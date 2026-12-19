@@ -5,9 +5,11 @@
 | Type | Finds | Notes |
 |---|---|---|
 | Hard | triangles that intersect | standard choice |
-| Hard (Conservative) | also items that may intersect between triangle samples (wording unverified against the help) | more results, fewer misses; use for curved and thin elements |
-| Clearance | items closer than the tolerance | access zones, insulation, separation |
+| Hard (Conservative) | also pairs whose geometry triangles do not intersect, treated as clashing | fewer misses, more false positives; use for curved and thin elements |
+| Clearance | items closer than the tolerance, hard clashes included | access zones, insulation, separation |
 | Duplicates | identical items in the same place | run per model first |
+
+Source: Navisworks 2027 help, Clash Detective test types (last verified: 2026-12-19).
 
 ## Tolerance
 

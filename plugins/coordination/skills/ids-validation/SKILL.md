@@ -36,8 +36,9 @@ uv run scripts/ids_validate.py requirements.ids model.ifc \
 | `--bcf` | IfcTester's BCF **2.1** with random topic GUIDs: fine for a one-off review in any BCF viewer (Solibri, BIMcollab, Bonsai), but the next round creates new topics. For tracked rounds use `--issues` and `bcf_tool.py from-issues` (`bcf-workflow`) |
 | `--filter-version` | skip specifications whose `ifcVersion` does not match the model |
 
-Exit codes: 0 all specifications pass (or the IDS is valid), 1 a specification fails (or
-the IDS is invalid), 2 missing file or unreadable input. The script pins
+Exit codes: 0 all specifications pass (or the IDS is valid), 1 a specification fails, no
+specification applies to the model (nothing checked), or `--check-ids` finds the IDS invalid,
+2 missing file, unreadable input or an invalid IDS in a validation run. The script pins
 `ifcopenshell`/`ifctester` `>=0.8.4,<0.9`, the versions the tests run on. With
 `ifctester` 0.9.0 and `ifcopenshell` 0.9.0.post1, `--html` and `--bcf` crashed with an
 access violation (exit 139) up to bim-skills 0.9.1: IfcTester keeps entity instances but
@@ -54,7 +55,9 @@ finds the wall without `Pset_WallCommon.FireRating`.
 
 - **Specification fails** when at least one applicable element fails a requirement,
   or when it is `required` (minOccurs 1) and nothing in the model is applicable.
-- `optional` specifications only check elements that match the applicability.
+- `optional` specifications only check elements that match the applicability. One that
+  matches nothing still counts as passed in IfcTester's totals: the `NOT CHECKED` line says
+  how many did, and `--issues` lists them in `skipped_checks` for `qaqc-report`. Report them as not checked, and look for a wrong class or schema.
 - `prohibited` specifications fail when anything applies.
 - The failure reason says what was wrong: missing property set, missing property,
   wrong data type, value outside the restriction.
@@ -62,7 +65,7 @@ finds the wall without `Pset_WallCommon.FireRating`.
 ## Workflow
 
 1. Run `--check-ids` first. An invalid IDS gives misleading results. `--check-ids` is
-   only the XSD: an IDS can be schema-valid and still name a property set that does not
+   only the XSD plus the spelling of boolean values: an IDS can be schema-valid and still name a property set that does not
    exist for the entity, or a data type that does not match the standard property.
    Before a contractual check, audit the IDS semantically with the buildingSMART IDS
    Audit Tool (to write or fix the IDS, see `ids-authoring`).
@@ -85,9 +88,11 @@ finds the wall without `Pset_WallCommon.FireRating`.
 - IDS measure values are SI (200 mm is `0.2`) and the checker converts the model's values
   before comparing. Never rewrite the IDS in mm: if 0.2 m fails on a mm model, check the
   property's unit. Source: [IDS user manual, units](https://github.com/buildingSMART/IDS/blob/development/Documentation/UserManual/units.md).
-- Booleans are uppercase `TRUE`/`FALSE`; lower case fails in conformant checkers even
-  where IfcTester accepts it (consistent with the IDS test cases quoted by the OSArch
-  community; the IDS documentation page was not reachable on 2026-12-17).
+- Booleans in an IDS are lower case `true`/`false`, or `1`/`0`; `TRUE`/`FALSE` are invalid
+  ([IDS 1.0 data types](https://github.com/buildingSMART/IDS/blob/v1.0.0/Documentation/DataTypes.md)
+  and its test cases, last verified: 2026-12-19). The XSD does not catch them, and IfcTester
+  0.8.5 reads `FALSE` as true, which turns the check around: the script rejects such a file.
+  For an attribute facet, which has no data type, it only warns.
 - Property facets match values on the element *and* inherited from its type, so a value
   on the type passes every occurrence.
 - `--bcf` gives random topic GUIDs, so every round creates new topics. For tracked rounds

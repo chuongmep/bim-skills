@@ -35,6 +35,8 @@ With `--output`, the summary table is also printed to stderr.
    `IfcFlowTerminal`, `IfcEnergyConversionDevice`, ...) for ducts, pipes and trays alike:
    these take the model file token first, then name keywords (duct/air -> HVAC,
    pipe/water -> PLU, cable/tray -> ELE; `generic_mep_keywords`), else `MEP` (rank 45).
+   Lifts and escalators (`IfcTransportElement`) count as ARC: services go around them.
+   Classes without a rule become OTHER and are listed on stderr: read that warning.
 2. **Responsible discipline** = the lower-ranked discipline of the pair (the more
    flexible system moves): STR 100 > ARC 80 > DRN 70 > HVAC 60 > PLU 50 > MEP 45 > FP 40 >
    ELE 30 > OTHER 10.
@@ -74,7 +76,8 @@ With `--output`, the summary table is also printed to stderr.
    GlobalId) goes to `data.area`, which `update_tracker.py` copies into the tracker's
    `area` column. Grid cells are not computed; use `--group-by cell` for areas.
 7. **Stable keys**: every output issue has `data.key`. Single clashes keep the clash's own
-   key; a group's key is a hash of its anchor element (or cell).
+   key; a group's key is a hash of its anchor element (or cell), without a revision or date
+   at the end of the model file name.
 
 Non-clash issues in the input (QA findings) are left out, with a count on stderr. Exit
 codes: 0 nothing to triage, 1 issues written, 2 bad input or bad `--rules`.
@@ -82,11 +85,12 @@ codes: 0 nothing to triage, 1 issues written, 2 bad input or bad `--rules`.
 ## Project rules
 
 Override any part with `--rules rules.json` (merged into the defaults; your
-`disciplines` and `name_overrides` entries are checked before the default ones):
+`disciplines` and `name_overrides` entries are checked before the default ones). Every
+discipline you add needs a rank: one without it, or an unknown key, is an input error.
 
 ```json
 {
-  "ranks": {"STR": 100, "ARC": 90, "DRN": 75, "HVAC": 60, "PLU": 50, "FP": 45, "ELE": 30, "OTHER": 10},
+  "ranks": {"STR": 100, "ARC": 90, "FAC": 85, "DRN": 75, "HVAC": 60, "PLU": 50, "FP": 45, "ELE": 30, "OTHER": 10},
   "disciplines": {"FAC": ["IfcCurtainWall", "IfcPlate"]},
   "name_overrides": {"DRN": ["drain", "sewer", "waste", "storm", "SAN-"]},
   "critical_classes": ["IfcColumn"],
@@ -133,7 +137,8 @@ Automation proposes; the coordinator decides. Before sending issues out:
   lists them. The tracker keeps such a row open until every listed test has run.
 * Navisworks items often have no IFC class ("Solid", a family name). Without a name
   keyword or a discipline token in the model file name they become OTHER, the lowest
-  rank, and every clash they touch is assigned to OTHER. Add keywords in `--rules`.
+  rank, and every clash they touch is assigned to OTHER (the stderr warning counts them).
+  Add keywords in `--rules`.
 * Walls and slabs are ARC unless the model file name carries a discipline token
   (`PRJ-STR-01.ifc`, step 1); a structural model named without one hands its walls to ARC.
 * Non-clash issues (QA findings) are dropped from the output with only a count on
