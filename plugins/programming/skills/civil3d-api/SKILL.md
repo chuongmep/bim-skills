@@ -165,8 +165,7 @@ OUT = names
 
 * The .NET API does not cover everything in the UI: data-shortcut references cannot be edited
   (change the source drawing), many grading, quantity takeoff and style internals are not exposed,
-  and label styles and their text components are only partly exposed. Set them up in the template
-  (DWT), not in code.
+  and label styles are only partly exposed. Set them up in the template (DWT), not in code.
 * Corridors cannot be built from nothing: you need an existing assembly, and custom
   subassemblies come from Subassembly Composer (`.pkt`) or a .NET subassembly project.
 * The COM API fills a few gaps, but parts of it are deprecated: check each member for
